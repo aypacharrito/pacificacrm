@@ -99,3 +99,14 @@
 .inboxNav button {display:inline-flex;align-items:center;gap:3px;border:0;color:var(--desk-accent)}
 .inboxNav button svg {width:16px}
 @media(max-width:760px){.mailToolbar{gap:4px 8px}.mailModes{flex-wrap:wrap}.search>div>input{flex:1 1 40%}}
+
+.emailLayout{display:grid;grid-template-columns:clamp(145px,16vw,208px) minmax(0,1fr);gap:clamp(12px,2vw,28px);align-items:start}
+.mailContent{min-width:0;display:grid;gap:12px}.mailboxes{position:sticky;top:8px;max-height:76dvh;overflow:auto;padding:0 12px 12px 0}
+.mailboxes h2{margin:18px 6px 6px;font-size:.75rem;color:var(--connected-muted);font-weight:650}.mailboxes h2:first-child{margin-top:0}
+.mailboxes nav,.mailAccounts{display:grid;gap:2px}.mail .mailboxes button{background:transparent;border:0;border-radius:8px;min-height:35px;text-align:left;padding:7px 8px;font-size:.86rem;overflow-wrap:anywhere}
+.mail .mailboxes button[aria-pressed=true]{background:var(--desk-card);color:var(--desk-accent);font-weight:650}
+.mailAccounts label{display:flex;gap:7px;padding:6px;align-items:flex-start;font-size:.77rem;overflow-wrap:anywhere}.mailAccounts small{display:block;color:var(--connected-muted)}
+.mail .mobileMailboxes{display:none}.mail .moduleHeader>div{display:flex;align-items:center;gap:6px}.mail .moduleHeader button,.mail .search button{border:0;background:transparent;color:var(--desk-accent)}
+.mail .search>div{border-bottom:1px solid var(--connected-border)}.mail .search input[type=search]:focus-visible{outline:0;box-shadow:none}
+@media(max-width:1050px) and (min-width:761px){.emailLayout{grid-template-columns:140px minmax(0,1fr)}.mailGrid{grid-template-columns:minmax(145px,.9fr) minmax(0,1.4fr)}}
+@media(max-width:760px){.emailLayout{display:block}.mail .mobileMailboxes{display:inline-block}.mailboxes{display:none;position:static;padding:12px;max-height:55dvh;border-radius:12px;background:var(--desk-card);margin-bottom:12px}.mailboxes[data-open=true]{display:block}.mailboxes nav{grid-template-columns:repeat(2,minmax(0,1fr))}.mail .mailboxes button[aria-pressed=true]{background:color-mix(in srgb,var(--desk-accent) 15%,transparent)}}

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, WebContentsView, ipcMain, session, shell, screen, nativeTheme, systemPreferences, dialog } from "electron";
 import electronUpdater from "electron-updater";
+import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
@@ -40,6 +41,9 @@ let rendererRecoveryTimer=null;
 let lastRendererRecovery=0;
 let unresponsiveTimer=null;
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
+const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,onState:state=>{
+  if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:carrier-state',state);
+}});
 function trustedPageControl(event){return trustedMain(event)&&event.senderFrame===mainWindow.webContents.mainFrame&&/^\/dashboard(?:\/|$)/.test(new URL(event.senderFrame.url).pathname)}
 let localWritingJob = null;
 ipcMain.handle("pacifica:writing-device", event => {
@@ -62,6 +66,16 @@ ipcMain.handle("pacifica:proofread-local", async (event, draft) => {
   } finally { if (localWritingJob === job) localWritingJob = null; }
 });
 for(const [channel,handler] of Object.entries({
+ 'pacifica:carrier-select':(_event,id,scope)=>carrierTabs.select(id,scope),
+ 'pacifica:carrier-bounds':(_event,id,value)=>carrierTabs.bounds(id,value),
+ 'pacifica:carrier-action':(_event,id,name)=>carrierTabs.action(id,name),
+ 'pacifica:carrier-bedrock':async ()=>{
+   if(process.platform!=='win32'||!process.env.LOCALAPPDATA||!carrierTabs.state().id)throw Error('Open a carrier tab on Windows first.');
+   const launcher=path.join(process.env.LOCALAPPDATA,'Programs','Bedrock','Bedrock.exe');
+   if(!fs.existsSync(launcher))throw Error('Bedrock is not installed here.');
+   const problem=await shell.openPath(launcher);
+   if(problem)throw Error('Could not open Bedrock.');
+ },
  'pacifica:page-open':(_event,url,workspaceId)=>connectedPages.open(url,workspaceId),
  'pacifica:page-bounds':(_event,value)=>connectedPages.bound(value),
  'pacifica:page-action':(_event,name)=>connectedPages.action(name),
@@ -197,9 +211,9 @@ function createWindow(){
     if(isTrustedNavigation(url))return {action:"allow"};
     if(/^https?:\/\//i.test(url))void shell.openExternal(url);return {action:"deny"};
   });
-  mainWindow.webContents.on("did-navigate",(_event,url)=>{if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){localWritingJob?.abort();messageQueue=[];seenMessages.clear();messageWindow?.hide();connectedPages.close()}});
+  mainWindow.webContents.on("did-navigate",(_event,url)=>{if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){localWritingJob?.abort();messageQueue=[];seenMessages.clear();messageWindow?.hide();carrierTabs.reset();connectedPages.close()}});
   mainWindow.webContents.on("will-navigate",(event,url)=>{if(showingOffline&&url==="https://pacificacrm.com/dashboard?desktop=1"){event.preventDefault();showingOffline=false;void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);return}if(!isTrustedNavigation(url)){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url)}});
-  mainWindow.webContents.on("render-process-gone",(_event,details)=>{if(details.reason!=="clean-exit")recoverMainRenderer(`renderer process gone: ${details.reason}`)});
+  mainWindow.webContents.on("render-process-gone",(_event,details)=>{carrierTabs.reset();if(details.reason!=="clean-exit")recoverMainRenderer(`renderer process gone: ${details.reason}`)});
   mainWindow.webContents.on("unresponsive",()=>{
     clearTimeout(unresponsiveTimer);
     unresponsiveTimer=setTimeout(async()=>{
@@ -217,7 +231,7 @@ function createWindow(){
   }
   mainWindow.webContents.on("did-fail-load",(_event,code,_description,_url,isMainFrame)=>{if(isMainFrame&&code!==-3)showOffline()});
   void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);
-  mainWindow.on("closed",()=>{localWritingJob?.abort();connectedPages.close();clearTimeout(unresponsiveTimer);clearTimeout(rendererRecoveryTimer);clearTimeout(splashTimeout);if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;messageWindow?.close();messageWindow=null;overlayWindow?.close();overlayWindow=null;mainWindow=null});
+  mainWindow.on("closed",()=>{localWritingJob?.abort();carrierTabs.reset();connectedPages.close();clearTimeout(unresponsiveTimer);clearTimeout(rendererRecoveryTimer);clearTimeout(splashTimeout);if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;messageWindow?.close();messageWindow=null;overlayWindow?.close();overlayWindow=null;mainWindow=null});
 }
 
 // Navigation is restricted to the main window and the existing trusted auth origins.

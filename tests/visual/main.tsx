@@ -47,10 +47,16 @@ const options=new URLSearchParams(location.search);
 const reviewTasks=[{id:'sample',leadId:1,title:'Follow up on the coverage question',evidence:'Alex asked for the revised coverage limits before the renewal.',sourceLabel:'Call notes',status:'open',snoozedUntil:'',dueAt:new Date().toISOString()}];
 const inboxMessage={id:'review-inbound',direction:'inbound',from:'+12025550100',to:'+12025550188',body:'Could you send me the revised coverage limits?',status:'received',sentAt:'2026-12-03T17:24:00Z'};
 const originalFetch=window.fetch.bind(window);
+let mailPreferences={view:'inbox',selected:[]};
 window.fetch=async(input,init)=>{
  const url=new URL(typeof input==='string'?input:input instanceof Request?input.url:input.toString(),location.href);
  if(url.origin!==location.origin)throw Error('External requests are disabled in the design preview.');
  if(!url.pathname.startsWith('/api/'))return originalFetch(input,init);
+ if(url.pathname==='/api/connected/accounts'){
+  if(init?.method==='POST'){mailPreferences=JSON.parse(String(init.body));return Response.json(mailPreferences);}
+  return Response.json({providers:{storage:true,google:true,microsoft:false,icloud:{mail:false,calendar:false}},preferences:mailPreferences,accounts:[{id:'sample-agency',email:'agency@example.test',provider:'google',enabled:{mail:true},actions:[],folders:[{id:'Label_1',name:'Renewals',kind:'label'}]}]});
+ }
+ if(url.pathname==='/api/connected/mail')return Response.json({rows:[],coverage:[]});
  if(url.pathname==='/api/crm/office'&&(!init?.method||init.method==='GET')){
   const now=new Date(),time=(offset:number,hour:number,minute=0)=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset,hour,minute).toISOString();
   return Response.json({items:[

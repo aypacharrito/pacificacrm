@@ -2,6 +2,7 @@ export const languages = {en:"English",es:"Español",fr:"Français",pt:"Portugu�
 export type Language = keyof typeof languages;
 export function cleanLanguage(value:unknown):Language{return typeof value==="string"&&Object.hasOwn(languages,value)?value as Language:"en"}
 const translations:Record<string,readonly string[]>={
+  "Quoter": ["Cotizador","Tarificateur","Cotador"],
   "Writing tools": ["Herramientas de escritura","Outils de rédaction","Ferramentas de escrita"],
   "Dialer wallpaper": ["Fondo del marcador", "Fond du composeur", "Fundo do discador"],
   "Your wallpaper on this device": ["Tu fondo en este dispositivo", "Votre fond sur cet appareil", "Seu fundo neste dispositivo"],

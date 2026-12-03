@@ -23,6 +23,8 @@
       "updater.mjs",
       "local-writing.mjs",
       "connected-browser.mjs",
+      "carrier-tabs.mjs",
+      "carrier-portals.json",
       "preload.cjs",
       "overlay-preload.cjs",
       "package.json",

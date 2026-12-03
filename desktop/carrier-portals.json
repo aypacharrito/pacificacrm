@@ -1,0 +1,90 @@
+[
+  {
+    "id": "mercury",
+    "name": "Mercury",
+    "service": "AgentCenter",
+    "url": "https://www.mercuryfirst.com/",
+    "domains": [
+      "mercuryfirst.com",
+      "mercuryinsurance.com"
+    ],
+    "aliases": [
+      "mercury",
+      "mercury insurance",
+      "mercuryfirst",
+      "mercury first"
+    ]
+  },
+  {
+    "id": "national-general",
+    "name": "National General",
+    "service": "First Connect",
+    "url": "https://portal.firstconnectinsurance.com/signin",
+    "domains": [
+      "firstconnectinsurance.com",
+      "natgenagency.com",
+      "nationalgeneral.com"
+    ],
+    "aliases": [
+      "national general",
+      "natgen",
+      "first connect"
+    ]
+  },
+  {
+    "id": "farmers",
+    "name": "Farmers",
+    "service": "Agency Dashboard",
+    "url": "https://eagent.farmersinsurance.com/",
+    "domains": [
+      "farmersinsurance.com",
+      "farmers.com"
+    ],
+    "aliases": [
+      "farmers",
+      "farmers insurance"
+    ]
+  },
+  {
+    "id": "bristol-west",
+    "name": "Bristol West",
+    "service": "Producer portal",
+    "url": "https://www.bwproducers.com/",
+    "domains": [
+      "bwproducers.com",
+      "bristolwest.com",
+      "bwlogin.iaproducers.com"
+    ],
+    "aliases": [
+      "bristol west",
+      "coast national"
+    ]
+  },
+  {
+    "id": "hagerty",
+    "name": "Hagerty",
+    "service": "Agent Business Center",
+    "url": "https://www.hagertyagent.com/",
+    "domains": [
+      "hagertyagent.com",
+      "hagerty.com"
+    ],
+    "aliases": [
+      "hagerty"
+    ]
+  },
+  {
+    "id": "ethos",
+    "name": "Ethos",
+    "service": "Life agent portal",
+    "url": "https://agents.ethoslife.com/login",
+    "domains": [
+      "ethoslife.com",
+      "ethos.com"
+    ],
+    "aliases": [
+      "ethos",
+      "ethos life"
+    ]
+  }
+]

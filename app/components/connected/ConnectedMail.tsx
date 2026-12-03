@@ -18,6 +18,7 @@ const rowKey = (row: MailRow) => JSON.stringify([row.connection, row.id]);
 const coverageLabel: Record<string, string> = {pending: 'More mail is available', unavailable: 'Incomplete', 'no-updates': 'No Updates mapping', searched: 'Searched'};
 
 export default function ConnectedMail({source, onSettings}: {source?: string; onSettings: () => void}) {
+  const [mailboxesOpen, setMailboxesOpen] = useState(false);
   const [overview, setOverview] = useState<AccountOverview | null>(null);
   const [choices, setChoices] = useState<Preferences>(defaultPreferences);
   const [draft, setDraft] = useState<Search>(emptySearch);
@@ -52,6 +53,7 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
   useEffect(() => { if (source) setActive(source); }, [source]);
 
   function select(value: Preferences) {
+    setActive(''); setDetail(null); setReading(false); setDetailError('');
     setChoices(value); setNotice('');
     saved.current = saved.current.catch(() => undefined).then(() => connectedPost<Preferences>('accounts', {action: 'preferences', ...value}))
       .catch(error => setNotice(errorText(error)));
@@ -125,29 +127,23 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
   }
 
   return <section className={styles.mail} aria-label="Connected mail">
-    <header className={styles.moduleHeader}><div><h1>Connected mail</h1><p>Mail from the accounts you’ve connected to Pacifica.</p></div>
-      <button type="button" onClick={onSettings}>Manage accounts</button></header>
-    <div className={styles.mailToolbar}>
-      <details className={styles.menu}><summary>{!choices.selected.length ? 'All accounts' : scoped ? scoped.email : chosen.length + ' accounts selected'}</summary>
-        <div><button type="button" onClick={event => {select({...choices, selected: [], folder: undefined, view: choices.view === 'folder' ? 'all' : choices.view}); event.currentTarget.closest('details')?.removeAttribute('open');}}>All accounts</button>
-          {accounts.map(account => <label key={account.id}><input type="checkbox" checked={choices.selected.includes(account.id)} onChange={event => {
-            const selected = event.target.checked ? [...choices.selected, account.id] : choices.selected.filter(id => id !== account.id);
-            select({...choices, selected, folder: undefined, view: choices.view === 'folder' ? 'all' : choices.view});
-          }}/><span>{account.email}<small>{providerNames[account.provider]}</small></span></label>)}
-          {accounts.length > 0 && <button type="button" onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>Done</button>}
-        </div>
-      </details>
-      <div className={styles.mailModes} role="group" aria-label="Primary mail views">{primary.map(view =>
-        <button key={view} type="button" aria-pressed={choices.view === view} onClick={() => select({...choices, view, folder: undefined})}>{viewLabel[view]}</button>)}
+    <header className={styles.moduleHeader}><h1>Email</h1><div>
+      <button type="button" className={styles.mobileMailboxes} aria-controls="pacifica-mailboxes" aria-expanded={mailboxesOpen} onClick={()=>setMailboxesOpen(open=>!open)}>Mailboxes</button>
+      <button type="button" onClick={onSettings}>Manage accounts</button></div></header>
+    <div className={styles.emailLayout}><aside id="pacifica-mailboxes" className={styles.mailboxes} data-open={mailboxesOpen} aria-label="Mailboxes">
+      <h2>Mailboxes</h2>
+      <nav aria-label="Mail folders">{[...folders.slice(0,2), ...primary, ...folders.slice(2)].map(view =>
+        <button key={view} type="button" aria-pressed={choices.view===view} onClick={()=>{select({...choices,view,folder:undefined});setMailboxesOpen(false);}}>{viewLabel[view]}</button>)}</nav>
+      <h2>Accounts</h2><div className={styles.mailAccounts}>
+        <button type="button" aria-pressed={!choices.selected.length} onClick={()=>select({...choices,selected:[],folder:undefined,view:choices.view==='folder'?'inbox':choices.view})}>All accounts</button>
+        {accounts.map(account=><label key={account.id}><input type="checkbox" checked={choices.selected.includes(account.id)} onChange={event=>{
+          const selected=event.target.checked?[...choices.selected,account.id]:choices.selected.filter(id=>id!==account.id);
+          select({...choices,selected,folder:undefined,view:choices.view==='folder'?'inbox':choices.view});
+        }}/><span>{account.email}<small>{providerNames[account.provider]}</small></span></label>)}
       </div>
-      <select aria-label="Folder or label" value={choices.view === 'folder' ? 'native:' + choices.folder : primary.includes(choices.view) ? '' : choices.view}
-        onChange={event => {const value = event.target.value; select({...choices, view: value.startsWith('native:') ? 'folder' : value ? value as MailView : 'all',
-          folder: value.startsWith('native:') ? value.slice(7) : undefined});}}>
-        <option value="">Folders & labels</option>{folders.map(view => <option key={view} value={view}>{viewLabel[view]}</option>)}
-        {scoped && <optgroup label={scoped.email}>{scoped.folders.map(folder =>
-          <option key={folder.id} value={'native:' + folder.id}>{folder.path || folder.name}</option>)}</optgroup>}
-      </select>
-    </div>
+      {scoped&&scoped.folders.some(folder=>!folder.special)&&<><h2>Folders &amp; labels</h2><nav aria-label="Account folders">{scoped.folders.filter(folder=>!folder.special).map(folder=>
+        <button key={folder.id} type="button" aria-pressed={choices.view==='folder'&&choices.folder===folder.id} onClick={()=>{select({...choices,view:'folder',folder:folder.id});setMailboxesOpen(false);}}>{folder.path||folder.name}</button>)}</nav></>}
+    </aside><div className={styles.mailContent}>
     <form onSubmit={submit} className={styles.search}>
       <div><input type="search" aria-label="Search mail" placeholder="Search mail" value={draft.q} onChange={event => setDraft(old => ({...old, q: event.target.value}))}/>
         <button type="submit">Search</button><button type="button" onClick={() => {setDraft(emptySearch); setSearch(emptySearch);}}>Clear</button></div>
@@ -216,6 +212,6 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
             <li key={rowKey(row)}><button type="button" onClick={() => setActive(row.source)}>{row.sender} · {row.subject || '(No subject)'}</button></li>)}</ul></section>}
         </>}
       </article>
-    </div>
+    </div></div></div>
   </section>;
 }

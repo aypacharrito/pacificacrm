@@ -8,6 +8,7 @@ import VoiceDictation from '../../app/components/VoiceDictation.tsx';
 import AiCommandCenter from '../../app/components/AiCommandCenter.tsx';
 import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
 import ConnectedMail from '../../app/components/connected/ConnectedMail.tsx';
+import CarrierWorkspace from '../../app/components/CarrierWorkspace.tsx';
 
 async function setup(){
   const dom=new JSDOM('<div id="root"></div>',{url:'https://preview.example.test/dashboard',pretendToBeVisual:true});
@@ -27,6 +28,22 @@ async function setup(){
 const button=(name)=>[...document.querySelectorAll('button')].find(item=>item.textContent.trim()===name||item.getAttribute('aria-label')===name);
 const idle=()=>new Promise(resolve=>setTimeout(resolve,28));
 
+test('Quoter runs the filed case and Doxa can open the selected carrier tab without a model',async()=>{
+  const ui=await setup();
+  try{
+    await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:null,visible:true}));
+    await act(async()=>button('Run filed example').click());
+    assert.match(document.body.textContent,/Example total \$2,635/);
+    assert.match(document.body.textContent,/All six coverages match/);
+    await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:{id:'mercury',serial:1},visible:true}));
+    assert.equal(document.querySelector('section[aria-label="Mercury portal"] a[target="_blank"]').href,'https://www.mercuryfirst.com/');
+    assert.equal(document.querySelector('iframe'),null);
+    assert.ok(button('Close Mercury tab'));
+    await act(async()=>button('Close Mercury tab').click());
+    assert.ok(button('Run again'));
+  }finally{await ui.close();}
+});
+
 test('connected mail starts Starred, saves the chosen view and opens an unread message without writing',async()=>{
   const ui=await setup();
   const requests=[];
@@ -45,6 +62,8 @@ test('connected mail starts Starred, saves the chosen view and opens an unread m
   };
   try{
     await ui.render(React.createElement(ConnectedMail,{onSettings(){}}));
+    assert.ok(document.querySelector('aside[aria-label="Mailboxes"] nav[aria-label="Mail folders"]'));
+    assert.ok(button('Inbox'));assert.ok(button('Sent'));assert.ok(button('Drafts'));
     assert.equal(button('Starred').getAttribute('aria-pressed'),'true');
     await act(async()=>button('All Mail').click());
     assert.equal(button('All Mail').getAttribute('aria-pressed'),'true');
