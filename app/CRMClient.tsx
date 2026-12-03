@@ -5,6 +5,8 @@ import {useWorkspaceAppearance} from "./hooks/use-workspace-appearance";
 import LeadCampaignPanel from "./components/LeadCampaignPanel";
 import {defaultPlatformFeatures,type PlatformFeatures} from "./lib/platform-features";
 import {fetchWorkspaceSnapshot,workspaceLoadFailure,type WorkspaceLoadError} from "./lib/workspace-load";
+import {applyContactRemoval, planContactRemoval, undoContactRemoval, type ContactRemoval} from "./lib/contact-removal";
+import {moveContactRows} from "./lib/contact-list-motion";
 import {normalizeContactRecord} from "./lib/contact-record";
 import {documentImageForAi} from "./lib/document-image";
 import {documentMissingFields,combineDocumentReads} from "./lib/document-review";
@@ -13,6 +15,7 @@ import {DialerLayout,DialerLayoutMenu,DialerPanel,DialerQueueLabel} from "./comp
 import ReleaseUpdateNotice from "./components/ReleaseUpdateNotice";
 import WorkspaceChromeMetrics from "./components/WorkspaceChromeMetrics";
 import MobileNavigation from "./components/MobileNavigation";
+import SettingsHeading from "./components/SettingsHeading";
 import SettingsUpdateCheck from "./components/SettingsUpdateCheck";
 import GmailTriagePanel from "./components/GmailTriagePanel";
 import ConnectedAccounts,{ConnectedHealth} from "./components/connected/ConnectedAccounts";
@@ -32,7 +35,7 @@ import type {ContactCallDetection} from "./lib/call-detection";
 import {mergeIncomingContacts,contactMatches} from "./lib/contact-sync";
 import {createWorkspaceSaveQueue} from "./lib/workspace-save-queue";
 
-import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { useDialogFocus } from "./hooks/use-dialog-focus";
 import type { Call, Device } from "@twilio/voice-sdk";
@@ -224,7 +227,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const activeWorkspaceLeads=useMemo(()=>allLeads.filter(lead=>!lead.deletedAt),[allLeads]);
   const minerLeads=useMemo(()=>allLeads.filter(item=>!item.deletedAt&&/^Pacifica Miner\b/i.test(item.source)),[allLeads]);
   const leads=useMemo(()=>allLeads.filter(item=>!item.deletedAt&&!/^Pacifica Miner\b/i.test(item.source)),[allLeads]);
-  const [deletedLead,setDeletedLead]=useState<Lead|null>(null);
+  const [deletedLead,setDeletedLead]=useState<ContactRemoval|null>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
   const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
   useEffect(()=>{let canceled=false;queueMicrotask(()=>{if(canceled)return;try{const saved=localStorage.getItem("pacifica:sidebar-collapsed")==="true";document.documentElement.dataset.sidebarCollapsed=String(saved);setSidebarCollapsed(saved)}catch{}});return()=>{canceled=true}},[]);
   function toggleSidebar(){const next=!sidebarCollapsed;document.documentElement.dataset.sidebarCollapsed=String(next);try{localStorage.setItem("pacifica:sidebar-collapsed",String(next))}catch{}setSidebarCollapsed(next)}
@@ -896,19 +900,32 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     finishCall(manualCall,manualCall?undefined:lead.id,"Call canceled before connection","Canceled",undefined,attemptId);
     callAttemptRef.current=attemptId+1;
   }
-  function deleteLead(item:Lead){
-    if(postCallLeadId===item.id){setToast("Save the call result before deleting this contact.");return}
-    if(dialing&&item.id===currentCallLeadId){setToast("Finish the current call before deleting this contact.");return}
-    const now=new Date().toISOString(),phone=normalizedCsvPhone(item.phone),email=normalizedCsvEmail(item.email);
-    setLeads(list=>list.map(lead=>{const same=lead.id===item.id||(phone.length>=7&&normalizedCsvPhone(lead.phone)===phone)||(email.includes("@")&&normalizedCsvEmail(lead.email)===email);return same?{...lead,deletedAt:now,deletionUpdatedAt:now,automationEnabled:false,automationNextAt:"",automationStatus:"deleted"}:lead}));
-    if(loadedLeadId===item.id)setLoadedLeadId(null);
-    setSelectedLead(null);setDeletedLead(item);
+  function deleteLead(item:Lead) {
+    const removal = planContactRemoval(leadsRef.current,item);
+    if (postCallLeadId && removal.prior.has(postCallLeadId)) {setToast("Save the call result before deleting this contact.");return}
+    if (dialing && currentCallLeadId != null && removal.prior.has(currentCallLeadId)) {setToast("Finish the current call before deleting this contact.");return}
+    moveContactRows(() => {
+      setLeads(list => applyContactRemoval(list,removal));
+      if (loadedLeadId != null && removal.prior.has(loadedLeadId)) setLoadedLeadId(null);
+      setSelectedLead(null);
+      setDeletedLead(removal);
+    });
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) undoButton.current?.focus({preventScroll:true});
+    });
   }
-  function undoDelete(){
-    if(!deletedLead)return;
-    const now=new Date().toISOString(),phone=normalizedCsvPhone(deletedLead.phone),email=normalizedCsvEmail(deletedLead.email);
-    setLeads(list=>list.map(lead=>{const same=lead.id===deletedLead.id||(phone.length>=7&&normalizedCsvPhone(lead.phone)===phone)||(email.includes("@")&&normalizedCsvEmail(lead.email)===email);return same?{...lead,deletedAt:"",deletionUpdatedAt:now,automationEnabled:deletedLead.automationEnabled,automationNextAt:deletedLead.automationNextAt,automationStatus:deletedLead.automationStatus}:lead}));
-    setDeletedLead(null);
+  function undoDelete() {
+    if (!deletedLead) return;
+    const restoreFocus = document.activeElement === undoButton.current;
+    const now = Date.now();
+    moveContactRows(() => {
+      setLeads(list => undoContactRemoval(list,deletedLead,now));
+      setDeletedLead(null);
+    });
+    if (restoreFocus) requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>('[data-contact-row="' + deletedLead.id + '"]');
+      (row?.matches("button") ? row : row?.querySelector("button"))?.focus({preventScroll:true});
+    });
   }
   function toggleMute(){const call=callRef.current;if(!call)return;const next=!call.isMuted();call.mute(next);setMuted(next)}
   async function toggleRecording(){
@@ -1243,6 +1260,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const archonLink = archonOwner ? {id:"archon",label:"Archon",icon:<Icon name="spark"/>,href:"/dashboard/archon"} : null;
   const mobileItems = [...nav,...(isOwner||clerkEnabled?[["settings","Settings","gear"] as [View,string,string]]:[])]
     .map(([id,label,icon])=>({id,label:t(label),icon:<Icon name={icon}/> }));
+  const navRow=nav.findIndex(([id])=>id===(view==="connected-mail"?"messages":view));
   const activeLead=allLeads.find(l=>l.id===selectedLead&&!l.deletedAt);
   const growthLead=leads.find(l=>l.id===growthLeadId);
   const incomingLead=findDialedContact(leads,incomingNumber);
@@ -1254,7 +1272,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const contactPageKey=JSON.stringify([activeLine,stageFilter,sourceFilter,ownerFilter,leadSort,deferredSearch]);
   const contactPageIndex=Math.min(contactPage.key===contactPageKey?contactPage.page:0,Math.max(0,Math.ceil(filteredLeads.length/100)-1));
   const contactOffset=contactPageIndex*100;
-  const contactRows=useMemo(()=>filteredLeads.slice(contactOffset,contactOffset+100).map(l=>{const priority=leadPriority(l,priorityNow);const nextAction=l.followUp||l.automationNextAt;return <button className="table-row" key={l.id} onClick={()=>setSelectedLead(l.id)}><span><i>{l.name.split(" ").map(x=>x[0]).slice(0,2).join("")}</i><span><span className="contact-name-line"><b>{l.name}</b><em className={`priority-pill ${priority.level.toLowerCase()}`}>{priority.level}</em></span><small>{l.phone||"No phone"} · {l.email||"No email"}</small><small className="priority-summary">{priority.reason}</small></span></span><span className="lead-source"><b>{l.source}</b><small>{l.assignedTo||"Unassigned"}{l.leadCost?` · $${l.leadCost.toFixed(2)}`:""}</small></span><span><em className={`stage ${l.stage.toLowerCase().replace(" ","-")}`}>{l.stage}</em></span><span>{l.outcome}<small>{l.attempts||0} attempt{l.attempts===1?"":"s"}</small></span><span>{nextAction?new Date(nextAction).toLocaleString():"—"}{l.doNotCall&&<strong className="dnc">DNC</strong>}</span></button>}),[filteredLeads,priorityNow,contactOffset]);
+  const contactRows=useMemo(()=>filteredLeads.slice(contactOffset,contactOffset+100).map(l=>{const priority=leadPriority(l,priorityNow);const nextAction=l.followUp||l.automationNextAt;return <button className="table-row" data-contact-row={l.id} key={l.id} onClick={()=>setSelectedLead(l.id)}><span><i>{l.name.split(" ").map(x=>x[0]).slice(0,2).join("")}</i><span><span className="contact-name-line"><b data-contact-label="">{l.name}</b><em className={`priority-pill ${priority.level.toLowerCase()}`}>{priority.level}</em></span><small>{l.phone||"No phone"} · {l.email||"No email"}</small><small className="priority-summary">{priority.reason}</small></span></span><span className="lead-source"><b>{l.source}</b><small>{l.assignedTo||"Unassigned"}{l.leadCost?` · $${l.leadCost.toFixed(2)}`:""}</small></span><span><em className={`stage ${l.stage.toLowerCase().replace(" ","-")}`}>{l.stage}</em></span><span>{l.outcome}<small>{l.attempts||0} attempt{l.attempts===1?"":"s"}</small></span><span>{nextAction?new Date(nextAction).toLocaleString():"—"}{l.doNotCall&&<strong className="dnc">DNC</strong>}</span></button>}),[filteredLeads,priorityNow,contactOffset]);
   const dueFollowUps=useMemo(()=>scheduledFollowUps(lineLeads,priorityNow),[lineLeads,priorityNow]);
   const dueLeadCount=dueFollowUps.length;
   function updateLead(id:number, patch:Partial<Lead>){if(patch.notes!==undefined&&!patch.notesUpdatedAt)patch={...patch,notesUpdatedAt:new Date().toISOString()};if(!patch.workflowUpdatedAt&&["stage","status","outcome","automationEnabled","sourceDisposition"].some(key=>key in patch))patch={...patch,workflowUpdatedAt:new Date().toISOString()};if(patch.followUp!==undefined)patch={...patch,followUpUtc:patch.followUp&&Number.isFinite(Date.parse(patch.followUp))?new Date(patch.followUp).toISOString():""};setLeads(list=>list.map(l=>l.id===id?{...l,...patch}:l))}
@@ -1383,7 +1401,8 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     switchLine(leadItem.line);setMessageTarget({leadId:leadItem.id,channel});setSelectedLead(null);setView("messages");
   }
 
-  return <main data-pacifica-workspace="" className={`app-shell${view==="dialer"?" is-dialer":""}${sidebarCollapsed?" sidebar-collapsed":""}`} onDragEnter={onFileDragEnter} onDragOver={onFileDragOver} onDragLeave={onFileDragLeave} onDrop={onFileDrop}>
+  return <main data-pacifica-workspace="" data-view={view} className={`app-shell${view==="dialer"?" is-dialer":""}${sidebarCollapsed?" sidebar-collapsed":""}`} onDragEnter={onFileDragEnter} onDragOver={onFileDragOver} onDragLeave={onFileDragLeave} onDrop={onFileDrop}>
+    <div className="workspace-scenery" aria-hidden="true"/>
     <WorkspaceChromeMetrics/>
     <MobileNavigation items={archonLink ? [...mobileItems, archonLink] : mobileItems} active={view==="connected-mail"?"messages":view} onNavigate={id=>openView(id as View)} unread={messageUnreadCount} syncStatus={workspaceSyncStatus}/>
     {!workspaceHydrated&&<WorkspaceLoadGate error={workspaceLoadError} onRetry={()=>setWorkspaceLoadAttempt(value=>value+1)}/>}
@@ -1393,7 +1412,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     <aside className="sidebar">
 
       <button type="button" className="logo sidebar-logo-toggle" onClick={toggleSidebar} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"} title={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"}><span className="brand-mark"><Image src="/pacifica-mark.png" width={32} height={32} alt="" priority/></span><div><b>PACIFICA</b></div></button>
-      <nav>{nav.map(([id,rawLabel,icon])=>{const label=t(rawLabel);return <button key={id} className={(view===id||id==="messages"&&view==="connected-mail")?"active":""} aria-label={id==="messages"&&messageUnreadCount?`${label}, ${messageUnreadCount} unread`:label} title={label} aria-current={(view===id||id==="messages"&&view==="connected-mail")?"page":undefined} onMouseEnter={()=>preloadView(id)} onFocus={()=>preloadView(id)} onClick={()=>openView(id)}><Icon name={icon}/><span>{label}</span>{id==="leads"&&<em>{leads.length}</em>}{id==="messages"&&messageUnreadCount>0&&<em className="message-unread">{Math.min(99,messageUnreadCount)}</em>}</button>})}
+      <nav aria-label={t("Workspace")} data-selection={navRow>=0} style={{"--nav-row":Math.max(0,navRow)} as CSSProperties}>{nav.map(([id,rawLabel,icon])=>{const label=t(rawLabel);return <button key={id} className={(view===id||id==="messages"&&view==="connected-mail")?"active":""} aria-label={id==="messages"&&messageUnreadCount?`${label}, ${messageUnreadCount} unread`:label} title={label} aria-current={(view===id||id==="messages"&&view==="connected-mail")?"page":undefined} onMouseEnter={()=>preloadView(id)} onFocus={()=>preloadView(id)} onClick={()=>openView(id)}><Icon name={icon}/><span>{label}</span>{id==="leads"&&<em>{leads.length}</em>}{id==="messages"&&messageUnreadCount>0&&<em className="message-unread">{Math.min(99,messageUnreadCount)}</em>}</button>})}
         {archonLink && <a className="archon-nav-link" href={archonLink.href} aria-label={archonLink.label} title={archonLink.label}>{archonLink.icon}<span>{archonLink.label}</span></a>}
       </nav>{!sidebarCollapsed&&<LanguageSelect/>}
       <div className="sidebar-install"><PwaInstallButton/></div>
@@ -1511,11 +1530,10 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
       {!isOwner&&view==="settings"&&<div className="page-view settings-page"><section className="settings-section"><h1>Settings</h1><h2>Integrations</h2><ConnectedAccounts callback={connectedCallback}/></section></div>}
       {isOwner&&view==="settings"&&<div className="page-view settings-page">
-        <div className="settings-title-bar">
-          <span className="eyebrow">SETTINGS</span>
+        <SettingsHeading>
           <SettingsUpdateCheck busy={dialing||Boolean(incomingCall)||Boolean(postCallLeadId)||showNewLead||Boolean(selectedLead)||!/saved|synced/i.test(workspaceSyncStatus)}/>
           <span className="settings-save-state"><i/>{workspaceSyncStatus}</span>
-        </div>
+        </SettingsHeading>
         <div className="settings-layout">
           <nav className="settings-nav" aria-label="Settings sections">
             {([
@@ -1556,7 +1574,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
       </div><footer><small>Documents are read locally for this draft and are not saved to the CRM.</small><button type="button" onClick={()=>setShowNewLead(false)}>Cancel</button><button className="primary" type="submit">{/declaration|policy/i.test(newLead.documentType)?"Save active client":"Add lead"}</button></footer>
     </form></div>}
     {postCallLead&&!floatingWindowOpen&&<PostCallDispositionModal lead={postCallLead} draft={postCallDraft} technicalOutcome={postCallTechnicalOutcome} connected={postCallConnected} resume={resumeAfterWrap} saving={sourceSyncing} onSelect={choosePostCallOutcome} onChange={patch=>setPostCallDraft(draft=>({...draft,...patch}))} onSave={()=>void savePostCall()} onCallAgain={()=>void savePostCall("again")} onPause={()=>{resumeAfterWrapRef.current=false;setResumeAfterWrap(false);stopAutoDial("Queue paused · save this call result when ready")}}/>}
-    {deletedLead&&<div className="contact-deleted-notice" role="status"><span>{deletedLead.name} deleted</span><button type="button" onClick={undoDelete}>Undo</button><button type="button" aria-label="Dismiss deletion message" onClick={()=>setDeletedLead(null)}>×</button></div>}
+    {deletedLead&&<div className="contact-deleted-notice" role="status"><span>{deletedLead.name} {t("deleted")}</span><button type="button" ref={undoButton} onClick={undoDelete}>{t("Undo")}</button><button type="button" aria-label={t("Dismiss deletion message")} onClick={()=>setDeletedLead(null)}>×</button></div>}
     {activeLead&&<div className="drawer-backdrop" onClick={()=>setSelectedLead(null)}><aside ref={contactDialogRef} role="dialog" aria-modal="true" aria-label={`Contact details for ${activeLead.name}`} tabIndex={-1} className="contact-drawer" onClick={e=>e.stopPropagation()}><header><div className="drawer-person"><i>{activeLead.name.split(" ").map(x=>x[0]).slice(0,2).join("")}</i><span><small>{(activeLead.product||"Lead type not supplied").toUpperCase()} CONTACT</small><h2>{activeLead.name}</h2>{activeLead.lastCallResult&&<p role="status">Last call: {activeLead.lastCallResult}</p>}<p>{activeLead.phone} · {activeLead.city}</p></span></div><button aria-label="Close contact" onClick={()=>setSelectedLead(null)}>×</button></header><div className="record-actions"><button disabled={!activeLead.phone||activeLead.doNotCall} onClick={()=>loadLeadInDialer(activeLead)}><Icon name="dial"/> Call</button><button disabled={!activeLead.phone||activeLead.smsOptOut||activeLead.doNotCall} onClick={()=>openLeadMessage(activeLead,"sms")}><Icon name="chat"/> Text</button><button disabled={!activeLead.email||activeLead.emailOptOut||activeLead.doNotCall} onClick={()=>openLeadMessage(activeLead,"email")}><Icon name="mail"/> Email</button><button className="quote-action" onClick={()=>{setGrowthLeadId(activeLead.id);setSelectedLead(null)}}><Icon name="spark"/> Quote</button><button className={activeLead.priorityOverride==="high"?"pin-active":""} onClick={()=>updateLead(activeLead.id,{priorityOverride:activeLead.priorityOverride==="high"?"auto":"high"})}>{activeLead.priorityOverride==="high"?"Pinned":"Pin"}</button><button disabled={activeLead.stage==="Closed"} onClick={()=>updateLead(activeLead.id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})}>{activeLead.stage==="Closed"?"Lead closed":"Close lead"}</button></div><section className="record-section"><span className="section-label">CONTACT DETAILS</span><div className="field-grid"><label>Name<input value={activeLead.name} onChange={e=>updateLead(activeLead.id,{name:e.target.value})}/></label><label>Phone<input value={activeLead.phone} onChange={e=>updateLead(activeLead.id,{phone:e.target.value})}/></label><label>Email<input value={activeLead.email} onChange={e=>updateLead(activeLead.id,{email:e.target.value})}/></label><label>City<input value={activeLead.city} onChange={e=>updateLead(activeLead.id,{city:e.target.value})}/></label><label>Lead queue<select value={activeLead.line} onChange={e=>moveLeadToQueue(activeLead,e.target.value as LeadLine)}><option value="life">{queueLabel("life",workspaceProfile.mode)}</option><option value="home-auto">{queueLabel("home-auto",workspaceProfile.mode)}</option></select></label><label className="sms-consent-field"><span>Text message consent</span><select value={activeLead.smsOptOut?"optout":activeLead.smsConsent?"yes":hasContactPermission(activeLead,workspaceProfile,"sms")?"source":"no"} onChange={e=>updateLead(activeLead.id,e.target.value==="yes"?{smsConsent:true,smsOptOut:false}:e.target.value==="optout"?{smsConsent:false,smsOptOut:true}:{smsConsent:false,smsOptOut:false})}><option value="source" disabled>Opted in via lead source</option><option value="no">Not documented</option><option value="yes">Opted in</option><option value="optout">Opted out / STOP</option></select><small>Only select Opted in when you have documented permission to text.</small></label><label className="sms-consent-field"><span>Email consent</span><select aria-label="Email consent" value={activeLead.emailOptOut?"optout":activeLead.emailConsent?"yes":"no"} onChange={e=>updateLead(activeLead.id,e.target.value==="yes"?{emailConsent:true,emailOptOut:false}:e.target.value==="optout"?{emailConsent:false,emailOptOut:true}:{emailConsent:false,emailOptOut:false})}><option value="no">Not documented</option><option value="yes">Opted in</option><option value="optout">Unsubscribed</option></select><small>Record permission for email separately from text messages. Only restore an unsubscribe after a new documented opt-in.</small></label></div></section><section className="record-section"><span className="section-label">STAGE & OUTCOME</span><div className="field-grid"><label>Stage<select value={activeLead.stage} onChange={e=>updateLead(activeLead.id,{stage:e.target.value,status:e.target.value==="Closed"?"Closed":"Ready"})}><option>New lead</option><option>Follow-up</option><option>Appointment</option><option>Quoted</option><option>Closed</option></select></label><label>Call outcome<select value={activeLead.outcome} onChange={e=>{const outcome=e.target.value;const closed=outcome==="Not interested"||outcome==="Wrong number";const appointment=outcome==="Appointment set";updateLead(activeLead.id,{outcome,lastContact:"Just now",sourceDisposition:sourceDispositionForOutcome(activeLead.source,outcome,activeLead.sourceDisposition),stage:closed?"Closed":appointment?"Appointment":["Interested","Call back later"].includes(outcome)?"Follow-up":activeLead.stage,status:closed?"Closed":"Ready"})}}><option>Not contacted</option><option>No answer</option><option>Voicemail</option><option>Interested</option><option>Call back later</option><option>Appointment set</option><option>Not interested</option><option>Wrong number</option></select></label><label>Follow-up date<input type="datetime-local" value={activeLead.followUp} onChange={e=>updateLead(activeLead.id,{followUp:e.target.value,stage:e.target.value&&activeLead.stage==="New lead"?"Follow-up":activeLead.stage})}/></label><label>Last contact<input disabled value={activeLead.lastContact}/></label></div><div className="quick-follow-up"><span>QUICK FOLLOW-UP</span><button onClick={()=>updateLead(activeLead.id,{followUp:suggestedRetryAt(),stage:"Follow-up"})}>Later today</button><button onClick={()=>updateLead(activeLead.id,{followUp:followUpInDays(1),stage:"Follow-up"})}>Tomorrow</button><button onClick={()=>updateLead(activeLead.id,{followUp:followUpInDays(3),stage:"Follow-up"})}>In 3 days</button><button onClick={()=>updateLead(activeLead.id,{followUp:""})}>Clear</button></div></section>{Object.values(activeLead.importedFields||{}).some(value=>String(value).trim())&&<section className="record-section imported-record-section"><div className="imported-record-heading"><span className="section-label">IMPORTED CSV DATA</span><small>{Object.keys(activeLead.importedFields||{}).length} fields · {activeLead.csvFileName||"CSV import"}{activeLead.csvUpdatedAt?` · synced ${new Date(activeLead.csvUpdatedAt).toLocaleString()}`:""}</small></div><div className="imported-data-grid">{Object.entries(activeLead.importedFields||{}).map(([field,value])=><div key={field}><span>{field}</span><b>{value||"—"}</b></div>)}</div></section>}<section className="record-section"><span className="section-label">NOTES</span><textarea value={activeLead.notes} onChange={e=>updateLead(activeLead.id,{notes:e.target.value})} placeholder="Add conversation notes, needs, objections, or next steps…"/></section><section className="timeline"><span className="section-label">ACTIVITY</span><div><i/><span><b>{activeLead.outcome}</b><small>{activeLead.lastContact}</small></span></div>{activeLead.lastSmsAt&&<div><i className="navy"/><span><b>Text message sent</b><small>{new Date(activeLead.lastSmsAt).toLocaleString()}</small></span></div>}{activeLead.stage==="Closed"&&<div><i className="navy"/><span><b>Lead closed</b><small>Excluded from automatic dialing and follow-ups · manual calls available</small></span></div>}{activeLead.followUp&&<div><i className="amber"/><span><b>Follow-up scheduled</b><small>{new Date(activeLead.followUp).toLocaleString()}</small></span></div>}<div><i className="navy"/><span><b>Contact added to Pacifica CRM</b><small>{activeLead.importedAt?new Date(activeLead.importedAt).toLocaleDateString():"Date unavailable"}</small></span></div></section><footer><button type="button" className="delete-contact" onClick={()=>deleteLead(activeLead)}>Delete contact</button><button onClick={()=>void syncLeadDisposition(activeLead,{sourceDisposition:activeLead.sourceDisposition,stage:activeLead.stage,outcome:activeLead.outcome,followUp:activeLead.followUp,notes:activeLead.notes}).then(message=>{setToast(message);setSelectedLead(null)})}>Save contact</button></footer></aside></div>}
     {growthLead&&<div className="quote-modal-backdrop" onMouseDown={()=>setGrowthLeadId(null)}><div ref={quoteDialogRef} tabIndex={-1} className="quote-modal-shell" role="dialog" aria-modal="true" aria-label={`Quote workspace for ${growthLead.name}`} onMouseDown={event=>event.stopPropagation()}><button className="quote-modal-close" type="button" aria-label="Close quote workspace" onClick={()=>setGrowthLeadId(null)}>×</button><LeadGrowthPanel lead={growthLead} teamMembers={workspaceProfile.teamMembers} onPatch={patch=>{const won=patch.outcome==="Sold / Won";updateLead(growthLead.id,{...patch,status:won?"Closed":growthLead.status,sourceDisposition:won?sourceDispositionForOutcome(growthLead.source,"Sold / Won",growthLead.sourceDisposition):growthLead.sourceDisposition,closedAt:won?new Date().toISOString():growthLead.closedAt} as Partial<Lead>);if(won)setToast(`${growthLead.name} marked won`)}} onGoogleCalendar={()=>{const url=googleCalendarUrl(growthLead);if(url)window.open(url,"_blank","noopener,noreferrer");else setToast("Choose a follow-up date first")}} onDownloadCalendar={()=>downloadCalendar(growthLead)}/></div></div>}
     {toast&&<div className="toast" role="status" aria-live="polite">{toast}</div>}

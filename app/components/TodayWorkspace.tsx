@@ -75,10 +75,10 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
           {ranked.map(lead=>{
             const priority = leadPriority(lead,now);
             const initials = lead.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("");
-            return <article className="day-lead" key={lead.id}>
+            return <article className="day-lead" data-contact-row={lead.id} key={lead.id}>
               <button className="day-contact" onClick={()=>onOpen(lead.id)}>
                 <span aria-hidden="true" className="day-avatar">{initials}</span>
-                <span><strong>{lead.name}</strong><small>{[lead.product,lead.source].filter(Boolean).join(" · ")}</small></span>
+                <span><strong data-contact-label="">{lead.name}</strong><small>{[lead.product,lead.source].filter(Boolean).join(" · ")}</small></span>
               </button>
               <span className="day-reason" title={priority.detail}>{priority.reason}</span>
               <button className="day-call" type="button" aria-label={"Call "+lead.name} onClick={()=>onCall(lead.id)}><Icon name="dial"/></button>

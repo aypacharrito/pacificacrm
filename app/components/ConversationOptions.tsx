@@ -2,6 +2,7 @@
 
 import {useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {createPortal} from "react-dom";
+import {useSheetDismiss} from "../hooks/use-sheet-dismiss";
 import {useDialogFocus} from "../hooks/use-dialog-focus";
 import {useLanguage} from "./LanguageProvider";
 import type {MessageLead} from "./MessagesCenter";
@@ -45,13 +46,14 @@ export function useConversationPreferences(workspace: string, member: string) {
   };
 }
 
-export function ConversationDialog({title, onClose, children}: {title: string; onClose: () => void; children: ReactNode}) {
+export function ConversationDialog({title, onClose, actions, children}: {title: string; onClose: () => void; actions:(dismiss:()=>void)=>ReactNode; children: ReactNode}) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useDialogFocus(ref, true, onClose);
-  return createPortal(<div className="conversation-scrim" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+  const dismiss = useSheetDismiss(ref, onClose);
+  useDialogFocus(ref, true, dismiss);
+  return createPortal(<div className="conversation-scrim" onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
     <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="conversation-sheet">
-      <h2 id={titleId}>{title}</h2>{children}
+      <h2 id={titleId}>{title}</h2>{children}{actions(dismiss)}
     </div>
   </div>, document.querySelector(".app-shell") || document.body);
 }
@@ -64,7 +66,7 @@ export function RecipientPicker({leads, channel, onChoose, onClose}: {
   const [limit, setLimit] = useState(50);
   const needle = query.trim().toLocaleLowerCase();
   const matches = leads.filter(lead => [lead.name, lead.phone, lead.email].some(value => value?.toLocaleLowerCase().includes(needle)));
-  return <ConversationDialog title={t("New message")} onClose={onClose}>
+  return <ConversationDialog title={t("New message")} onClose={onClose} actions={dismiss => <button type="button" onClick={dismiss}>{t("Cancel")}</button>}>
     <label className="conversation-recipient-search">{t("To")}<input type="search" value={query} placeholder={t("Search clients")}
       onChange={event => {setQuery(event.target.value); setLimit(50);}} /></label>
     <div className="conversation-recipient-list">
@@ -74,14 +76,14 @@ export function RecipientPicker({leads, channel, onChoose, onClose}: {
       {!matches.length && <p role="status">{t("No matching clients")}</p>}
       {matches.length > limit && <button type="button" onClick={() => setLimit(limit + 50)}>{t("Show more")}</button>}
     </div>
-    <button type="button" onClick={onClose}>{t("Cancel")}</button>
   </ConversationDialog>;
 }
 
 export function WallpaperPicker({value, onSave, onClose}: {value: Appearance; onSave: (next: Appearance) => void; onClose: () => void}) {
   const {t} = useLanguage();
   const [appearance, setAppearance] = useState<Appearance>({wallpaper: value.wallpaper, blur: value.blur});
-  return <ConversationDialog title={t("Conversation wallpaper")} onClose={onClose}>
+  return <ConversationDialog title={t("Conversation wallpaper")} onClose={onClose} actions={dismiss =>
+    <div className="conversation-sheet-actions"><button type="button" onClick={dismiss}>{t("Cancel")}</button><button type="button" onClick={() => onSave(appearance)}>{t("Done")}</button></div>}>
     <div className="wallpaper-preview" aria-hidden="true" data-wallpaper={appearance.wallpaper} data-blur={appearance.blur}>
       <span className="wallpaper-backdrop" />
       <div className="wallpaper-sample"><span>{t("Are we still on for today?")}</span><span>{t("Yes, see you soon.")}</span></div>
@@ -92,6 +94,5 @@ export function WallpaperPicker({value, onSave, onClose}: {value: Appearance; on
         onClick={() => setAppearance({...appearance, wallpaper: mode})}>{t(["Color", "Gradient", "Photo"][index])}</button>)}
     </div>
     <label className="wallpaper-blur"><input type="checkbox" checked={appearance.blur} onChange={event => setAppearance({...appearance, blur: event.target.checked})}/>{t("Blur wallpaper")}</label>
-    <div className="conversation-sheet-actions"><button type="button" onClick={onClose}>{t("Cancel")}</button><button type="button" onClick={() => onSave(appearance)}>{t("Done")}</button></div>
   </ConversationDialog>;
 }

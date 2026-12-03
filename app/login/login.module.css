@@ -2,18 +2,24 @@
   --pacifica-mark-filter:brightness(0) invert(1);
   --base:#090c11; --surface:#151a22; --ink:#f4f6fa; --muted:#adb7c6; --line:#394554; --control:#1d2531; --link:#b6d6ff;
   color-scheme:dark; min-height:100svh; box-sizing:border-box; padding:0 max(20px,env(safe-area-inset-right));
-  background:radial-gradient(ellipse at 36% 35%,#19202b,transparent 62%),var(--base);
+  --access-veil:linear-gradient(95deg,#07112066 0%,#0a17298a 48%,#0e1a2cda 100%);
+  --access-photo:url('/images/orbit.webp'); --access-glass:rgb(21 36 57 / .75); --access-rim:rgb(211 232 255 / .31);
+  background:linear-gradient(0deg,var(--base),transparent 54%),var(--access-veil),var(--access-photo) 47% 40% / cover,var(--base);
   color:var(--ink); display:grid; grid-template-rows:auto 1fr auto; font-family:var(--font-pacifica,Inter,system-ui,sans-serif);
 }
-.page[data-appearance="light"] { --pacifica-mark-filter:brightness(0); --base:#eef2f8; --surface:#fff; --ink:#142132; --muted:#485b71; --line:#c5d0dd; --control:#f1f4f9; --link:#214f80; color-scheme:light; background:var(--base); }
+.page[data-appearance="light"] { --pacifica-mark-filter:brightness(0); --base:#eef2f8; --surface:#fff; --ink:#142132; --muted:#485b71; --line:#c5d0dd; --control:#f1f4f9; --link:#214f80; --access-veil:linear-gradient(95deg,#e6f0ff94 0%,#e8f0ffd6 55%,#f3f7ffe8 100%); --access-glass:rgb(249 252 255 / .74); --access-rim:#ffffffef; color-scheme:light; }
 .nav,.footer { width:min(100%,1040px); margin:auto; display:flex; align-items:center; }
 .nav { min-height:80px; justify-content:space-between; }
 .brand { display:inline-flex; align-items:center; gap:12px; min-height:44px; color:var(--ink); text-decoration:none; font-size:16px; font-weight:650; letter-spacing:-.02em; }
 .brand img { object-fit:contain; background:transparent; }
 .appearance { width:44px; height:44px; border:1px solid var(--line); border-radius:50%; color:var(--ink); background:var(--control); font:inherit; font-size:20px; cursor:pointer; }
-.card { align-self:center; width:min(100%,980px); margin:18px auto; border:1px solid var(--line); border-radius:28px; overflow:hidden; display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); background:var(--surface); }
-.art { min-height:510px; background:#070a12 url('/images/orbit.webp') 62% center / cover no-repeat; }
-.panel { align-self:center; min-width:0; padding:clamp(28px,4.5vw,72px); }
+.card { align-self:center; width:min(100%,1040px); margin:18px auto; display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); }
+.art { min-height:450px; }
+.panel { align-self:center; min-width:0; padding:clamp(28px,3.8vw,62px); border-radius:32px; background:var(--surface);
+  box-shadow:inset 0 1px 0 var(--access-rim),inset 0 0 0 1px var(--line),0 18px 64px #0510242c; }
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .panel { background:var(--access-glass); -webkit-backdrop-filter:blur(20px) saturate(1.3); backdrop-filter:blur(20px) saturate(1.3); }
+}
 .panel :global(.cl-formFieldInput), .panel :global(.cl-socialButtonsBlockButton), .panel :global(.cl-formButtonPrimary) { min-height:46px !important; }
 .panel h1 { color:var(--ink); font-weight:550; font-size:clamp(32px,3.2vw,48px); line-height:1.08; letter-spacing:-.055em; margin:0; }
 .copy, .note, .features { color:var(--muted); font-size:15px; line-height:1.6; overflow-wrap:anywhere; }
@@ -33,8 +39,16 @@
 @media(max-width:720px) {
   .nav { min-height:64px; }
   .card { grid-template-columns:minmax(0,1fr); border-radius:22px; }
-  .art { min-height:0; height:clamp(72px,18vw,126px); background-image:url('/images/orbit-small.webp'); background-position:center 41%; }
+  .page { --access-photo:url('/images/orbit-small.webp'); background-position:center,center,60% 42%; }
+  .art { display:none; }
   .panel { padding:26px clamp(16px,4vw,30px) 30px; }
 }
 @media(max-height:540px) and (max-width:720px) { .art { display:none; } }
+@media(prefers-reduced-motion:no-preference) {
+  .page :is(.primary,.appearance) { transition:scale 130ms ease; }
+  .page :is(.primary,.appearance):active { scale:.97; }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .page { background:var(--base); } .panel { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; outline:1px solid var(--line); }
+}
 @media(forced-colors:active) { .art { display:none; } .card { grid-template-columns:1fr; } .primary { border:1px solid ButtonText; } }

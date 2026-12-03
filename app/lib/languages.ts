@@ -2,6 +2,10 @@ export const languages = {en:"English",es:"Español",fr:"Français",pt:"Portugu�
 export type Language = keyof typeof languages;
 export function cleanLanguage(value:unknown):Language{return typeof value==="string"&&Object.hasOwn(languages,value)?value as Language:"en"}
 const translations:Record<string,readonly string[]>={
+  "Undo": ["Deshacer","Annuler","Desfazer"],
+  "deleted": ["eliminado","supprimé","excluído"],
+  "Dismiss deletion message": ["Cerrar el aviso de eliminación","Fermer l’avis de suppression","Fechar o aviso de exclusão"],
+  "Workspace": ["Espacio de trabajo","Espace de travail","Espaço de trabalho"],
   "Ask": ["Preguntar a","Demander à","Perguntar a"],
   "New in 24h": ["Nuevos en 24 h","Nouveaux en 24 h","Novos em 24 h"],
   "Follow-ups due": ["Seguimientos pendientes","Relances à faire","Retornos pendentes"],

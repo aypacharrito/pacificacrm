@@ -241,6 +241,24 @@
 .sky::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,var(--paper),transparent 28%,transparent 61%,var(--paper)),radial-gradient(ellipse at 50% 34%,#080b12c9 2%,transparent 64%); }
 .site[data-landing-theme="light"] .sky img { opacity:.14; }
 .site[data-landing-theme="light"] .sky::after { background:linear-gradient(180deg,var(--paper),transparent 45%,var(--paper)),radial-gradient(ellipse at 50% 35%,#f7f8fbcc,transparent 70%); }
+.site { --public-glass:rgb(25 38 58 / .68); --public-rim:rgb(203 224 255 / .29); }
+.site[data-landing-theme="light"] { --public-glass:rgb(248 251 255 / .72); --public-rim:rgb(255 255 255 / .92); }
+.site .nav { width:min(calc(100% - 24px),1220px); margin:12px auto 0; height:auto; min-height:60px;
+  border-radius:32px; padding-inline:clamp(16px,2.5vw,34px); background:var(--panel);
+  box-shadow:inset 0 1px var(--public-rim),inset 0 0 0 1px var(--line),0 6px 22px #07152618; }
+.productFrame { background:radial-gradient(ellipse at 12% 24%,#356caa38,transparent 64%),var(--paper); }
+.productFrame>header { background:transparent; }
+.productBody>aside { min-width:0; margin:4px 0 12px 10px; padding:18px 12px; border-radius:18px; background:var(--panel); }
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .site .nav,.productBody>aside { background:var(--public-glass); -webkit-backdrop-filter:blur(16px) saturate(1.3); backdrop-filter:blur(16px) saturate(1.3); }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .site .nav,.productBody>aside { background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .nav a,.nav button,.heroActions a,.productBody>aside>button { transition:scale 130ms ease,background-color 130ms; }
+  .nav a:active,.nav button:active,.heroActions a:active,.productBody>aside>button:active { scale:.97; }
+}
 .heroCopy { max-width:740px; }
 .heroCopy .sub { max-width:530px; margin-inline:auto; text-wrap:pretty; }
 .hero h1 { margin-top:8px; text-wrap:balance; }

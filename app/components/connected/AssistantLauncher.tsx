@@ -64,9 +64,9 @@ export default function AssistantLauncher({name = defaultAssistantName, open, ac
         <i className={styles.core} aria-hidden="true"/><span>{name}</span>
       </button>
     </div>
-    <div className={styles.scrim} aria-hidden="true" hidden={!open || blocked} onClick={close}/>
+    <div className={styles.scrim} data-blocked={blocked} aria-hidden="true" hidden={!open || blocked} onClick={close}/>
     <section ref={dialog} id="pacifica-assistant" role="dialog" aria-modal="true" aria-labelledby="assistant-label" tabIndex={-1}
-      className={styles.panel} data-away={away} hidden={!open || blocked}>
+      className={styles.panel} data-away={away} data-blocked={blocked} inert={!open || blocked} hidden={!open || blocked}>
       <div className={styles.bar}>
         <div className={styles.identity}><i className={styles.core} aria-hidden="true"/><h2 id="assistant-label">{name}</h2><span role="status" data-state={activity}>{states[activity]}</span></div>
         <div className={styles.barActions}>

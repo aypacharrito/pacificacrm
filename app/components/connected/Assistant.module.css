@@ -16,16 +16,17 @@
 .orb:hover { background:#233f67; } .orb:active { transform:scale(.98); }
 .orb[data-state=error] { border-color:#e99884; }
 .orb:focus-visible,.panel :is(button,summary,input):focus-visible { outline:2px solid #7db3ff; outline-offset:3px; }
-.scrim { position:fixed; inset:0; z-index:79; background:#05102078; }
+.scrim { position:fixed; inset:0; z-index:79; background:#05102057; }
 .panel {
   --doxa-surface:#fbfcff; --doxa-text:#142039; --doxa-muted:#52627c; --doxa-line:#dae2ef; --doxa-field:#fff; --doxa-soft:#eff3fa;
-  --doxa-accent:#285db5; --doxa-wash:#dbe9ff;
+  --doxa-accent:#285db5; --doxa-wash:#dbe9ff; --doxa-glass:rgb(240 246 255 / .78); --doxa-rim:#ffffffb8;
   position:fixed; z-index:80; top:50%; left:50%; transform:translate(-50%,-50%); width:min(690px,calc(100vw - 48px));
   max-height:calc(100dvh - 48px); display:flex; flex-direction:column; overflow:hidden; color:var(--doxa-text);
   background:var(--doxa-surface); border:1px solid var(--doxa-line); border-radius:24px; box-shadow:0 24px 90px #02081760;
 }
 :global(html[data-theme="dark"]) .panel {
   --doxa-surface:#101827; --doxa-text:#f0f5ff; --doxa-muted:#a4b4ce; --doxa-line:#35465f;
+  --doxa-glass:rgb(20 34 55 / .79); --doxa-rim:#c9e0ff45;
   --doxa-field:#1a263a; --doxa-soft:#202f47; --doxa-accent:#a9caff; --doxa-wash:#1e3964;
 }
 .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 18px; border-bottom:1px solid var(--doxa-line); }
@@ -41,7 +42,7 @@
 }
 .barActions button:last-child,.barActions button:hover { background:var(--doxa-soft); }
 .barActions svg { width:17px; height:17px; }
-.content { min-height:0; overflow:auto; overscroll-behavior:contain; background:radial-gradient(ellipse at 89% 0%,var(--doxa-wash),transparent 47%),var(--doxa-surface); }
+.content { min-height:0; overflow:auto; overscroll-behavior:contain; background:radial-gradient(ellipse at 89% 0%,color-mix(in srgb,var(--doxa-wash) 50%,transparent),transparent 57%); }
 .nameForm { display:flex; flex-wrap:wrap; align-items:end; gap:8px; padding:12px 20px; border-bottom:1px solid var(--doxa-line); }
 .nameForm label { display:grid; gap:4px; flex:1 1 180px; font-size:13px; }.nameForm input { min-width:0; width:100%; min-height:40px; padding:6px 8px; }
 .nameForm button { min-height:40px; }.nameForm small { flex-basis:100%; }
@@ -90,5 +91,20 @@
   :global(#pacifica-assistant) .content :global(.ai-starters) { grid-template-columns:minmax(0,1fr); gap:6px; }
   :global(#pacifica-assistant) .content :global(.doxa-more summary),:global(#pacifica-assistant) .content :global(.doxa-context summary) { min-height:44px; display:list-item; align-content:center; }
   :global(#pacifica-assistant) .content :global(.ai-composer-row button) { min-width:44px; min-height:44px; }
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .panel { background:var(--doxa-glass); -webkit-backdrop-filter:blur(20px) saturate(1.35); backdrop-filter:blur(20px) saturate(1.35);
+    border-color:transparent; box-shadow:inset 0 1px 0 var(--doxa-rim),inset 0 0 0 1px var(--doxa-line),0 20px 70px #0208174d; }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .panel { background:var(--doxa-surface); -webkit-backdrop-filter:none; backdrop-filter:none; border:1px solid var(--doxa-line); }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .panel:not([data-blocked=true]) { transition:display 170ms allow-discrete,opacity 150ms ease,translate 190ms cubic-bezier(.2,.8,.2,1),scale 190ms ease; }
+  .scrim:not([data-blocked=true]) { transition:display 170ms allow-discrete,opacity 160ms ease; }
+  .panel[hidden] { opacity:0; translate:0 14px; scale:.98; pointer-events:none; }
+  .scrim[hidden] { opacity:0; pointer-events:none; }
+  @starting-style { .panel:not([hidden]) { opacity:0; translate:0 18px; scale:.98; } .scrim:not([hidden]) { opacity:0; } }
+  .barActions button:active,.content button:active:enabled { scale:.97; }
 }
 @media(prefers-reduced-motion:reduce) { .orb:active { transform:none; } }

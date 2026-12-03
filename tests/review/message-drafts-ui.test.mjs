@@ -86,6 +86,31 @@ test("pins, compose and wallpaper use the same thread and a member’s saved cho
   assert.equal(document.querySelector(".thread-contact b").textContent,"Lucía");
 });
 
+test("dragging the phone tray follows the pointer, cancels cleanly, and snaps once on release", async t => {
+  const ui = await fixture(t);
+  await ui.click(document.querySelector(".composer-plus"));
+  await ui.click([...document.querySelectorAll(".tray-categories button")].find(node=>node.textContent.includes("Emoji")));
+  const handle = document.querySelector(".tray-handle"), tray = document.querySelector(".composer-tray");
+  tray.getBoundingClientRect = () => ({height:350});
+  async function pointer(type,y) {
+    const event = new window.MouseEvent(type,{bubbles:true,button:0,clientY:y});
+    Object.defineProperties(event,{pointerId:{value:1},isPrimary:{value:true}});
+    await act(async()=>handle.dispatchEvent(event));
+  }
+  await pointer("pointerdown",500);
+  await pointer("pointermove",430);
+  assert.equal(tray.style.getPropertyValue("--tray-height"),"420px");
+  await pointer("pointercancel",430);
+  assert.equal(tray.style.getPropertyValue("--tray-height"),"");
+  assert.equal(handle.getAttribute("aria-expanded"),"false");
+  await pointer("pointerdown",500);
+  await pointer("pointermove",400);
+  await pointer("pointerup",400);
+  await act(async()=>handle.dispatchEvent(new window.MouseEvent("click",{bubbles:true,detail:1})));
+  assert.equal(handle.getAttribute("aria-expanded"),"true");
+  assert.equal(tray.style.getPropertyValue("--tray-height"),"");
+});
+
 test("the phone tray expands and inserts the selected emoji at the Spanish draft caret", async t => {
   const ui = await fixture(t);
   await ui.write("Hola, Lucía");

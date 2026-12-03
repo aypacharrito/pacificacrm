@@ -1,6 +1,7 @@
 "use client";
 
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from "react";
+import {useSheetDismiss} from "../hooks/use-sheet-dismiss";
 import {useDialogFocus} from "../hooks/use-dialog-focus";
 
 type Item={id:string;label:string;icon:ReactNode;href?:string};
@@ -10,7 +11,8 @@ const primaryIds=["today","dialer","messages","leads"];
 export default function MobileNavigation({items,active,onNavigate,unread=0,syncStatus}:{items:Item[];active:string;onNavigate:(id:string)=>void;unread?:number;syncStatus:string}){
   const [open,setOpen]=useState(false);
   const dialog=useRef<HTMLDivElement>(null);
-  useDialogFocus(dialog,open,()=>setOpen(false));
+  const dismiss=useSheetDismiss(dialog,()=>setOpen(false));
+  useDialogFocus(dialog,open,dismiss);
   useEffect(()=>{
     if(typeof window.matchMedia!=="function")return;
     const query=window.matchMedia("(min-width: 761px)");
@@ -45,14 +47,16 @@ export default function MobileNavigation({items,active,onNavigate,unread=0,syncS
   },[]);
   function navigate(id:string){setOpen(false);onNavigate(id)}
   const primary=primaryIds.flatMap(id=>items.filter(item=>item.id===id));
+  const selectedIndex=primary.findIndex(item=>item.id===active);
+  const dockStyle={"--nav-count":primary.length+1,"--nav-slot":open||selectedIndex<0?primary.length:selectedIndex} as CSSProperties;
   const title=items.find(item=>item.id===active)?.label||"Workspace";
   return <>
     <header className="mobile-workspace-header"><div className="mobile-brand"><img src="/pacifica-mark.png" alt="Pacifica" width={28} height={28}/><span><b>PACIFICA</b><small>{title}</small></span></div><span className="mobile-save-status" role="status"><i/>{syncStatus}</span></header>
-    <nav className="mobile-navigation" aria-label="Phone navigation">
+    <nav className="mobile-navigation" style={dockStyle} aria-label="Phone navigation">
       {primary.map(item=><button key={item.id} type="button" aria-label={item.id==="messages"&&unread?`${item.label}, ${unread} unread`:item.label} aria-current={active===item.id?"page":undefined} onClick={()=>navigate(item.id)}><span>{item.icon}{item.id==="messages"&&unread>0&&<em>{Math.min(99,unread)}</em>}</span><small>{item.label}</small></button>)}
       <button type="button" aria-label="More navigation" aria-expanded={open} aria-controls="mobile-workspace-menu" aria-current={!primaryIds.includes(active)?"page":undefined} onClick={()=>setOpen(true)}><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><small>More</small></button>
     </nav>
-    {open&&<div className="mobile-menu-overlay" onClick={event=>{if(event.target===event.currentTarget)setOpen(false)}}><div ref={dialog} id="mobile-workspace-menu" className="mobile-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title" tabIndex={-1}><header><div><small>PACIFICA</small><h2 id="mobile-menu-title">Your workspace</h2></div><button type="button" aria-label="Close navigation" onClick={()=>setOpen(false)}>×</button></header><nav aria-label="All workspace pages">
+    {open&&<div className="mobile-menu-overlay" onClick={event=>{if(event.target===event.currentTarget)dismiss()}}><div ref={dialog} id="mobile-workspace-menu" className="mobile-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title" tabIndex={-1}><header><div><small>PACIFICA</small><h2 id="mobile-menu-title">Your workspace</h2></div><button type="button" aria-label="Close navigation" onClick={dismiss}>×</button></header><nav aria-label="All workspace pages">
       {items.map(item=>{
         const contents = <>{item.icon}<span>{item.label}</span><span aria-hidden="true">↗</span></>;
         return item.href ? <a key={item.id} href={item.href}>{contents}</a> :
