@@ -117,7 +117,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
   const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)).slice(0,8):[];
   return <div className={styles.quoteDesk} data-auto-worksheet>
     <div className={styles.quoteToolbar}>
-      <label>Saved quotes<select value={draft.revision?draft.id:''} disabled={busy} onChange={e=>choose(e.target.value?{kind:'saved',id:e.target.value}:{kind:'new'})}>
+      <label>Saved quotes<select aria-label="Saved quotes" value={draft.revision?draft.id:''} disabled={busy} onChange={e=>choose(e.target.value?{kind:'saved',id:e.target.value}:{kind:'new'})}>
         <option value="">Unsaved quote</option>{rows.map(row=><option key={row.id} value={row.id}>{row.name} · {clock(row.updatedAt)}</option>)}
       </select></label>
       <button type="button" disabled={busy} onClick={()=>choose({kind:'new'})}><Icon name="plus"/> New quote</button>
@@ -155,7 +155,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
       <h2>Quote summary</h2><p>{fields.name||'New customer'}{fields.phone&&' · '+fields.phone}</p>
       <dl>{[...covers,...additionalCovers.filter(([key])=>fields[key])].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{fields[key]||'Not selected'}</dd></div>)}</dl>
       <h3>Carrier pricing</h3><p>Open the carrier portal to request a current premium for these details.</p>
-      <label>Carrier<select value={carrier} onChange={e=>setCarrier(e.target.value)}><option value="">Choose a carrier</option>{carrierPortals.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label>Carrier<select aria-label="Carrier" value={carrier} onChange={e=>setCarrier(e.target.value)}><option value="">Choose a carrier</option>{carrierPortals.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <button type="button" className={styles.openCarrier} disabled={!carrier||busy} onClick={()=>onCarrier(carrier)}>Open carrier portal <Icon name="chevron"/></button>
     </aside></div>
   </div>;

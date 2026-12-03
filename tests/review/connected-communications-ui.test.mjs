@@ -308,7 +308,7 @@ test('Quoter opens contact details, accepts customer limits and reopens the same
     await act(async()=>button('Save quote draft').click());
     assert.equal(rows.length,1);assert.equal(rows[0].fields.contactId,4);assert.equal(rows[0].revision,1);
     await render(null,'reloaded');
-    await select(document.querySelector('[data-auto-worksheet] select'),rows[0].id);
+    await select(control('Saved quotes'),rows[0].id);
     assert.equal(control('Property damage').value,'$50,000');assert.equal(control('Towing and labor').value,'$50');
     assert.equal(document.querySelector('input[placeholder="Customer name"]').value,'Sample Person');
     await select(control('Bodily injury'),'$250,000 / $500,000');
