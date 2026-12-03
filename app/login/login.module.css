@@ -13,6 +13,7 @@
 .card { align-self:center; width:min(100%,980px); margin:18px auto; border:1px solid var(--line); border-radius:28px; overflow:hidden; display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); background:var(--surface); }
 .art { min-height:510px; background:#070a12 url('/images/orbit.webp') 62% center / cover no-repeat; }
 .panel { align-self:center; min-width:0; padding:clamp(28px,4.5vw,72px); }
+.panel :global(.cl-formFieldInput), .panel :global(.cl-socialButtonsBlockButton), .panel :global(.cl-formButtonPrimary) { min-height:46px !important; }
 .panel h1 { color:var(--ink); font-weight:550; font-size:clamp(32px,3.2vw,48px); line-height:1.08; letter-spacing:-.055em; margin:0; }
 .copy, .note, .features { color:var(--muted); font-size:15px; line-height:1.6; overflow-wrap:anywhere; }
 .copy { margin:12px 0 24px; }
