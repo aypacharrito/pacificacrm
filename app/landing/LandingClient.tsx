@@ -50,12 +50,13 @@ export default function LandingClient({ clerkEnabled = false }: { clerkEnabled?:
     } catch (err) { setError(err instanceof Error ? err.message : "Checkout is not active yet"); setCheckout(""); }
   }
 
+  const signedOutNavigation = <><Link href="/login">Log in</Link><a className={styles.navCta} href="#pricing">Get started <span aria-hidden="true">↗</span></a></>;
   return <main className={styles.site} data-landing-theme={theme}>
     <a href="#product" className={styles.skipLink}>Skip to product</a>
     <nav className={styles.nav} aria-label="Main navigation">
       <Link href="/" className={styles.brand}><Image src="/pacifica-mark.png" width={32} height={32} alt="" /><span>PACIFICA</span></Link>
       <div className={styles.navLinks}><a href="#product">Workspace</a><Link href="/desktop">Windows app</Link><Link href="/compare">Compare</Link><a href="#pricing">Pricing</a></div>
-      <div className={styles.navActions}><AppearanceButton theme={theme} toggle={toggle} className={styles.themeToggle} />{clerkEnabled ? <ClerkNavAuth /> : <Link href="/login">Log in</Link>}<a className={styles.navCta} href="#pricing">Get started <span aria-hidden="true">↗</span></a></div>
+      <div className={styles.navActions}><AppearanceButton theme={theme} toggle={toggle} className={styles.themeToggle} />{clerkEnabled ? <ClerkNavAuth signedOut={signedOutNavigation} /> : signedOutNavigation}</div>
     </nav>
 
     <section className={styles.hero} aria-labelledby="hero-heading">

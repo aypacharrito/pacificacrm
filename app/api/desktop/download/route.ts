@@ -43,6 +43,10 @@ export async function GET(request:Request){
   const repositories=[releaseRepository(),defaultRepo,"aypacharrito/Dialer"];
   const legacyGitHubPin=repositories.some(repo=>configured.startsWith(`https://github.com/${repo}/releases/download/`));
   let target=legacyGitHubPin?"":configured;
+  if(!target && platform==="windows" && releaseRepository()===defaultRepo){
+    // Every stable Windows release carries the same browser-download filename.
+    target=`https://github.com/${defaultRepo}/releases/latest/download/Pacifica-Setup.exe`;
+  }
   if(!target){
     try{target=await latestDesktopReleaseUrl(platform)}catch(error){console.error("[desktop/download] release lookup failed",error instanceof Error?error.message:"unknown error")}
   }

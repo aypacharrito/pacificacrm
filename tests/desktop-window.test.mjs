@@ -88,14 +88,21 @@ test('installed desktop version is available only to trusted app frames',()=>{
 function downloadRoute({configured='',allowed=true,releases=[],ok=true}={}){
  const source=fs.readFileSync(new URL('../app/api/desktop/download/route.ts',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replace(/^import .*;$/gm,'').replace(/^export /gm,'');
- const context=vm.createContext({Response,URL,console,getPacificaAccess:async()=>({allowed}),process:{env:{PACIFICA_DESKTOP_WINDOWS_URL:configured}},fetch:async()=>({ok,json:async()=>releases})});vm.runInContext(compiled,context);return ()=>context.GET(new Request('https://pacificacrm.com/api/desktop/download'));
+ const context=vm.createContext({Response,URL,console,getPacificaAccess:async()=>({allowed}),process:{env:{PACIFICA_DESKTOP_WINDOWS_URL:configured}},fetch:async()=>({ok,json:async()=>releases})});vm.runInContext(compiled,context);return (platform='windows')=>context.GET(new Request('https://pacificacrm.com/api/desktop/download?platform='+platform));
 }
-test('an older pinned GitHub installer redirects to the latest release without caching',async()=>{
- const url='https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-11/Pacifica-Setup-0.2.11.exe';
- const response=await downloadRoute({configured:'https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-2/old.exe',releases:[{tag_name:'pacifica-desktop-11',assets:[{name:'Pacifica-Setup-0.2.11.exe',browser_download_url:url}]}]})();assert.equal(response.status,302);assert.equal(response.headers.get('location'),url);assert.equal(response.headers.get('cache-control'),'no-store');
+test('the website points to the current Windows installer even when the release API is unavailable',async()=>{
+ const legacy='https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-2/old.exe';
+ for(const configured of ['',legacy]){
+  const response=await downloadRoute({configured,ok:false})();
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('location'),'https://github.com/aypacharrito/pacificacrm/releases/latest/download/Pacifica-Setup.exe');
+  assert.equal(response.headers.get('cache-control'),'no-store');
+ }
 });
-test('failed latest release lookup does not silently hand out an obsolete installer',async()=>{
- const response=await downloadRoute({configured:'https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-2/old.exe',ok:false})();assert.equal(response.status,503);
+test('unpublished macOS releases display their availability correctly',async()=>{
+ const response=await downloadRoute({ok:false})('mac');
+ assert.equal(response.status,503);
+ assert.match((await response.json()).error,/macOS/);
 });
 test('custom external installers and subscription checks remain supported',async()=>{
  assert.equal((await downloadRoute({configured:'https://downloads.example.com/Pacifica.exe'})()).headers.get('location'),'https://downloads.example.com/Pacifica.exe');assert.equal((await downloadRoute({allowed:false})()).status,403);
