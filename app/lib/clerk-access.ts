@@ -84,9 +84,9 @@ export async function connectedAutomationAccess(workspaceId:string,memberId:stri
   return workspaceAutomationAccess(workspaceId);
 }
 
-export async function requirePacificaWorkspacePage(){
+export async function requirePacificaWorkspacePage(returnTo?: "/desktop"){
   const access=await getPacificaAccess();
-  if(access.role==="signed-out")redirect("/login");
+  if(access.role==="signed-out")redirect(returnTo === "/desktop" ? "/login?next=%2Fdesktop" : "/login");
   if(!access.allowed)redirect("/access-required");
   return access;
 }

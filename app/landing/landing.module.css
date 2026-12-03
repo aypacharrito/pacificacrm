@@ -232,3 +232,34 @@
 .enterpriseContact>a { display:inline-flex; justify-content:center; align-items:center; gap:20px; white-space:nowrap; padding:14px 18px; background:var(--button); color:var(--button-ink); border-radius:8px; font-size:12px; text-decoration:none; }
 .enterpriseContact>a:hover { filter:brightness(1.12); }
 @media(max-width:700px) { .enterpriseContact { flex-direction:column; align-items:stretch; padding:22px; gap:18px; } .enterpriseContact>a { white-space:normal; } }
+
+.site { --paper:#090b10; --panel:#13171e; --panel-soft:#1c212b; --accent:#accfff; --button:#e6edff; --button-ink:#10223a; }
+.site[data-landing-theme="light"] { --paper:#f7f8fb; --panel-soft:#eaf0f8; --accent:#245b92; --button:#173958; --button-ink:#fff; }
+.sky { inset:-88px 0 auto; height:clamp(550px,66vw,840px); background:var(--paper); }
+.sky picture, .sky img { display:block; width:100%; height:100%; }
+.sky img { object-fit:cover; object-position:50% 49%; opacity:.62; }
+.sky::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,var(--paper),transparent 28%,transparent 61%,var(--paper)),radial-gradient(ellipse at 50% 34%,#080b12c9 2%,transparent 64%); }
+.site[data-landing-theme="light"] .sky img { opacity:.14; }
+.site[data-landing-theme="light"] .sky::after { background:linear-gradient(180deg,var(--paper),transparent 45%,var(--paper)),radial-gradient(ellipse at 50% 35%,#f7f8fbcc,transparent 70%); }
+.heroCopy { max-width:740px; }
+.heroCopy .sub { max-width:530px; margin-inline:auto; text-wrap:pretty; }
+.hero h1 { margin-top:8px; text-wrap:balance; }
+.hero h1 > span { color:var(--ink); background:none; }
+.heroActions a { border-radius:999px; min-height:48px; }
+.heroActions a:nth-child(2) { background:var(--panel-soft); color:var(--ink); }
+.themeToggle, .navActions > a, .navLinks a { min-height:44px; display:inline-flex; align-items:center; }
+.themeToggle { min-width:44px; justify-content:center; }
+.heroNote a { text-decoration:underline; text-underline-offset:.2em; }
+.productStage, .pricing { scroll-margin-top:28px; }
+@media (max-width:650px) {
+  .hero { padding-top:48px; }
+  .heroActions { flex-wrap:wrap; gap:10px; }
+  .hero h1 { font-size:clamp(48px,13.5vw,74px); }
+  .nav { gap:8px; }
+  .nav .navCta { display:none; }
+  .navActions { gap:6px; }
+}
+@media (forced-colors:active) {
+  .hero h1 > span, .finalCta h2 > span { color:CanvasText; background:none; }
+  .heroActions a { border:1px solid ButtonText; }
+}

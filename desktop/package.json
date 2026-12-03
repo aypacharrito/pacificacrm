@@ -21,6 +21,7 @@
       "main.mjs",
       "chrome.mjs",
       "updater.mjs",
+      "local-writing.mjs",
       "connected-browser.mjs",
       "preload.cjs",
       "overlay-preload.cjs",
@@ -31,8 +32,10 @@
       "message.html",
       "message.js",
       "overlay.js",
-      "splash.html"
+      "splash.html",
+      "offline.html"
     ],
+    "extraResources": [{"from":"local-writing.py","to":"local-writing.py"}],
     "directories": {
       "output": "dist"
     },

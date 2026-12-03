@@ -110,3 +110,7 @@ html[data-theme] .app-shell .composer-plus { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .composer-tray:not([data-menu="true"]) { transition: height .18s ease-out; }
 }
+
+.autocorrect-toolbar .local-writing-preview { flex-basis:100%; min-width:0; }
+.local-writing-preview p { max-height:12rem; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:inherit; }
+.local-writing-preview button { min-height:44px; }

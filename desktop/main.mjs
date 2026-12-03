@@ -3,6 +3,7 @@ import electronUpdater from "electron-updater";
 import {createConnectedBrowser} from "./connected-browser.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
+import {localWritingDevice, proofreadOnDevice} from "./local-writing.mjs";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -40,6 +41,26 @@ let lastRendererRecovery=0;
 let unresponsiveTimer=null;
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
 function trustedPageControl(event){return trustedMain(event)&&event.senderFrame===mainWindow.webContents.mainFrame&&/^\/dashboard(?:\/|$)/.test(new URL(event.senderFrame.url).pathname)}
+let localWritingJob = null;
+ipcMain.handle("pacifica:writing-device", event => {
+  if (!trustedPageControl(event) || process.platform !== "win32") return null;
+  const device = localWritingDevice();
+  return device ? {model:device.label} : null;
+});
+ipcMain.handle("pacifica:proofread-local", async (event, draft) => {
+  if (!trustedPageControl(event) || process.platform !== "win32") throw new Error("Open your signed-in workspace first.");
+  if (localWritingJob) throw new Error("Another draft is being checked on this computer.");
+  const device = localWritingDevice();
+  if (!device) throw new Error("Local Qwen is unavailable. Your draft was kept.");
+  const job = new AbortController();
+  localWritingJob = job;
+  const worker = app.isPackaged ? path.join(process.resourcesPath,"local-writing.py") : path.join(__dirname,"local-writing.py");
+  try {
+    const result = await proofreadOnDevice(device, worker, draft, job.signal);
+    if (!trustedPageControl(event) || job.signal.aborted) throw new Error("The workspace changed.");
+    return result;
+  } finally { if (localWritingJob === job) localWritingJob = null; }
+});
 for(const [channel,handler] of Object.entries({
  'pacifica:page-open':(_event,url,workspaceId)=>connectedPages.open(url,workspaceId),
  'pacifica:page-bounds':(_event,value)=>connectedPages.bound(value),
@@ -161,6 +182,8 @@ function createWindow(){
   void splash.loadFile(path.join(__dirname,"splash.html"));
   const finishSplash=()=>{if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;mainWindow?.show()};
   const splashTimeout=setTimeout(finishSplash,12000);
+  const offlineFile=path.join(__dirname,"offline.html");
+  let showingOffline=false;
   mainWindow=new BrowserWindow({
     width:1420,height:920,minWidth:940,minHeight:650,show:false,
     backgroundColor:desktopChrome(desktopAppearance).background,title:"Pacifica",icon:path.join(__dirname,"assets/pacifica.ico"),
@@ -174,8 +197,8 @@ function createWindow(){
     if(isTrustedNavigation(url))return {action:"allow"};
     if(/^https?:\/\//i.test(url))void shell.openExternal(url);return {action:"deny"};
   });
-  mainWindow.webContents.on("did-navigate",(_event,url)=>{if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){messageQueue=[];seenMessages.clear();messageWindow?.hide();connectedPages.close()}});
-  mainWindow.webContents.on("will-navigate",(event,url)=>{if(!isTrustedNavigation(url)){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url)}});
+  mainWindow.webContents.on("did-navigate",(_event,url)=>{if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){localWritingJob?.abort();messageQueue=[];seenMessages.clear();messageWindow?.hide();connectedPages.close()}});
+  mainWindow.webContents.on("will-navigate",(event,url)=>{if(showingOffline&&url==="https://pacificacrm.com/dashboard?desktop=1"){event.preventDefault();showingOffline=false;void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);return}if(!isTrustedNavigation(url)){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url)}});
   mainWindow.webContents.on("render-process-gone",(_event,details)=>{if(details.reason!=="clean-exit")recoverMainRenderer(`renderer process gone: ${details.reason}`)});
   mainWindow.webContents.on("unresponsive",()=>{
     clearTimeout(unresponsiveTimer);
@@ -187,9 +210,14 @@ function createWindow(){
     },15000);
   });
   mainWindow.webContents.on("responsive",()=>{clearTimeout(unresponsiveTimer);unresponsiveTimer=null});
-  mainWindow.webContents.on("did-fail-load",(_event,code,description,_url,isMainFrame)=>{if(isMainFrame&&code!==-3)recoverMainRenderer(`load failed ${code}: ${description}`)});
-  void mainWindow.loadURL(appUrl);
-  mainWindow.on("closed",()=>{connectedPages.close();clearTimeout(unresponsiveTimer);clearTimeout(rendererRecoveryTimer);clearTimeout(splashTimeout);if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;messageWindow?.close();messageWindow=null;overlayWindow?.close();overlayWindow=null;mainWindow=null});
+  function showOffline(){
+    if(!mainWindow||mainWindow.isDestroyed()||showingOffline)return;
+    showingOffline=true;
+    void Promise.resolve(mainWindow.loadFile(offlineFile)).then(finishSplash).catch(finishSplash);
+  }
+  mainWindow.webContents.on("did-fail-load",(_event,code,_description,_url,isMainFrame)=>{if(isMainFrame&&code!==-3)showOffline()});
+  void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);
+  mainWindow.on("closed",()=>{localWritingJob?.abort();connectedPages.close();clearTimeout(unresponsiveTimer);clearTimeout(rendererRecoveryTimer);clearTimeout(splashTimeout);if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;messageWindow?.close();messageWindow=null;overlayWindow?.close();overlayWindow=null;mainWindow=null});
 }
 
 // Navigation is restricted to the main window and the existing trusted auth origins.
