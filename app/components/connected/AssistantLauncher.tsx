@@ -3,9 +3,10 @@
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {useDialogFocus} from '../../hooks/use-dialog-focus';
 import Icon from '../Icon';
+import {ArchonLink} from '../../dashboard/archon/ActivityFeed';
 import styles from './Assistant.module.css';
 
-export const defaultAssistantName = 'Doxa';
+export const defaultAssistantName = 'Cove';
 
 export type AssistantActivity = 'idle' | 'working' | 'sending' | 'ready' | 'listening' | 'speaking' | 'error';
 const states: Record<AssistantActivity, string> = {
@@ -13,9 +14,9 @@ const states: Record<AssistantActivity, string> = {
   listening: 'Listening', speaking: 'Speaking', error: 'Needs attention',
 };
 
-export default function AssistantLauncher({name = defaultAssistantName, open, activity, blocked, away, onOpen, onClose, onRename, onIntent, children}: {
+export default function AssistantLauncher({name = defaultAssistantName, open, activity, blocked, away, onOpen, onClose, onRename, onIntent, privateWorkspace, children}: {
   name?: string; open: boolean; activity: AssistantActivity; blocked: boolean; away: boolean;
-  onIntent?: () => void; onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
+  privateWorkspace?: boolean; onIntent?: () => void; onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
 }) {
   const [visited, setVisited] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -83,9 +84,10 @@ export default function AssistantLauncher({name = defaultAssistantName, open, ac
           <label>Assistant name <input value={draftName} maxLength={60} required disabled={renaming}
             onChange={event => setDraftName(event.target.value)}/></label>
           <button type="submit" disabled={renaming}>{renaming ? 'Saving…' : 'Save name'}</button>
-          <button type="button" disabled={renaming} onClick={() => void saveName('')}>Reset to Doxa</button>
+          <button type="button" disabled={renaming} onClick={() => void saveName('')}>Reset to Cove</button>
           {renameError && <small role="alert">{renameError}</small>}
         </form>}
+        {open && !blocked && privateWorkspace && <ArchonLink/>}
         {(visited || open) && children}
       </div>
     </section>

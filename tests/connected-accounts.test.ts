@@ -3,6 +3,7 @@ import {generateKeyPairSync, sign} from 'node:crypto';
 import test from 'node:test';
 import {calendarDayOverlap} from '../app/lib/calendar-presentation';
 import {workspaceDay, connectedIntent} from '../app/lib/connected/assistant';
+import {runComparison, readComparison, saveDotResult} from '../app/lib/cove-comparison';
 import {imapList} from '../app/lib/connected/apple';
 import {parseAppleEvents} from '../app/lib/connected/caldav';
 import {gmailMessage, googleEvent} from '../app/lib/connected/google';
@@ -68,6 +69,7 @@ test('calendar ranges preserve multi-day dates, DST and cancelled entries, and b
 
 function memoryRedis() {
   const keys = new Map<string, string>();
+  const comparisons = new Map<string, Map<string,string>>();
   const sets = new Map<string, Set<string>>();
   const sorted = new Map<string, number>();
   const set = (id: string) => {if (!sets.has(id)) sets.set(id, new Set());return sets.get(id)!;};
@@ -75,6 +77,7 @@ function memoryRedis() {
     const [operation, ...args] = cmd.map(String);
     const [a, b, c, d] = args;
     if (operation === 'GET') return keys.get(a) ?? null;
+    if (operation === 'HMGET') return args.slice(1).map(field=>comparisons.get(a)?.get(field) ?? null);
     if (operation === 'MGET') return args.map(key => keys.get(key) ?? null);
     if (operation === 'SMEMBERS') return [...set(a)];
     if (operation === 'SREM') return Number(set(a).delete(b));
@@ -83,6 +86,8 @@ function memoryRedis() {
       return keys.set(a, b) && 'OK';
     }
     if (operation === 'EVAL') {
+      if (a.includes("'trial',ARGV[1]")) {comparisons.set(c,new Map([['trial',d]]));return 1;}
+      if (a.includes("'dot',ARGV[1]")) {const trial=comparisons.get(c);if(!trial)return 0;trial.set('dot',d);return 1;}
       const count = Number(b);
       const [lease, grant, index, , cache] = args.slice(2, count + 2);
       const [lock, value, id, due, job, data] = args.slice(count + 2);
@@ -155,6 +160,7 @@ test('connected Gmail push requires the preview service identity, signature and 
 
 test('five delegated grants survive reconnect, filtered reads, concurrency, cursors and disconnect', async t => {
   const env = {
+    PACIFICA_ARCHON_OWNER_USER_ID:owner.member, PACIFICA_ARCHON_WORKSPACE_ID:owner.workspace,
     PACIFICA_CONNECTED_ENCRYPTION_KEY: 'ab'.repeat(32),
     PACIFICA_CONNECTED_ORIGIN: 'https://preview.example.test',
     PACIFICA_CONNECTED_GOOGLE_CLIENT_ID: 'google-fixture-id',
@@ -266,6 +272,16 @@ test('five delegated grants survive reconnect, filtered reads, concurrency, curs
   await setMailPreferences(owner, {view: 'updates', selected: [first.id, microsoftIds[0].id]});
   assert.equal((await accountOverview(owner)).preferences.view, 'updates');
   assert.equal((await accountOverview(owner)).preferences.selected.length, 2);
+  await setMailPreferences(owner,{view:'starred',selected:[first.id,second.id]});
+  const trial = await runComparison(owner,'mail');
+  assert.deepEqual(new Set(trial.accounts),new Set([first.email,second.email]));
+  assert.deepEqual(new Set(trial.rows.map(row=>row.account)),new Set([first.email,second.email]));
+  assert.match(trial.prompt,/read or unread/);
+  assert.ok(trial.rows.every(row=>row.href.startsWith('/dashboard?connectedMail=')));
+  await saveDotResult(trial.id,'Fixture answer from Dot');
+  assert.equal((await readComparison(trial.id)).dot,'Fixture answer from Dot');
+  assert.equal(changes.length,0);
+  await setMailPreferences(owner,{view:'updates',selected:[first.id,microsoftIds[0].id]});
   const starred = await inbox(owner, {view: 'starred'}, []);
   const g1 = starred.rows.find(row => row.account === first.email)!;
   assert.equal(g1.subject, 'Same subject');

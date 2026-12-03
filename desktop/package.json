@@ -37,7 +37,10 @@
       "splash.html",
       "offline.html"
     ],
-    "extraResources": [{"from":"local-writing.py","to":"local-writing.py"}],
+    "extraResources": [
+      {"from":"local-writing.py","to":"local-writing.py"},
+      {"from":"../public/downloads/pacifica-cove.py","to":"pacifica-cove.py"}
+    ],
     "directories": {
       "output": "dist"
     },

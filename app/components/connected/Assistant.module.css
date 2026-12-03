@@ -108,3 +108,10 @@
   .barActions button:active,.content button:active:enabled { scale:.97; }
 }
 @media(prefers-reduced-motion:reduce) { .orb:active { transform:none; } }
+.panel .content :global(.cove-private-link) {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px;
+  padding:6px 14px; margin:4px 0 8px; text-decoration:none; color:var(--doxa-accent);
+}
+.panel .content :global(.cove-private-link small) {color:var(--doxa-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:global(html[data-theme=dark]) .panel {--doxa-surface:#08080a;--doxa-glass:rgb(15 15 18 / .9);--doxa-line:#313136}
+@media (prefers-reduced-motion:reduce) {.orb:active {transform:none}}

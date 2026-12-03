@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 
 type Check={ready:boolean;detail:string};
 type Health={status:string;ready:number;total:number;checks:Record<string,Check>;lastAutomationRun?:{completedAt?:string;sent?:number;blocked?:number;failed?:number};release?:string};
-const labels:Record<string,string>={storage:"Storage",voice:"Calling",sms:"Texting",email:"Email",emailReplies:"Email replies",automation:"Automation",ai:"Doxa",recording:"Recordings"};
+const labels:Record<string,string>={storage:"Storage",voice:"Calling",sms:"Texting",email:"Email",emailReplies:"Email replies",automation:"Automation",ai:"Cove",recording:"Recordings"};
 
 export default function SystemHealthPanel(){
   const [health,setHealth]=useState<Health|null>(null);

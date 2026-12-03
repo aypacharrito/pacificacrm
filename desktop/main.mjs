@@ -4,7 +4,8 @@ import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
-import {localWritingDevice, proofreadOnDevice} from "./local-writing.mjs";
+import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
+import {execFile} from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -46,6 +47,47 @@ const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,se
 }});
 function trustedPageControl(event){return trustedMain(event)&&event.senderFrame===mainWindow.webContents.mainFrame&&/^\/dashboard(?:\/|$)/.test(new URL(event.senderFrame.url).pathname)}
 let localWritingJob = null;
+function inPrivateWorkspace(event) {
+  return trustedPageControl(event) && new URL(event.senderFrame.url).pathname.replace(/\/$/, "") === "/dashboard/archon";
+}
+async function requirePrivateWorkspace(event) {
+  if (!inPrivateWorkspace(event)) throw Error("Open your private workspace first.");
+  const res = await event.sender.session.fetch(appOrigin + "/api/ai/archon?capability=1", {credentials:"include",cache:"no-store",redirect:"error"});
+  if (!res.ok || (await res.json()).privateWorkspace !== true || !inPrivateWorkspace(event))
+    throw Error("The designated owner must be signed in.");
+}
+ipcMain.handle("pacifica:archon-pair", async (event, code) => {
+  if (!inPrivateWorkspace(event) || appOrigin !== "https://pacificacrm.com" || process.platform !== "win32" ||
+      typeof code !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(code)) throw Error("Open the private workspace on your Windows PC.");
+  await requirePrivateWorkspace(event);
+  const programs = path.join(process.env.LOCALAPPDATA || "", "Programs");
+  const installations = path.join(programs, "Python");
+  const interpreters = fs.existsSync(installations) ? fs.readdirSync(installations).filter(name => /^Python3\d+$/.test(name))
+    .sort().reverse().map(name => path.join(installations, name, "python.exe")) : [];
+  const python = [...interpreters, path.join(programs,"Jarvis","runtime","Scripts","python.exe")].find(file => fs.existsSync(file));
+  if (!python) throw Error("Install Windows Python or use the downloadable companion.");
+  const worker = app.isPackaged ? path.join(process.resourcesPath,"pacifica-cove.py") : path.join(__dirname,"../public/downloads/pacifica-cove.py");
+  return new Promise((resolve, reject) => {
+    const child = execFile(python, ["-I","-B",worker,"--pair-stdin"], {windowsHide:true,timeout:30000},
+      error => error ? reject(Error("Pairing failed. Check the network and request a new code.")) : resolve(true));
+    child.stdin.on("error", () => {});
+    child.stdin.end(code + "\n");
+  });
+});
+ipcMain.handle("pacifica:archon-research", async (event, text) => {
+  await requirePrivateWorkspace(event);
+  if (localWritingJob) throw Error("The local model is busy.");
+  const device = localWritingDevice();
+  if (!device) throw Error("No local model is available on this computer.");
+  const job = new AbortController();
+  const worker = app.isPackaged ? path.join(process.resourcesPath,"local-writing.py") : path.join(__dirname,"local-writing.py");
+  localWritingJob = job;
+  try {
+    const result = await summarizeOnDevice(device, worker, text, job.signal);
+    if (!inPrivateWorkspace(event) || job.signal.aborted) throw Error("The workspace changed.");
+    return result;
+  } finally { if (localWritingJob === job) localWritingJob = null; }
+});
 ipcMain.handle("pacifica:writing-device", event => {
   if (!trustedPageControl(event) || process.platform !== "win32") return null;
   const device = localWritingDevice();
