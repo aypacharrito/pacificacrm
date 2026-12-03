@@ -1,6 +1,8 @@
 "use client";
 
 import {useEffect,useRef,useState} from "react";
+import ComposerTray from "./ComposerTray";
+import {useLanguage} from "./LanguageProvider";
 import {createPortal} from "react-dom";
 import {isMessageAudio,mediaType,smsAudioTypes} from '../lib/message-audio';
 import VoiceMessageRecorder from './VoiceMessageRecorder';
@@ -16,7 +18,7 @@ const shortSize=(bytes:number)=>bytes<1024?`${bytes} B`:bytes<1024*1024?`${Math.
 function setTextareaValue(value:string,cursor?:number){
   const textarea=document.querySelector(".message-thread footer textarea") as HTMLTextAreaElement|null;if(!textarea)return;
   const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")?.set;setter?.call(textarea,value);textarea.dispatchEvent(new Event("input",{bubbles:true}));textarea.focus();
-  if(typeof cursor==="number")requestAnimationFrame(()=>textarea.setSelectionRange(cursor,cursor));
+  if(typeof cursor==="number")window.requestAnimationFrame(()=>textarea.setSelectionRange(cursor,cursor));
 }
 
 function insertEmoji(emoji:string){
@@ -38,6 +40,24 @@ type Props = {
 };
 
 export default function MessageAttachmentBridge({channel, attachments, onAdd, onRemove, onInterrupted, onBusyChange, disabled=false, active=true}: Props){
+  const {t} = useLanguage();
+  const [tray, setTray] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement | null>(null);
+  const selection = useRef({start: 0, end: 0});
+  if (!active && tray) setTray(false);
+  function closeTray(emoji?: string) {
+    setTray(false);
+    const textarea = field.current;
+    if (!textarea?.isConnected) return;
+    const {start, end} = selection.current;
+    if (emoji) setTextareaValue(textarea.value.slice(0, start) + emoji + textarea.value.slice(end), start + emoji.length);
+    window.requestAnimationFrame(() => {
+      if (!textarea.isConnected) return;
+      textarea.focus({preventScroll:true});
+      textarea.setSelectionRange(emoji ? start + emoji.length : start, emoji ? start + emoji.length : end);
+    });
+  }
   const interruption = useRef(onInterrupted);
   const pendingNames = useRef("");
   interruption.current = onInterrupted;
@@ -100,11 +120,24 @@ export default function MessageAttachmentBridge({channel, attachments, onAdd, on
   const visible=attachments.filter(item=>item.channel===channel);
   return (<div className={`message-attachment-panel ${dragging?"dragging":""}`}>
     {dragging&&<div className="message-drop-overlay">Drop files to attach</div>}
-    <input ref={inputRef} type="file" hidden multiple accept={channel==="sms"?"image/jpeg,image/png,image/gif,image/heic,image/heif,application/pdf,text/vcard,text/csv,audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/ogg,audio/webm,audio/3gpp,audio/amr":"*/*"} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";void addFiles(files)}}/>
+    <input ref={inputRef} type="file" hidden multiple accept={channel==="sms"?"image/jpeg,image/png,image/gif,image/heic,image/heif,application/pdf,text/vcard,text/csv,audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/ogg,audio/webm,audio/3gpp,audio/amr":"*/*"} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";if(files.length) void addFiles(files).then(added=>{if(added && tray) closeTray()})}}/>
+    <button type="button" className="composer-plus" aria-label={t("Message attachments")} aria-haspopup="dialog" aria-expanded={tray} disabled={disabled || busy || voiceBusy || !active}
+      onMouseDown={event=>event.preventDefault()} onClick={event => {
+        const textarea = event.currentTarget.closest("footer")?.querySelector("textarea");
+        field.current = textarea || null;
+        if (textarea) selection.current = {start:textarea.selectionStart, end:textarea.selectionEnd};
+        setTray(true);
+      }}>+</button>
+    {active && tray && createPortal(<ComposerTray emojis={emojis} onClose={()=>closeTray()} onEmoji={closeTray} busy={busy} disabled={disabled}
+      onChoose={photos => (photos ? photoInput : inputRef).current?.click()}
+      onAudio={async file => {const added=await addFiles([file],false); if(added) closeTray(); return added;}}
+      onBusy={setVoiceBusy}/>, document.querySelector(".app-shell") || document.body)}
+    <input ref={photoInput} type="file" multiple hidden accept={channel==="sms"?"image/jpeg,image/png,image/gif,image/heic,image/heif":"image/*"}
+      onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";if(files.length) void addFiles(files).then(added=>{if(added) closeTray()})}}/>
     <div className="message-attachment-toolbar">
       <button type="button" disabled={busy||voiceBusy||disabled||!active} onClick={()=>inputRef.current?.click()}>📎 {busy?"Uploading…":"Attach file"}</button>
       <button type="button" data-emoji-toggle className={emojiOpen?"active":""} aria-expanded={emojiOpen} onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();setEmojiPosition({left:Math.max(12,Math.min(rect.left,window.innerWidth-402)),top:Math.max(12,rect.top-256)});setEmojiOpen(open=>!open)}}>😊 Emoji</button>
-      <VoiceMessageRecorder disabled={busy||disabled} active={active} onBusyChange={setVoiceBusy} onAttach={file=>addFiles([file],false)}/>
+      <VoiceMessageRecorder disabled={busy||disabled} active={active && !tray} onBusyChange={setVoiceBusy} onAttach={file=>addFiles([file],false)}/>
     </div>
     {emojiOpen&&createPortal(<div ref={emojiRef} style={emojiPosition} className="message-emoji-picker" role="group" aria-label="Emoji picker">{emojis.map(emoji=><button key={emoji} type="button" aria-label={`Insert ${emoji}`} onMouseDown={e=>e.preventDefault()} onClick={()=>insertEmoji(emoji)}>{emoji}</button>)}</div>,document.body)}
     {visible.length>0&&<div className="message-attachment-chips">{visible.map(item=><span className={isMessageAudio(item.type)?'voice-attachment':''} key={item.url}>{isMessageAudio(item.type)?<VoiceMessagePlayer src={item.url} active={active}/>:<><b>{item.type==="image/gif"?"GIF":item.type.startsWith("image/")?"IMG":"FILE"}</b>{item.name}<small>{item.expiresAt <= Date.now() ? "Expired · attach again" : shortSize(item.size)}</small></>}<button type="button" disabled={busy||voiceBusy} aria-label={`Remove ${item.name}`} onClick={()=>onRemove(item.url)}>×</button></span>)}</div>}

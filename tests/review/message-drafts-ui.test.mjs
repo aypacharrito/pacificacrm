@@ -64,6 +64,44 @@ async function fixture(t, {send, upload} = {}) {
   return {choose, channel, write, attach, files, click, sent};
 }
 
+test("pins, compose and wallpaper use the same thread and a member’s saved choices", async t => {
+  const ui = await fixture(t);
+  const action = (scope, name) => [...document.querySelectorAll(scope+" button")].find(el => el.textContent === name);
+  await ui.click(action(".thread-contact-actions", "Pin"));
+  assert.equal(document.querySelector(".conversation-pins button").getAttribute("aria-label"), "Lucía");
+  await ui.click(action(".thread-contact-actions", "Wallpaper"));
+  await ui.click(action('[role="dialog"]', "Photo"));
+  await ui.click(action('[role="dialog"]', "Cancel"));
+  assert.equal(document.querySelector(".message-thread").dataset.wallpaper, "gradient");
+  await ui.click(action(".thread-contact-actions", "Wallpaper"));
+  await ui.click(action('[role="dialog"]', "Color"));
+  await ui.click(action('[role="dialog"]', "Done"));
+  assert.equal(document.querySelector(".message-thread").dataset.wallpaper, "color");
+  const saved = Object.keys(window.localStorage).find(key=>key.startsWith("pacifica:messages:view:"));
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(saved)), {pins:[1], wallpaper:"color", blur:false});
+  await ui.click(document.querySelector(".inbox-compose"));
+  await ui.click([...document.querySelectorAll(".conversation-recipient-list button")].find(el=>el.textContent.includes("Mateo")));
+  assert.equal(document.querySelector(".thread-contact b").textContent,"Mateo");
+  await ui.click(document.querySelector(".conversation-pins button"));
+  assert.equal(document.querySelector(".thread-contact b").textContent,"Lucía");
+});
+
+test("the phone tray expands and inserts the selected emoji at the Spanish draft caret", async t => {
+  const ui = await fixture(t);
+  await ui.write("Hola, Lucía");
+  const field = document.querySelector("textarea");
+  await act(async()=>{field.focus(); field.setSelectionRange(4,4);});
+  await ui.click(document.querySelector(".composer-plus"));
+  await ui.click([...document.querySelectorAll(".tray-categories button")].find(el=>el.textContent.includes("Emoji")));
+  await ui.click(document.querySelector(".tray-handle"));
+  assert.equal(document.querySelector(".composer-tray").dataset.expanded, "true");
+  await ui.click(document.querySelector('.tray-emoji [aria-label="Insert 💚"]'));
+  await act(async()=>new Promise(done=>window.requestAnimationFrame(done)));
+  assert.equal(document.querySelector(".composer-tray"), null);
+  assert.equal(field.value,"Hola💚, Lucía");
+  assert.equal(field.selectionStart,6);
+});
+
 test("a completed PDF stays with its contact and channel for the inbox visit", async t => {
   const ui = await fixture(t);
   await ui.write("¿Te queda bien mañana a las diez?");
