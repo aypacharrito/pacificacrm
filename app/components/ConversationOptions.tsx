@@ -10,14 +10,14 @@ import type {MessageLead} from "./MessagesCenter";
 type Wallpaper = "color" | "gradient" | "photo";
 type Appearance = {wallpaper: Wallpaper; blur: boolean};
 type Preferences = Appearance & {pins: number[]};
-const defaults: Preferences = {pins: [], wallpaper: "gradient", blur: false};
+const defaults: Preferences = {pins: [], wallpaper: "color", blur: false};
 
 function readPreferences(key: string): Preferences {
   try {
     const saved = JSON.parse(window.localStorage.getItem(key) || "{}");
     return {
       pins: Array.isArray(saved.pins) ? saved.pins.filter(Number.isSafeInteger) : [],
-      wallpaper: saved.wallpaper === "color" || saved.wallpaper === "photo" ? saved.wallpaper : "gradient",
+      wallpaper: saved.wallpaper === "gradient" || saved.wallpaper === "photo" ? saved.wallpaper : "color",
       blur: saved.blur === true
     };
   } catch { return defaults; }

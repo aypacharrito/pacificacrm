@@ -31,6 +31,7 @@ import '../../app/branding.css';
 import '../../app/conversation-materials.css';
 import '../../app/conversation-phone.css';
 import '../../app/workspace-shell.css';
+import '../../app/workspace-content.css';
 
 // Review harness only: synthetic records, isolated browser storage, no real API,
 // authentication, calling, messages, AI billing, or production mutations.
@@ -42,6 +43,9 @@ localStorage.setItem(`pacifica:${workspaceId}:leads`,JSON.stringify(leads));
 // Reproduce the cramped pre-update arrangement without reading private storage.
 if(new URLSearchParams(location.search).has('cramped'))localStorage.setItem(`pacifica:dialer-layout:v3:${workspaceId}`,JSON.stringify({version:2,hidden:['calls','conversations','phone','queue'],collapsed:[],panels:{contact:{x:0,y:0,width:300,height:260},mode:{x:0,y:310,width:280,height:86},keypad:{x:320,y:0,width:250,height:460}},showQueueLabel:true}));
 localStorage.setItem(`pacifica:${workspaceId}:profile`,JSON.stringify({appearance:new URLSearchParams(location.search).get('theme')==='light'?'light':'dark',displaySize:new URLSearchParams(location.search).get('size')==='extra-large'?'extra-large':'comfortable',onboardingCompleted:true,mode:'insurance'}));
+const options=new URLSearchParams(location.search);
+const reviewTasks=[{id:'sample',leadId:1,title:'Follow up on the coverage question',evidence:'Alex asked for the revised coverage limits before the renewal.',sourceLabel:'Call notes',status:'open',snoozedUntil:'',dueAt:new Date().toISOString()}];
+const inboxMessage={id:'review-inbound',direction:'inbound',from:'+12025550100',to:'+12025550188',body:'Could you send me the revised coverage limits?',status:'received',sentAt:'2026-12-03T17:24:00Z'};
 const originalFetch=window.fetch.bind(window);
 window.fetch=async(input,init)=>{
  const url=new URL(typeof input==='string'?input:input instanceof Request?input.url:input.toString(),location.href);
@@ -57,8 +61,18 @@ window.fetch=async(input,init)=>{
   ]});
  }
  if(url.pathname==='/api/calendar/external')return Response.json({events:[],errors:[]});
- if(url.pathname.includes('note-reminders'))return Response.json({configured:true,items:[{id:'sample',leadId:1,title:'Follow up on the coverage question',evidence:'Synthetic review note.',status:'open',dueAt:new Date().toISOString()}],documents:[]});
+ if(url.pathname.includes('note-reminders')){
+  const action=init?.body?JSON.parse(String(init.body)):{};
+  const task=reviewTasks.find(row=>row.id===action.id);
+  if(task){if(action.action==='done')task.status='done';if(action.action==='reopen')task.status='open';if(action.action==='dismiss')task.status='dismissed';if(action.action==='snooze')task.snoozedUntil=new Date(Date.now()+3600000*action.hours).toISOString()}
+  return Response.json({configured:true,items:reviewTasks,documents:[]});
+ }
+ if(!init?.method||init.method==='GET'){
+  if(url.pathname==='/api/twilio/messages')return Response.json({phone:'+12025550188',messages:[inboxMessage],sending:{configured:false,message:'Delivery is disabled in this fixture.'}});
+  if(url.pathname==='/api/email/messages')return Response.json({configured:false,provider:'none',from:'',message:'Delivery is disabled in this fixture.'});
+  if(url.pathname==='/api/conversations')return Response.json({messages:[],nextCursor:null,providerCursor:null});
+ }
  if(url.pathname.includes('workspace'))return Response.json({leads,callLogs:[],profile:{appearance:'dark',displaySize:'comfortable'}});
  return Response.json({configured:false,items:[],numbers:[],error:'Disabled in local design review'},{status:404});
 };
-createRoot(document.getElementById('root')!).render(<LanguageProvider><CRMClient workspaceId={workspaceId} isOwner currentUserName="Design review"/></LanguageProvider>);
+createRoot(document.getElementById('root')!).render(<LanguageProvider><CRMClient workspaceId={workspaceId} isOwner={options.get("role")!=="agent"} isPlatformOwner={options.has("tools")&&options.get("role")!=="agent"} featureAccess={{miner:options.has("tools"),industryTools:options.has("tools")}} memberId={options.get("member")||"design-review"} currentUserName="Design review"/></LanguageProvider>);

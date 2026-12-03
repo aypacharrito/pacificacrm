@@ -9,9 +9,9 @@ export const colors = {
   card: "#F8F9FB",
   danger: "#B42318",
   warning: "#A15C00",
-  darkBg: "#101216",
-  darkCard: "#1C222C",
+  darkBg: "#000000",
+  darkCard: "#171719",
   darkText: "#F4F6FB",
   darkMuted: "#AAB6CA",
-  darkBorder: "#293344",
+  darkBorder: "#313134",
 };

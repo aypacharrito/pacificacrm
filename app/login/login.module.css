@@ -1,20 +1,19 @@
 .page {
   --pacifica-mark-filter:brightness(0) invert(1);
-  --base:#090c11; --surface:#151a22; --ink:#f4f6fa; --muted:#adb7c6; --line:#394554; --control:#1d2531; --link:#b6d6ff;
+  --base:#000; --surface:#151a22; --ink:#f4f6fa; --muted:#adb7c6; --line:#394554; --control:#1d2531; --link:#b6d6ff;
   color-scheme:dark; min-height:100svh; box-sizing:border-box; padding:0 max(20px,env(safe-area-inset-right));
-  --access-veil:linear-gradient(95deg,#07112066 0%,#0a17298a 48%,#0e1a2cda 100%);
-  --access-photo:url('/images/orbit.webp'); --access-glass:rgb(21 36 57 / .75); --access-rim:rgb(211 232 255 / .31);
-  background:linear-gradient(0deg,var(--base),transparent 54%),var(--access-veil),var(--access-photo) 47% 40% / cover,var(--base);
+  --access-glass:rgb(19 19 21 / .88); --access-rim:transparent;
+  background:var(--base);
   color:var(--ink); display:grid; grid-template-rows:auto 1fr auto; font-family:var(--font-pacifica,Inter,system-ui,sans-serif);
 }
-.page[data-appearance="light"] { --pacifica-mark-filter:brightness(0); --base:#eef2f8; --surface:#fff; --ink:#142132; --muted:#485b71; --line:#c5d0dd; --control:#f1f4f9; --link:#214f80; --access-veil:linear-gradient(95deg,#e6f0ff94 0%,#e8f0ffd6 55%,#f3f7ffe8 100%); --access-glass:rgb(249 252 255 / .74); --access-rim:#ffffffef; color-scheme:light; }
+.page[data-appearance="light"] { --pacifica-mark-filter:brightness(0); --base:#eef2f8; --surface:#fff; --ink:#142132; --muted:#485b71; --line:#c5d0dd; --control:#f1f4f9; --link:#214f80; --access-glass:rgb(249 252 255 / .74); --access-rim:#ffffffef; color-scheme:light; }
 .nav,.footer { width:min(100%,1040px); margin:auto; display:flex; align-items:center; }
 .nav { min-height:80px; justify-content:space-between; }
 .brand { display:inline-flex; align-items:center; gap:12px; min-height:44px; color:var(--ink); text-decoration:none; font-size:16px; font-weight:650; letter-spacing:-.02em; }
 .brand img { object-fit:contain; background:transparent; }
 .appearance { width:44px; height:44px; border:1px solid var(--line); border-radius:50%; color:var(--ink); background:var(--control); font:inherit; font-size:20px; cursor:pointer; }
-.card { align-self:center; width:min(100%,1040px); margin:18px auto; display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); }
-.art { min-height:450px; }
+.card { align-self:center; width:min(100%,490px); margin:18px auto; display:grid; grid-template-columns:minmax(0,1fr); }
+.art { display:none; }
 .panel { align-self:center; min-width:0; padding:clamp(28px,3.8vw,62px); border-radius:32px; background:var(--surface);
   box-shadow:inset 0 1px 0 var(--access-rim),inset 0 0 0 1px var(--line),0 18px 64px #0510242c; }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
@@ -39,7 +38,6 @@
 @media(max-width:720px) {
   .nav { min-height:64px; }
   .card { grid-template-columns:minmax(0,1fr); border-radius:22px; }
-  .page { --access-photo:url('/images/orbit-small.webp'); background-position:center,center,60% 42%; }
   .art { display:none; }
   .panel { padding:26px clamp(16px,4vw,30px) 30px; }
 }

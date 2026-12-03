@@ -72,13 +72,13 @@ test("pins, compose and wallpaper use the same thread and a member’s saved cho
   await ui.click(action(".thread-contact-actions", "Wallpaper"));
   await ui.click(action('[role="dialog"]', "Photo"));
   await ui.click(action('[role="dialog"]', "Cancel"));
-  assert.equal(document.querySelector(".message-thread").dataset.wallpaper, "gradient");
-  await ui.click(action(".thread-contact-actions", "Wallpaper"));
-  await ui.click(action('[role="dialog"]', "Color"));
-  await ui.click(action('[role="dialog"]', "Done"));
   assert.equal(document.querySelector(".message-thread").dataset.wallpaper, "color");
+  await ui.click(action(".thread-contact-actions", "Wallpaper"));
+  await ui.click(action('[role="dialog"]', "Gradient"));
+  await ui.click(action('[role="dialog"]', "Done"));
+  assert.equal(document.querySelector(".message-thread").dataset.wallpaper, "gradient");
   const saved = Object.keys(window.localStorage).find(key=>key.startsWith("pacifica:messages:view:"));
-  assert.deepEqual(JSON.parse(window.localStorage.getItem(saved)), {pins:[1], wallpaper:"color", blur:false});
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(saved)), {pins:[1], wallpaper:"gradient", blur:false});
   await ui.click(document.querySelector(".inbox-compose"));
   await ui.click([...document.querySelectorAll(".conversation-recipient-list button")].find(el=>el.textContent.includes("Mateo")));
   assert.equal(document.querySelector(".thread-contact b").textContent,"Mateo");

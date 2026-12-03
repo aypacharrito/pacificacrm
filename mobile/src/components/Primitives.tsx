@@ -40,7 +40,7 @@ export function ScaledText({style,...props}:TextProps) {
 export function usePalette() {
   const scheme=useColorScheme();
   const {workspace}=useWorkspace();
-  const dark=workspace.profile.appearance==="dark"||(workspace.profile.appearance!=="light"&&scheme==="dark");
+  const dark=workspace.profile.appearance==="system"?scheme==="dark":workspace.profile.appearance!=="light";
   const palette=String(workspace.profile.colorPalette||'system');
   const accents:Record<string,{light:string;dark:string;soft:string}>={blue:{light:'#305c9c',dark:'#aac4ff',soft:'#243651'},teal:{light:'#14685f',dark:'#8bd8c8',soft:'#183b37'},violet:{light:'#6842a3',dark:'#c9afff',soft:'#302441'},rose:{light:'#9a385e',dark:'#f1acc7',soft:'#402633'},amber:{light:'#805715',dark:'#e9c382',soft:'#3d3220'},slate:{light:'#4d5b70',dark:'#c0c9d7',soft:'#29313b'}};
   const selected=accents[palette]||accents.blue!;

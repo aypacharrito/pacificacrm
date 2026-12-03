@@ -1,6 +1,11 @@
 import type {ReactNode} from "react";
 
 const paths:Record<string, ReactNode> = {
+  search:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
+  sendUp:<path d="M12 20V4m-7 7 7-7 7 7"/>,
+  back:<path d="m15 4-8 8 8 8"/>,
+  check:<path d="m5 12 4 4L19 6"/>,
+  more:<g fill="currentColor" stroke="none"><circle cx="4" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="20" cy="12" r="1.7"/></g>,
   plus: <path d="M12 5v14M5 12h14"/>,
   chevron: <path d="m9 5 7 7-7 7"/>,
   edit: <><path d="m4 17-.5 3.5L7 20l12-12-3-3Z"/><path d="m14 7 3 3"/></>,

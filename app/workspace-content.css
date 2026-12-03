@@ -1,0 +1,244 @@
+/* Application surfaces. The public landing page owns the orbital artwork. */
+html[data-theme] .app-shell[data-pacifica-workspace] {
+  --desk-bg:#f5f5f7; --desk-card:#fff; --desk-text:#18181b; --desk-muted:#57585f; --desk-line:#dedee2;
+  --desk-accent:#175fb5; --desk-tint:#e2ecfa; --desk-hover:#ececf0;
+  --nav-ink:#42434a; --nav-strong:#17181a; --nav-select:#3b83ed1b; --nav-hover:#77777c14;
+  --glass-fill:#f2f2f5; --glass-card:#fff; --glass-rim:transparent; --glass-line:transparent;
+  --ps-bg:var(--desk-bg); --ps-surface:var(--desk-card); --ps-surface-2:#edeef1;
+  --ps-text:var(--desk-text); --ps-text-strong:var(--desk-text); --ps-muted:var(--desk-muted);
+  --ps-line:var(--desk-line); --ps-line-strong:var(--desk-line); --ps-hover:#80808615;
+  --page-gutter:clamp(16px,3.5vw,54px);
+}
+html[data-theme="dark"] .app-shell[data-pacifica-workspace] {
+  --desk-bg:#000; --desk-card:#141416; --desk-text:#f5f5f7; --desk-muted:#a8a8ae; --desk-line:#2b2b2f;
+  --nav-ink:#bdbdc3; --nav-strong:#f6f6f8; --nav-select:#252a33; --nav-hover:#ffffff0d;
+  --glass-fill:#18181b; --glass-card:#141416; --ps-surface-2:#212124; --ps-hover:#ffffff0e;
+  --desk-accent:#89b8ff; --desk-tint:#1d293b; --desk-hover:#212124;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  html[data-theme="dark"] .app-shell[data-pacifica-workspace] { --glass-fill:rgb(30 30 33 / .76); }
+  html[data-theme="light"] .app-shell[data-pacifica-workspace] { --glass-fill:rgb(245 245 247 / .78); }
+}
+html[data-theme] .app-shell[data-pacifica-workspace]>.sidebar,
+html[data-theme] .app-shell[data-pacifica-workspace] .mobile-navigation,
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.day-ask,.mobile-menu,.conversation-sheet,.composer-tray) {
+  box-shadow:0 6px 24px #0002!important; border:none!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.sidebar nav,.mobile-navigation)::before { box-shadow:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .workspace>.page-view:not([hidden]) {
+  background:transparent!important; min-width:0;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.crm-view,.clients-view,.report-view,.industry-page,.settings-page) {
+  padding-inline:var(--page-gutter)!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.crm-view,.clients-view,.report-view,.miner-studio,.industry-page,.dialer-toolbar,.messages-heading) h1,
+html[data-theme] .calendar-page [data-calendar-toolbar] h1 {
+  font-size:clamp(30px,3.4vw,48px)!important; line-height:1.08; letter-spacing:-.052em; font-weight:625!important;
+  color:var(--desk-text)!important; margin:0!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.crm-view,.clients-view,.report-view,.industry-page) .module-bar {
+  display:flex!important; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:12px 0 18px!important;
+  min-height:64px; background:transparent!important; border:0!important; box-shadow:none!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.crm-summary,.report-metrics,.client-summary) { margin:0 0 16px!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.table-card,.call-report,.client-table,.industry-tools,.miner-studio) {
+  color:var(--desk-text); background:transparent!important; border:0!important; box-shadow:none!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.table-row,.client-row,.report-row):hover { background:var(--ps-hover)!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.table-head,.client-table-head,.report-table-head) { color:var(--desk-muted)!important; background:transparent!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.settings-section,.provider-secret-settings,.recording-readiness,.miner-studio-nav,.client-reminder-settings) {
+  background:var(--desk-card)!important; border:0!important; box-shadow:none!important; border-radius:16px;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .settings-page .settings-title-bar:not([data-compact=true]) { background:transparent!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.settings-nav,.miner-studio-nav,.report-filters) { gap:4px 12px; }
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.miner-studio-nav,.settings-nav) button { border:0!important; box-shadow:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-cover { min-height:0!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-heading { padding:12px 0 18px; grid-template-columns:minmax(0,1fr) auto; align-items:end; width:100%; gap:4px 16px; }
+.day-heading time { grid-column:1 / -1; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-heading h1 { font-size:clamp(38px,5vw,66px)!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .daybook { padding-inline:var(--page-gutter)!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .daybook .day-figures { padding-block:10px; }
+html[data-theme] .app-shell[data-pacifica-workspace] .daybook :is(.day-followups,.day-queue,.day-tools,.day-sources) { box-shadow:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-followups .today-contact-group {
+  display:block!important; padding:10px 0 0!important; border:0!important; background:transparent!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .day-followups .note-contact { display:inline-flex!important; padding:0!important; min-height:32px; width:auto!important; font-weight:580; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-followups .today-contact-group>div { display:block!important; min-width:0; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-followups .today-task {
+  display:grid!important; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:4px; margin:0!important;
+  padding:0!important; background:transparent!important; border:0!important; border-radius:0!important; box-shadow:none!important;
+}
+.today-task+.today-task { border-block-start:1px solid var(--desk-line)!important; }
+.today-task-details { min-width:0; }
+html[data-theme] .app-shell[data-pacifica-workspace] .today-task-details>summary {
+  display:grid; align-content:center; grid-template-columns:minmax(0,1fr); gap:3px; min-height:50px; padding:5px 0;
+  list-style:none; cursor:pointer; color:var(--desk-text)!important; border:0!important; background:transparent!important; overflow-wrap:anywhere;
+}
+.today-task-details>summary::-webkit-details-marker,.today-task-menu>summary::-webkit-details-marker {display:none}
+.today-task-details>summary strong { font-size:15px; line-height:1.4; font-weight:590; }
+.today-task-details>summary time,.task-evidence small { font-size:12px; color:var(--desk-muted); }
+.today-task-details[open]>summary strong,.today-task-details>summary:hover strong { color:var(--desk-accent); }
+.task-evidence { padding:3px 0 12px; overflow-wrap:anywhere; }
+.task-evidence p,.task-evidence blockquote { margin:0 0 5px; color:var(--desk-text); line-height:1.5; font-size:14px; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-followups .note-task-actions { display:flex!important; gap:0; flex-wrap:nowrap; padding:3px 0; }
+html[data-theme] .app-shell[data-pacifica-workspace] .day-followups :is(.today-complete,.today-task-menu>summary) {
+  display:grid!important; place-items:center; box-sizing:border-box; width:44px; min-width:44px; height:44px; padding:0!important;
+  color:var(--desk-muted)!important; background:transparent!important; border:0!important; box-shadow:none!important; cursor:pointer;
+}
+.today-task-menu>summary svg,.today-complete svg {width:19px;height:19px}
+html[data-theme] .app-shell[data-pacifica-workspace] .note-reminder-tabs { display:flex!important; width:auto!important; justify-content:flex-start; gap:14px; border:0!important; background:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .note-reminder-tabs button { min-height:40px; padding-inline:0!important; border:0!important; background:transparent!important; box-shadow:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .note-reminder-tabs button[aria-pressed=true] {color:var(--desk-accent)!important;font-weight:650}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.crm-search-shell,.message-contact-search,.conversation-recipient-search) {
+  display:flex; align-items:center; gap:8px; border:none!important; box-shadow:none!important; background:transparent!important; border-radius:0!important;
+}
+:is(.crm-search-shell,.message-contact-search)>svg { color:var(--desk-muted);width:17px;height:17px;flex:none; }
+html[data-theme] .app-shell[data-pacifica-workspace] input[type=search],
+html[data-theme] .app-shell[data-pacifica-workspace] input[type=search]:is(:hover,:focus,:focus-visible),
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.crm-search-shell,.message-contact-search,.conversation-recipient-search):focus-within {
+  appearance:none!important; outline:0!important; border:0!important; border-radius:0!important; box-shadow:none!important;
+  background:transparent!important; color:var(--desk-text)!important; caret-color:var(--desk-accent); min-width:0;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] input[type=search] { min-height:44px; padding:6px 4px!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] input[type=search]:focus-visible {
+  text-decoration:underline dotted var(--desk-muted); text-underline-offset:.36em;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] input[type=search]:focus-visible::placeholder {
+  text-decoration:underline dotted var(--desk-muted); text-underline-offset:.36em;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.inbox-compose,.mail-link,.message-back,.today-task-details>summary,.note-task-actions button):focus-visible {
+  outline:none!important; text-decoration:underline; text-underline-offset:.3em; color:var(--desk-accent)!important; background-color:var(--desk-hover)!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .messages-center { min-width:0; color:var(--desk-text); }
+html[data-theme] .app-shell[data-pacifica-workspace] .messages-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px var(--page-gutter) 4px;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .mail-link { display:inline-flex; align-items:center; gap:7px; min-height:44px; font:inherit; color:var(--desk-accent)!important; background:transparent!important; border:0!important; box-shadow:none!important; }
+.mail-link svg,.message-back svg {width:18px;height:18px}
+html[data-theme] .app-shell[data-pacifica-workspace] .message-channel-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px 15px; padding:0 var(--page-gutter) 5px; }
+html[data-theme] .app-shell[data-pacifica-workspace] .message-channel-line .compact-channel-tabs {
+  order:-1; display:flex!important; width:auto!important; min-height:44px!important; padding:0!important; gap:20px!important;
+  background:none!important; border:0!important; box-shadow:none!important; align-items:stretch;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .message-channel-line .compact-channel-tabs button {
+  display:flex!important; justify-content:flex-start!important; align-items:center!important; gap:0; width:auto!important; min-width:44px;
+  min-height:44px!important; height:auto!important; padding:0!important; font-size:14px; color:var(--desk-muted)!important;
+  border:0!important; border-radius:0!important; box-shadow:none!important; background:none!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .message-channel-line .compact-channel-tabs button[aria-selected=true] { color:var(--desk-text)!important; box-shadow:inset 0 -2px var(--desk-accent)!important; }
+.message-channel-line .compact-channel-tabs small { display:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .message-channel-line .message-connection { margin-left:auto; padding:0!important; font-size:12px; background:none!important; border:0!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .messages-layout { border:0!important; border-radius:0!important; box-shadow:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .message-contacts { background:transparent!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .message-contacts>button[data-conversation-id] {
+  display:grid!important; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; column-gap:12px; min-height:63px;
+  padding:8px 12px!important; border:0!important; border-radius:10px!important; background:transparent!important; box-shadow:none!important; text-align:left;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .message-contacts>button[data-conversation-id].active { background:var(--desk-hover)!important; }
+.message-contacts>button[data-conversation-id]>i,.thread-initials {display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--desk-tint);color:var(--desk-accent);font-style:normal;font-weight:600;}
+.message-contacts>button[data-conversation-id]>span {min-width:0}
+.message-contacts>button[data-conversation-id]>span>small:first-of-type { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.message-contacts>button[data-conversation-id] .conversation-status { font-size:10px; color:var(--desk-muted);}
+.message-contacts>button[data-conversation-id] time {font-size:12px;color:var(--desk-muted)}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.inbox-compose,.composer-plus) { background:transparent!important; color:var(--desk-accent)!important; }
+.thread-initials {display:none}
+html[data-theme] .app-shell[data-pacifica-workspace] :is(.message-thread[data-wallpaper="color"],.wallpaper-preview[data-wallpaper="color"])>.wallpaper-backdrop {background:var(--desk-bg)!important}
+html[data-theme] .app-shell[data-pacifica-workspace] .messages-center .message-thread>footer>textarea {
+  border:0!important; box-shadow:none!important; background:var(--ps-surface-2)!important; border-radius:18px!important;
+}
+html[data-theme] .app-shell[data-pacifica-workspace] .is-custom.dialer-cosmos { z-index:-1!important; display:block!important; background:var(--desk-bg)!important;}
+html[data-theme] .app-shell[data-pacifica-workspace] .dialer-cosmos:not(.is-custom) { display:none!important; }
+html[data-theme] .app-shell[data-pacifica-workspace] .dialer-cosmos.is-custom>img { object-fit:cover!important; object-position:center!important; opacity:.68!important; }
+html[data-theme] .app-shell[data-pacifica-workspace].is-dialer .workspace :is(.dialer-view,.dialer-canvas,.dialer-toolbar) { background:transparent!important; }
+.personal-wallpaper {display:grid;gap:14px;color:var(--desk-text)}
+.personal-wallpaper p {margin:0;color:var(--desk-muted);overflow-wrap:anywhere}
+.personal-wallpaper label {display:block;font-size:13px;margin-bottom:5px}
+.personal-wallpaper form>div,.wallpaper-resets {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.personal-wallpaper input[type=url] {flex:1;min-width:12ch}
+.personal-wallpaper button {min-height:44px}
+@media(min-width:761px) {
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-contacts { border-right:1px solid var(--desk-line)!important; }
+  html[data-theme] .app-shell[data-pacifica-workspace] .daybook .day-cover { padding-top:4px; }
+}
+@media(max-width:760px) {
+  .app-shell[data-pacifica-workspace] {--page-gutter:16px}
+  html[data-theme] .app-shell[data-pacifica-workspace] .day-heading {padding:8px 0;align-items:center}
+  html[data-theme] .app-shell[data-pacifica-workspace] .messages-center {padding:0!important}
+  html[data-theme] .app-shell[data-pacifica-workspace][data-view="messages"]>.mobile-workspace-header,
+  html[data-theme] .app-shell[data-pacifica-workspace][data-view="messages"]>.workspace>.topbar {display:none!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .messages-heading {padding:16px 16px 0}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-channel-line {padding-inline:16px}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-contacts>button[data-conversation-id] {border-radius:0!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-contacts>button[data-conversation-id].active {background:transparent!important}
+  html[data-theme] .app-shell[data-pacifica-workspace][data-view="messages"]:has(.messages-center[data-thread-open=true])>.mobile-navigation,
+  html[data-theme] .app-shell[data-pacifica-workspace] .messages-center[data-thread-open=true]>:is(.messages-heading,.message-channel-line) {display:none!important}
+  html[data-theme] .app-shell[data-pacifica-workspace][data-view="messages"]:has(.messages-center[data-thread-open=true])>.workspace {padding-bottom:0!important;}
+  html[data-theme] .app-shell[data-pacifica-workspace] .messages-center[data-thread-open=true] .messages-layout {height:var(--crm-phone-height,100dvh)!important;max-height:none!important;min-height:0!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>header {display:grid!important;grid-template-columns:minmax(58px,1fr) minmax(0,2.4fr) minmax(44px,1fr);align-items:center;gap:6px;padding:6px 12px!important;border:0!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .thread-contact {min-width:0;align-items:center;justify-self:center;display:flex!important;flex-direction:column;gap:2px;min-height:44px;color:var(--desk-text)!important}
+  .thread-contact .thread-initials {display:grid;width:30px;height:30px;font-size:12px}
+  .thread-contact small {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-back {display:inline-flex!important;align-items:center;gap:3px;min-height:44px;padding:0!important;justify-self:start;color:var(--desk-accent)!important}
+  .thread-mobile-actions {justify-self:end}
+  html[data-theme] .app-shell[data-pacifica-workspace] .thread-mobile-actions>summary {display:grid;place-items:center;min-width:44px;min-height:44px;list-style:none}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>footer {padding-bottom:max(8px, env(safe-area-inset-bottom))!important;}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  html[data-theme] .app-shell[data-pacifica-workspace] {--glass-fill:var(--desk-card);--glass-filter:none}
+}
+@media(forced-colors:active) {
+  html[data-theme] .app-shell[data-pacifica-workspace] input[type=search]:focus-visible { border-bottom:2px solid Highlight!important; text-decoration:none!important; }
+  .app-shell[data-pacifica-workspace] :is(button,summary):focus-visible {text-decoration:underline;color:Highlight!important}
+}
+
+html[data-theme="dark"] :is(.miner-only-page,.lead-capture-page) {background:#000!important;color:#f5f5f7!important;}
+html[data-theme] :is(.miner-only-page,.lead-capture-page) :is(h1,h2) {letter-spacing:-.045em;}
+html[data-theme] .miner-only-page .miner-studio {background:transparent!important;border:0!important;box-shadow:none!important}
+html[data-theme] .lead-capture-page form {border:0;box-shadow:none}
+
+.writing-tools-toggle,.thread-composer .send-message>svg {display:none}
+@media (max-width:760px) {
+  html[data-theme] .app-shell[data-pacifica-workspace][data-view="messages"] .messages-center .message-thread>.thread-composer {
+    display:grid!important; grid-template-columns:44px minmax(0,1fr) 44px 44px!important;
+    grid-template-rows:none!important; grid-auto-rows:max-content; align-items:center;
+    gap:0 4px!important; padding:6px 8px max(8px,env(safe-area-inset-bottom))!important;
+    height:auto!important; min-height:0!important; max-height:55dvh; overflow-y:auto;
+    background:var(--desk-bg)!important; border:0!important; box-shadow:none!important;
+  }
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer :is(.message-attachment-panel,.composer-actions) {display:contents!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer .message-attachment-toolbar {display:none!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer textarea[aria-label="Message body"] {
+    grid-area:10 / 2!important; width:100%!important; min-width:0; height:44px!important; min-height:44px!important; max-height:110px;
+    padding:11px 12px!important; margin:0!important; line-height:22px; font-size:16px; resize:none;
+  }
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer :is(.composer-plus,.writing-tools-toggle,.send-message) {
+    display:grid!important; place-items:center; width:44px!important; height:44px!important; min-width:44px!important;
+    min-height:44px!important; padding:0!important; margin:0!important; border:0!important; box-shadow:none!important;
+  }
+  html[data-theme] .app-shell[data-pacifica-workspace] .thread-composer .composer-plus {grid-area:10 / 1!important;font-size:25px!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .thread-composer .writing-tools-toggle {grid-area:10 / 3!important;background:transparent!important;color:var(--desk-accent)!important}
+  .writing-tools-toggle svg,.thread-composer .send-message>svg {width:20px;height:20px}
+  html[data-theme] .app-shell[data-pacifica-workspace] .thread-composer .send-message {grid-area:10 / 4!important;border-radius:50%!important;background:#2674da!important;color:#fff!important}
+  .thread-composer .send-message>span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .thread-composer .send-message>svg {display:block}
+  html[data-theme] .app-shell[data-pacifica-workspace] .thread-composer :is(.email-setup-note,.personal-text-note,.message-permission-note,.message-ai-mode,.email-subject-input,.template-vault,.message-attachment-chips,.message-attachment-error,.sms-segment-preview,.send-feedback) {grid-column:1/-1!important;margin:0!important}
+  .thread-composer .email-setup-note,.thread-composer .personal-text-note {grid-row:1!important}
+  .thread-composer .message-ai-mode {grid-row:2!important}
+  .thread-composer .email-subject-input {grid-row:3!important}
+  .thread-composer .message-attachment-chips {grid-row:4!important}
+  .thread-composer .message-attachment-error {grid-row:5!important}
+  .thread-composer .template-vault {grid-row:6!important}
+  .thread-composer .voice-dictation {grid-area:7 / 1 / auto / 3!important;justify-self:start}
+  .thread-composer .draft-ai-action {grid-area:7 / 3 / auto / 5!important}
+  .thread-composer .message-permission-note {grid-row:8!important;justify-self:start;padding:0!important}
+  .thread-composer .sms-segment-preview {grid-row:9!important}
+  .thread-composer .send-feedback {grid-row:11!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .thread-composer[data-tools-open=false] :is(.template-vault,.voice-dictation:not(.recording),.draft-ai-action) {display:none!important}
+  .thread-composer .send-feedback:empty {display:none!important}
+  html[data-theme] .app-shell[data-pacifica-workspace][data-view="messages"]:has(.messages-center[data-thread-open=true]) button[aria-controls="pacifica-assistant"] {display:none!important}
+  html[data-theme] .app-shell[data-pacifica-workspace][data-view="messages"] .messages-center .message-history article {
+    width:fit-content!important; max-width:82%!important; padding:8px 12px!important; min-height:0!important;
+  }
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread :is(.message-back,.thread-contact) {background:transparent!important;border:0!important;box-shadow:none!important}
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-history .message-react-toggle:disabled {display:none!important}
+}

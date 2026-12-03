@@ -89,3 +89,13 @@
 .inboxNav button[aria-current=page]{background:var(--ps-hover,#193244);border-color:var(--ps-line-strong,#405566)}
 .inboxNav button:focus-visible{outline:2px solid #33b9ef;outline-offset:2px}
 @media(max-width:720px){.mailGrid{display:block;height:auto;min-height:280px;max-height:none}.mailGrid[data-reading=true] .messageList,.mailGrid[data-reading=false] .reader{display:none}.mail .back{display:inline-block}.messageList{border-right:0}.moduleHeader{align-items:flex-start}.mailToolbar>select{max-width:100%}.menu>div{max-width:min(85vw,320px)}.advanced{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.advanced input{width:100%}.advanced input[type=checkbox]{width:auto}}
+
+.mail { --connected-panel:var(--desk-card); --connected-border:var(--desk-line); --connected-text:var(--desk-text); --connected-muted:var(--desk-muted); gap:12px; }
+.mail .moduleHeader h1 {font-size:clamp(30px,3.4vw,48px);font-weight:625;letter-spacing:-.052em}
+.mailModes,.mailGrid {border:0;box-shadow:none}
+.mail .mailModes button,.mail .mailModes button[aria-pressed=true] {border:0;box-shadow:none}
+.mail input[type=search],.mail input[type=search]:focus {background:transparent;border:0;outline:0;box-shadow:none}
+.inboxNav {padding-block:2px;border-bottom:0}
+.inboxNav button {display:inline-flex;align-items:center;gap:3px;border:0;color:var(--desk-accent)}
+.inboxNav button svg {width:16px}
+@media(max-width:760px){.mailToolbar{gap:4px 8px}.mailModes{flex-wrap:wrap}.search>div>input{flex:1 1 40%}}

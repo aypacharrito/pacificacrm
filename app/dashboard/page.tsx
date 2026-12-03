@@ -26,6 +26,7 @@ export default async function DashboardPage(){
         workspaceId={access.userId}
         currentUserName={access.displayName}
         currentUserEmail={access.email}
+        memberId={access.accountUserId}
         userRole={access.role}
       />
       {(access.role==="owner"||access.role==="manager")&&<DashboardFixes workspaceId={access.userId}/>}
