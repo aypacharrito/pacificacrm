@@ -1,0 +1,112 @@
+/* Shared appearance for the inbox, reading surface and phone overlays. */
+html[data-theme] .app-shell .messages-layout .message-contacts {
+  display: flex; flex-direction: column; align-items: stretch;
+}
+.message-contacts > * { flex-shrink: 0; }
+.message-contacts .inbox-bottom-controls {
+  order: -1; display: flex; align-items: center; gap: .6rem; padding: .5rem .3rem;
+}
+.message-contacts .inbox-bottom-controls .message-contact-search { flex: 1; min-width: 0; margin: 0; }
+html[data-theme] .app-shell .inbox-compose, html[data-theme] .app-shell .composer-plus {
+  display: grid; place-items: center; flex: 0 0 46px; width: 46px; height: 46px; padding: 0 !important;
+  border: 0 !important; border-radius: 50% !important; color: var(--ps-text-strong) !important;
+  background: var(--ps-surface-2) !important; box-shadow: none !important;
+}
+.conversation-pins { display: flex; overflow-x: auto; gap: .6rem; padding: .5rem .3rem .9rem; }
+.conversation-pins button { display: grid; justify-items: center; gap: .3rem; width: 4rem; flex: none; padding: 0; }
+html[data-theme] .app-shell .conversation-pins button { background: transparent !important; border: 0 !important; }
+.conversation-pins i {
+  display: grid; width: 3.1rem; height: 3.1rem; place-items: center; color: var(--ps-text-strong);
+  background: var(--ps-accent-soft); border-radius: 50%; font-weight: 650; font-style: normal;
+}
+.conversation-pins small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.message-thread, .wallpaper-preview { position: relative; isolation: isolate; }
+.wallpaper-backdrop { display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--ps-bg); }
+[data-wallpaper="gradient"] > .wallpaper-backdrop {
+  background: radial-gradient(ellipse at 88% 12%, color-mix(in srgb, var(--ps-accent) 19%, transparent), transparent 62%),
+              radial-gradient(ellipse at 6% 93%, color-mix(in srgb, var(--ps-accent) 12%, transparent), transparent 48%), var(--ps-bg);
+}
+[data-wallpaper="photo"] > .wallpaper-backdrop {
+  background: linear-gradient(rgb(9 15 24 / 26%), rgb(9 15 24 / 45%)), var(--ps-bg) url("/images/pacifica-starfield-4k.webp") center / cover no-repeat;
+}
+[data-wallpaper][data-blur="true"] > .wallpaper-backdrop { filter: blur(9px); transform: scale(1.04); }
+.wallpaper-preview, .message-thread:has(> .wallpaper-backdrop) { overflow: clip; }
+html[data-theme] .app-shell .messages-center .message-thread[data-wallpaper] { background: var(--ps-bg) !important; }
+html[data-theme] .app-shell .message-history { overflow-anchor: none; }
+html[data-theme] .app-shell .conversation-latest { align-self: center; z-index: 1; min-height: 44px; border-radius: 24px; }
+.conversation-scrim, .composer-tray-screen {
+  position: fixed; inset: 0; z-index: 9990; display: grid; align-items: center; justify-items: center;
+  padding: 16px; background: rgb(0 0 0 / 44%); color: var(--ps-text-strong);
+}
+.conversation-sheet, .composer-tray {
+  border-radius: 24px; background: var(--ps-surface); width: min(100%, 26rem); padding: 18px;
+  display: flex; flex-direction: column; gap: 12px; max-height: 85vh; max-height: 85dvh; overflow: auto;
+}
+.conversation-sheet h2 { margin: 0; font-size: 1.2rem; }
+.conversation-sheet button, .composer-tray button {
+  border-radius: 15px; border: none; color: var(--ps-text-strong); background: var(--ps-surface-2); min-height: 44px; padding: 8px 12px;
+}
+.conversation-recipient-search { display: flex; align-items: center; gap: .8rem; }
+.conversation-recipient-search input { flex: 1; min-width: 0; font-size: 1rem; padding: .6rem; }
+.conversation-recipient-list { display: grid; gap: 4px; overflow: auto; }
+.conversation-recipient-list button { display: grid; justify-items: start; text-align: left; }
+.conversation-recipient-list small { color: var(--ps-muted); overflow-wrap: anywhere; }
+.wallpaper-preview {
+  width: min(78%, 188px); height: 218px; margin-inline: auto; border-radius: 20px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; padding: 1.1rem .6rem .6rem;
+}
+.wallpaper-sample { display: grid; gap: .8rem; }
+.wallpaper-sample span, .wallpaper-composer { font-size: .75rem; background: var(--conversation-incoming); color: var(--ps-text-strong); padding: .5rem .7rem; border-radius: 16px; }
+.wallpaper-sample span:nth-child(2) { justify-self: end; background: var(--conversation-outgoing); }
+.wallpaper-options, .conversation-sheet-actions, .tray-categories { display: flex; justify-content: space-between; gap: .4rem; }
+.wallpaper-options button, .conversation-sheet-actions button, .tray-categories button { flex: 1; }
+.wallpaper-options button[aria-pressed="true"], .tray-categories button[aria-pressed="true"] { background: var(--ps-accent-soft); font-weight: 700; }
+.wallpaper-blur { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+html[data-theme] .app-shell .composer-plus { display: none; }
+.composer-tray-screen { align-items: end; }
+.composer-tray { width: min(100%, 32rem); overflow: hidden; padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+.composer-tray:not([data-menu="true"]) { height: min(46dvh, 25rem); }
+.composer-tray[data-expanded="true"] { height: min(88dvh, 48rem); }
+.composer-tray[data-menu="true"] { width: min(100%, 23rem); }
+.composer-tray[data-menu="true"] .tray-categories { flex-direction: column; }
+.composer-tray[data-menu="true"] .tray-categories button { justify-content: flex-start; flex-direction: row; }
+.tray-categories { flex-shrink: 0; }
+.tray-categories button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; }
+.tray-handle { touch-action: none; flex-shrink: 0; display: grid; place-items: center; padding: 0 !important; }
+.tray-handle span { width: 42px; height: 4px; border-radius: 8px; background: var(--ps-muted); }
+.tray-content { flex: 1; min-height: 0; overflow: auto; padding: .25rem; }
+.tray-emoji { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px,1fr)); gap: .25rem; }
+.tray-emoji button { font-size: 1.35rem; padding: 0; }
+.tray-done { align-self: flex-end; }
+:is(.conversation-sheet,.composer-tray,.conversation-pins,.inbox-bottom-controls) :is(button,input):focus-visible {
+  outline: 2px solid var(--ps-accent) !important; outline-offset: -2px;
+}
+@media (max-width: 760px) {
+  .message-contacts .inbox-bottom-controls {
+    position: sticky; bottom: 0; order: 2; z-index: 3; margin-top: auto;
+    padding: .55rem .3rem max(.55rem, env(safe-area-inset-bottom)); background: var(--conversation-chrome);
+    -webkit-backdrop-filter: var(--conversation-chrome-filter); backdrop-filter: var(--conversation-chrome-filter);
+  }
+  html[data-theme] .app-shell .messages-center .thread-contact { text-align: center !important; align-items: center; min-width: 0; }
+  html[data-theme] .app-shell .messages-center .thread-contact small { overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+  html[data-theme] .app-shell .messages-center .message-thread > footer {
+    display: grid !important; grid-template-columns: 44px minmax(0,1fr); align-items: center; gap: 5px 7px;
+  }
+  .message-thread > footer > * { grid-column: 1 / -1; }
+  .message-thread > footer > textarea { grid-column: 2; grid-row: 8; }
+  .message-thread > footer > .message-attachment-panel { display: contents; }
+  html[data-theme] .app-shell .messages-center .composer-plus { display: grid; grid-column: 1; grid-row: 8; width: 44px; height: 44px; font-size: 1.6rem; }
+  .message-attachment-panel > :is(.message-attachment-chips,.message-attachment-error,.message-drop-overlay) { grid-column: 1 / -1; grid-row: 9; }
+  .message-thread > footer > .composer-actions { grid-column: 1 / -1; grid-row: 12; }
+  .message-thread > footer .message-attachment-toolbar { display: none !important; }
+  .conversation-scrim, .composer-tray-screen { align-items: end; padding: 0; }
+  .conversation-sheet, .composer-tray { width: 100%; border-radius: 24px 24px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .composer-tray[data-menu="true"] { justify-self: start; margin: 0 8px max(8px, env(safe-area-inset-bottom)); width: min(18rem, calc(100% - 16px)); border-radius: 24px; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-wallpaper] > .wallpaper-backdrop { background: var(--ps-bg) !important; filter: none !important; transform: none !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer-tray:not([data-menu="true"]) { transition: height .18s ease-out; }
+}
