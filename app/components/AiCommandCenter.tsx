@@ -4,6 +4,7 @@ import {useLanguage} from "./LanguageProvider";
 import {quoteLinkIntent} from "../lib/quote-link-intent";
 import {folderScanIntent} from "../lib/folder-ai";
 import ProfileAvatar from "./ProfileAvatar";
+import Icon from "./Icon";
 import AiControlPanel from "./AiControlPanel";
 import {defaultAssistantName, type AssistantActivity} from './connected/AssistantLauncher';
 import type {ConnectedSource} from '../lib/connected/assistant';
@@ -116,6 +117,10 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
   const [draftChannel,setDraftChannel]=useState<"sms"|"email">("sms");
   const composerRef=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{const field=composerRef.current;if(field){field.style.height="auto";field.style.height=`${Math.min(220,Math.max(48,field.scrollHeight))}px`}},[prompt,visible]);
+  useEffect(()=>{
+    if (!visible || typeof matchMedia === "undefined" || !matchMedia("(pointer:fine)").matches) return;
+    composerRef.current?.focus({preventScroll:true});
+  },[visible]);
   const [selectedRecipients,setSelectedRecipients]=useState<number[]>([]);
   const [audienceMode,setAudienceMode]=useState<DraftAudience>("custom");
   const [requestLeadIds,setRequestLeadIds]=useState<number[]>([]);
@@ -127,11 +132,22 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
   const sendLock=useRef(false);
   const [requestId,setRequestId]=useState("");
   useEffect(()=>{currentLeads.current=leads},[leads]);
-  const allRecipients=useMemo(()=>draftChannel==="sms"?smsRecipients(leads,lead=>hasContactPermission(lead,profile,"sms")):emailRecipients(leads,lead=>hasContactPermission(lead,profile,"email")),[leads,profile,draftChannel]);
+  const hasDraft = Boolean(result?.draft);
+  const needsEmail = hasDraft && draftChannel === "email";
+  const allRecipients=useMemo(()=>!hasDraft?[]:draftChannel==="sms"?smsRecipients(leads,lead=>hasContactPermission(lead,profile,"sms")):emailRecipients(leads,lead=>hasContactPermission(lead,profile,"email")),[leads,profile,draftChannel,hasDraft]);
   const recipients=useMemo(()=>{const ids=new Set(requestLeadIds);return allRecipients.filter(lead=>ids.has(lead.id))},[allRecipients,requestLeadIds]);
   const selectedSet=new Set(selectedRecipients);const targets=recipients.filter(lead=>selectedSet.has(lead.id));
   const eligible=useMemo(()=>leads.filter(lead=>!lead.deletedAt&&!lead.doNotCall&&lead.stage!=="Closed"),[leads]);
-  useEffect(()=>{void fetch("/api/email/messages",{credentials:"same-origin",cache:"no-store"}).then(response=>response.json()).then(data=>setEmailReady({configured:Boolean(data.configured),message:data.message||data.error||"Email is not connected"})).catch(()=>setEmailReady({configured:false,message:"Could not check email. Open Messages → Email to reconnect."}))},[]);
+  useEffect(()=>{
+    if (!needsEmail) return;
+    const controller = new AbortController();
+    setEmailReady({configured:false,message:"Checking email…"});
+    fetch("/api/email/messages",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
+      .then(response=>response.json())
+      .then(data=>{if(!controller.signal.aborted)setEmailReady({configured:Boolean(data.configured),message:data.message||data.error||"Email is not connected"})})
+      .catch(()=>{if(!controller.signal.aborted)setEmailReady({configured:false,message:"Could not check email. Open Messages → Email to reconnect."})});
+    return ()=>controller.abort();
+  },[needsEmail]);
 
   useEffect(()=>{void fetch("/api/ai/crm",{cache:"no-store",credentials:"same-origin"}).then(async response=>{const data=await response.json().catch(()=>({})) as {providerConfigured?:boolean;error?:string};if(!response.ok)throw new Error(data.error||"AI service check failed");setService(data.providerConfigured?"AI enabled":"Local suggestions")}).catch(error=>setService(error instanceof Error?error.message:"AI connection unavailable"))},[]);
 
@@ -225,19 +241,15 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
   const hasDetails=Boolean(result&&(result.controlCommands?.length||result.controlError||result.createLead||result.priorities.length||result.actions.length||result.draft));
   return <div className={`ai-workspace ${pagesOpen?"has-pages":""} ${hasDetails?"has-details":""}`} onDragEnter={event=>{if(Array.from(event.dataTransfer.types).includes("Files")){event.preventDefault();setDragging(true)}}} onDragOver={event=>{if(Array.from(event.dataTransfer.types).includes("Files")){event.preventDefault();event.dataTransfer.dropEffect="copy"}}} onDragLeave={event=>{if(event.currentTarget===event.target)setDragging(false)}} onDrop={event=>{event.preventDefault();event.stopPropagation();setDragging(false);void addFiles(event.dataTransfer.files)}}>
     {dragging&&<div className="ai-drop-overlay"><div><b>Drop photos or PDFs into {assistantTitle}</b><span>I’ll read it together with your instructions.</span></div></div>}
-    <header className="ai-shell-header"><div className="ai-shell-brand"><ProfileAvatar enabled={clerkEnabled}/><span><b>{assistantTitle}</b><small role="status">{loading?"Thinking…":sending?"Sending…":service}</small></span></div><div className="ai-header-tools">{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Ava dialer</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button><label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b></span></label></div></header>
+
     <div className="ai-content-layout">
     <main className={result?"ai-chat answered":"ai-chat"}>
       {earlier.length>0&&<section className="ai-compact-transcript" aria-label="Earlier messages">{earlier.map((turn,index)=>
         <article key={index}><b>You</b><p>{turn.question}</p><b>{replyName}</b><p>{turn.answer}</p>{links(turn.sources)}</article>
       )}</section>}
-      {!result?<section className="ai-welcome"><h1>{t("How can I help?")}</h1><p>Talk it through, review your day, or bring a document.</p></section>:<section className="ai-conversation" aria-live="polite"><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b><em className={result.mode==="smart-fallback"?"fallback":""}>{result.mode==="smart-fallback"?"Local suggestions":""}</em></header><p>{result.summary}</p>{result.notice&&<small>{result.notice}</small>}{links(result.sources)}
+      {!result?<section className="ai-welcome"><h1>{t("How can I help?")}</h1></section>:<section className="ai-conversation" aria-live="polite"><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b><em className={result.mode==="smart-fallback"?"fallback":""}>{result.mode==="smart-fallback"?"Local suggestions":""}</em></header><p>{result.summary}</p>{result.notice&&<small>{result.notice}</small>}{links(result.sources)}
         <div className="ai-speech-controls"><button type="button" disabled={muted||dictating||callBusy} onClick={()=>speaking?stopPlayback():play([result.summary,...(result.sources||[]).map(item=>item.label+". "+item.detail)].join(". "))}>{speaking?"Stop playback":"Read aloud"}</button>
         <button type="button" aria-pressed={muted} onClick={toggleSound}>{muted?"Unmute replies":"Mute replies"}</button></div>{spokenError&&<small role="alert">{spokenError}</small>}</div></div></section>}
-
-      {!result&&<section className="ai-starters">{onNavigate&&<button type="button" onClick={()=>onNavigate("today")}><b>{t("What needs me today?")}</b></button>}{clerkEnabled&&[
-        ["Today’s calendar","What is on my calendar today?"],["Starred mail","Which starred emails need a response?"],["Carrier follow-ups","Show carrier follow-ups from these accounts"],
-      ].map(([label,question])=><button type="button" key={label} onClick={()=>void run(question)} disabled={loading||sending||dictating}><b>{label}</b></button>)}{quickPrompts.map(item=><button key={item.title} onClick={()=>void run(item.prompt)} disabled={!eligible.length||loading||sending||dictating}><b>{item.title}</b><span>{item.detail}</span><em>→</em></button>)}</section>}
 
       {cameraOpen&&<AiCamera onClose={()=>setCameraOpen(false)} onCapture={file=>void addFiles([file])}/>}
       <section aria-label="Message composer" className={`ai-chat-composer ${images.length?"has-images":""}`} onPaste={event=>{const files=Array.from(event.clipboardData.files).filter(file=>file.type.startsWith("image/"));if(files.length)void addFiles(files)}}>
@@ -246,6 +258,23 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
         <input ref={imageInputRef} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple onChange={event=>{if(event.currentTarget.files)void addFiles(event.currentTarget.files);event.currentTarget.value=""}}/>
 
       </section>
+      {!result&&<section className="ai-starters" aria-label="Suggested actions">
+        {quickPrompts.filter(item=>item.title==="Plan my calls"||item.title==="Write a follow-up").map(item=>
+          <button type="button" key={item.title} disabled={!eligible.length||loading||sending||dictating} onClick={()=>void run(item.prompt)}>
+            <Icon name={item.title==="Plan my calls"?"dial":"edit"}/><b>{t(item.title)}</b><Icon name="chevron"/>
+          </button>)}
+        <details className="doxa-more"><summary>{t("More actions")}</summary><div>
+          {onNavigate&&<button type="button" onClick={()=>onNavigate("today")}>{t("What needs me today?")}</button>}
+          {quickPrompts.filter(item=>item.title!=="Plan my calls"&&item.title!=="Write a follow-up").map(item=>
+            <button type="button" key={item.title} disabled={!eligible.length||loading||sending||dictating} onClick={()=>void run(item.prompt)}>{t(item.title)}</button>)}
+          {clerkEnabled&&[["Today’s calendar","What is on my calendar today?"],["Starred mail","Which starred emails need a response?"],["Carrier follow-ups","Show carrier follow-ups from these accounts"]].map(([label,question])=>
+            <button type="button" key={label} disabled={loading||sending||dictating} onClick={()=>void run(question)}>{label}</button>)}
+        </div></details>
+      </section>}
+      <details className="doxa-context"><summary>{t("Workspace tools")}</summary>
+        <div className="ai-header-tools">{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Ava dialer</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button><label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b></span></label></div>
+        <small role="status">{service}</small>
+      </details>
       {!result&&!eligible.length&&!images.length&&<p className="ai-error">Import contacts for contact analysis, or attach a photo or PDF to read.</p>}{error&&<div className="ai-error" role="alert"><p>{error}</p><button type="button" disabled={loading||sending||dictating} onClick={()=>void run(prompt||submittedPrompt)}>Try again</button>{onNavigate&&<button type="button" onClick={()=>onNavigate("messages")}>Open Messages</button>}</div>}
       {quoteLink&&<div className="ai-quote-link"><label>New quote link<input readOnly value={quoteLink} onFocus={e=>e.target.select()}/></label><button onClick={()=>void navigator.clipboard.writeText(quoteLink).then(()=>setQuoteLink('')).catch(()=>setError('Select and copy the link from the field.'))}>Copy link</button><button onClick={()=>setQuoteLink('')}>Done</button></div>}
       <AiControlPanel showRules={showRules} key={requestId} requestKey={requestId} commands={loading?[]:result?.controlCommands} revision={result?.controlRevision} changes={result?.controlChanges} error={result?.controlError}/>

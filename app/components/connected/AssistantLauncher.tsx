@@ -2,6 +2,7 @@
 
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {useDialogFocus} from '../../hooks/use-dialog-focus';
+import Icon from '../Icon';
 import styles from './Assistant.module.css';
 
 export const defaultAssistantName = 'Doxa';
@@ -12,9 +13,9 @@ const states: Record<AssistantActivity, string> = {
   listening: 'Listening', speaking: 'Speaking', error: 'Needs attention',
 };
 
-export default function AssistantLauncher({name = defaultAssistantName, open, activity, blocked, away, onOpen, onClose, onRename, children}: {
+export default function AssistantLauncher({name = defaultAssistantName, open, activity, blocked, away, onOpen, onClose, onRename, onIntent, children}: {
   name?: string; open: boolean; activity: AssistantActivity; blocked: boolean; away: boolean;
-  onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
+  onIntent?: () => void; onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
 }) {
   const [visited, setVisited] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -26,7 +27,11 @@ export default function AssistantLauncher({name = defaultAssistantName, open, ac
   const button = useRef<HTMLButtonElement | null>(null);
   const close = useCallback(() => {
     onClose();
-    requestAnimationFrame(() => button.current?.focus({preventScroll: true}));
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body || dialog.current?.contains(document.activeElement)) {
+        button.current?.focus({preventScroll:true});
+      }
+    });
   }, [onClose]);
   useDialogFocus(dialog, open && !blocked, close);
   useEffect(() => {
@@ -55,18 +60,19 @@ export default function AssistantLauncher({name = defaultAssistantName, open, ac
   return <>
     <div className={styles.launcher} data-away={away} hidden={open || blocked}>
       <button ref={button} type="button" className={styles.orb} data-state={activity} aria-label={'Open ' + name + '. ' + states[activity]}
-        aria-haspopup="dialog" aria-controls="pacifica-assistant" onClick={show}>
-        <i className={styles.arc}/><i className={styles.orbit}/><i className={styles.core}/>
+        aria-haspopup="dialog" aria-controls="pacifica-assistant" onPointerEnter={onIntent} onFocus={onIntent} onPointerDown={onIntent} onClick={show}>
+        <i className={styles.core} aria-hidden="true"/><span>{name}</span>
       </button>
     </div>
+    <div className={styles.scrim} aria-hidden="true" hidden={!open || blocked} onClick={close}/>
     <section ref={dialog} id="pacifica-assistant" role="dialog" aria-modal="true" aria-labelledby="assistant-label" tabIndex={-1}
       className={styles.panel} data-away={away} hidden={!open || blocked}>
       <div className={styles.bar}>
-        <div><i className={styles.dot} data-state={activity}/><h2 id="assistant-label">{name}</h2><span role="status">{states[activity]}</span></div>
+        <div className={styles.identity}><i className={styles.core} aria-hidden="true"/><h2 id="assistant-label">{name}</h2><span role="status" data-state={activity}>{states[activity]}</span></div>
         <div className={styles.barActions}>
-          {onRename && <button ref={renameButton} type="button" aria-expanded={editing} aria-controls={editing ? 'assistant-name-form' : undefined}
-            onClick={() => { setDraftName(name); setRenameError(''); setEditing(value => !value); }}>Rename assistant</button>}
-          <button type="button" aria-label={'Close ' + name} onClick={close}>×</button>
+          {onRename && <button ref={renameButton} type="button" aria-label="Rename assistant" title="Rename assistant" aria-expanded={editing} aria-controls={editing ? 'assistant-name-form' : undefined}
+            onClick={() => { setDraftName(name); setRenameError(''); setEditing(value => !value); }}><Icon name="edit"/></button>}
+          <button type="button" aria-label={'Close ' + name} title={'Close ' + name} onClick={close}><Icon name="close"/></button>
         </div>
       </div>
       <div className={styles.content}>

@@ -1,48 +1,108 @@
 "use client";
 
+import {useEffect, useMemo, useState} from "react";
 import AttachmentReview from "./AttachmentReview";
 import GmailTriagePanel from "./GmailTriagePanel";
 import NoteReminders from "./NoteReminders";
-import { useEffect, useMemo, useState } from "react";
-import { dateValue, leadPriority, rankLeads, type LeadPriorityInput } from "../lib/lead-priority";
+import Icon from "./Icon";
+import {useLanguage} from "./LanguageProvider";
+import {dateValue, leadPriority, rankLeads, type LeadPriorityInput} from "../lib/lead-priority";
 
-type TodayLead=LeadPriorityInput&{name:string;phone:string;city:string;source:string;leadCost:number;product:string};
+type TodayLead = LeadPriorityInput & {name:string; phone:string; city:string; source:string; leadCost:number; product:string};
+type Source = {name:string; count:number; cost:number; appointments:number};
+type Props = {
+  leads:TodayLead[]; assistantName:string; isOwner?:boolean;
+  onOpen:(id:number)=>void; onCall:(id:number)=>void; onImport:()=>void; onAdd:()=>void;
+  onAssistant:()=>void; onAssistantIntent:()=>void;
+};
 
-function relativeDate(value:string,now:number){
-  const timestamp=dateValue(value);if(!Number.isFinite(timestamp))return "No date";
-  const days=Math.round((timestamp-now)/(24*60*60*1000));
-  if(days<0)return `${Math.abs(days)}d overdue`;
-  if(days===0)return "Today";
-  if(days===1)return "Tomorrow";
-  return `In ${days}d`;
+const day = 24 * 60 * 60 * 1000;
+
+function overview(leads:TodayLead[], now:number) {
+  const open = leads.filter(lead=>lead.stage !== "Closed" && !lead.doNotCall);
+  const sources = new Map<string,Source>();
+  let due = 0, appointments = 0, untouched = 0, recent = 0;
+  for (const lead of open) {
+    const booked = lead.stage === "Appointment" || lead.outcome === "Appointment set";
+    const arrival = dateValue(lead.received);
+    if (leadPriority(lead, now).due) due++;
+    if (booked) appointments++;
+    if (lead.outcome === "Not contacted") untouched++;
+    if (arrival <= now && now - arrival < day) recent++;
+    const name = lead.source || "Unspecified";
+    const row = sources.get(name) || {name, count:0, cost:0, appointments:0};
+    row.count++;
+    row.cost += lead.leadCost;
+    if (booked) row.appointments++;
+    sources.set(name,row);
+  }
+  return {
+    total:open.length, ranked:rankLeads(open,now).slice(0,8),
+    sources:[...sources.values()].sort((a,b)=>b.count-a.count).slice(0,4),
+    metrics:[["New in 24h",recent],["Follow-ups due",due],["Uncontacted",untouched],["Appointments",appointments]] as const,
+  };
 }
 
-export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwner}:{leads:TodayLead[];onOpen:(id:number)=>void;onCall:(id:number)=>void;onImport:()=>void;onAdd:()=>void;isOwner?:boolean}){
-  const [currentNow,setCurrentNow]=useState(()=>Date.now());
-  useEffect(()=>{const timer=window.setInterval(()=>setCurrentNow(Date.now()),60000);return()=>window.clearInterval(timer)},[]);
-  const {open,ranked,overdue,appointments,untouched,recent,sourceRows}=useMemo(()=>{
-  const open=leads.filter(lead=>lead.stage!=="Closed"&&!lead.doNotCall);
-  const ranked=rankLeads(open,currentNow).slice(0,8);
-  const overdue=open.filter(lead=>leadPriority(lead,currentNow).due).length;
-  const appointments=open.filter(lead=>lead.stage==="Appointment"||lead.outcome==="Appointment set").length;
-  const untouched=open.filter(lead=>lead.outcome==="Not contacted").length;
-  const recent=open.filter(lead=>{const arrived=dateValue(lead.received);return Number.isFinite(arrived)&&currentNow-arrived<24*60*60*1000}).length;
-  const sourceRows=Array.from(open.reduce((map,lead)=>{const row=map.get(lead.source)||{name:lead.source,count:0,cost:0,appointments:0};row.count++;row.cost+=lead.leadCost;if(lead.stage==="Appointment"||lead.outcome==="Appointment set")row.appointments++;map.set(lead.source,row);return map},new Map<string,{name:string;count:number;cost:number;appointments:number}>()).values()).toSorted((a,b)=>b.count-a.count).slice(0,4);
-  return {open,ranked,overdue,appointments,untouched,recent,sourceRows};
-  },[leads,currentNow]);
+export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwner,assistantName,onAssistant,onAssistantIntent}:Props) {
+  const {language,t} = useLanguage();
+  const dateFormat = useMemo(()=>new Intl.DateTimeFormat(language,{weekday:"long",month:"long",day:"numeric"}),[language]);
+  const [now,setNow] = useState(Date.now);
+  useEffect(()=>{
+    const timer = window.setInterval(()=>setNow(Date.now()),60000);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  const {total,ranked,sources,metrics} = useMemo(()=>overview(leads,now),[leads,now]);
 
-  return <div className="today-workspace"><NoteReminders leads={leads} onOpen={onOpen}/><AttachmentReview leads={leads}/>
-    {isOwner&&<GmailTriagePanel today/>}
-    <header className="module-bar"><span className="eyebrow">TODAY</span><div className="today-actions"><button onClick={onImport}>Import</button><button className="primary" onClick={onAdd}>+ New lead</button></div></header>
-    <section className="today-metrics">
-      <article><span>NEW TODAY</span><b>{recent}</b></article>
-      <article className={overdue?"urgent":""}><span>OVERDUE</span><b>{overdue}</b></article>
-      <article><span>UNTOUCHED</span><b>{untouched}</b></article>
-      <article><span>APPOINTMENTS</span><b>{appointments}</b></article>
-    </section>
-    <div className="today-grid">
-      <section className="focus-list"><header><span>PRIORITY QUEUE</span><em>{open.length} open</em></header>{ranked.map((lead,index)=>{const priority=leadPriority(lead,currentNow);return <article key={lead.id}><strong>{String(index+1).padStart(2,"0")}</strong><button className="focus-person" onClick={()=>onOpen(lead.id)}><i>{lead.name.split(" ").map(part=>part[0]).slice(0,2).join("")}</i><span><b>{lead.name}</b><small>{lead.product} · {lead.source}</small></span></button><div className="focus-reason"><b><em className={`priority-pill ${priority.level.toLowerCase()}`}>{priority.level}</em>{priority.reason}</b><small>{lead.followUp?`${relativeDate(lead.followUp,currentNow)} · `:""}{priority.detail}</small></div><button className="focus-call" onClick={()=>onCall(lead.id)}>Call</button></article>})}{!ranked.length&&<div className="today-empty"><b>Queue clear</b><button onClick={onAdd}>Add lead</button></div>}</section>
-      <aside className="source-pulse"><header><span>LEAD SOURCES</span></header>{sourceRows.map(row=><article key={row.name}><div><b>{row.name}</b><small>{row.count} open</small></div><span><b>{row.appointments}</b><small>appts</small></span><span><b>${row.cost.toFixed(0)}</b><small>spend</small></span></article>)}{!sourceRows.length&&<p>No source data</p>}</aside>
+  return <div className="today-workspace daybook">
+    <header className="day-cover">
+      <div className="day-heading">
+        <time dateTime={new Date(now).toISOString()} suppressHydrationWarning>{dateFormat.format(now)}</time>
+        <h1>{t("Today")}</h1>
+        <button type="button" className="day-ask" aria-haspopup="dialog" aria-controls="pacifica-assistant"
+          onFocus={onAssistantIntent} onPointerEnter={onAssistantIntent} onPointerDown={onAssistantIntent} onClick={onAssistant}>
+          <Icon name="spark"/> {t("Ask")} {assistantName}
+        </button>
+      </div>
+    </header>
+    <dl className="day-figures" aria-label="Workspace overview">
+      {metrics.map(([label,count])=><div key={label}><dt>{t(label)}</dt><dd>{count.toLocaleString(language)}</dd></div>)}
+    </dl>
+    <div className="day-columns">
+      <div className="day-primary">
+        <NoteReminders leads={leads} onOpen={onOpen}/>
+        <section className="day-queue" aria-labelledby="day-queue-title">
+          <header className="day-section-heading"><h2 id="day-queue-title">{t("Priority queue")}</h2><span>{total.toLocaleString(language)} {t("open")}</span></header>
+          {ranked.map(lead=>{
+            const priority = leadPriority(lead,now);
+            const initials = lead.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("");
+            return <article className="day-lead" key={lead.id}>
+              <button className="day-contact" onClick={()=>onOpen(lead.id)}>
+                <span aria-hidden="true" className="day-avatar">{initials}</span>
+                <span><strong>{lead.name}</strong><small>{[lead.product,lead.source].filter(Boolean).join(" · ")}</small></span>
+              </button>
+              <span className="day-reason" title={priority.detail}>{priority.reason}</span>
+              <button className="day-call" type="button" aria-label={"Call "+lead.name} onClick={()=>onCall(lead.id)}><Icon name="dial"/></button>
+            </article>;
+          })}
+          {!ranked.length&&<p className="day-empty">{t("Your queue is clear.")}</p>}
+        </section>
+      </div>
+      <aside className="day-secondary">
+        <section className="day-tools" aria-label="Contact actions">
+          <button type="button" onClick={onAdd}><span><Icon name="plus"/></span>{t("New lead")}<Icon name="chevron"/></button>
+          <button type="button" onClick={onImport}><span><Icon name="upload"/></span>{t("Import contacts")}<Icon name="chevron"/></button>
+        </section>
+        <section className="day-sources" aria-labelledby="day-sources-title">
+          <header className="day-section-heading"><h2 id="day-sources-title">{t("Lead sources")}</h2></header>
+          {sources.map(source=><article key={source.name}><div><strong>{source.name}</strong><span>{source.count.toLocaleString(language)} {t("open")}</span></div>
+            <meter min={0} max={total} value={source.count} aria-label={source.name+" share of open leads"}/>
+            <small>{source.appointments} appts · ${source.cost.toFixed(0)} spend</small>
+          </article>)}
+          {!sources.length&&<p className="day-empty">{t("Sources appear when you add a lead.")}</p>}
+        </section>
+        <AttachmentReview leads={leads}/>
+        {isOwner&&<GmailTriagePanel today/>}
+      </aside>
     </div>
   </div>;
 }

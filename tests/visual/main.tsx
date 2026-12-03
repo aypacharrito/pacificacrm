@@ -30,6 +30,7 @@ import '../../app/palette-workspace.css';
 import '../../app/branding.css';
 import '../../app/conversation-materials.css';
 import '../../app/conversation-phone.css';
+import '../../app/workspace-shell.css';
 
 // Review harness only: synthetic records, isolated browser storage, no real API,
 // authentication, calling, messages, AI billing, or production mutations.

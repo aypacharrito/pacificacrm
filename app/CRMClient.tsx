@@ -56,6 +56,8 @@ import {contactsCsv,downloadContactsCsv} from "./lib/contact-export";
 
 import type {QuoteRequestEvidence} from "./lib/quote-intake";
 import TodayWorkspace from "./components/TodayWorkspace";
+import ProviderSecretSettings from "./components/ProviderSecretSettings";
+import Icon from "./components/Icon";
 import LeadGrowthPanel from "./components/LeadGrowthPanel";
 import PwaInstallButton from "./components/PwaInstallButton";
 import PhoneWorkspaceSetup from "./components/PhoneWorkspaceSetup";
@@ -94,7 +96,32 @@ const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()
 const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <p role="status">Loading Miner…</p>});
 const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <p role="status">Loading connected mail.</p>});
 const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <p role="status">Loading messages…</p>});
-const AiCommandCenter=dynamic(()=>import("./components/AiCommandCenter"),{loading:()=> <p role="status">Loading Doxa…</p>});
+type CommandCenter = typeof import("./components/AiCommandCenter").default;
+let loadedAssistant:CommandCenter|undefined;
+let assistantRequest:Promise<CommandCenter>|undefined;
+
+function prepareAssistant() {
+  assistantRequest ??= import("./components/AiCommandCenter")
+    .then(module => { loadedAssistant = module.default; return loadedAssistant; })
+    .catch(error => { assistantRequest = undefined; throw error; });
+  return assistantRequest;
+}
+
+function AiCommandCenter(props:React.ComponentProps<CommandCenter>) {
+  const [Panel,setPanel] = useState<CommandCenter|undefined>(()=>loadedAssistant);
+  const [failed,setFailed] = useState(false);
+  const [attempt,setAttempt] = useState(0);
+  useEffect(()=>{
+    if (Panel) return;
+    let active = true;
+    prepareAssistant().then(component=>{if(active)setPanel(()=>component)})
+      .catch(()=>{if(active)setFailed(true)});
+    return ()=>{active=false};
+  },[Panel,attempt]);
+  if (Panel) return <Panel {...props}/>;
+  if (failed) return <div role="alert">Doxa could not load. <button onClick={()=>{setFailed(false);setAttempt(value=>value+1)}}>Try again</button></div>;
+  return <p role="status">Opening Doxa…</p>;
+}
 const PhoneNumberCenter=dynamic(()=>import("./components/PhoneNumberCenter"),{loading:()=> <p role="status">Loading phone numbers…</p>});
 const CallLogReport=dynamic(()=>import("./components/CallLogReport"),{loading:()=> <p role="status">Loading reports…</p>});
 
@@ -110,7 +137,7 @@ const ClientPortfolio=dynamic(()=>import("./components/ClientPortfolio"),{loadin
 
 const MinerPanel=dynamic(()=>import("./components/MinerPanel"),{loading:()=> <p role="status">Loading…</p>});
 function preloadView(view:string){
-  const load=view==="office"?()=>import("./components/OfficeDesk"):view==="miner"?()=>import("./components/MinerPanel"):view==="clients"?()=>import("./components/ClientPortfolio"):view==="quotes"?()=>import("./components/IndustryTools"):view==="activity"?()=>import("./components/CallLogReport"):view==="settings"?()=>import("./components/PhoneSettings"):null;
+  const load=view==="ai"?prepareAssistant:view==="messages"?()=>import("./components/MessagesCenter"):view==="office"?()=>import("./components/OfficeDesk"):view==="miner"?()=>import("./components/MinerPanel"):view==="clients"?()=>import("./components/ClientPortfolio"):view==="quotes"?()=>import("./components/IndustryTools"):view==="activity"?()=>import("./components/CallLogReport"):view==="settings"?()=>import("./components/PhoneSettings"):null;
   if(load)void load().catch(()=>{});
 }
 
@@ -155,38 +182,11 @@ function normalizeSavedLeads(value:unknown):Lead[]{
 }
 
 
-function Icon({name}:{name:string}) {
-  const paths:Record<string,React.ReactNode> = {
-    dial:<><path d="M6.6 3.8 9 7.6 7.5 9.1c1.1 2.3 2.9 4.1 5.2 5.2l1.5-1.5 3.8 2.4c.5.3.7.9.5 1.5-.5 1.6-2 2.7-3.7 2.6C8.2 18.7 3.3 13.8 2.7 7.2c-.1-1.7 1-3.2 2.6-3.7.5-.2 1.1 0 1.3.3Z"/></>,
-    users:<><path d="M16 19v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V19"/><circle cx="9" cy="6.5" r="3.5"/><path d="M16 4.2a3.5 3.5 0 0 1 0 6.6M18 13.7a4 4 0 0 1 4 3.8V19"/></>,
-    list:<><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/></>,
-    calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 11h18M7 15h3M14 15h3"/></>,
-    bulb:<><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z"/></>,
-    chart:<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></>,
-    gear:<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></>,
-    pickaxe:<><path d="m4 20 10-10M3 7c5-5 12-4 17 3-6-3-9-3-12 0L3 7Z"/></>,
-    robot:<><rect x="4" y="7" width="16" height="14" rx="4"/><path d="M12 3v4M1 12v5M23 12v5M9 17h6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/></>,
-    download:<><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></>,
-    upload:<><path d="M12 16V3M7 8l5-5 5 5"/><path d="M4 14v6h16v-6"/></>,
-    pause:<><path d="M8 5v14M16 5v14"/></>,
-    play:<><path d="m8 5 11 7-11 7Z"/></>,
-    mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></>,
-    mute:<><path d="M11 5 6 9H3v6h3l5 4ZM16 9l5 6M21 9l-5 6"/></>,
-    keypad:<><circle cx="6" cy="5" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="18" cy="5" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/><circle cx="6" cy="19" r="1"/><circle cx="12" cy="19" r="1"/><circle cx="18" cy="19" r="1"/></>,
-    end:<><path d="M5 15a11 11 0 0 1 14 0l-2 4-4-2v-3h-2v3l-4 2Z"/></>,
-    wifi:<><path d="M2 8a15 15 0 0 1 20 0M5 12a10.5 10.5 0 0 1 14 0M8.5 15.5a5.3 5.3 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></>,
-    bell:<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
-    shield:<><path d="M12 3 4.5 6v5.2c0 4.7 3.1 8 7.5 9.8 4.4-1.8 7.5-5.1 7.5-9.8V6Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></>,
-    spark:<><path d="m12 3 1.4 4.2L18 9l-4.6 1.8L12 15l-1.4-4.2L6 9l4.6-1.8Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></>,
-    chat:<><path d="M4 5h16v11H9l-5 4Z"/><path d="M8 9h8M8 12h5"/></>,
-    mail:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></>,
-    camera:<><path d="M4 7h4l1.5-2h5L16 7h4v12H4Z"/><circle cx="12" cy="13" r="3.5"/></>,
-  };
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
-}
 
 export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,archonOwner=false,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;isPlatformOwner?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;userRole?:string}){
   const [view,setView]=useState<View>("today");
+  const [messagesVisited,setMessagesVisited]=useState(false);
+  useEffect(()=>{if(view==="messages")setMessagesVisited(true)},[view]);
   const [assistantOpen,setAssistantOpen]=useState(false);
   const [assistantName,setAssistantName]=useState(defaultAssistantName);
   const assistantNameRevision=useRef(0);
@@ -221,6 +221,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [quoteRequestLeadId,setQuoteRequestLeadId]=useState<number|null>(null);
   const [settingsSection,setSettingsSection]=useState<SettingsSection>("workspace");
   const [allLeads,setLeads]=useState<Lead[]>(starterLeads);
+  const activeWorkspaceLeads=useMemo(()=>allLeads.filter(lead=>!lead.deletedAt),[allLeads]);
   const minerLeads=useMemo(()=>allLeads.filter(item=>!item.deletedAt&&/^Pacifica Miner\b/i.test(item.source)),[allLeads]);
   const leads=useMemo(()=>allLeads.filter(item=>!item.deletedAt&&!/^Pacifica Miner\b/i.test(item.source)),[allLeads]);
   const [deletedLead,setDeletedLead]=useState<Lead|null>(null);
@@ -1382,7 +1383,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     switchLine(leadItem.line);setMessageTarget({leadId:leadItem.id,channel});setSelectedLead(null);setView("messages");
   }
 
-  return <main className={`app-shell${view==="dialer"?" is-dialer":""}${sidebarCollapsed?" sidebar-collapsed":""}`} onDragEnter={onFileDragEnter} onDragOver={onFileDragOver} onDragLeave={onFileDragLeave} onDrop={onFileDrop}>
+  return <main data-pacifica-workspace="" className={`app-shell${view==="dialer"?" is-dialer":""}${sidebarCollapsed?" sidebar-collapsed":""}`} onDragEnter={onFileDragEnter} onDragOver={onFileDragOver} onDragLeave={onFileDragLeave} onDrop={onFileDrop}>
     <WorkspaceChromeMetrics/>
     <MobileNavigation items={archonLink ? [...mobileItems, archonLink] : mobileItems} active={view==="connected-mail"?"messages":view} onNavigate={id=>openView(id as View)} unread={messageUnreadCount} syncStatus={workspaceSyncStatus}/>
     {!workspaceHydrated&&<WorkspaceLoadGate error={workspaceLoadError} onRetry={()=>setWorkspaceLoadAttempt(value=>value+1)}/>}
@@ -1400,14 +1401,14 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     </aside>
 
     <section className="workspace">
-      <header className="topbar"><div className="caller-id"><small>CALLER ID</small><b>{callerId}</b></div><div className="lead-line-switch" role="group" aria-label="Lead queue"><button className={activeLine==="life"?"active":""} aria-pressed={activeLine==="life"} disabled={dialing} onClick={()=>switchLine("life")}>{queueLabel("life",workspaceProfile.mode)}</button><button className={activeLine==="home-auto"?"active":""} aria-pressed={activeLine==="home-auto"} disabled={dialing} onClick={()=>switchLine("home-auto")}>{queueLabel("home-auto",workspaceProfile.mode)}</button></div><div className="top-actions"><ReleaseUpdateNotice busy={dialing||Boolean(incomingCall)||Boolean(postCallLeadId)||showNewLead||Boolean(selectedLead)||!/saved|synced/i.test(workspaceSyncStatus)}/>{workspaceHydrated&&workspaceProfile.onboardingCompleted&&<WorkspaceTour workspaceId={workspaceId} canManageAppearance={isOwner} onNavigate={id=>{if(id==="settings")setSettingsSection("workspace");openView(id as View)}}/>}<button className={`inbound-availability ${phoneAvailable?"available":""}`} disabled={!phoneReady||dialing} aria-label={phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} title={!phoneReady?"Assign this workspace a Twilio number first":phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} onClick={()=>void togglePhoneAvailability()}><i/>{phoneAvailable?"Available":"Go available"}</button><span className="workspace-sync" title="Leads, calls, and settings save automatically"><i/>{workspaceSyncStatus}</span><span className="connection" title={provider}><Icon name="wifi"/><span>{provider}</span></span><button className={`notification ${dueLeadCount?"has-alerts":""}`} aria-label={`${dueLeadCount} follow-ups due`} title={`${dueLeadCount} follow-ups due`} onClick={()=>setView("today")}><Icon name="bell"/>{dueLeadCount>0&&<em>{Math.min(99,dueLeadCount)}</em>}</button>{clerkEnabled&&<ClerkTopAuth/>}<input ref={scanInputRef} hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={event=>{const files=Array.from(event.currentTarget.files||[]);event.currentTarget.value="";void scanDocument(files)}}/><input ref={inputRef} hidden type="file" accept=".csv,.txt,.tsv" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";importFile(file)}}/></div></header>
+      <header className="topbar"><div className="workspace-location"><Icon name={nav.find(([id])=>id===view)?.[2]||"gear"}/><span>{t(nav.find(([id])=>id===view)?.[1]||(view==="connected-mail"?"Messages":"Settings"))}</span></div><div className="caller-id"><small>Caller ID</small><b>{callerId}</b></div><div className="lead-line-switch" role="group" aria-label="Lead queue"><button className={activeLine==="life"?"active":""} aria-pressed={activeLine==="life"} disabled={dialing} onClick={()=>switchLine("life")}>{queueLabel("life",workspaceProfile.mode)}</button><button className={activeLine==="home-auto"?"active":""} aria-pressed={activeLine==="home-auto"} disabled={dialing} onClick={()=>switchLine("home-auto")}>{queueLabel("home-auto",workspaceProfile.mode)}</button></div><div className="top-actions"><ReleaseUpdateNotice busy={dialing||Boolean(incomingCall)||Boolean(postCallLeadId)||showNewLead||Boolean(selectedLead)||!/saved|synced/i.test(workspaceSyncStatus)}/>{workspaceHydrated&&workspaceProfile.onboardingCompleted&&<WorkspaceTour workspaceId={workspaceId} canManageAppearance={isOwner} onNavigate={id=>{if(id==="settings")setSettingsSection("workspace");openView(id as View)}}/>}<button className={`inbound-availability ${phoneAvailable?"available":""}`} disabled={!phoneReady||dialing} aria-label={phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} title={!phoneReady?"Assign this workspace a Twilio number first":phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} onClick={()=>void togglePhoneAvailability()}><i/>{phoneAvailable?"Available":"Go available"}</button><span className="workspace-sync" title="Leads, calls, and settings save automatically"><i/>{workspaceSyncStatus}</span><span className="connection" title={provider}><Icon name="wifi"/><span>{provider}</span></span><button className={`notification ${dueLeadCount?"has-alerts":""}`} aria-label={`${dueLeadCount} follow-ups due`} title={`${dueLeadCount} follow-ups due`} onClick={()=>setView("today")}><Icon name="bell"/>{dueLeadCount>0&&<em>{Math.min(99,dueLeadCount)}</em>}</button>{clerkEnabled&&<ClerkTopAuth/>}<input ref={scanInputRef} hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={event=>{const files=Array.from(event.currentTarget.files||[]);event.currentTarget.value="";void scanDocument(files)}}/><input ref={inputRef} hidden type="file" accept=".csv,.txt,.tsv" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";importFile(file)}}/></div></header>
 
       {folderMounted&&<LocalFolderImport key={`folder:${workspaceId}`} workspaceId={workspaceId} instruction={folderInstruction} expanded={folderOpen} onOpen={()=>openFolder()} onClose={()=>setFolderOpen(false)} onAdd={addFolderContacts}/>}
       {isOwner&&workspaceProfile.mode==="insurance"&&<AiVoicePilot key={`ava:${workspaceId}`} expanded={avaOpen} onOpen={openAva} onClose={()=>setAvaOpen(false)} leads={allLeads} busy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onActive={active=>{aiVoiceActive.current=active}} onState={setAva} onControls={setAvaControls}/>}
       <FloatingCallWindow autopilot={ava.active?{...ava,onTakeOver:()=>avaControls.current?.takeOver(),onPause:()=>avaControls.current?.pause(),onSkip:()=>avaControls.current?.skip()}:undefined} onWindowChange={setFloatingWindowOpen} category={ava.active?"Ava · Auto + Home":dialerQueueLabel()} active={dialing||ava.active} result={postCallLead?{id:postCallLead.id,source:postCallLead.source,stage:postCallLead.stage,connected:postCallConnected,technicalOutcome:postCallTechnicalOutcome,name:postCallLead.name,number:postCallLead.phone,draft:postCallDraft,resume:resumeAfterWrap,saving:sourceSyncing,doNotCall:postCallLead.doNotCall,error:desktopWrapError,onSelect:choosePostCallOutcome,onChange:patch=>setPostCallDraft(draft=>({...draft,...patch})),onSave:()=>void savePostCall(),onAgain:()=>void savePostCall("again"),onPause:()=>{resumeAfterWrapRef.current=false;setResumeAfterWrap(false);stopAutoDial("Queue paused")}}:undefined} name={ava.active?ava.name:manualCall?"Manual call":lead.name} number={ava.active?ava.number:manualCall?dialNumber:lead.phone} connected={ava.active?Boolean(ava.connectedAt):connected} muted={ava.active?ava.muted:muted} connectedAt={ava.active?ava.connectedAt:callConnectedAt} sentDigits={dtmfDisplay} feedback={ava.active?ava.status:dtmfFeedback.message} onMute={ava.active?()=>avaControls.current?.mute():toggleMute} onEnd={ava.active?()=>avaControls.current?.stop():hangup} onDigits={pressKey}/>
       {dialing&&view!=="dialer"&&<ActiveCallBar product={manualCall?undefined:lead.product} name={manualCall?"Manual call":lead.name} number={manualCall?dialNumber:lead.phone} connected={connected} muted={muted} connectedAt={callConnectedAt} queueRunning={autoDialing} onOpen={()=>setView("dialer")} onKeypad={openCallKeypad} onMute={toggleMute} onEnd={hangup} onPause={pauseQueue}/>}
 
-      {view==="today"&&<TodayWorkspace leads={allLeads.filter(lead=>!lead.deletedAt)} onOpen={id=>setSelectedLead(id)} onCall={callLeadById} onImport={()=>setView("leads")} onAdd={openNewLead} isOwner={isOwner}/>}
+      {view==="today"&&<TodayWorkspace leads={activeWorkspaceLeads} assistantName={visibleAssistantName} onAssistant={()=>setAssistantOpen(true)} onAssistantIntent={()=>preloadView("ai")} onOpen={id=>setSelectedLead(id)} onCall={callLeadById} onImport={()=>inputRef.current?.click()} onAdd={openNewLead} isOwner={isOwner}/>}
 
       {view==="dialer"&&<div className={`dialer-view conversation-workspace ${connected||postCallLeadId?"has-conversation":"is-waiting"} ${keypadOpen?"has-keypad":""}`}>
         <DialerLayout key={workspaceId} workspaceId={workspaceId} theme={resolvedAppearance} keypadOpen={keypadOpen} onKeypadChange={setKeypadOpen} protectedIds={dialing?["contact"]:postCallLeadId?["contact","details"]:[]} detailsAvailable={connected||Boolean(postCallLeadId)}>
@@ -1491,10 +1492,10 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
       {(view==="messages"||view==="connected-mail")&&<nav className={connectedStyles.inboxNav} aria-label="Communication views"><button type="button" aria-current={view==="messages"?"page":undefined} onClick={()=>openView("messages")}>Client messages</button><button type="button" aria-current={view==="connected-mail"?"page":undefined} onClick={()=>{setLinkedMail("");openView("connected-mail")}}>Connected mail</button></nav>}
       {view==="connected-mail"&&<div className="page-view"><ConnectedMail source={linkedMail} onSettings={openConnectedSettings}/></div>}
-      <div hidden={view!=="messages"} className="page-view messages-view"><MessagesCenter memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/></div>
+      <div hidden={view!=="messages"} className="page-view messages-view">{(messagesVisited||view==="messages")&&<MessagesCenter memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/>}</div>
 
 
-      <AssistantLauncher name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} open={assistantOpen} activity={aiActivity} blocked={showNewLead||Boolean(activeLead)||Boolean(growthLead)||Boolean(incomingCall)||Boolean(postCallLeadId)||folderOpen} away={view==="dialer"||view==="messages"||view==="connected-mail"} onOpen={()=>setAssistantOpen(true)} onClose={closeAssistant}><AiCommandCenter assistantName={visibleAssistantName} soundOwner={currentUserEmail} onSource={openAssistantSource} onScanFolder={openFolder} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={assistantOpen&&!showNewLead&&!activeLead&&!growthLead&&!incomingCall&&!postCallLeadId&&!folderOpen} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&assistantOpen&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></AssistantLauncher>
+      <AssistantLauncher onIntent={()=>preloadView("ai")} name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} open={assistantOpen} activity={aiActivity} blocked={showNewLead||Boolean(activeLead)||Boolean(growthLead)||Boolean(incomingCall)||Boolean(postCallLeadId)||folderOpen} away={view==="dialer"||view==="messages"||view==="connected-mail"} onOpen={()=>setAssistantOpen(true)} onClose={closeAssistant}><AiCommandCenter assistantName={visibleAssistantName} soundOwner={currentUserEmail} onSource={openAssistantSource} onScanFolder={openFolder} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={assistantOpen&&!showNewLead&&!activeLead&&!growthLead&&!incomingCall&&!postCallLeadId&&!folderOpen} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&assistantOpen&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></AssistantLauncher>
 
 
       {view==="clients"&&<div className="page-view clients-view"><ClientPortfolio leads={leads} profile={workspaceProfile} onOpen={id=>setSelectedLead(id)} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile} onImportDocument={openDocumentPicker}/></div>}
@@ -1534,7 +1535,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
             {settingsSection==="workspace"&&<section className="settings-section"><WorkspaceProfileSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="team"&&<section className="settings-section"><TeamManagement profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="phone"&&<section className="settings-section"><div className="phone-setup-layout"><PhoneSettings ensureDevice={ensureDevice}/><div className="phone-setup-side"><div className="provider-card"><div><span className="eyebrow">VOICE PROVIDER</span><h2>{callerId}</h2></div><div className={`twilio-selected ${phoneReady?"":"waiting"}`}><i/> {phoneReady?"CONFIGURED":"NEEDS ATTENTION"}</div></div><article className="setup-help"><span>TWILIO VOICE WEBHOOK</span><code>https://pacificacrm.com/api/twilio/voice</code><p>HTTP POST</p><a href="/api/twilio/diagnostics" target="_blank" rel="noreferrer">Diagnostics ↗</a></article><PhoneWorkspaceSetup phoneNumber={callerId} workspaceId={workspaceId}/></div></div>{isPlatformOwner&&<PhoneNumberCenter currentWorkspaceId={workspaceId} onAssignmentChange={()=>void refreshPhoneStatus()}/>}</section>}
-            {settingsSection==="integrations"&&<section className="settings-section settings-integrations"><article className="smart-connect"><header><div><span>LEAD DELIVERY</span><h2>Inbound API</h2></div><strong className="connected"><i/> READY</strong></header><dl className="lead-api-details"><div><dt>Posting URL</dt><dd>https://pacificacrm.com/api/integrations/leads?workspace={workspaceId}&amp;source=PROVIDER_NAME</dd></div><div><dt>Method</dt><dd>POST · application/json</dd></div><div><dt>Header name</dt><dd>x-pacifica-webhook-secret</dd></div><div><dt>Header value</dt><dd>LEAD_WEBHOOK_SECRET from Vercel</dd></div></dl><div><button onClick={saveLeadFeedConnection}>Check leads</button><small>{leadFeedStatus}</small></div></article><ConnectedAccounts callback={connectedCallback}/><EmailWorkspaceSetup/><GmailTriagePanel/></section>}
+            {settingsSection==="integrations"&&<section className="settings-section settings-integrations">{isPlatformOwner&&<ProviderSecretSettings/>}<article className="smart-connect"><header><div><span>LEAD DELIVERY</span><h2>Inbound API</h2></div><strong className="connected"><i/> READY</strong></header><dl className="lead-api-details"><div><dt>Posting URL</dt><dd>https://pacificacrm.com/api/integrations/leads?workspace={workspaceId}&amp;source=PROVIDER_NAME</dd></div><div><dt>Method</dt><dd>POST · application/json</dd></div><div><dt>Header name</dt><dd>x-pacifica-webhook-secret</dd></div><div><dt>Header value</dt><dd>LEAD_WEBHOOK_SECRET in the server environment</dd></div></dl><div><button onClick={saveLeadFeedConnection}>Check leads</button><small>{leadFeedStatus}</small></div></article><ConnectedAccounts callback={connectedCallback}/><EmailWorkspaceSetup/><GmailTriagePanel/></section>}
       {settingsSection==="billing"&&<div className="settings-section billing-view"><header className="module-bar"><span className="eyebrow">PLANS &amp; BILLING</span></header><div className="pricing-grid">{(Object.keys(pacificaPlans) as Array<keyof typeof pacificaPlans>).map(key=>{const plan=pacificaPlans[key];return <article key={key} className={key==="team"?"featured":""}>{key==="team"&&<em>MOST POPULAR</em>}<span>{plan.name.toUpperCase()}</span><h2>${plan.monthlyPrice}<small>/month</small></h2><p>{plan.description}</p><ul><li>{plan.seats}</li><li>Contacts, calendar and reporting</li><li>Power dialer, SMS and email</li><li>AI drafts and document intake</li><li>Industry workspace settings</li></ul><button disabled={Boolean(checkoutPlan)} onClick={()=>void subscribe(key)}>{checkoutPlan===key?"Opening secure checkout…":`Choose ${plan.name}`}</button></article>})}</div><PlanComparison/><div className="membership-actions"><button onClick={()=>void manageMembership()}>Manage subscription</button><span>Update payment details, download invoices, or manage your plan securely through Stripe.</span></div><section className="billing-compliance"><div><span>RESPONSIBLE OUTREACH, BUILT IN</span><h2>Clear safeguards protect your team and your customers.</h2><p>Every account agrees to follow consent, Do Not Call, calling-hour, licensing, and recording requirements. Pacifica automatically blocks several unsafe actions and may suspend noncompliant campaigns.</p></div><a href="/terms" target="_blank">View compliance terms ↗</a></section><p className="billing-note">Prices exclude communication usage, applicable taxes, and optional carrier-data integrations. Billing and subscription management are securely processed by Stripe.</p></div>}
             {settingsSection==="system"&&<section className="settings-section"><SystemHealthPanel/><ConnectedHealth onSettings={openConnectedSettings}/></section>}
           </div>

@@ -39,6 +39,28 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
  await act(async()=>new Promise(resolve=>setTimeout(resolve,750)));
  return {dom,root,requests,cleanup:async()=>{await act(async()=>root.unmount());dom.window.close()}};
 }
+test('Today opens the Doxa composer before suggestions and avoids an inbox request',async()=>{
+ const h=await setup(false,defaultWorkspaceProfile.mode,{local:true});
+ try {
+  const trigger=document.querySelector('.day-ask');
+  assert.equal(trigger.textContent.trim(),'Ask Doxa');
+  assert.equal(document.querySelector('.messages-center'),null);
+  trigger.focus();
+  await act(async()=>trigger.click());
+  await waitForText(/How can I help/);
+  const dialog=document.getElementById('pacifica-assistant');
+  const field=dialog.querySelector('textarea[aria-label="Message Doxa"]');
+  const suggestions=dialog.querySelector('.ai-starters');
+  assert.ok(field.compareDocumentPosition(suggestions)&h.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(suggestions.querySelectorAll(':scope>button').length,2);
+  assert.equal(dialog.querySelector('.doxa-context').open,false);
+  assert.equal(h.requests.some(request=>request.url==='/api/email/messages'),false);
+  await act(async()=>document.dispatchEvent(new h.dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  assert.equal(dialog.hidden,true);
+  assert.equal(document.activeElement,trigger);
+ } finally {await h.cleanup()}
+});
+
 test('the Archon entry is limited to the authorized owner in desktop and phone navigation',async()=>{
  for (const archonOwner of [false,true]) {
   const h=await setup(false,defaultWorkspaceProfile.mode,{archonOwner});
