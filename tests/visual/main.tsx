@@ -2,7 +2,34 @@ import React from 'react';import {createRoot} from 'react-dom/client';
 import CRMClient from '../../app/CRMClient';
 import {LanguageProvider} from '../../app/components/LanguageProvider';
 import './performance';
-import '../../app/typography.css';import '../../app/globals.css';import '../../app/professional-polish.css';import '../../app/professional-v2.css';import '../../app/product-system.css';import '../../app/workspace-layout.css';import '../../app/video-finish.css';import '../../app/pacifica-minimal.css';import '../../app/assistant.css';import '../../app/viewport-quote.css';import '../../app/message-attachments.css';import '../../app/frontier-theme.css';import '../../app/scrollbars.css';import '../../app/refined-workspace.css';import '../../app/responsive-workspace.css';import '../../app/v47-experience.css';import '../../app/v48-experience.css';import '../../app/v49-experience.css';import '../../app/v50-experience.css';import '../../app/polished-workspace.css';
+import '../../app/typography.css';
+import '../../app/globals.css';
+import '../../app/professional-polish.css';
+import '../../app/professional-v2.css';
+import '../../app/product-system.css';
+import '../../app/workspace-layout.css';
+import '../../app/video-finish.css';
+import '../../app/pacifica-minimal.css';
+import '../../app/assistant.css';
+import '../../app/viewport-quote.css';
+import '../../app/message-attachments.css';
+import '../../app/frontier-theme.css';
+import '../../app/scrollbars.css';
+import '../../app/refined-workspace.css';
+import '../../app/responsive-workspace.css';
+import '../../app/v47-experience.css';
+import '../../app/v48-experience.css';
+import '../../app/v49-experience.css';
+import '../../app/v50-experience.css';
+import '../../app/polished-workspace.css';
+import '../../app/luxury-workspace.css';
+import '../../app/daily-workspace.css';
+import '../../app/phone-workspace.css';
+import '../../app/floating-workspace.css';
+import '../../app/palette-workspace.css';
+import '../../app/branding.css';
+import '../../app/conversation-materials.css';
+import '../../app/conversation-phone.css';
 
 // Review harness only: synthetic records, isolated browser storage, no real API,
 // authentication, calling, messages, AI billing, or production mutations.

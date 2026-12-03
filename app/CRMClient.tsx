@@ -14,6 +14,10 @@ import ReleaseUpdateNotice from "./components/ReleaseUpdateNotice";
 import WorkspaceChromeMetrics from "./components/WorkspaceChromeMetrics";
 import MobileNavigation from "./components/MobileNavigation";
 import SettingsUpdateCheck from "./components/SettingsUpdateCheck";
+import GmailTriagePanel from "./components/GmailTriagePanel";
+import ConnectedAccounts,{ConnectedHealth} from "./components/connected/ConnectedAccounts";
+import AssistantLauncher,{defaultAssistantName,type AssistantActivity} from "./components/connected/AssistantLauncher";
+import connectedStyles from "./components/connected/Connected.module.css";
 import CallTimer from "./components/CallTimer";
 import {callDurationSeconds,formatCallDuration} from "./lib/call-duration";
 import {hasContactPermission} from "./lib/contact-permission";
@@ -88,8 +92,9 @@ import {scanDocumentLocally} from "./lib/local-document-scanner";
 
 const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()=> <p role="status">Loading phone settings…</p>});
 const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <p role="status">Loading Miner…</p>});
+const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <p role="status">Loading connected mail.</p>});
 const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <p role="status">Loading messages…</p>});
-const AiCommandCenter=dynamic(()=>import("./components/AiCommandCenter"),{loading:()=> <p role="status">Loading Pacifica AI…</p>});
+const AiCommandCenter=dynamic(()=>import("./components/AiCommandCenter"),{loading:()=> <p role="status">Loading Doxa…</p>});
 const PhoneNumberCenter=dynamic(()=>import("./components/PhoneNumberCenter"),{loading:()=> <p role="status">Loading phone numbers…</p>});
 const CallLogReport=dynamic(()=>import("./components/CallLogReport"),{loading:()=> <p role="status">Loading reports…</p>});
 
@@ -113,7 +118,7 @@ function preloadView(view:string){
 type LeadLine = "life" | "home-auto";
 type DialerScope="crm"|"miner-personal-auto"|"miner-home"|"miner-commercial";
 type Lead = ContactCallDetection & { backupReplyDisabled?:boolean; notesUpdatedAt?:string; replyReviews?:import("./lib/reply-interest").ReplyReviews;workflowUpdatedAt?:string; quoteRequests?:QuoteRequestEvidence[];quoteDetailsUpdatedAt?:string; deletedAt?:string;deletionUpdatedAt?:string;id:number; name:string; phone:string; city:string; status:string; email:string; stage:string; outcome:string; notes:string; followUp:string; followUpUtc?:string; doNotCall:boolean; lastContact:string; line:LeadLine; queueOverride?:boolean; source:string; leadCost:number; product:string; sourceDisposition:string; importedAt:string; vendorId?:string; sourceSyncStatus?:string; providerUpdatedAt?:string; address?:string; state?:string; zip?:string; territory?:string; brand?:string; profileName?:string; received?:string; returnStatus?:string; employeeCount?:string; searchPro?:string; extraFields?:Record<string,string>; csvFileName?:string; csvUpdatedAt?:string; importedFields?:Record<string,string>; smsConsent?:boolean; smsOptOut?:boolean; lastSmsAt?:string; emailConsent?:boolean; emailOptOut?:boolean; lastEmailAt?:string; communications?:StoredCommunication[]; attempts?:number; lastAttemptAt?:string; lastConnectedAt?:string; priorityOverride?:"auto"|"high"|"low"; assignedTo?:string; estimatedValue?:number; closedRevenue?:number; closedAt?:string; automationEnabled?:boolean; automationSequenceId?:string; automationStep?:number; automationNextAt?:string; automationStatus?:string; automationDeliveryFailures?:number; automationLastError?:string; automationDeadLetterAt?:string; automationUpdatedAt?:string; lastInboundAt?:string; clientStatus?:"active"|"inactive"; dateOfBirth?:string; policyNumber?:string; policyEffectiveDate?:string; policyExpirationDate?:string; renewalDate?:string; policyPremium?:number; policyTermMonths?:number; clientReminderKeys?:string[]; licenseNumber?:string; licenseState?:string; licenseExpiration?:string; vin?:string; vehicle?:string };
-type View = "office" | "today" | "dialer" | "leads" | "miner" | "messages" | "ai" | "quotes" | "clients" | "activity" | "settings";
+type View = "office" | "today" | "dialer" | "leads" | "miner" | "messages" | "connected-mail" | "quotes" | "clients" | "activity" | "settings";
 type SettingsSection = "accounts" | "billing" | "workspace" | "appearance" | "team" | "phone" | "integrations" | "system";
 type NewLeadDraft={name:string;phone:string;email:string;city:string;address:string;state:string;zip:string;product:string;source:string;leadCost:string;dateOfBirth:string;licenseNumber:string;licenseState:string;licenseExpiration:string;policyNumber:string;policyEffectiveDate:string;policyExpirationDate:string;policyPremium:string;policyTermMonths:string;vin:string;vehicle:string;documentType:string;documentFields:Record<string,string>};
 const emptyNewLead:NewLeadDraft={name:"",phone:"",email:"",city:"",address:"",state:"",zip:"",product:"",source:"Manual",leadCost:"",dateOfBirth:"",licenseNumber:"",licenseState:"",licenseExpiration:"",policyNumber:"",policyEffectiveDate:"",policyExpirationDate:"",policyPremium:"",policyTermMonths:"",vin:"",vehicle:"",documentType:"",documentFields:{}};
@@ -180,8 +185,37 @@ function Icon({name}:{name:string}) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;isPlatformOwner?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;userRole?:string}){
+export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,archonOwner=false,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;isPlatformOwner?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;userRole?:string}){
   const [view,setView]=useState<View>("today");
+  const [assistantOpen,setAssistantOpen]=useState(false);
+  const [assistantName,setAssistantName]=useState(defaultAssistantName);
+  const assistantNameRevision=useRef(0);
+  useEffect(()=>{
+    if(!clerkEnabled)return;
+    const controller=new AbortController();
+    const revision=assistantNameRevision.current;
+    void fetch('/api/ai/assistant-preference',{cache:'no-store',signal:controller.signal}).then(async response=>{
+      if(!response.ok)return;
+      const data=await response.json();
+      if(!controller.signal.aborted&&assistantNameRevision.current===revision&&typeof data.name==='string')
+        setAssistantName(data.name||defaultAssistantName);
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[clerkEnabled,workspaceId,currentUserEmail]);
+
+  async function renameAssistant(name:string){
+    const response=await fetch('/api/ai/assistant-preference',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name}),
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||typeof data.name!=='string')throw Error(data.error||'The assistant name could not be saved.');
+    assistantNameRevision.current++;
+    setAssistantName(data.name||defaultAssistantName);
+  }
+  const [linkedMail,setLinkedMail]=useState("");
+  const [linkedEvent,setLinkedEvent]=useState<{source?:string;day?:string;item?:string}>({});
+  const [connectedCallback,setConnectedCallback]=useState("");
+  const closeAssistant=useCallback(()=>setAssistantOpen(false),[]);
   const [enabledTools,setEnabledTools]=useState(featureAccess);
   useEffect(()=>{if((view==="miner"&&!enabledTools.miner)||(view==="quotes"&&!enabledTools.industryTools))setView("leads")},[view,enabledTools.miner,enabledTools.industryTools]);
   const [quoteRequestLeadId,setQuoteRequestLeadId]=useState<number|null>(null);
@@ -196,7 +230,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [dialing,setDialing]=useState(false);
   const aiVoiceActive=useRef(false);
   const [folderMounted,setFolderMounted]=useState(false),[folderOpen,setFolderOpen]=useState(false),[folderInstruction,setFolderInstruction]=useState("");
-  const openFolder=(goal?:string)=>{if(goal)setFolderInstruction(goal);setView("ai");setFolderMounted(true);setFolderOpen(true)};
+  const openFolder=(goal?:string)=>{if(goal)setFolderInstruction(goal);setAssistantOpen(false);setFolderMounted(true);setFolderOpen(true)};
   const [avaOpen,setAvaOpen]=useState(false),[ava,setAva]=useState<VoicePilotSnapshot>({active:false,name:"",number:"",status:"",human:false,connectedAt:null,muted:false,paused:false});
   const avaControls=useRef<VoicePilotControls|null>(null);
   const setAvaControls=useCallback((controls:VoicePilotControls|null)=>{avaControls.current=controls},[]);
@@ -210,7 +244,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [manualCall,setManualCall]=useState(false);
   const [selectedLead,setSelectedLead]=useState<number|null>(null);
   const [growthLeadId,setGrowthLeadId]=useState<number|null>(null); // PACIFICA_PRODUCT_SYSTEM_V3
-  const [aiActivity,setAiActivity]=useState<"idle"|"working"|"sending"|"ready">("idle");
+  const [aiActivity,setAiActivity]=useState<AssistantActivity>("idle");
   const [messageTarget,setMessageTarget]=useState<{leadId:number;channel:"sms"|"email"}|null>(null);
   const [search,setSearch]=useState("");
   const [stageFilter,setStageFilter]=useState("All stages");
@@ -260,6 +294,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const incomingCallRef=useRef<Call|null>(null);
   const [resumeAfterWrap,setResumeAfterWrap]=useState(false);
   const [workspaceProfile,setWorkspaceProfile]=useState<WorkspaceProfile>(defaultWorkspaceProfile);
+  const visibleAssistantName=clerkEnabled?assistantName:workspaceProfile.assistantName||defaultAssistantName;
   const [priorityNow,setPriorityNow]=useState(()=>Date.now());
   const [workspaceSyncStatus,setWorkspaceSyncStatus]=useState("Loading workspace…");
   const [workspaceSavePulse,setWorkspaceSavePulse]=useState(0);
@@ -381,7 +416,16 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         }
         if(canceled)return;
         setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);
-        if(localProfile.industry==="legal"||new URLSearchParams(window.location.search).has("calendar"))setView("office");
+        const query=new URLSearchParams(window.location.search);
+        if(query.has("connections")||query.has("gmail")&&isOwner){
+          setConnectedCallback(query.get("connections")||"");setSettingsSection("integrations");setView("settings");
+        }else if(query.has("connectedMail")){
+          setLinkedMail(query.get("connectedMail")||"");setView("connected-mail");
+        }else if(localProfile.industry==="legal"||query.has("calendar")||query.has("connectedEvent")){
+          const day=query.get("day")||"";
+          setLinkedEvent({source:query.get("connectedEvent")||undefined,day:/^\d{4}-\d{2}-\d{2}$/.test(day)?day:undefined,item:query.get("appointment")||undefined});
+          setView("office");
+        }
         complete=true;
         setWorkspaceHydrated(true);
         setWorkspaceSyncStatus(clerkEnabled?"Cloud workspace synced":"Saved in this browser");
@@ -398,7 +442,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     void hydrate();
     window.addEventListener("online",reconnect);
     return()=>{canceled=true;controller.abort();clearTimeout(retryTimer);window.removeEventListener("online",reconnect)};
-  },[clerkEnabled,workspaceId,workspaceLoadAttempt]);
+  },[clerkEnabled,isOwner,workspaceId,workspaceLoadAttempt]);
   useEffect(()=>{
     flushLocalSaveRef.current=null;
     if(!workspaceHydrated)return;
@@ -424,13 +468,21 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   useEffect(()=>{quietDialingRef.current=workspaceProfile.quietDialing;quietCallAudioRef.current?.setQuiet(workspaceProfile.quietDialing)},[workspaceProfile.quietDialing]);
   useEffect(()=>()=>{quietCallAudioRef.current?.dispose();screeningRef.current?.dispose()},[]);
   useEffect(()=>{if(!workspaceHydrated||!clerkEnabled)return;let canceled=false;let refreshing=false;let previousSnapshot:unknown=null;const seenKey=`pacifica:${workspaceId}:messages-seen`;const refresh=()=>{if(refreshing)return;refreshing=true;void loadWorkspaceSnapshot(workspaceId).then(data=>{if(canceled||data===previousSnapshot)return;previousSnapshot=data;if(Array.isArray(data.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,data.callLogs as CallLog[]));const remoteLeads=normalizeSavedLeads(data.leads);setLeads(current=>mergeIncomingContacts(current,remoteLeads));let seen=0;try{seen=Number(localStorage.getItem(seenKey))||0}catch{}const inbound=remoteLeads.flatMap(item=>(item.communications||[]).filter(comm=>String(comm.direction||"").toLowerCase().includes("in")).map(comm=>({lead:item,time:new Date(String(comm.sentAt||"")).getTime()||0,body:String(comm.body||comm.subject||"New message"),channel:comm.channel==="email"?"email" as const:"sms" as const,id:String(comm.providerId||comm.id)}))).filter(item=>item.time>seen).sort((a,b)=>b.time-a.time);setMessageUnreadCount(inbound.length);const latest=inbound[0];if(latest&&latest.time>latestInboundRef.current){if(latestInboundRef.current){for(const item of inbound.filter(x=>x.time>latestInboundRef.current).slice(0,10).reverse()){const desktop=desktopNotifications();if(desktop?.notifyMessage)desktop.notifyMessage({id:item.id,leadId:item.lead.id,name:item.lead.name,body:item.body,channel:item.channel,theme:document.documentElement.dataset.theme||"light"});else if(typeof Notification!=="undefined"&&Notification.permission==="granted")new Notification(`New message from ${item.lead.name}`,{body:item.body,icon:"/pacifica-icon-192.png"})}}latestInboundRef.current=latest.time}if(!latestInboundRef.current)latestInboundRef.current=Date.now()}).catch(()=>undefined).finally(()=>{refreshing=false})};let lastRefresh=0;const awake=()=>{const now=Date.now();if(document.hidden&&now-lastRefresh<120000)return;lastRefresh=now;refresh()};const initial=window.setTimeout(awake,1500);const timer=window.setInterval(awake,30000);window.addEventListener("focus",awake);document.addEventListener("visibilitychange",awake);return()=>{canceled=true;window.clearTimeout(initial);window.clearInterval(timer);window.removeEventListener("focus",awake);document.removeEventListener("visibilitychange",awake)}},[clerkEnabled,workspaceHydrated,workspaceId]);
-  function openView(id:View){if(id==="miner"&&(!isPlatformOwner||!enabledTools.miner)||id==="quotes"&&!enabledTools.industryTools)return;if(id==="dialer"){dialerScopeRef.current="crm";setDialerScope("crm");minerRunIdsRef.current=[];setMinerRunIds([])}if(id==="messages"){try{localStorage.setItem(`pacifica:${workspaceId}:messages-seen`,String(Date.now()))}catch{}setMessageUnreadCount(0);if(!desktopNotifications()?.isDesktop&&typeof Notification!=="undefined"&&Notification.permission==="default")void Notification.requestPermission()}setGrowthLeadId(null);setSelectedLead(null);setView(id)}
+  function openView(id:View){setAssistantOpen(false);if(id==="miner"&&(!isPlatformOwner||!enabledTools.miner)||id==="quotes"&&!enabledTools.industryTools)return;if(id==="dialer"){dialerScopeRef.current="crm";setDialerScope("crm");minerRunIdsRef.current=[];setMinerRunIds([])}if(id==="messages"){try{localStorage.setItem(`pacifica:${workspaceId}:messages-seen`,String(Date.now()))}catch{}setMessageUnreadCount(0);if(!desktopNotifications()?.isDesktop&&typeof Notification!=="undefined"&&Notification.permission==="default")void Notification.requestPermission()}setGrowthLeadId(null);setSelectedLead(null);setView(id)}
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{if(event.key!=="Escape")return;if(growthLeadId!==null){setGrowthLeadId(null);return}if(selectedLead!==null){setSelectedLead(null);return}if(showNewLead)setShowNewLead(false)};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown)},[growthLeadId,selectedLead,showNewLead]);
   useEffect(()=>{if(!workspaceHydrated||workspaceProfile.assignmentStrategy!=="round-robin")return;const members=workspaceProfile.teamRoster.filter(member=>member.active);if(!members.length)return;const initial=window.setTimeout(()=>setLeads(list=>{const counts=new Map(members.map(member=>[member.name,list.filter(lead=>lead.assignedTo===member.name&&lead.stage!=="Closed").length]));let changed=false;const next=list.map(lead=>{if(lead.assignedTo||lead.stage==="Closed"||lead.doNotCall)return lead;const member=members.toSorted((left,right)=>(counts.get(left.name)||0)-(counts.get(right.name)||0)||left.name.localeCompare(right.name))[0];counts.set(member.name,(counts.get(member.name)||0)+1);changed=true;return {...lead,assignedTo:member.name}});return changed?next:list}),0);return()=>window.clearTimeout(initial)},[workspaceHydrated,workspaceProfile.assignmentStrategy,workspaceProfile.teamRoster]);
   useEffect(()=>{const refresh=()=>setPriorityNow(Date.now());const reconnect=()=>{refresh();setWorkspaceSavePulse(value=>value+1)};const timer=window.setInterval(refresh,15000);window.addEventListener("focus",refresh);window.addEventListener("online",reconnect);document.addEventListener("visibilitychange",refresh);return()=>{window.clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener("online",reconnect);document.removeEventListener("visibilitychange",refresh)}},[]);
   useEffect(()=>{if(!workspaceHydrated||!workspaceProfile.serverAutomationEnabled)return;const refresh=()=>setLeads(list=>{let changed=false;const next=list.map(item=>{const updated=refreshAutomation(item);if(updated!==item)changed=true;return updated});return changed?next:list});const initial=window.setTimeout(refresh,0);const timer=window.setInterval(refresh,60000);return()=>{window.clearTimeout(initial);window.clearInterval(timer)}},[workspaceHydrated,workspaceProfile.serverAutomationEnabled]);
   useEffect(()=>{if(!workspaceHydrated)return;const throttleKey=`pacifica:${workspaceId}:automation-browser-run`;const run=()=>{if(document.hidden||!navigator.onLine||workspaceSaveTimerRef.current)return;let lastRun=0;try{lastRun=Number(localStorage.getItem(throttleKey))||0}catch{}if(Date.now()-lastRun<270000)return;try{localStorage.setItem(throttleKey,String(Date.now()))}catch{}void fetch("/api/automation/run",{method:"POST"}).then(response=>{if(!response.ok)throw new Error("Automation check failed");return fetch("/api/crm/workspace",{cache:"no-store"})}).then(response=>response.json()).then(data=>{if(Array.isArray(data.leads))setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)))}).catch(()=>undefined)};const initial=window.setTimeout(run,5000);const timer=window.setInterval(run,300000);window.addEventListener("focus",run);return()=>{window.clearTimeout(initial);window.clearInterval(timer);window.removeEventListener("focus",run)}},[workspaceHydrated,workspaceProfile.serverAutomationEnabled,workspaceId]);
   useEffect(()=>{if(!workspaceHydrated)return;const clean=()=>setLeads(list=>{const result=deduplicateCsvLeads(list);if(result.removed)setImportReport(`${result.removed} historical duplicate${result.removed===1?"":"s"} merged automatically · lead totals and spend recalculated`);return result.leads});const initial=window.setTimeout(clean,0);const timer=window.setInterval(clean,2*60*60*1000);window.addEventListener("focus",clean);return()=>{window.clearTimeout(initial);window.clearInterval(timer);window.removeEventListener("focus",clean)}},[workspaceHydrated]);
+  function openConnectedSettings(){setConnectedCallback("");setSettingsSection("integrations");openView("settings")}
+  function openAssistantSource(href:string){
+    const query=new URL(href,window.location.origin).searchParams;
+    if(query.has("connectedMail")){setLinkedMail(query.get("connectedMail")||"");openView("connected-mail");return}
+    const day=query.get("day")||"";
+    setLinkedEvent({source:query.get("connectedEvent")||undefined,day:/^\d{4}-\d{2}-\d{2}$/.test(day)?day:undefined,item:query.get("appointment")||undefined});
+    openView("office");
+  }
   useEffect(()=>{if(!workspaceHydrated||!clerkEnabled||view!=="activity")return;let canceled=false;let refreshCount=0;const refresh=()=>{if(document.hidden)return;void (async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});const data=await response.json();if(!canceled&&Array.isArray(data.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,data.callLogs as CallLog[]));refreshCount+=1;if(refreshCount%6!==1)return;const recordingSids=callLogsRef.current.filter(log=>log.recordingSid&&!log.recordingUrl).map(log=>String(log.recordingSid)).slice(0,20);if(!recordingSids.length)return;const syncResponse=await fetch("/api/twilio/recordings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sync",recordingSids})});const synced=await syncResponse.json();if(!canceled&&syncResponse.ok&&Array.isArray(synced.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,synced.callLogs as CallLog[]))})().catch(()=>undefined)};const initial=window.setTimeout(refresh,0);const timer=window.setInterval(refresh,30000);return()=>{canceled=true;window.clearTimeout(initial);window.clearInterval(timer)}},[clerkEnabled,view,workspaceHydrated]);
   const fetchToken=useCallback(async()=>{const response=await fetch("/api/twilio/token",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Twilio is not configured");voiceRouteTokenRef.current=String(data.routeToken||"");return String(data.token)},[]);
   const configureClearVoice=useCallback(async(device:Device)=>{
@@ -1186,7 +1238,10 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
 
   const [quoteReviewOpen,setQuoteReviewOpen]=useState(false);
   const {t}=useLanguage();
-  const nav:[View,string,string][]=([["today","Today","spark"],["dialer","Dialer","dial"],["leads","Contacts","users"],["messages","Messages","chat"],["office","Calendar","calendar"],["miner","Miner","pickaxe"],["clients","Clients","shield"],["activity","Reports","chart"],["ai","Pacifica AI","robot"],["quotes","Industry Tools","shield"]] as [View,string,string][]).filter(([id])=>id==="miner"?isPlatformOwner&&enabledTools.miner:id==="quotes"?enabledTools.industryTools:true);
+  const nav:[View,string,string][]=([["today","Today","spark"],["dialer","Dialer","dial"],["leads","Contacts","users"],["messages","Messages","chat"],["office","Calendar","calendar"],["miner","Miner","pickaxe"],["clients","Clients","shield"],["activity","Reports","chart"],["quotes","Industry Tools","shield"]] as [View,string,string][]).filter(([id])=>id==="miner"?isPlatformOwner&&enabledTools.miner:id==="quotes"?enabledTools.industryTools:true);
+  const archonLink = archonOwner ? {id:"archon",label:"Archon",icon:<Icon name="spark"/>,href:"/dashboard/archon"} : null;
+  const mobileItems = [...nav,...(isOwner||clerkEnabled?[["settings","Settings","gear"] as [View,string,string]]:[])]
+    .map(([id,label,icon])=>({id,label:t(label),icon:<Icon name={icon}/> }));
   const activeLead=allLeads.find(l=>l.id===selectedLead&&!l.deletedAt);
   const growthLead=leads.find(l=>l.id===growthLeadId);
   const incomingLead=findDialedContact(leads,incomingNumber);
@@ -1280,10 +1335,10 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
         ...(input.product.trim()?{product:input.product.trim()}:{}),line,queueOverride:true,source:input.source.trim()||existing.source,notes,importedFields:{...(existing.importedFields||{}),...fields},
         ...(existing.deletedAt?{deletedAt:"",deletionUpdatedAt:now}:{}),
       };
-      setLeads(list=>list.map(item=>item.id===existing.id?{...item,...patch}:item));setSelectedLead(existing.id);activeLineRef.current=line;setActiveLine(line);setIndex(0);setView("leads");setToast(`${existing.name} enriched from Pacifica AI image · duplicate avoided`);return;
+      setLeads(list=>list.map(item=>item.id===existing.id?{...item,...patch}:item));setSelectedLead(existing.id);activeLineRef.current=line;setActiveLine(line);setIndex(0);setView("leads");setToast(`${existing.name} enriched from Doxa image · duplicate avoided`);return;
     }
-    const item:Lead={...documentPatch,id:Date.now(),name,phone,email,city:input.city.trim()||"Imported",state:input.state.trim(),status:"Ready",stage:"New lead",outcome:"Not contacted",notes:input.notes.trim(),followUp:"",doNotCall:false,lastContact:"Never",line,queueOverride:true,source:input.source.trim()||"Pacifica AI image",leadCost:0,product:input.product.trim()||"Service inquiry",sourceDisposition:"New",importedAt:now,received:now,smsConsent:false,smsOptOut:false,emailConsent:false,emailOptOut:false,communications:[],automationEnabled:false,importedFields:fields};
-    setLeads(list=>[item,...list]);setSelectedLead(item.id);activeLineRef.current=line;setActiveLine(line);setIndex(0);setView("leads");setToast(`${name} added to ${queueLabel(line,workspaceProfile.mode)} from Pacifica AI`);
+    const item:Lead={...documentPatch,id:Date.now(),name,phone,email,city:input.city.trim()||"Imported",state:input.state.trim(),status:"Ready",stage:"New lead",outcome:"Not contacted",notes:input.notes.trim(),followUp:"",doNotCall:false,lastContact:"Never",line,queueOverride:true,source:input.source.trim()||"Doxa image",leadCost:0,product:input.product.trim()||"Service inquiry",sourceDisposition:"New",importedAt:now,received:now,smsConsent:false,smsOptOut:false,emailConsent:false,emailOptOut:false,communications:[],automationEnabled:false,importedFields:fields};
+    setLeads(list=>[item,...list]);setSelectedLead(item.id);activeLineRef.current=line;setActiveLine(line);setIndex(0);setView("leads");setToast(`${name} added to ${queueLabel(line,workspaceProfile.mode)} from Doxa`);
   }
   function applyAiAction(action:AiAction){
     const current=leads.find(item=>item.id===action.leadId);if(!current)return;
@@ -1329,7 +1384,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
   return <main className={`app-shell${view==="dialer"?" is-dialer":""}${sidebarCollapsed?" sidebar-collapsed":""}`} onDragEnter={onFileDragEnter} onDragOver={onFileDragOver} onDragLeave={onFileDragLeave} onDrop={onFileDrop}>
     <WorkspaceChromeMetrics/>
-    <MobileNavigation items={[...nav,...(isOwner?[["settings","Settings","gear"] as [View,string,string]]:[])].map(([id,label,icon])=>({id,label:t(label),icon:<Icon name={icon}/>}))} active={view} onNavigate={id=>openView(id as View)} unread={messageUnreadCount} syncStatus={workspaceSyncStatus}/>
+    <MobileNavigation items={archonLink ? [...mobileItems, archonLink] : mobileItems} active={view==="connected-mail"?"messages":view} onNavigate={id=>openView(id as View)} unread={messageUnreadCount} syncStatus={workspaceSyncStatus}/>
     {!workspaceHydrated&&<WorkspaceLoadGate error={workspaceLoadError} onRetry={()=>setWorkspaceLoadAttempt(value=>value+1)}/>}
     {workspaceHydrated&&isOwner&&!workspaceProfile.onboardingCompleted&&<BusinessOnboarding profile={workspaceProfile} onComplete={setWorkspaceProfile}/>}
     {fileDragActive&&<div className="file-drop-overlay" role="status" aria-live="polite"><div><Icon name="upload"/><span>DROP TO IMPORT</span><b>License, policy, or lead file</b><small>Images create a reviewable lead · CSV, TSV, and TXT merge into Contacts</small></div></div>}
@@ -1337,9 +1392,11 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     <aside className="sidebar">
 
       <button type="button" className="logo sidebar-logo-toggle" onClick={toggleSidebar} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"} title={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"}><span className="brand-mark"><Image src="/pacifica-mark.png" width={32} height={32} alt="" priority/></span><div><b>PACIFICA</b></div></button>
-      <nav>{nav.map(([id,rawLabel,icon])=>{const label=t(rawLabel);return <button key={id} className={view===id?"active":""} aria-label={id==="messages"&&messageUnreadCount?`${label}, ${messageUnreadCount} unread`:label} title={label} aria-current={view===id?"page":undefined} onMouseEnter={()=>preloadView(id)} onFocus={()=>preloadView(id)} onClick={()=>openView(id)}><Icon name={icon}/><span>{label}</span>{id==="leads"&&<em>{leads.length}</em>}{id==="messages"&&messageUnreadCount>0&&<em className="message-unread">{Math.min(99,messageUnreadCount)}</em>}</button>})}</nav>{!sidebarCollapsed&&<LanguageSelect/>}
+      <nav>{nav.map(([id,rawLabel,icon])=>{const label=t(rawLabel);return <button key={id} className={(view===id||id==="messages"&&view==="connected-mail")?"active":""} aria-label={id==="messages"&&messageUnreadCount?`${label}, ${messageUnreadCount} unread`:label} title={label} aria-current={(view===id||id==="messages"&&view==="connected-mail")?"page":undefined} onMouseEnter={()=>preloadView(id)} onFocus={()=>preloadView(id)} onClick={()=>openView(id)}><Icon name={icon}/><span>{label}</span>{id==="leads"&&<em>{leads.length}</em>}{id==="messages"&&messageUnreadCount>0&&<em className="message-unread">{Math.min(99,messageUnreadCount)}</em>}</button>})}
+        {archonLink && <a className="archon-nav-link" href={archonLink.href} aria-label={archonLink.label} title={archonLink.label}>{archonLink.icon}<span>{archonLink.label}</span></a>}
+      </nav>{!sidebarCollapsed&&<LanguageSelect/>}
       <div className="sidebar-install"><PwaInstallButton/></div>
-      <div className="sidebar-foot"><div className="agent"><span>{clerkEnabled?<ClerkTopAuth avatarOnly/>:currentUserName.split(" ").map(part=>part[0]).slice(0,2).join("")||"P"}</span><div><b>{currentUserName}</b><small title={currentUserEmail}><i/> {userRole}</small></div></div>{isOwner&&<button aria-label="Owner settings" title="Settings" onClick={()=>setView("settings")}><Icon name="gear"/></button>}</div>
+      <div className="sidebar-foot"><div className="agent"><span>{clerkEnabled?<ClerkTopAuth avatarOnly/>:currentUserName.split(" ").map(part=>part[0]).slice(0,2).join("")||"P"}</span><div><b>{currentUserName}</b><small title={currentUserEmail}><i/> {userRole}</small></div></div>{(isOwner||clerkEnabled)&&<button aria-label={isOwner?"Owner settings":"Settings"} title="Settings" onClick={()=>{if(isOwner)openView("settings");else openConnectedSettings()}}><Icon name="gear"/></button>}</div>
     </aside>
 
     <section className="workspace">
@@ -1350,7 +1407,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
       <FloatingCallWindow autopilot={ava.active?{...ava,onTakeOver:()=>avaControls.current?.takeOver(),onPause:()=>avaControls.current?.pause(),onSkip:()=>avaControls.current?.skip()}:undefined} onWindowChange={setFloatingWindowOpen} category={ava.active?"Ava · Auto + Home":dialerQueueLabel()} active={dialing||ava.active} result={postCallLead?{id:postCallLead.id,source:postCallLead.source,stage:postCallLead.stage,connected:postCallConnected,technicalOutcome:postCallTechnicalOutcome,name:postCallLead.name,number:postCallLead.phone,draft:postCallDraft,resume:resumeAfterWrap,saving:sourceSyncing,doNotCall:postCallLead.doNotCall,error:desktopWrapError,onSelect:choosePostCallOutcome,onChange:patch=>setPostCallDraft(draft=>({...draft,...patch})),onSave:()=>void savePostCall(),onAgain:()=>void savePostCall("again"),onPause:()=>{resumeAfterWrapRef.current=false;setResumeAfterWrap(false);stopAutoDial("Queue paused")}}:undefined} name={ava.active?ava.name:manualCall?"Manual call":lead.name} number={ava.active?ava.number:manualCall?dialNumber:lead.phone} connected={ava.active?Boolean(ava.connectedAt):connected} muted={ava.active?ava.muted:muted} connectedAt={ava.active?ava.connectedAt:callConnectedAt} sentDigits={dtmfDisplay} feedback={ava.active?ava.status:dtmfFeedback.message} onMute={ava.active?()=>avaControls.current?.mute():toggleMute} onEnd={ava.active?()=>avaControls.current?.stop():hangup} onDigits={pressKey}/>
       {dialing&&view!=="dialer"&&<ActiveCallBar product={manualCall?undefined:lead.product} name={manualCall?"Manual call":lead.name} number={manualCall?dialNumber:lead.phone} connected={connected} muted={muted} connectedAt={callConnectedAt} queueRunning={autoDialing} onOpen={()=>setView("dialer")} onKeypad={openCallKeypad} onMute={toggleMute} onEnd={hangup} onPause={pauseQueue}/>}
 
-      {view==="today"&&<TodayWorkspace leads={allLeads.filter(lead=>!lead.deletedAt)} onOpen={id=>setSelectedLead(id)} onCall={callLeadById} onImport={()=>setView("leads")} onAdd={openNewLead}/>}
+      {view==="today"&&<TodayWorkspace leads={allLeads.filter(lead=>!lead.deletedAt)} onOpen={id=>setSelectedLead(id)} onCall={callLeadById} onImport={()=>setView("leads")} onAdd={openNewLead} isOwner={isOwner}/>}
 
       {view==="dialer"&&<div className={`dialer-view conversation-workspace ${connected||postCallLeadId?"has-conversation":"is-waiting"} ${keypadOpen?"has-keypad":""}`}>
         <DialerLayout key={workspaceId} workspaceId={workspaceId} theme={resolvedAppearance} keypadOpen={keypadOpen} onKeypadChange={setKeypadOpen} protectedIds={dialing?["contact"]:postCallLeadId?["contact","details"]:[]} detailsAvailable={connected||Boolean(postCallLeadId)}>
@@ -1432,23 +1489,26 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
       {view==="miner"&&isPlatformOwner&&enabledTools.miner&&<><MinerStudio onOpen={setSelectedLead} readOnly={userRole==="agent"} initialKind={workspaceProfile.industry==="real-estate"?"real-estate":"auto"} onProspects={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))}/>{workspaceProfile.mode==="insurance"&&<details className="miner-advanced"><summary>Phone queues & licensed feeds</summary><MinerPanel mode={minerMode} onMode={setMinerMode} prospects={minerLeads} dialing={dialing} activeScope={dialerScope} onStart={startMinerDialer} onCall={callLeadById} onOpen={setSelectedLead} onResults={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))} autoFeed={workspaceProfile.minerAutoFeed} onAutoFeedChange={minerAutoFeed=>setWorkspaceProfile(profile=>({...profile,minerAutoFeed}))}/></details>}</>}
 
+      {(view==="messages"||view==="connected-mail")&&<nav className={connectedStyles.inboxNav} aria-label="Communication views"><button type="button" aria-current={view==="messages"?"page":undefined} onClick={()=>openView("messages")}>Client messages</button><button type="button" aria-current={view==="connected-mail"?"page":undefined} onClick={()=>{setLinkedMail("");openView("connected-mail")}}>Connected mail</button></nav>}
+      {view==="connected-mail"&&<div className="page-view"><ConnectedMail source={linkedMail} onSettings={openConnectedSettings}/></div>}
       <div hidden={view!=="messages"} className="page-view messages-view"><MessagesCenter memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/></div>
 
-      {view!=="ai"&&aiActivity!=="idle"&&<button type="button" className="ai-background-status" onClick={()=>openView("ai")}>{aiActivity==="working"?"Pacifica AI is working…":aiActivity==="sending"?"Pacifica AI is sending…":"Pacifica AI · response ready"} <span>Open →</span></button>}
-      <div hidden={view!=="ai"} className="page-view ai-view"><AiCommandCenter onScanFolder={openFolder} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={view==="ai"} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&view==="ai"&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></div>
+
+      <AssistantLauncher name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} open={assistantOpen} activity={aiActivity} blocked={showNewLead||Boolean(activeLead)||Boolean(growthLead)||Boolean(incomingCall)||Boolean(postCallLeadId)||folderOpen} away={view==="dialer"||view==="messages"||view==="connected-mail"} onOpen={()=>setAssistantOpen(true)} onClose={closeAssistant}><AiCommandCenter assistantName={visibleAssistantName} soundOwner={currentUserEmail} onSource={openAssistantSource} onScanFolder={openFolder} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={assistantOpen&&!showNewLead&&!activeLead&&!growthLead&&!incomingCall&&!postCallLeadId&&!folderOpen} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&assistantOpen&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></AssistantLauncher>
 
 
       {view==="clients"&&<div className="page-view clients-view"><ClientPortfolio leads={leads} profile={workspaceProfile} onOpen={id=>setSelectedLead(id)} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile} onImportDocument={openDocumentPicker}/></div>}
 
       {workspaceHydrated&&clerkEnabled&&<CalendarAlerts key={workspaceId} workspaceId={workspaceId} onOpen={()=>openView("office")}/>}
-      {view==="office"&&<div className="page-view"><OfficeDesk workspaceId={workspaceId} leads={leads} profile={workspaceProfile} onProfile={setWorkspaceProfile} isOwner={isOwner} onOpen={setSelectedLead}/></div>}
+      {view==="office"&&<div className="page-view"><OfficeDesk key={linkedEvent.source||linkedEvent.item||"office"} linked={linkedEvent.source} initialDay={linkedEvent.day} initialItem={linkedEvent.item} canConnect={clerkEnabled} onConnectedSettings={openConnectedSettings} onOpenToday={()=>openView("today")} workspaceId={workspaceId} leads={leads} profile={workspaceProfile} onProfile={setWorkspaceProfile} isOwner={isOwner} onOpen={setSelectedLead}/></div>}
       {view==="activity"&&<div className="page-view report-view"><header className="module-bar"><span className="eyebrow">REPORTS</span></header><CallLogReport logs={callLogs} leadSpend={leads.reduce((total,item)=>total+item.leadCost,0)} callerId={callerId} agentName={currentUserName} recordingEnabled={workspaceProfile.callRecordingEnabled} onOpenRecordingSettings={()=>{setSettingsSection("workspace");setView("settings")}}/></div>}
 
 
-      {view==="quotes"&&enabledTools.industryTools&&<div className="page-view"><IndustryTools mode={workspaceProfile.mode} onScan={openDocumentPicker} scanBusy={scanBusy} leads={leads} onCollect={id=>{setQuoteRequestLeadId(id);setQuoteReviewOpen(true);setView("ai")}} onOpen={setSelectedLead} onQuote={setGrowthLeadId} onQuoted={id=>{const lead=leads.find(l=>l.id===id);if(lead)updateLead(id,{stage:"Quoted",automationEnabled:false,automationNextAt:"",sourceDisposition:/smart\s*financial/i.test(lead.source)?"Quoted without Contact":"Quoted"});}}/></div>}
+      {view==="quotes"&&enabledTools.industryTools&&<div className="page-view"><IndustryTools mode={workspaceProfile.mode} onScan={openDocumentPicker} scanBusy={scanBusy} leads={leads} onCollect={id=>{setQuoteRequestLeadId(id);setQuoteReviewOpen(true);setAssistantOpen(true)}} onOpen={setSelectedLead} onQuote={setGrowthLeadId} onQuoted={id=>{const lead=leads.find(l=>l.id===id);if(lead)updateLead(id,{stage:"Quoted",automationEnabled:false,automationNextAt:"",sourceDisposition:/smart\s*financial/i.test(lead.source)?"Quoted without Contact":"Quoted"});}}/></div>}
 
 
 
+      {!isOwner&&view==="settings"&&<div className="page-view settings-page"><section className="settings-section"><h1>Settings</h1><h2>Integrations</h2><ConnectedAccounts callback={connectedCallback}/></section></div>}
       {isOwner&&view==="settings"&&<div className="page-view settings-page">
         <div className="settings-title-bar">
           <span className="eyebrow">SETTINGS</span>
@@ -1474,9 +1534,9 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
             {settingsSection==="workspace"&&<section className="settings-section"><WorkspaceProfileSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="team"&&<section className="settings-section"><TeamManagement profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="phone"&&<section className="settings-section"><div className="phone-setup-layout"><PhoneSettings ensureDevice={ensureDevice}/><div className="phone-setup-side"><div className="provider-card"><div><span className="eyebrow">VOICE PROVIDER</span><h2>{callerId}</h2></div><div className={`twilio-selected ${phoneReady?"":"waiting"}`}><i/> {phoneReady?"CONFIGURED":"NEEDS ATTENTION"}</div></div><article className="setup-help"><span>TWILIO VOICE WEBHOOK</span><code>https://pacificacrm.com/api/twilio/voice</code><p>HTTP POST</p><a href="/api/twilio/diagnostics" target="_blank" rel="noreferrer">Diagnostics ↗</a></article><PhoneWorkspaceSetup phoneNumber={callerId} workspaceId={workspaceId}/></div></div>{isPlatformOwner&&<PhoneNumberCenter currentWorkspaceId={workspaceId} onAssignmentChange={()=>void refreshPhoneStatus()}/>}</section>}
-            {settingsSection==="integrations"&&<section className="settings-section settings-integrations"><article className="smart-connect"><header><div><span>LEAD DELIVERY</span><h2>Inbound API</h2></div><strong className="connected"><i/> READY</strong></header><dl className="lead-api-details"><div><dt>Posting URL</dt><dd>https://pacificacrm.com/api/integrations/leads?workspace={workspaceId}&amp;source=PROVIDER_NAME</dd></div><div><dt>Method</dt><dd>POST · application/json</dd></div><div><dt>Header name</dt><dd>x-pacifica-webhook-secret</dd></div><div><dt>Header value</dt><dd>LEAD_WEBHOOK_SECRET from Vercel</dd></div></dl><div><button onClick={saveLeadFeedConnection}>Check leads</button><small>{leadFeedStatus}</small></div></article><EmailWorkspaceSetup/></section>}
+            {settingsSection==="integrations"&&<section className="settings-section settings-integrations"><article className="smart-connect"><header><div><span>LEAD DELIVERY</span><h2>Inbound API</h2></div><strong className="connected"><i/> READY</strong></header><dl className="lead-api-details"><div><dt>Posting URL</dt><dd>https://pacificacrm.com/api/integrations/leads?workspace={workspaceId}&amp;source=PROVIDER_NAME</dd></div><div><dt>Method</dt><dd>POST · application/json</dd></div><div><dt>Header name</dt><dd>x-pacifica-webhook-secret</dd></div><div><dt>Header value</dt><dd>LEAD_WEBHOOK_SECRET from Vercel</dd></div></dl><div><button onClick={saveLeadFeedConnection}>Check leads</button><small>{leadFeedStatus}</small></div></article><ConnectedAccounts callback={connectedCallback}/><EmailWorkspaceSetup/><GmailTriagePanel/></section>}
       {settingsSection==="billing"&&<div className="settings-section billing-view"><header className="module-bar"><span className="eyebrow">PLANS &amp; BILLING</span></header><div className="pricing-grid">{(Object.keys(pacificaPlans) as Array<keyof typeof pacificaPlans>).map(key=>{const plan=pacificaPlans[key];return <article key={key} className={key==="team"?"featured":""}>{key==="team"&&<em>MOST POPULAR</em>}<span>{plan.name.toUpperCase()}</span><h2>${plan.monthlyPrice}<small>/month</small></h2><p>{plan.description}</p><ul><li>{plan.seats}</li><li>Contacts, calendar and reporting</li><li>Power dialer, SMS and email</li><li>AI drafts and document intake</li><li>Industry workspace settings</li></ul><button disabled={Boolean(checkoutPlan)} onClick={()=>void subscribe(key)}>{checkoutPlan===key?"Opening secure checkout…":`Choose ${plan.name}`}</button></article>})}</div><PlanComparison/><div className="membership-actions"><button onClick={()=>void manageMembership()}>Manage subscription</button><span>Update payment details, download invoices, or manage your plan securely through Stripe.</span></div><section className="billing-compliance"><div><span>RESPONSIBLE OUTREACH, BUILT IN</span><h2>Clear safeguards protect your team and your customers.</h2><p>Every account agrees to follow consent, Do Not Call, calling-hour, licensing, and recording requirements. Pacifica automatically blocks several unsafe actions and may suspend noncompliant campaigns.</p></div><a href="/terms" target="_blank">View compliance terms ↗</a></section><p className="billing-note">Prices exclude communication usage, applicable taxes, and optional carrier-data integrations. Billing and subscription management are securely processed by Stripe.</p></div>}
-            {settingsSection==="system"&&<section className="settings-section"><SystemHealthPanel/></section>}
+            {settingsSection==="system"&&<section className="settings-section"><SystemHealthPanel/><ConnectedHealth onSettings={openConnectedSettings}/></section>}
           </div>
         </div>
       </div>}

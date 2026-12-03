@@ -7,6 +7,7 @@ import { isPacificaPlatformOwnerEmail, requirePacificaWorkspacePage } from "../l
 import { isClerkConfigured } from "../lib/clerk-config";
 import { redirect } from "next/navigation";
 import {getPlatformFeatures} from "../lib/platform-feature-store";
+import {canOpenArchon} from "../lib/archon-owner";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,11 @@ export default async function DashboardPage(){
     if(!isPacificaPlatformOwnerEmail(access.email)&&[access.accessMetadata,access.memberMetadata].some(meta=>accessScope(meta||{})!=="full"))redirect("/miner-workspace");
     return <>
       <CRMClient
-        key={access.userId}
+        key={access.userId+":"+access.accountUserId}
         clerkEnabled
         isOwner={access.role==="owner"||access.role==="manager"}
         isPlatformOwner={isPacificaPlatformOwnerEmail(access.email)}
+        archonOwner={canOpenArchon(access)}
         featureAccess={await getPlatformFeatures()}
         workspaceId={access.userId}
         currentUserName={access.displayName}
