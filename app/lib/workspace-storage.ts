@@ -36,6 +36,7 @@ export type StoredWorkspace = {
   conversationCalendar?: ConversationCalendar;
   aiControl?: AiControl;
   quoteIntake?: QuoteIntakeState;
+  autoWorksheets?: import('./auto-worksheet').AutoWorksheet[];
   officeItems?: OfficeItem[];
   leads: unknown[];
   callLogs: unknown[];
@@ -85,6 +86,7 @@ export function cleanWorkspacePayload(value: unknown): StoredWorkspace {
     ...(body.aiControl?{aiControl:cleanAiControl(body.aiControl)}:{}),
     ...(body.officeItems?{officeItems:cleanOfficeItems(body.officeItems)}:{}),
     ...(body.quoteIntake?{quoteIntake:cleanQuoteIntake(body.quoteIntake)}:{}),
+    ...(Array.isArray(body.autoWorksheets)?{autoWorksheets:body.autoWorksheets}:{}),
   };
 }
 
@@ -312,6 +314,7 @@ export function mergeStoredWorkspace(
     conversationCalendar:server.conversationCalendar,
     officeItems:reconcileCallCalendar(rawServerLeads,leads,server.officeItems),
     ...(server.quoteIntake?{quoteIntake:server.quoteIntake}:{}),
+    ...(server.autoWorksheets?{autoWorksheets:server.autoWorksheets}:{}),
   });
 }
 

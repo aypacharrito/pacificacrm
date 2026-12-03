@@ -72,7 +72,8 @@ window.addEventListener("DOMContentLoaded",()=>{
     html[data-desktop-chrome="fallback"]{padding-top:60px!important}
     html[data-desktop-chrome="integrated"]{padding-top:0!important}
     #pacifica-window-bar{position:fixed;inset:0 0 auto;height:60px;z-index:2147483647;background:var(--ps-bg,#f3f5f1);color:var(--ps-text,#32423b);-webkit-app-region:drag;display:flex;align-items:center;gap:8px;padding:0 150px 0 16px;font:500 12px system-ui}
-    html[data-desktop-chrome="integrated"] .app-shell .workspace>.topbar{min-height:60px!important;height:60px!important;padding-right:154px!important;-webkit-app-region:drag}
+    html[data-desktop-chrome="integrated"][data-theme] .app-shell[data-pacifica-workspace] .workspace>.topbar{min-height:60px!important;height:60px!important;padding-right:var(--pacifica-caption-inset,154px)!important;background:var(--desk-bg)!important;-webkit-app-region:drag}
+    #pacifica-window-bar{background:#f5f5f7}html[data-theme="dark"] #pacifica-window-bar{background:#000}
     html[data-desktop-chrome] .topbar :is(button,a,input,select,textarea,label,summary,[role="button"]),#pacifica-desktop-update{-webkit-app-region:no-drag}
     html[data-desktop-chrome="integrated"] .topbar .lead-line-switch{margin-inline:auto!important}
     html[data-desktop-chrome="integrated"] .topbar .top-actions{justify-content:flex-end}
@@ -80,6 +81,15 @@ window.addEventListener("DOMContentLoaded",()=>{
   document.head.appendChild(style);
   const bar=document.createElement("div");bar.id="pacifica-window-bar";document.body.appendChild(bar);
   const update=document.createElement('button');update.id='pacifica-desktop-update';update.hidden=true;update.textContent='Update available';update.style.cssText='-webkit-app-region:no-drag;border:0;border-radius:8px;padding:8px 10px;background:rgba(148,174,158,.16);color:inherit;cursor:pointer;font:inherit';bar.appendChild(update);
+  document.documentElement.dataset.captionSurface='workspace';
+  const caption=window.navigator.windowControlsOverlay;
+  const measureCaption=()=>{
+    const area=caption?.getTitlebarAreaRect?.();
+    const right=area&&area.width>0?Math.ceil(window.innerWidth-area.x-area.width):0;
+    document.documentElement.style.setProperty('--pacifica-caption-inset',right>0?`${right+12}px`:'154px');
+  };
+  measureCaption();caption?.addEventListener('geometrychange',measureCaption);
+  window.addEventListener('resize',measureCaption);
   let header=null;
   const syncChrome=()=>{
     if(document.querySelector('[data-quiet-update]'))update.hidden=true;

@@ -1,10 +1,12 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {visibleNoteReminders,type NoteReminder} from '../lib/note-reminders';
+import {createPortal} from 'react-dom';
 import Icon from "./Icon";
 import {useLanguage} from './LanguageProvider';
 import type {DocumentInsight} from '../lib/review-context';
-export default function NoteReminders({leads,onOpen}:{leads:Array<{id:number;name:string}>;onOpen:(id:number)=>void}){
+export type ReminderInspector = {selectedLeadId?:number|null; inspectorHost?:HTMLDivElement|null};
+export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost}:ReminderInspector & {leads:Array<{id:number;name:string}>;onOpen:(id:number)=>void}){
  const {t:translate}=useLanguage();
  const [items,setItems]=useState<NoteReminder[]>([]),[documents,setDocuments]=useState<DocumentInsight[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(''),[reviewing,setReviewing]=useState(false),[view,setView]=useState('due'),[now,setNow]=useState(Date.now),[pending,setPending]=useState(0),[reviewed,setReviewed]=useState('');
  const running=useRef(false),mutating=useRef(false),generation=useRef(0),alive=useRef(true);
@@ -25,28 +27,36 @@ export default function NoteReminders({leads,onOpen}:{leads:Array<{id:number;nam
  return <section className="note-reminders today-focus day-followups"><header className="day-section-heading"><div><h2>{translate("Follow-ups")}</h2>{(reviewing||pending>0||reviewed)&&<p>{reviewing?'Checking activity…':pending?'Reviewing recent conversations…':`Reviewed at ${reviewed}`}</p>}</div><button className="today-refresh" disabled={Boolean(busy)||reviewing} onClick={()=>void load('review-now')} aria-label="Review activity">{reviewing?'Reviewing…':translate('Review activity')}</button></header>
   <div className="note-reminder-tabs" role="group" aria-label="Reminder filter">{[['due','Today'],['later','Later'],['done','Done'],['dismissed','Removed']].map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{translate(label)}{id==='due'&&due.length>0&&<span>{due.length}</span>}</button>)}</div>
   {error&&<p role="alert" className="today-notice">{error}</p>}
-  {groups.map(([leadId,tasks])=><section className="today-contact-group" key={leadId}>
-    <button type="button" className="note-contact" onClick={()=>onOpen(leadId)}>
-      <span className="today-contact-initial" aria-hidden="true">{(names.get(leadId)||"C").slice(0,1)}</span>
-      {names.get(leadId)||translate("Contact")}
-    </button>
-    <div>{tasks.map(task=><article className={`today-task ${task.status}`} key={task.id}>
-      <details className="today-task-details">
-        <summary><strong>{task.title}</strong>{task.dueAt&&<time className="today-due" dateTime={task.dueAt}>{new Date(task.dueAt).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</time>}</summary>
-        <div className="task-evidence">{task.evidence&&<p>{task.evidence}</p>}<small>{task.sourceLabel||translate("Call notes")}</small>
-          {task.resolution&&<p>{task.resolution}</p>}{task.resolutionEvidence&&<blockquote>{task.resolutionEvidence}</blockquote>}
-        </div>
-      </details>
-      <div className="note-task-actions">{task.status!=="open"
-        ? <button type="button" disabled={Boolean(busy)} onClick={()=>void load("reopen",task.id)}>{translate("Restore")}</button>
-        : <><button type="button" className="today-complete" disabled={Boolean(busy)} onClick={()=>void load("done",task.id)} aria-label={`Mark ${task.title} done`} title={translate("Done")}><Icon name="check"/></button>
-          <details className="today-task-menu"><summary aria-label={`More options for ${task.title}`}><Icon name="more"/></summary><div>
-            <button disabled={Boolean(busy)} onClick={()=>void load("snooze",task.id,1)}>{translate("In one hour")}</button>
-            <button disabled={Boolean(busy)} onClick={()=>void load("snooze",task.id,24)}>{translate("Tomorrow")}</button>
-            <button disabled={Boolean(busy)} onClick={()=>void load("dismiss",task.id)}>{translate("Not a task")}</button>
-          </div></details></>}</div>
-    </article>)}</div>
-  </section>)}
+  <div className="followup-board">{groups.map(([leadId,tasks])=>{
+    const name=names.get(leadId)||translate('Contact');
+    return <button type="button" key={leadId} className="followup-card" aria-haspopup="dialog"
+      data-selected={selectedLeadId===leadId} onClick={()=>onOpen(leadId)}>
+      <span className="followup-person"><span className="followup-initial" aria-hidden="true">{name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span>
+        <strong>{name}</strong><Icon name="chevron"/></span>
+      <span className="followup-actions">{tasks.slice(0,2).map(task=><span key={task.id}>{task.title}</span>)}</span>
+      {tasks.length>2&&<small>+{tasks.length-2} {translate('more')}</small>}
+    </button>;
+  })}</div>
+  {inspectorHost&&selectedLeadId!=null&&items.some(task=>task.leadId===selectedLeadId)&&createPortal(
+    <section className="followup-inspector" aria-label={translate('Follow-ups')}>
+      <h3>{translate('Follow-ups')}</h3>
+      {items.filter(task=>task.leadId===selectedLeadId).map(task=><article className="inspector-task" key={task.id}>
+        <h4>{task.title}</h4>
+        {task.dueAt&&<time dateTime={task.dueAt}>{new Date(task.dueAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>}
+        {task.evidence&&<blockquote>{task.evidence}</blockquote>}
+        <small>{task.sourceLabel||translate('Call notes')}</small>
+        {task.resolution&&<p>{task.resolution}</p>}{task.resolutionEvidence&&<blockquote>{task.resolutionEvidence}</blockquote>}
+        <div className="inspector-actions">{task.status!=='open'?
+          <button type="button" disabled={Boolean(busy)} onClick={()=>void load('reopen',task.id)}>{translate('Restore')}</button>:
+          <><button type="button" disabled={Boolean(busy)} aria-label={`Mark ${task.title} done`} onClick={()=>void load('done',task.id)}><Icon name="check"/>{translate('Done')}</button>
+            <details className="today-task-menu"><summary aria-label={`More options for ${task.title}`}><Icon name="more"/></summary><div>
+              <button type="button" disabled={Boolean(busy)} onClick={()=>void load('snooze',task.id,1)}>{translate('In one hour')}</button>
+              <button type="button" disabled={Boolean(busy)} onClick={()=>void load('snooze',task.id,24)}>{translate('Tomorrow')}</button>
+              <button type="button" disabled={Boolean(busy)} onClick={()=>void load('dismiss',task.id)}>{translate('Not a task')}</button>
+            </div></details></>}</div>
+      </article>)}
+      {error&&<p role="status">{error}</p>}
+    </section>,inspectorHost)}
   {!shown.length&&<div className="today-empty"><span aria-hidden="true">✦</span><p>{view==='done'?'Finished tasks will appear here.':view==='dismissed'?'Removed suggestions stay here for reference.':view==='later'?'Nothing set aside for later.':pending?'Checking what still needs your attention.':'No outstanding actions found.'}</p></div>}
   {shown.length>60&&<p className="today-notice">{shown.length-60} more actions. Finish or remove a few to see the rest.</p>}
   {documents.length>0&&<details className="today-documents"><summary>Document context <span>{documents.length}</span></summary>{documents.slice().reverse().slice(0,20).map(d=><article key={d.id}><b>{names.get(d.leadId)||'Contact'} · {d.name}</b><pre>{d.text}</pre><small>AI transcription · check the original</small></article>)}</details>}

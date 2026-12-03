@@ -6,6 +6,8 @@ import {calculateSyntheticTowing} from '../lib/integon-value-diagnostic';
 import {replayIntegonSample} from '../lib/integon-filed-sample';
 import IntegonSymbolReference from './IntegonSymbolReference';
 import Icon from './Icon';
+import AutoQuoteWorksheet from './AutoQuoteWorksheet';
+import type {WorksheetContact} from '../lib/auto-worksheet';
 import styles from './CarrierWorkspace.module.css';
 
 type TabState = {id:string; host:string; error:string; loading:boolean; back:boolean};
@@ -22,7 +24,7 @@ function desktop() {
   return typeof window === 'undefined' ? undefined :
     (window as Window & {pacificaDesktop?:{carrierTabs?:Bridge}}).pacificaDesktop?.carrierTabs;
 }
-export type CarrierRequest = {id:string; serial:number};
+export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
 const coverageInputs = [25, 35, 50];
 const sources = [
@@ -69,7 +71,7 @@ function RateTest() {
   </section>;
 }
 
-export default function CarrierWorkspace({scope,request,visible}:{scope:string;request:CarrierRequest|null;visible:boolean}) {
+export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[]}) {
   const bridge = desktop();
   const [tabs,setTabs] = useState<string[]>([]);
   const [active,setActive] = useState('');
@@ -79,7 +81,7 @@ export default function CarrierWorkspace({scope,request,visible}:{scope:string;r
   const frame = useRef<HTMLDivElement>(null);
   const carrier = carrierPortals.find(item=>item.id === active);
   function open(id:string) {
-    if (id === 'quoter') {setActive('');return;}
+    if (id === 'quoter' || id === 'filings') {setActive(id === 'filings' ? 'filings' : '');return;}
     if (!carrierPortals.some(item=>item.id === id)) return;
     setTabs(items=>items.includes(id) ? items : [...items,id]);
     setError(''); setActive(id);
@@ -90,7 +92,7 @@ export default function CarrierWorkspace({scope,request,visible}:{scope:string;r
   }
   useEffect(()=>bridge?.onState(setNativeState),[bridge]);
   useEffect(()=>{
-    if (!bridge || !active || !visible) return;
+    if (!bridge || !carrier || !visible) return;
     let cancelled=false, ready=false, timer=0;
     const sync=()=>{
       cancelAnimationFrame(timer);
@@ -118,7 +120,7 @@ export default function CarrierWorkspace({scope,request,visible}:{scope:string;r
     return ()=>{cancelled=true;cancelAnimationFrame(timer);size.disconnect();overlays.disconnect();
       window.removeEventListener('resize',sync);window.removeEventListener('scroll',sync,true);document.removeEventListener('visibilitychange',sync);
       void bridge.bounds(active,{visible:false}).catch(()=>{});};
-  },[active,bridge,scope,visible]);
+  },[active,bridge,scope,visible,carrier]);
   const owned=useRef(tabs);
   useEffect(()=>{owned.current=tabs;},[tabs]);
   useEffect(()=>()=>{for(const id of owned.current)void bridge?.action(id,'close').catch(()=>{});},[bridge]);
@@ -132,11 +134,13 @@ export default function CarrierWorkspace({scope,request,visible}:{scope:string;r
   return <section className={styles.workspace} aria-label="Quoter">
     <header className={styles.header}><h1>Quoter</h1></header>
     <nav className={styles.tabs} aria-label="Quoter tabs">
-      <button type="button" aria-current={!active?'page':undefined} onClick={()=>setActive('')}>Overview</button>
+      <button type="button" aria-current={!active?'page':undefined} onClick={()=>setActive('')}>Customer quote</button>
+      <button type="button" aria-current={active==='filings'?'page':undefined} onClick={()=>open('filings')}>Rate references</button>
       {tabs.map(id=><span key={id} className={styles.tab} data-active={active===id}><button type="button" aria-current={active===id?'page':undefined} onClick={()=>open(id)}>{carrierPortals.find(item=>item.id===id)?.name}</button>
         <button type="button" aria-label={'Close '+carrierPortals.find(item=>item.id===id)?.name+' tab'} onClick={()=>closeTab(id)}><Icon name="close"/></button></span>)}
     </nav>
-    <div className={styles.columns} hidden={Boolean(carrier)}><RateTest/><section className={styles.carriers} aria-labelledby="carrier-portal-title"><h2 id="carrier-portal-title">Carrier portals</h2>
+    <div hidden={Boolean(active)}><AutoQuoteWorksheet contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open}/></div>
+    <div className={styles.columns} hidden={active!=='filings'}><RateTest/><section className={styles.carriers} aria-labelledby="carrier-portal-title"><h2 id="carrier-portal-title">Carrier portals</h2>
       {carrierPortals.map(item=><button key={item.id} type="button" onClick={()=>open(item.id)}><span><b>{item.name}</b><small>{item.service}</small></span><Icon name="chevron"/></button>)}
     </section></div>{carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       <header><div><h2>{carrier.name}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>

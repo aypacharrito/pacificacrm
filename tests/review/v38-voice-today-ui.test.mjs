@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import React,{act} from 'react';import {JSDOM} from 'jsdom';
 import VoiceDictation from '../../app/components/VoiceDictation.tsx';
 import AiCommandCenter from '../../app/components/AiCommandCenter.tsx';
-import NoteReminders from '../../app/components/NoteReminders.tsx';
+import ReminderInspector from './reminder-inspector.mjs';
 import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
 async function mount(component){
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test',pretendToBeVisual:true});
@@ -35,8 +35,8 @@ test('leaving while microphone permission is pending stops the eventual stream',
 test('Today allows completion during an AI review and ignores an older review response',async()=>{
  const original=globalThis.fetch;let reviewResponse;let item={id:'t1',leadId:1,title:'Send revised quote',evidence:'Please send the updated quote.',status:'open',dueAt:'',snoozedUntil:'',createdAt:'2026-10-05T12:00:00Z',updatedAt:'2026-10-05T12:00:00Z'};const old=structuredClone(item);
  globalThis.fetch=async(_url,options)=>{const action=options?.body?JSON.parse(options.body).action:'';if(action==='review')return new Promise(resolve=>{reviewResponse=resolve});if(action==='done')item={...item,status:'done'};return Response.json({items:[item],configured:true,pending:0})};
- const h=await mount(React.createElement(NoteReminders,{leads:[{id:1,name:'Sample'}],onOpen(){}}));
- try{await act(async()=>new Promise(r=>setTimeout(r,15)));assert.equal(typeof reviewResponse,'function');assert.equal(document.querySelector('[aria-label="Mark Send revised quote done"]').disabled,false);await click('[aria-label="Mark Send revised quote done"]');assert.equal(document.querySelector('.today-task'),null);await act(async()=>reviewResponse(Response.json({items:[old],configured:true})));assert.equal(document.querySelector('.today-task'),null);await click([...document.querySelectorAll('.note-reminder-tabs button')].find(b=>b.textContent==='Done'));assert.match(document.querySelector('.today-task').textContent,/Send revised quote/)}finally{await h.close();globalThis.fetch=original}
+ const h=await mount(React.createElement(ReminderInspector,{leads:[{id:1,name:'Sample'}]}));
+ try{await act(async()=>new Promise(r=>setTimeout(r,15)));assert.equal(typeof reviewResponse,'function');await click('.followup-card');assert.equal(document.querySelector('[aria-label="Mark Send revised quote done"]').disabled,false);await click('[aria-label="Mark Send revised quote done"]');assert.equal(document.querySelector('.followup-card'),null);await act(async()=>reviewResponse(Response.json({items:[old],configured:true})));assert.equal(document.querySelector('.followup-card'),null);await click([...document.querySelectorAll('.note-reminder-tabs button')].find(b=>b.textContent==='Done'));assert.match(document.querySelector('.followup-card').textContent,/Send revised quote/)}finally{await h.close();globalThis.fetch=original}
 });
 
 test('AI revisions preserve the selected audience and channel when the provider fails',async()=>{

@@ -22,3 +22,39 @@
 .tools,.handoff{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.portal header>div{display:grid;gap:4px}.tools{margin-block:12px}.tools button{background:var(--desk-card)}.viewport{width:100%;height:clamp(320px,64dvh,850px);background:var(--desk-card);margin:10px 0}
 .handoff{align-items:flex-start;flex-direction:column;padding:clamp(20px,4vw,50px);margin-top:18px;background:var(--desk-card);border-radius:18px}.handoff svg{width:32px;height:32px;color:var(--desk-accent)}.handoff p{max-width:55ch}.workspace .primary{padding:9px 14px;margin:8px 0 0;background:var(--desk-accent);color:var(--desk-bg,#07090d);border-radius:10px;text-decoration:none;font-weight:650}
 @media(max-width:930px){.columns{grid-template-columns:minmax(0,1fr)}.carriers{max-width:640px}}@media(max-width:480px){.testCard{align-items:flex-start;flex-direction:column}.result{text-align:left}.tabs{margin-bottom:18px}.tools{gap:2px}.workspace{padding:12px}}
+.quoteDesk {min-width:0}
+.quoteToolbar {display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 26px}
+.quoteToolbar label,.quoteSummary label,.quoteForm label {display:grid;gap:6px;min-width:0;font-size:.86rem;font-weight:560;color:var(--desk-text)}
+.quoteToolbar>label{min-width:min(100%,210px);max-width:100%}
+.quoteDesk .quoteToolbar>button,.quoteDesk .openCarrier,.quoteDesk .saveQuote {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 14px!important;border:0!important;border-radius:10px!important;color:var(--desk-accent)!important;background:var(--desk-tint)!important;font:inherit;font-weight:590}
+.quoteDesk svg {width:17px;height:17px}
+.quoteColumns {display:grid;grid-template-columns:minmax(0,1.75fr) minmax(230px,.85fr);gap:clamp(26px,4vw,64px);align-items:start}
+.quoteForm {display:grid;gap:22px;min-width:0}
+.quoteForm fieldset {min-width:0;margin:0;border:0;padding:0 0 20px;border-bottom:1px solid var(--desk-line);display:grid;gap:12px}
+.quoteForm legend,.quoteSummary h2 {font-size:clamp(19px,1.7vw,23px);line-height:1.2;font-weight:640;letter-spacing:-.035em;padding:0 0 10px}
+.fieldPairs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.quoteDesk :is(input:not([type=file]),select) {appearance:auto;box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:42px;border:0!important;border-radius:8px!important;box-shadow:none!important;background:var(--desk-card)!important;color:var(--desk-text)!important;padding:9px 11px!important;font:inherit}
+.quoteDesk :is(input:not([type=file]),select):focus {outline:none!important;box-shadow:inset 0 -2px var(--desk-accent)!important}
+.quoteDesk :is(button,summary,.scanButton):focus-visible,.scanButton:focus-within {outline:2px solid var(--desk-accent)!important;outline-offset:2px}
+.fieldPairs small,.quoteSummary dt,.saveRow span {font-size:.77rem;color:var(--desk-muted);font-weight:440}
+.customerActions {display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 18px}
+.customerActions summary,.quoteForm .scanButton {font-size:.85rem;color:var(--desk-accent);cursor:pointer;min-height:32px;align-content:center;position:relative}
+.scanButton input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.customerActions details[open]{flex-basis:100%}
+.customerActions details>label {max-width:32rem}
+.customerActions ul {margin:6px 0;padding:0;list-style:none}
+.customerActions li button {display:flex;gap:10px;align-items:baseline;min-height:38px;width:100%;text-align:start}
+.scanReview,.unsaved {background:var(--desk-card);padding:13px;border-radius:10px;margin:6px 0}
+.scanReview button,.unsaved button {color:var(--desk-accent);min-height:40px;padding:6px 12px}
+.saveRow {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.quoteDesk .saveQuote {color:var(--desk-bg)!important;background:var(--desk-accent)!important}
+.quoteSummary {border-inline-start:1px solid var(--desk-line);padding-inline-start:clamp(16px,2vw,30px);min-width:0}
+.quoteSummary p {font-size:.85rem;overflow-wrap:anywhere}
+.quoteSummary h3 {margin:22px 0 5px}
+.quoteSummary dl {margin:12px 0 20px}.quoteSummary dl>div{padding:9px 0;border-bottom:1px solid var(--desk-line)}.quoteSummary dd{margin:3px 0 0;font-size:.93rem}
+.quoteSummary label{margin:12px 0}.quoteError{color:var(--desk-text)!important}
+@media(max-width:940px){.quoteColumns{grid-template-columns:minmax(0,1fr)}.quoteSummary{border-inline-start:0;border-top:1px solid var(--desk-line);padding:18px 0}.quoteSummary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}}
+@media(max-width:540px){.fieldPairs{grid-template-columns:minmax(0,1fr)}.quoteToolbar{margin-bottom:18px}.quoteToolbar>label{min-width:0;flex:1}.quoteForm{gap:18px}}
+@media(forced-colors:active){.quoteDesk :is(input,select,button){border:1px solid ButtonText!important}}
+.additionalCovers summary {width:fit-content;cursor:pointer;color:var(--desk-accent);font-size:.85rem;min-height:38px;align-content:center}
+.additionalCovers[open]>div{margin-block:4px 8px}

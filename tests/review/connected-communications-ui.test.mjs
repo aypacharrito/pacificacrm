@@ -9,6 +9,7 @@ import AiCommandCenter from '../../app/components/AiCommandCenter.tsx';
 import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
 import ConnectedMail from '../../app/components/connected/ConnectedMail.tsx';
 import CarrierWorkspace from '../../app/components/CarrierWorkspace.tsx';
+import {saveWorksheet,worksheetFields,worksheetSummary} from '../../app/lib/auto-worksheet.ts';
 import PrivateWorkspace from '../../app/dashboard/archon/PrivateWorkspace.tsx';
 
 async function setup(){
@@ -75,6 +76,8 @@ test('Quoter runs the filed case and preserves its results when a carrier tab cl
   const ui=await setup();
   try{
     await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:null,visible:true}));
+    assert.ok(document.querySelector('input[placeholder="Customer name"]'));
+    await act(async()=>button('Rate references').click());
     await act(async()=>button('Run filed example').click());
     assert.match(document.body.textContent,/Example total \$2,635/);
     assert.match(document.body.textContent,/All six coverages match/);
@@ -83,6 +86,7 @@ test('Quoter runs the filed case and preserves its results when a carrier tab cl
     assert.equal(document.querySelector('iframe'),null);
     assert.ok(button('Close Mercury tab'));
     await act(async()=>button('Close Mercury tab').click());
+    await act(async()=>button('Rate references').click());
     assert.ok(button('Run again'));
   }finally{await ui.close();}
 });
@@ -280,4 +284,36 @@ test('the floating assistant keeps an explicit display name', async () => {
   } finally {
     await ui.close();
   }
+});
+test('Quoter opens contact details, accepts customer limits and reopens the same saved draft',async()=>{
+  const ui=await setup();let rows=[];
+  const render=(request,key='stable')=>ui.render(React.createElement(CarrierWorkspace,{key,scope:'test/agent',visible:true,
+    contacts:[{id:4,name:'Sample Person',phone:'2025550104'}],request}));
+  const select=async(element,value)=>{await act(async()=>{element.value=value;element.dispatchEvent(new ui.window.Event('change',{bubbles:true}));});};
+  const control=label=>document.querySelector(`select[aria-label="${label}"]`);
+  try{
+    globalThis.fetch=async(url,options)=>{
+      const id=new URL(url,'https://example.test').searchParams.get('id');
+      if(options?.method==='PUT'){
+        const item=JSON.parse(options.body);
+        rows=saveWorksheet(rows,item.id,item.revision,worksheetFields(item.fields),new Date().toISOString());
+        return Response.json(rows.find(row=>row.id===item.id));
+      }
+      return Response.json(id?rows.find(row=>row.id===id):{rows:rows.map(worksheetSummary)});
+    };
+    await render({id:'quoter',serial:1,leadId:4});
+    assert.equal(document.querySelector('input[type=tel]').value,'2025550104');
+    for(const [label,value] of [['Bodily injury','$100,000 / $300,000'],['Property damage','$50,000'],['Comprehensive','$250'],['Collision','$500'],['Towing and labor','$50'],['Medical payments','$5,000']])await select(control(label),value);
+    assert.match(document.querySelector('[aria-label="Requested coverage"]').textContent,/100,000 \/ \$300,000/);
+    await act(async()=>button('Save quote draft').click());
+    assert.equal(rows.length,1);assert.equal(rows[0].fields.contactId,4);assert.equal(rows[0].revision,1);
+    await render(null,'reloaded');
+    await select(document.querySelector('[data-auto-worksheet] select'),rows[0].id);
+    assert.equal(control('Property damage').value,'$50,000');assert.equal(control('Towing and labor').value,'$50');
+    assert.equal(document.querySelector('input[placeholder="Customer name"]').value,'Sample Person');
+    await select(control('Bodily injury'),'$250,000 / $500,000');
+    await act(async()=>button('New quote').click());await act(async()=>button('Keep editing').click());
+    assert.equal(control('Bodily injury').value,'$250,000 / $500,000');
+    await act(async()=>button('Save quote draft').click());assert.equal(rows[0].revision,2);
+  }finally{await ui.close();}
 });
