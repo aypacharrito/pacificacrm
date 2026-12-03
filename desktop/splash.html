@@ -1,1 +1,21 @@
-<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"><style>html,body{margin:0;background:transparent}body{background:#101216;height:180px;display:grid;place-content:center;text-align:center;font:600 12px system-ui;color:#F4F4F4}img{width:80px;height:80px;margin:auto}p{margin:12px 0}</style></head><body><img src="assets/pacifica-mark.png" alt="Pacifica"><p>Starting Pacifica…</p></body></html>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'">
+<title>Opening Pacifica</title>
+<style>
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; }
+body { display:grid; place-content:center; justify-items:center; gap:12px; background:radial-gradient(ellipse at top,#1c283a,#0c0f15 76%); color:#edf3ff; font:500 14px system-ui,sans-serif; }
+img { width:56px; height:56px; object-fit:contain; }
+p { margin:0; }
+.track { height:3px; width:70px; background:#344253; border-radius:3px; overflow:hidden; }
+.track::before { content:""; display:block; width:42%; height:100%; background:#a9caff; border-radius:inherit; animation:travel 1.25s ease-in-out infinite alternate; }
+@keyframes travel { to { transform:translateX(140%); } }
+@media(prefers-reduced-motion:reduce) { .track::before { width:100%; animation:none; } }
+@media(forced-colors:active) { body { background:Canvas; color:CanvasText; } .track { border:1px solid ButtonText; } }
+</style></head><body>
+<img src="assets/pacifica-mark.png" alt="">
+<p role="status">Opening Pacifica…</p><div class="track" aria-hidden="true"></div>
+</body></html>

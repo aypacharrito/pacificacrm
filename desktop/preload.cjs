@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("pacificaDesktop",{
   isDesktop:true,
+  localWriting:{device:()=>ipcRenderer.invoke("pacifica:writing-device"),proofread:draft=>ipcRenderer.invoke("pacifica:proofread-local",draft)},
   getSystemAppearance:()=>ipcRenderer.invoke('pacifica:system-appearance'),
   onSystemAppearance:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,value)=>callback(value);ipcRenderer.on('pacifica:system-appearance',handler);return ()=>ipcRenderer.removeListener('pacifica:system-appearance',handler)},
   connectedBrowser:{
