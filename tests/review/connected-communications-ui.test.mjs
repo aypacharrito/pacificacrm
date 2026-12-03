@@ -28,7 +28,7 @@ async function setup(){
 const button=(name)=>[...document.querySelectorAll('button')].find(item=>item.textContent.trim()===name||item.getAttribute('aria-label')===name);
 const idle=()=>new Promise(resolve=>setTimeout(resolve,28));
 
-test('Quoter runs the filed case and Doxa can open the selected carrier tab without a model',async()=>{
+test('Quoter runs the filed case and preserves its results when a carrier tab closes',async()=>{
   const ui=await setup();
   try{
     await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:null,visible:true}));
@@ -216,9 +216,12 @@ test('Doxa opens the real Today queue without a model call', async () => {
   globalThis.fetch = async (url, options = {}) => {if (options.method === "POST") requests.push(String(url));return Response.json({});};
   try {
     await ui.render(React.createElement(AiCommandCenter, {workspaceId:'test-workspace',activeLine:'life',leads:[],recentCalls:[],profile:defaultWorkspaceProfile,visible:true,
-      onNavigate:view=>visits.push(view),onActivity(){},onApply(){},onCreateLead(){},onCall(){},onOpen(){}}));
+      onNavigate:view=>visits.push(view),onQuoter:id=>visits.push(id),onActivity(){},onApply(){},onCreateLead(){},onCall(){},onOpen(){}}));
     await act(async()=>button('What needs me today?').click());
     assert.deepEqual(visits,['today']);
+    await act(async()=>button('Open AI tools').click());
+    await act(async()=>button('Open quoter').click());
+    assert.deepEqual(visits,['today','quoter']);
     assert.equal(requests.filter(path=>path==='/api/ai/crm').length,0);
   } finally {await ui.close();}
 });
