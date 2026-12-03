@@ -63,11 +63,18 @@ jobs:
             desktop/dist/*.blockmap
           if-no-files-found: error
 
+      - name: Create stable website download
+        working-directory: desktop/dist
+        shell: pwsh
+        run: Copy-Item -LiteralPath "Pacifica-Setup-0.2.${{ github.run_number }}.exe" -Destination Pacifica-Setup.exe
+
       - name: Publish Pacifica Desktop release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: pacifica-desktop-${{ github.run_number }}
-          name: Pacifica Desktop ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Pacifica Desktop 0.2.${{ github.run_number }}
+          body: Install Pacifica on Windows using the setup file below. Existing installations receive this version through the built-in updater.
           make_latest: true
           files: |
             desktop/dist/*.exe
