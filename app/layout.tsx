@@ -5,6 +5,7 @@ import { isClerkConfigured } from "./lib/clerk-config";
 import { appearanceBootstrap } from "./lib/workspace-appearance";
 import AutocorrectDefaults from "./components/AutocorrectDefaults";
 import AppleMenus from "./components/AppleMenus";
+import GlassLight from "./components/GlassLight";
 import "./typography.css";
 import "./globals.css";
 import "./professional-polish.css";
@@ -36,6 +37,7 @@ import "./conversation-phone.css";
 import "./workspace-shell.css";
 import "./workspace-content.css";
 import "./apple-finish.css";
+import "./liquid-glass.css";
 
 export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",interactiveWidget:"resizes-content",themeColor:[{media:"(prefers-color-scheme: dark)",color:"#0b0e0d"},{media:"(prefers-color-scheme: light)",color:"#f3f1eb"}]};
 
@@ -73,7 +75,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{__html: appearanceBootstrap}}/>
       </head>
-      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/>{clerkEnabled?<ClerkProvider dynamic>{children}</ClerkProvider>:children}</LanguageProvider></body>
+      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/><GlassLight/>{clerkEnabled?<ClerkProvider dynamic>{children}</ClerkProvider>:children}</LanguageProvider></body>
     </html>
   );
 }
