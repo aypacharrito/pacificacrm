@@ -71,7 +71,20 @@ async function imageForAi(file:File){
   }finally{bitmap.close()}
 }
 
-export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string)=>void;onNavigate?:(view:"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void}){
+export type CoveRemoteAsk={id:string;text:string};
+export type CoveRemoteReply={id:string;text:string;review?:boolean;error?:boolean};
+// Plain text for the desktop Cove bubble: the summary plus the top contacts. Drafts,
+// suggested updates and new contacts stay in Pacifica for review.
+export function coveReplyText(result:{summary:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown}){
+  const lines=[result.summary.trim()];
+  const top=(result.priorities||[]).slice(0,3).map((item,index)=>`${index+1}. ${item.leadName}${item.nextStep?` · ${item.nextStep}`:""}`);
+  if(top.length)lines.push(top.join("\n"));
+  if(result.draft)lines.push("A draft is ready. Review the message and recipients in Pacifica before anything is sent.");
+  else if(result.actions?.length||result.createLead)lines.push("Suggested changes are waiting in Pacifica for your OK.");
+  return lines.filter(Boolean).join("\n\n");
+}
+
+export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{remote?:CoveRemoteAsk|null;onRemoteReply?:(reply:CoveRemoteReply)=>void;assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string)=>void;onNavigate?:(view:"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void}){
   const {t,writingLanguage}=useLanguage();
   const assistantTitle=assistantName||defaultAssistantName;
   const replyName=assistantTitle;
@@ -240,6 +253,26 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
     if(visible)seenResult.current=result;
     onActivity(voice==="listening"?"listening":speaking?"speaking":loading?"working":sending?"sending":error||spokenError||voice==="error"?"error":result&&seenResult.current!==result?"ready":"idle");
   },[loading,sending,result,visible,onActivity,voice,speaking,error,spokenError]);
+  // Desktop Cove bubble: run its question here and answer once this request settles.
+  const remoteJob=useRef<{id:string;before:AiResult|null;done:boolean}|null>(null);
+  const [remoteTick,setRemoteTick]=useState(0);
+  const remoteId=remote?.id;
+  useEffect(()=>{
+    if(!remote?.id)return;
+    if(loading||sending||dictating){onRemoteReply?.({id:remote.id,text:"Cove is finishing another request in Pacifica. Ask again in a moment.",error:true});return}
+    const job={id:remote.id,before:result,done:false};remoteJob.current=job;
+    void run(remote.text).finally(()=>{job.done=true;setRemoteTick(value=>value+1)});
+    // Only a new question id starts a run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[remoteId]);
+  useEffect(()=>{
+    const job=remoteJob.current;
+    if(!job||!job.done||loading)return;
+    remoteJob.current=null;
+    if(result&&result!==job.before)onRemoteReply?.({id:job.id,text:coveReplyText(result)+(error?`\n\n${error}`:""),review:Boolean(result.draft||result.actions.length||result.createLead),error:result.mode==="smart-fallback"&&Boolean(error)});
+    else if(error)onRemoteReply?.({id:job.id,text:error,error:true});
+    else onRemoteReply?.({id:job.id,text:"Done. I opened that in Pacifica.",review:true});
+  },[remoteTick,loading,result,error,onRemoteReply]);
   const displayPrompt=submittedPrompt;
   const hasDetails=Boolean(result&&(result.controlCommands?.length||result.controlError||result.createLead||result.priorities.length||result.actions.length||result.draft));
   return <div className={`ai-workspace ${pagesOpen?"has-pages":""} ${hasDetails?"has-details":""}`} onDragEnter={event=>{if(Array.from(event.dataTransfer.types).includes("Files")){event.preventDefault();setDragging(true)}}} onDragOver={event=>{if(Array.from(event.dataTransfer.types).includes("Files")){event.preventDefault();event.dataTransfer.dropEffect="copy"}}} onDragLeave={event=>{if(event.currentTarget===event.target)setDragging(false)}} onDrop={event=>{event.preventDefault();event.stopPropagation();setDragging(false);void addFiles(event.dataTransfer.files)}}>

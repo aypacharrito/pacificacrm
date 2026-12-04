@@ -1,4 +1,4 @@
-import { app, BrowserWindow, WebContentsView, ipcMain, session, shell, screen, nativeTheme, systemPreferences, dialog, safeStorage } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, session, shell, screen, nativeTheme, systemPreferences, dialog, safeStorage, globalShortcut, Tray, Menu, nativeImage } from "electron";
 import electronUpdater from "electron-updater";
 import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
@@ -7,6 +7,7 @@ import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
 import {offerBedrock} from "./bedrock-setup.mjs";
+import {createCove} from "./cove.mjs";
 import {execFile} from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
@@ -43,6 +44,18 @@ let desktopUpdater=null;
 let rendererRecoveryTimer=null;
 let lastRendererRecovery=0;
 let unresponsiveTimer=null;
+// Cove stays on in the tray after the window closes; only "Quit" (or an update) ends the app.
+let quitting=false;
+const startInBackground=process.argv.includes("--background");
+let cove=null;
+const primaryInstance=app.requestSingleInstanceLock();
+if(!primaryInstance)app.quit();
+else app.on("second-instance",()=>showMain());
+function showMain(){
+  if(!mainWindow||mainWindow.isDestroyed()){createWindow();return}
+  if(mainWindow.isMinimized())mainWindow.restore();
+  mainWindow.show();mainWindow.focus();
+}
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
 const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
@@ -236,11 +249,11 @@ function recoverMainRenderer(reason="renderer unavailable"){
 }
 
 function createWindow(){
-  splashWindow=new BrowserWindow({width:220,height:180,frame:false,transparent:true,resizable:false,show:false,skipTaskbar:true,alwaysOnTop:true,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  const quiet=startInBackground&&!mainWindow;
+  splashWindow=quiet?null:new BrowserWindow({width:220,height:180,frame:false,transparent:true,resizable:false,show:false,skipTaskbar:true,alwaysOnTop:true,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
   const splash=splashWindow;
-  splash.once("ready-to-show",()=>{if(!splash.isDestroyed())splash.showInactive()});
-  void splash.loadFile(path.join(__dirname,"splash.html"));
-  const finishSplash=()=>{if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;mainWindow?.show()};
+  if(splash){splash.once("ready-to-show",()=>{if(!splash.isDestroyed())splash.showInactive()});void splash.loadFile(path.join(__dirname,"splash.html"))}
+  const finishSplash=()=>{if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;if(!quiet)mainWindow?.show()};
   const splashTimeout=setTimeout(finishSplash,12000);
   const offlineFile=path.join(__dirname,"offline.html");
   let showingOffline=false;
@@ -256,6 +269,12 @@ function createWindow(){
   mainWindow.webContents.setWindowOpenHandler(({url})=>{
     if(isTrustedNavigation(url))return {action:"allow"};
     if(/^https?:\/\//i.test(url))void shell.openExternal(url);return {action:"deny"};
+  });
+  mainWindow.webContents.on("did-start-navigation",details=>{if(details?.isMainFrame&&!details.isSameDocument)cove?.mainNavigated()});
+  mainWindow.on("close",event=>{
+    if(quitting||!cove?.keepRunning())return;
+    // Keep the CRM signed in behind Cove instead of quitting.
+    event.preventDefault();mainWindow.hide();cove.firstHide();
   });
   mainWindow.webContents.on("did-navigate",(_event,url)=>{if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){localWritingJob?.abort();messageQueue=[];seenMessages.clear();messageWindow?.hide();carrierTabs.reset();connectedPages.close()}});
   mainWindow.webContents.on("will-navigate",(event,url)=>{if(showingOffline&&url==="https://pacificacrm.com/dashboard?desktop=1"){event.preventDefault();showingOffline=false;void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);return}if(!isTrustedNavigation(url)){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url)}});
@@ -298,6 +317,7 @@ ipcMain.handle('pacifica:update-check',event=>trustedMain(event)?desktopUpdater?
 ipcMain.handle('pacifica:update-install',event=>trustedMain(event)?desktopUpdater?.install():false);
 
 app.whenReady().then(()=>{
+  if(!primaryInstance)return;
   if(process.platform==="win32")app.setAppUserModelId("com.pacificacrm.desktop");
   session.defaultSession.setPermissionRequestHandler((webContents,permission,callback,details)=>{
     const trusted=isAppUrl(details.requestingUrl||webContents.getURL());
@@ -309,10 +329,16 @@ app.whenReady().then(()=>{
   });
   loadOverlayLayout();
   createWindow();
+  cove=createCove({app,BrowserWindow,screen,globalShortcut,Tray,Menu,nativeImage,ipcMain,dir:__dirname,
+    getMainWindow:()=>mainWindow&&!mainWindow.isDestroyed()?mainWindow:null,showMainWindow:showMain,
+    getTheme:()=>desktopAppearance,isBusy:()=>Boolean(lastCallState.active||lastCallState.incoming)});
+  try{cove.start()}catch(error){console.warn("[Pacifica Cove]",error?.message||error)}
   setTimeout(startDesktopUpdater,6000);
   if(app.isPackaged)setTimeout(()=>offerBedrock({resourcesPath:process.resourcesPath,userData:app.getPath("userData"),openPath:file=>shell.openPath(file)}).catch(()=>{}),8000);
-  app.on("activate",()=>{if(BrowserWindow.getAllWindows().length===0)createWindow()});
+  app.on("activate",()=>showMain());
 });
+app.on("before-quit",()=>{quitting=true});
+app.on("will-quit",()=>{cove?.dispose()});
 app.on("window-all-closed",()=>{if(updateTimer){clearInterval(updateTimer);updateTimer=null}if(process.platform!=="darwin")app.quit()});
 
 function showCallOverlay(){
@@ -399,7 +425,7 @@ ipcMain.handle("pacifica:show-main-window",(event)=>{if(!trustedMain(event))retu
 
 ipcMain.on("pacifica:theme",(event,theme)=>{
   if(!mainWindow||event.sender!==mainWindow.webContents||!isAppUrl(event.senderFrame?.url||"")||(theme!=="dark"&&theme!=="light"))return;
-  if(desktopAppearance!==theme){desktopAppearance=theme;saveOverlayLayout()}
+  if(desktopAppearance!==theme){desktopAppearance=theme;saveOverlayLayout();cove?.theme()}
   nativeTheme.themeSource="system";
   const chrome=desktopChrome(theme);
   mainWindow.setBackgroundColor(chrome.background);

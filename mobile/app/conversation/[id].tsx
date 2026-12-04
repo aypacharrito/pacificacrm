@@ -1,11 +1,11 @@
 import {ScaledText as Text} from "../../src/components/Primitives";
 import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
-import { AppState, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { ActivityIndicator, AppState, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
 import {router,useLocalSearchParams,useFocusEffect} from "expo-router";
 import {useAuth} from "@clerk/expo";
 import * as WebBrowser from "expo-web-browser";
 import {Screen} from "../../src/components/Screen";
-import {Button,Field,Muted,Title,usePalette} from "../../src/components/Primitives";
+import {Avatar,Button,Glass,Icon,Muted,PressableScale,Title,usePalette} from "../../src/components/Primitives";
 import {useWorkspace} from "../../src/state/WorkspaceProvider";
 import {API_URL,crmRequest} from "../../src/lib/api";
 import type {Communication} from "../../src/lib/types";
@@ -36,17 +36,27 @@ function Conversation({id}:{id:number}){
  if(!lead)return <Screen><Title>Contact unavailable</Title><Button title="Back" onPress={()=>router.back()}/></Screen>;
  const blocked=lead.smsOptOut||lead.doNotCall;
  return <Screen scroll={false}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="ios"?"padding":undefined}>
-  <View style={{padding:16,gap:6}}><Pressable accessibilityRole="button" onPress={()=>router.back()}><Text style={{color:p.green}}>‹ Messages</Text></Pressable><Title>{lead.name}</Title><Muted>From your Pacifica business number</Muted></View>
+  <View style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,paddingVertical:6}}>
+   <Pressable accessibilityRole="button" accessibilityLabel="Back to Messages" hitSlop={10} onPress={()=>router.back()} style={{width:36,height:36,borderRadius:18,alignItems:"center",justifyContent:"center",backgroundColor:p.fill}}><Icon ios="chevron.left" android="arrow_back" size={17} color={p.text} weight="bold"/></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={`Open ${lead.name}`} onPress={()=>router.push(`/lead/${lead.id}`)} style={{flex:1,alignItems:"center",gap:4}}><Avatar name={lead.name} size={44}/><Text numberOfLines={1} style={{color:p.text,fontSize:12,fontWeight:"500"}}>{lead.name} ›</Text></Pressable>
+   <View style={{width:36}}/>
+  </View>
+  <Muted style={{textAlign:"center",fontSize:12}}>Text Message · Pacifica business number</Muted>
   <FlatList data={[...thread].reverse()} inverted keyExtractor={(m,index)=>String(m.providerId||m.id||index)} initialNumToRender={25} maxToRenderPerBatch={15} contentContainerStyle={{padding:16,gap:10}} refreshing={loading} onRefresh={()=>void load()} ListFooterComponent={cursor.before||cursor.providerCursor?<Button title="Older messages" kind="secondary" loading={loading} onPress={()=>void load(cursor)}/>:null} renderItem={({item})=>{
    const incoming=String(item.direction).includes("inbound"),key=String(item.providerId||item.id);
-   return <View style={{alignSelf:incoming?"flex-start":"flex-end",maxWidth:"90%",padding:13,borderRadius:16,backgroundColor:incoming?p.card:p.greenSoft,gap:8}}>
-    {Boolean(item.body)&&<Text selectable style={{color:p.text,fontSize:15,lineHeight:22}}>{item.body}</Text>}
+   return <View style={{alignSelf:incoming?"flex-start":"flex-end",maxWidth:"80%",paddingHorizontal:14,paddingVertical:9,borderRadius:20,borderBottomLeftRadius:incoming?6:20,borderBottomRightRadius:incoming?20:6,backgroundColor:incoming?(p.dark?"#262628":"#E9E9EB"):p.accent,gap:6}}>
+    {Boolean(item.body)&&<Text selectable style={{color:incoming?p.text:"#FFFFFF",fontSize:17,lineHeight:22,letterSpacing:-.4}}>{item.body}</Text>}
     {item.attachments?.map(file=>{const uri=file.url.startsWith("/")?API_URL+file.url:file.url;return file.type?.startsWith("image/")?<Image key={uri} accessibilityLabel={file.name||"Attachment"} source={{uri,headers:uri.startsWith(API_URL+"/")?{Authorization:`Bearer ${token}`}:{}}} style={{width:220,height:180,resizeMode:"contain",borderRadius:8}}/>:<Pressable key={uri} onPress={()=>void WebBrowser.openBrowserAsync(uri)}><Text style={{color:p.green}}>📎 {file.name||"Open file"}</Text></Pressable>})}
-    <Text style={{color:p.muted,fontSize:11}}>{new Date(item.sentAt||item.createdAt||"").toLocaleString()} · {item.status}</Text>
-    {incoming&&!blocked&&<Pressable accessibilityRole="button" disabled={sending} onPress={()=>setReacting(reacting===key?"":key)}><Text style={{color:p.muted}}>React</Text></Pressable>}
+    <Text style={{color:incoming?p.muted:"rgba(255,255,255,0.75)",fontSize:11}}>{new Date(item.sentAt||item.createdAt||"").toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}{item.status&&!incoming?` · ${item.status}`:""}</Text>
+    {incoming&&!blocked&&<Pressable accessibilityRole="button" disabled={sending} onPress={()=>setReacting(reacting===key?"":key)}><Text style={{color:p.muted,fontSize:13}}>React</Text></Pressable>}
     {reacting===key&&<><View style={{flexDirection:"row",flexWrap:"wrap"}}>{["👍","❤️","😂","🎉","🙏","😮"].map(emoji=><Pressable key={emoji} accessibilityLabel={`Send ${emoji} reaction as text`} disabled={sending} onPress={()=>void send(`${emoji} to ${item.body?`“${Array.from(item.body.replace(/\s+/g," ")).slice(0,100).join("")}”`:"your attachment"}`,true)} style={{padding:10}}><Text style={{fontSize:23}}>{emoji}</Text></Pressable>)}</View><Muted>Sent as a text reply</Muted></>}
    </View>;
   }}/>
-  <View style={{padding:14,gap:8,backgroundColor:p.bg}}>{error?<Text accessibilityRole="alert" style={{color:p.danger}}>{error}</Text>:null}{blocked?<Muted>Texting is blocked for this contact.</Muted>:null}<Field accessibilityLabel="Message" placeholder="Write a text…" value={draft} onChangeText={setDraft} editable={!sending&&!blocked} multiline maxLength={1400} style={{maxHeight:120,paddingVertical:12}}/><Button title="Send text" disabled={blocked||!draft.trim()} loading={sending} onPress={()=>void send()}/></View>
+  <View style={{paddingHorizontal:12,paddingTop:6,paddingBottom:Platform.OS==="ios"?10:12,gap:6}}>{error?<Text accessibilityRole="alert" style={{color:p.danger,paddingHorizontal:6}}>{error}</Text>:null}{blocked?<Muted>Texting is blocked for this contact.</Muted>:null}
+   <Glass style={{flexDirection:"row",alignItems:"flex-end",gap:8,padding:5,paddingLeft:14,borderRadius:24}}>
+    <TextInput accessibilityLabel="Message" placeholder="Text Message" placeholderTextColor={p.muted} selectionColor={p.accent} value={draft} onChangeText={setDraft} editable={!sending&&!blocked} multiline maxLength={1400} style={{flex:1,color:p.text,fontSize:17,minHeight:34,maxHeight:120,paddingTop:Platform.OS==="ios"?7:5,paddingBottom:5}}/>
+    <PressableScale accessibilityRole="button" accessibilityLabel="Send text" disabled={blocked||sending||!draft.trim()} onPress={()=>void send()} style={{width:34,height:34,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:p.accent}}>{sending?<ActivityIndicator color="#FFFFFF" size="small"/>:<Icon ios="arrow.up" android="arrow_upward" size={16} color="#FFFFFF" weight="bold"/>}</PressableScale>
+   </Glass>
+  </View>
  </KeyboardAvoidingView></Screen>;
 }

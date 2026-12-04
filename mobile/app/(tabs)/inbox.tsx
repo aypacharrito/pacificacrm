@@ -1,9 +1,10 @@
 import {ScaledText as Text} from "../../src/components/Primitives";
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { Screen } from "../../src/components/Screen";
-import { Card, Muted, Title, usePalette } from "../../src/components/Primitives";
+import { Avatar, Card, Icon, Muted, SearchField, Title, usePalette } from "../../src/components/Primitives";
 import { useWorkspace } from "../../src/state/WorkspaceProvider";
 import type { Communication, Lead } from "../../src/lib/types";
 
@@ -14,11 +15,22 @@ function commTime(item: Communication) {
   const value = new Date(raw).getTime();
   return Number.isFinite(value) ? value : 0;
 }
+// Messages-style time: "6:13 PM" today, "Yesterday", weekday this week, else a date.
+function when(time: number) {
+  const date = new Date(time), now = new Date();
+  const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86400000);
+  if (days <= 0) return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (days === 1) return "Yesterday";
+  if (days < 7) return date.toLocaleDateString(undefined, { weekday: "long" });
+  return date.toLocaleDateString(undefined, { month: "numeric", day: "numeric", year: "2-digit" });
+}
 
 export default function InboxScreen() {
   const p = usePalette();
   const [search,setSearch] = useState("");
-  const { workspace, markMessagesRead } = useWorkspace();
+  const { workspace, markMessagesRead, unreadMessages } = useWorkspace();
+  // Opening Messages marks everything read, so keep the count we arrived with for the blue dots.
+  const [unreadAtOpen] = useState(unreadMessages);
   useFocusEffect(React.useCallback(() => { void markMessagesRead(); }, [markMessagesRead]));
   const items = useMemo(() => {
     const collected: InboxItem[] = [];
@@ -37,29 +49,34 @@ export default function InboxScreen() {
     [lead.name,communication.body,communication.text,communication.subject].some(value=>String(value||"").toLocaleLowerCase().includes(query)));
   return <Screen>
     <Title>Messages</Title>
-    <TextInput accessibilityLabel="Search conversations" placeholder="Search" value={search} onChangeText={setSearch}
-      placeholderTextColor={p.muted} selectionColor={p.green} underlineColorAndroid="transparent"
-      style={{color:p.text,fontSize:16,minHeight:44,paddingHorizontal:4}}/>
-    <Card style={{paddingVertical:0}}>
-      {results.map(({lead,communication,time})=>{
+    <SearchField label="Search conversations" value={search} onChangeText={setSearch}/>
+    <Card padded={false}>
+      {results.map(({lead,communication,time},index)=>{
         const preview=String(communication.body||communication.text||communication.subject||"Message");
-        const initials=lead.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join("");
+        const inbound=String(communication.direction||"").includes("inbound");
+        const last=index===results.length-1;
         return <Pressable key={lead.id} accessibilityRole="button" accessibilityLabel={lead.name+", "+preview}
-          onPress={()=>router.push(communication.channel==="sms"?`/conversation/${lead.id}`:`/lead/${lead.id}`)}
-          style={({pressed})=>[styles.row,{opacity:pressed ? 0.68 : 1,borderBottomColor:p.border}]}>
-          <View style={[styles.avatar,{backgroundColor:p.card}]}><Text style={{color:p.green,fontWeight:"600"}}>{initials}</Text></View>
-          <View style={styles.copy}><View style={styles.line}><Text style={[styles.name,{color:p.text}]} numberOfLines={1}>{lead.name}</Text>
-            {time>0&&<Text style={[styles.date,{color:p.muted}]}>{new Date(time).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</Text>}</View>
-            <Muted numberOfLines={2}>{preview}</Muted></View>
+          onPress={()=>{void Haptics.selectionAsync();router.push(communication.channel==="sms"?`/conversation/${lead.id}`:`/lead/${lead.id}`)}}
+          style={({pressed})=>[styles.row,{backgroundColor:pressed?p.fill:"transparent"}]}>
+          <View style={[styles.unread,{backgroundColor:inbound&&index<unreadAtOpen?p.accent:"transparent"}]}/>
+          <Avatar name={lead.name} size={46}/>
+          <View style={[styles.copy,{borderBottomColor:p.border,borderBottomWidth:last?0:StyleSheet.hairlineWidth}]}>
+            <View style={styles.line}>
+              <Text style={[styles.name,{color:p.text}]} numberOfLines={1}>{lead.name}</Text>
+              {time>0&&<Text style={[styles.date,{color:p.muted}]}>{when(time)}</Text>}
+              <Icon ios="chevron.right" android="chevron_right" size={11} color={p.muted} weight="bold"/>
+            </View>
+            <Text numberOfLines={2} style={{color:p.muted,fontSize:15,lineHeight:20}}>{communication.channel==="email"?"✉︎ ":""}{preview}</Text>
+          </View>
         </Pressable>;
       })}
-      {!results.length&&<Muted>{items.length?"No matching conversations.":"No conversations yet."}</Muted>}
+      {!results.length&&<View style={{padding:18}}><Muted>{items.length?"No results.":"No conversations yet."}</Muted></View>}
     </Card>
   </Screen>;
 }
 const styles=StyleSheet.create({
-  row:{minHeight:66,flexDirection:"row",alignItems:"center",gap:12,paddingVertical:7,borderBottomWidth:StyleSheet.hairlineWidth},
-  avatar:{width:40,height:40,borderRadius:20,alignItems:"center",justifyContent:"center"},
-  copy:{flex:1,minWidth:0},line:{flexDirection:"row",gap:8,alignItems:"baseline"},
-  name:{fontSize:16,fontWeight:"600",flex:1},date:{fontSize:12},
+  row:{flexDirection:"row",alignItems:"center",gap:10,paddingLeft:6},
+  unread:{width:9,height:9,borderRadius:5},
+  copy:{flex:1,minWidth:0,paddingVertical:11,paddingRight:16,gap:2},line:{flexDirection:"row",gap:6,alignItems:"center"},
+  name:{fontSize:17,fontWeight:"600",flex:1,letterSpacing:-.4},date:{fontSize:15},
 });

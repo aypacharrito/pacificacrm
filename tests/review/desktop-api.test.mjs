@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 class Contents extends EventEmitter{sent=[];url='';send(...args){this.sent.push(args)}setWindowOpenHandler(){}getURL(){return this.url}}
 class Window extends EventEmitter{static instances=[];constructor(options){super();this.options=options;this.webContents=new Contents();this.visible=false;this.position=[0,0];this.size=[options.width,options.height];Window.instances.push(this)}loadURL(url){this.webContents.url=url;return Promise.resolve()}loadFile(){this.loads=(this.loads||0)+1;queueMicrotask(()=>this.webContents.emit('did-finish-load'));return Promise.resolve()}getBounds(){return {x:0,y:0,width:1440,height:900}}getSize(){return this.size}getPosition(){return this.position}setPosition(x,y){this.position=[x,y]}setSize(w,h){this.size=[w,h]}setMinimumSize(){}setAlwaysOnTop(){}setVisibleOnAllWorkspaces(){}isDestroyed(){return false}isMinimized(){return false}isVisible(){return this.visible}hide(){this.visible=false}show(){this.visible=true}showInactive(){this.visible=true;this.inactive=true}close(){this.visible=false;this.emit("closed")}focus(){this.focused=true}flashFrame(){}setTitleBarOverlay(){}setBackgroundColor(value){this.background=value}restore(){}setSkipTaskbar(){}}
 test('desktop alerts reject untrusted senders, deduplicate messages, open the right thread and keep calls above other windows',async()=>{
  const storage=mkdtempSync(path.join(tmpdir(),'pacifica-desktop-test-'));
- const app=new EventEmitter();app.whenReady=()=>Promise.resolve();app.getPath=()=>storage;app.setAppUserModelId=()=>{};const ipcMain=new EventEmitter();const handlers=new Map();ipcMain.handle=(name,handler)=>handlers.set(name,handler);
+ const app=new EventEmitter();app.whenReady=()=>Promise.resolve();app.getPath=()=>storage;app.setAppUserModelId=()=>{};app.requestSingleInstanceLock=()=>true;app.setLoginItemSettings=()=>{};
+ // This test covers calls and message alerts; the Cove bubble has its own test.
+ writeFileSync(path.join(storage,'cove-settings.json'),JSON.stringify({enabled:false}));const ipcMain=new EventEmitter();const handlers=new Map();ipcMain.handle=(name,handler)=>handlers.set(name,handler);
  globalThis.desktopHarness={app,ipcMain,BrowserWindow:Window};const originalTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms)=>[5000,6000].includes(ms)?0:originalTimeout(fn,ms);
  try{await import('../../desktop/main.mjs');await Promise.resolve();const splash=Window.instances[0];assert.equal(splash.options.transparent,true);assert.equal(splash.options.frame,false);const main=Window.instances[1];main.emit("ready-to-show");assert.equal(main.visible,true);const message={id:'m1',leadId:42,name:'Test Person',body:'A'.repeat(500),channel:'sms'};
   ipcMain.emit('pacifica:message-state',{sender:main.webContents,senderFrame:{url:'https://evil.example'}},message);assert.equal(Window.instances.length,2);

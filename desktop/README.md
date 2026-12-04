@@ -42,3 +42,12 @@ The desktop title bar shows the installed version. Native overlay changes requir
 ## V43 Ava mode
 
 The existing call overlay now receives Ava state from the main CRM, even on other pages. Join, Pause/Resume and Skip return to the same live queue. Mute is available after human handoff; Stop ends the queue. Ava remembers a separate overlay size. The existing desktop release workflow creates a new installer when these desktop files are pushed to the serving branch, `fix/host-neutral`. Install that release after the web update to get the native Ava buttons.
+
+## Cove, always on
+
+A small glass Cove bubble floats over every app (bottom-right; drag it, it snaps to the nearest side). Click it or press **Alt+Space** (falls back to Ctrl+Alt+Space or Ctrl+Shift+Space if taken) for a compact glass panel. On Windows 11 22H2+ the panel uses the acrylic material, so what's behind it shows through blurred.
+
+- The panel never calls the AI itself. Questions go to the signed-in Pacifica window, which runs them through its own Cove (same workspace, same rules). Replies come back as text; drafts, suggested updates and new contacts wait in Pacifica (**Review in Pacifica**).
+- Closing the Pacifica window keeps it running in the tray so Cove stays on. Quit from the tray icon. The tray also has: Cove is always on, Show Cove bubble, Shortcut, Start Pacifica when I sign in (starts hidden with `--background`).
+- One copy runs at a time (`requestSingleInstanceLock`); opening Pacifica again brings the window back.
+- Files: `cove.mjs` (windows, hotkey, tray, IPC), `cove.html` / `cove.js` / `cove-preload.cjs` (bubble and panel). Tests: `tests/review/desktop-cove.test.mjs`.

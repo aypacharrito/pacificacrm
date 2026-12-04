@@ -15,9 +15,9 @@ const states: Record<AssistantActivity, string> = {
   listening: 'Listening', speaking: 'Speaking', error: 'Needs attention',
 };
 
-export default function AssistantLauncher({name = defaultAssistantName, open, activity, blocked, away, onOpen, onClose, onRename, onIntent, privateWorkspace, children}: {
+export default function AssistantLauncher({name = defaultAssistantName, keepMounted = false, open, activity, blocked, away, onOpen, onClose, onRename, onIntent, privateWorkspace, children}: {
   name?: string; open: boolean; activity: AssistantActivity; blocked: boolean; away: boolean;
-  privateWorkspace?: boolean; onIntent?: () => void; onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
+  keepMounted?: boolean; privateWorkspace?: boolean; onIntent?: () => void; onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
 }) {
   const [visited, setVisited] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -89,7 +89,7 @@ export default function AssistantLauncher({name = defaultAssistantName, open, ac
           {renameError && <small role="alert">{renameError}</small>}
         </form>}
         {open && !blocked && privateWorkspace && <ArchonLink/>}
-        {(visited || open) && children}
+        {(visited || open || keepMounted) && children}
       </div>
     </section>
   </>;
