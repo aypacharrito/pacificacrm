@@ -1,7 +1,25 @@
 .page{min-height:100dvh;background:#f5f8f6;color:#20382d;padding:40px 20px;font:16px/1.5 system-ui,sans-serif}.card{max-width:720px;margin:0 auto;background:white;border:1px solid #dce5df;border-radius:18px;padding:32px}.brand{font-size:14px;font-weight:650;color:#167459}.card h1{font-size:30px;line-height:1.2;letter-spacing:-.03em;margin:14px 0}.card p{color:#5c7066;font-size:14px}.fields{border:0;padding:0;margin:24px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:18px}.fields label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:550}.fields input,.fields select{width:100%;min-width:0;min-height:46px;padding:10px 12px;font:inherit;box-sizing:border-box}.wide{grid-column:1/-1}.fields .consent{display:flex;align-items:flex-start;gap:10px;font-weight:400}.consent input{flex:none;width:18px;min-height:18px;margin:3px 0}.fields button{border:0;border-radius:9px;padding:14px;background:#147955;color:white;font:600 16px system-ui;cursor:pointer}.fields button:disabled{opacity:.6}.error{color:#a9343e!important}.fields .trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}.card a{color:#147955}@media(max-width:560px){.page{padding:16px 10px}.card{padding:22px 16px}.fields{grid-template-columns:1fr}.card h1{font-size:26px}}
 
-.page{--intake-bg:#f5f5f7;--intake-card:#fff;--intake-ink:#19191d;--intake-muted:#595960;--intake-accent:#165fb8;background:var(--intake-bg);color:var(--intake-ink)}
-:global(html[data-theme=dark]) .page{--intake-bg:#000;--intake-card:#151517;--intake-ink:#f5f5f7;--intake-muted:#b5b5ba;--intake-accent:#88b8ff;color-scheme:dark}
+.page{--intake-bg:#f5f5f7;--intake-card:#fff;--intake-ink:#19191d;--intake-muted:#595960;--intake-accent:#0071e3;background:var(--intake-bg);color:var(--intake-ink)}
+:global(html[data-theme=dark]) .page{--intake-bg:#000;--intake-card:#151517;--intake-ink:#f5f5f7;--intake-muted:#b5b5ba;--intake-accent:#0a84ff;color-scheme:dark}
 .card{background:var(--intake-card);border:0}.card p{color:var(--intake-muted)}.brand,.card a{color:var(--intake-accent)}
 .card h1{font-weight:620;letter-spacing:-.05em}.fields input:not([type=checkbox]),.fields select{background:var(--intake-bg);color:var(--intake-ink);border:0;border-radius:8px}
 .card button[type=submit]{background:#165fb8;color:#fff}
+
+/* Apple finish (round 3): filled fields with no outline, a pill button that presses in. */
+.page{font-family:var(--font-pacifica,system-ui,sans-serif);-webkit-font-smoothing:antialiased;padding:48px 20px 64px}
+.card{border-radius:28px;padding:clamp(24px,5vw,44px);box-shadow:none}
+.brand{display:block;color:var(--intake-accent);font-size:15px;font-weight:600}
+.card h1{font-size:clamp(28px,4.4vw,40px);line-height:1.08;margin:10px 0 12px}
+.card p{font-size:15px;line-height:1.55}
+.fields{gap:16px 14px}
+.fields label{font-size:14px;font-weight:500}
+.fields input:not([type=checkbox]),.fields select{min-height:48px;padding:12px 14px;border-radius:12px;font-size:16px;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none;transition:box-shadow .2s}
+.fields input:not([type=checkbox]):focus,.fields select:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--intake-accent) 30%,transparent)}
+.consent input{accent-color:var(--intake-accent);width:20px;min-height:20px}
+.card button[type=submit]{min-height:52px;margin-top:6px;border-radius:999px;background:var(--intake-accent);color:#fff;font:590 16px var(--font-pacifica,system-ui);transition:transform .15s,filter .2s}
+:global(html[data-theme=dark]) .card button[type=submit]{background:#0a84ff}
+.card button[type=submit]:hover{filter:brightness(1.1)}
+.card button[type=submit]:active{transform:scale(.97)}
+.card a{text-decoration:none;font-weight:500}
+.card a:hover{text-decoration:underline;text-underline-offset:3px}

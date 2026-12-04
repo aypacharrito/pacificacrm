@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import PublicPage from "../components/PublicPage";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Pacifica CRM",
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="terms-page">
+    <PublicPage><main className="terms-page">
       <article>
         <span>PACIFICA CRM</span>
         <h1>Privacy Policy</h1>
@@ -192,11 +193,11 @@ export default function PrivacyPage() {
         </p>
 
         <div className="legal-links">
-          <Link href="/">← Return to Pacifica CRM</Link>
+          <Link href="/">Pacifica home</Link>
           <Link href="/terms">Terms of Service</Link>
           <Link href="/sms">SMS Messaging</Link>
         </div>
       </article>
-    </main>
+    </main></PublicPage>
   );
 }

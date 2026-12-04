@@ -50,3 +50,39 @@
   .page { background:var(--base); } .panel { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; outline:1px solid var(--line); }
 }
 @media(forced-colors:active) { .art { display:none; } .card { grid-template-columns:1fr; } .primary { border:1px solid ButtonText; } }
+
+/* ── Apple finish (round 3): matches the CRM and the website ── */
+.page { --base:#000; --surface:#1c1c1e; --ink:#f5f5f7; --muted:#a1a1a6; --line:rgb(255 255 255 / .08); --control:#2c2c2e; --link:#0a84ff;
+  --access-glass:rgb(28 28 30 / .78); --access-rim:rgb(255 255 255 / .07); -webkit-font-smoothing:antialiased;
+  background:radial-gradient(ellipse 70% 50% at 50% 0%,rgb(10 132 255 / .14),transparent 70%),var(--base); }
+.page[data-appearance="light"] { --base:#f5f5f7; --surface:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:rgb(0 0 0 / .08); --control:#f2f2f7; --link:#0071e3;
+  --access-glass:rgb(255 255 255 / .8); --access-rim:rgb(255 255 255 / .95);
+  background:radial-gradient(ellipse 70% 50% at 50% 0%,rgb(0 113 227 / .1),transparent 70%),var(--base); }
+.brand { font-size:13px; letter-spacing:.18em; text-transform:uppercase; }
+.brand img { filter:var(--pacifica-mark-filter); }
+.appearance { width:40px; height:40px; border:0; background:transparent; color:var(--muted); font-size:17px; transition:background-color .2s; }
+.appearance:hover { background:var(--line); color:var(--ink); }
+.panel { border-radius:32px; box-shadow:inset 0 1px 0 var(--access-rim),0 24px 80px rgb(0 0 0 / .28); }
+.page[data-appearance="light"] .panel { box-shadow:inset 0 1px 0 var(--access-rim),0 24px 60px rgb(0 0 0 / .08); }
+.panel h1 { font-weight:650; letter-spacing:-.045em; }
+.copy { font-size:17px; line-height:1.5; }
+.primary { min-height:50px; padding:0 28px; background:var(--link)!important; color:#fff!important; font-size:16px; font-weight:590; transition:transform .15s,filter .2s; }
+.primary:hover { filter:brightness(1.1); }
+.secondary { display:inline-flex; align-items:center; justify-content:center; min-height:50px; padding:0 24px; border-radius:999px; background:var(--control); color:var(--ink);
+  font-size:16px; font-weight:500; text-decoration:none; transition:transform .15s,filter .2s; }
+.secondary:hover { filter:brightness(1.08); }
+.actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.link { color:var(--link); font-weight:500; }
+.footer a { min-height:40px; padding:0 12px; border-radius:20px; text-decoration:none; transition:background-color .2s,color .2s; }
+.footer a:hover { background:var(--line); color:var(--ink); }
+.footer { gap:4px; }
+.page :is(a,button,input):focus-visible { outline:3px solid color-mix(in srgb,var(--link) 35%,transparent); }
+@media(prefers-reduced-motion:no-preference) { .page :is(.secondary,.footer a):active { scale:.97; } }
+/* Clerk's sign-in: filled fields with no outline, pill buttons */
+.panel :global(.cl-formFieldInput) { border:0 !important; box-shadow:none !important; border-radius:12px !important; background:var(--control) !important; }
+.panel :global(.cl-formFieldInput:focus) { box-shadow:0 0 0 4px color-mix(in srgb,var(--link) 30%,transparent) !important; }
+.panel :global(.cl-socialButtonsBlockButton) { border:0 !important; box-shadow:none !important; border-radius:999px !important; background:var(--control) !important; }
+.panel :global(.cl-formButtonPrimary) { border:0 !important; box-shadow:none !important; border-radius:999px !important; font-size:15px !important; font-weight:590 !important; text-transform:none !important; }
+.panel :global(.cl-formButtonPrimary .cl-buttonArrowIcon), .panel :global(.cl-buttonArrowIcon) { display:none !important; }
+.panel :global(.cl-dividerLine) { background:var(--line) !important; }
+.panel :global(.cl-footerAction__signIn), .panel :global(.cl-footerAction__signUp) { justify-content:center; }
