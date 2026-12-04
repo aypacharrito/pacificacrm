@@ -15,6 +15,8 @@ import AiCamera from "./AiCamera";
 import VoiceDictation from "./VoiceDictation";
 import {quoterIntent} from "../lib/carrier-portals";
 import ConnectedPages,{type PageContext} from "./ConnectedPages";
+import CarrierDocumentStudio from "./CarrierDocumentStudio";
+import {documentRequest as carrierDocumentRequest,type DocumentRequest} from "../lib/carrier-documents";
 import type {WorkspaceProfile} from "../lib/workspace-profile";
 import {hasContactPermission} from "../lib/contact-permission";
 import {messageChannel,cleanSmsDraft,audienceMessageTargets} from "../lib/ai-message-plan";
@@ -76,6 +78,7 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
   const assistantTitle=assistantName||defaultAssistantName;
   const replyName=assistantTitle;
   const [pagesOpen,setPagesOpen]=useState(false),[pageContexts,setPageContexts]=useState<PageContext[]>([]);
+  const [carrierDocument,setCarrierDocument]=useState<DocumentRequest|null>(null);
   const closePages=useCallback(()=>{setPagesOpen(false);document.getElementById("ai-pages-toggle")?.focus()},[]);
   const [toolsOpen,setToolsOpen]=useState(false),[showRules,setShowRules]=useState(false),[quoteLink,setQuoteLink]=useState("");
   const toolsRef=useRef<HTMLDivElement>(null);
@@ -188,6 +191,13 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
       remember();setSubmittedPrompt(question);setSubmittedImages([]);setPrompt('');setError('');setResult({summary,priorities:[],actions:[],draft:''});setRequestId(crypto.randomUUID());
       setHistory(items=>[...items,{role:'user' as const,content:question},{role:'assistant' as const,content:summary}].slice(-6));onScanFolder(question);return;
     }
+    const docRequest=images.length?null:carrierDocumentRequest(question);
+    if(docRequest){
+      const summary=`I’m drafting the ${docRequest.kind==='letter'?'letter':'underwriting statement'}${docRequest.carrierHint?` for ${docRequest.carrierHint}`:''} from the open carrier page and your Pacifica profile. Check what I found, fill anything marked missing, then make the PDF.`;
+      remember();setSubmittedPrompt(question);setSubmittedImages([]);setPrompt('');setError('');setCarrierDocument(docRequest);setResult({summary,priorities:[],actions:[],draft:''});setRequestId(crypto.randomUUID());
+      setHistory(items=>[...items,{role:'user' as const,content:question},{role:'assistant' as const,content:summary}].slice(-6));return;
+    }
+    setCarrierDocument(null);
     const previousReview=result?.draft?{channel:draftChannel,audience:audienceMode,recipientIds:selectedRecipients,text:result.draft,subject:result.subject}:undefined;
     const requestImages=[...images];setPrompt(typed);setLoading(true);setError("");setApplied([]);setCreated(false);setSendReport("");submittedSms.current.clear();setRequestId(crypto.randomUUID());const channel=messageChannel(question,result?draftChannel:"sms");
     const quote=images.length?null:quoteLinkIntent(question,leads);
@@ -254,6 +264,7 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
         <div className="ai-speech-controls"><button type="button" disabled={muted||dictating||callBusy} onClick={()=>speaking?stopPlayback():play([result.summary,...(result.sources||[]).map(item=>item.label+". "+item.detail)].join(". "))}>{speaking?"Stop playback":"Read aloud"}</button>
         <button type="button" aria-pressed={muted} onClick={toggleSound}>{muted?"Unmute replies":"Mute replies"}</button></div>{spokenError&&<small role="alert">{spokenError}</small>}</div></div></section>}
 
+      {carrierDocument&&<CarrierDocumentStudio key={requestId} request={carrierDocument} leads={leads} profile={profile} pageContexts={pageContexts} pagesOpen={pagesOpen&&visible} onOpenPages={()=>setPagesOpen(true)} onOpenLead={onOpen} onClose={()=>setCarrierDocument(null)}/>}
       {cameraOpen&&<AiCamera onClose={()=>setCameraOpen(false)} onCapture={file=>void addFiles([file])}/>}
       <section aria-label="Message composer" className={`ai-chat-composer ${images.length?"has-images":""}`} onPaste={event=>{const files=Array.from(event.clipboardData.files).filter(file=>file.type.startsWith("image/"));if(files.length)void addFiles(files)}}>
         {pageContexts.length>0&&<div className="ai-page-contexts">{pageContexts.map((page,index)=><span key={`${page.url}:${index}`}><b>{page.title}</b><button type="button" aria-label={`Remove page ${page.title}`} onClick={()=>setPageContexts(items=>items.filter((_,i)=>i!==index))}>×</button></span>)}</div>}{images.length>0&&<div className="ai-attachments">{images.map(image=><figure key={image.id}>{isPdf(image)?<span className="ai-pdf-file">PDF</span>:<img src={image.dataUrl} alt={image.name}/>}<button type="button" aria-label={`Remove ${image.name}`} onClick={()=>setImages(current=>current.filter(item=>item.id!==image.id))}>×</button><figcaption>{image.name}</figcaption></figure>)}{images.length<4&&<button type="button" className="ai-add-image" onClick={()=>imageInputRef.current?.click()}>＋ Add file</button>}</div>}

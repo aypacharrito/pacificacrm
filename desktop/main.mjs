@@ -3,6 +3,7 @@ import electronUpdater from "electron-updater";
 import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
 import {createSignInVault} from "./carrier-sign-ins.mjs";
+import {createCarrierSession,saveToBedrock,bedrockRoot} from "./carrier-session.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice} from "./local-writing.mjs";
@@ -48,6 +49,8 @@ const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,se
 }});
 ipcMain.on('pacifica:carrier-login',(event,payload)=>carrierTabs.login(event,payload));
 function trustedPageControl(event){return trustedMain(event)&&event.senderFrame===mainWindow.webContents.mainFrame&&/^\/dashboard(?:\/|$)/.test(new URL(event.senderFrame.url).pathname)}
+const carrierSession=createCarrierSession({getContents:()=>carrierTabs.contents()||connectedPages.contents(),tempRoot:path.join(app.getPath('temp'),'pacifica-carrier-uploads')});
+app.on('will-quit',()=>carrierSession.cleanup(true));
 let localWritingJob = null;
 ipcMain.handle("pacifica:writing-device", event => {
   if (!trustedPageControl(event) || process.platform !== "win32") return null;
@@ -84,6 +87,11 @@ for(const [channel,handler] of Object.entries({
  'pacifica:page-action':(_event,name)=>connectedPages.action(name),
  'pacifica:page-capture':()=>connectedPages.capture(),
  'pacifica:page-close':()=>connectedPages.close(),
+ 'pacifica:carrier-read':()=>carrierSession.read(),
+ 'pacifica:carrier-visit':(_event,href)=>carrierSession.visit(href),
+ 'pacifica:carrier-attach':(_event,file,index)=>carrierSession.attach(file,index),
+ 'pacifica:bedrock-save':(_event,input)=>saveToBedrock({root:bedrockRoot(),customer:input?.customer,name:input?.name,base64:input?.base64,meta:{carrier:input?.carrier,kind:input?.kind}}),
+ 'pacifica:bedrock-reveal':(_event,file)=>{const root=path.resolve(bedrockRoot());const target=path.resolve(String(file||''));if(target.startsWith(root+path.sep)&&fs.existsSync(target))shell.showItemInFolder(target);return true},
 }))ipcMain.handle(channel,(event,...args)=>{if(!trustedPageControl(event))throw Error('Open your signed-in workspace first.');return handler(event,...args)});
 
 function host(url){

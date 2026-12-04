@@ -58,5 +58,5 @@ export function createConnectedBrowser({getWindow,WebContentsView,session,shell,
   if(typeof result.text!=='string'||!result.text.trim())throw Error('No readable page text. You can paste details into the panel instead.');
   return {title:String(result.title||new URL(before).hostname).slice(0,180),url:pageCitation(before),text:result.text.slice(0,24000)};
  }
- return {open,bound,action,capture,close,state};
+ return {open,bound,action,capture,close,state,contents:()=>view&&!view.webContents.isDestroyed()?view.webContents:null};
 }
