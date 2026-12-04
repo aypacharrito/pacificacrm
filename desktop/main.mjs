@@ -443,7 +443,7 @@ function showMessagePopup(){
  if(!mainWindow||mainWindow.isDestroyed())return;
  if(!messageQueue.length){messageWindow?.hide();return}
  if(!messageWindow||messageWindow.isDestroyed()){
-  messageWindow=new BrowserWindow({width:360,height:220,frame:false,resizable:false,show:false,alwaysOnTop:true,skipTaskbar:true,backgroundColor:desktopChrome(desktopAppearance).background,title:"Pacifica message",webPreferences:{preload:path.join(__dirname,"message-preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  messageWindow=new BrowserWindow({width:384,height:178,frame:false,transparent:true,hasShadow:false,resizable:false,show:false,alwaysOnTop:true,skipTaskbar:true,backgroundColor:"#00000000",title:"Pacifica message",webPreferences:{preload:path.join(__dirname,"message-preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   messageWindow.setAlwaysOnTop(true,"floating");messageWindow.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
   messageWindow.webContents.setWindowOpenHandler(()=>({action:"deny"}));
   messageWindow.webContents.on("will-navigate",event=>event.preventDefault());
@@ -452,8 +452,8 @@ function showMessagePopup(){
   void messageWindow.loadFile(path.join(__dirname,"message.html"));return;
  }
  const area=screen.getDisplayMatching(mainWindow.getBounds()).workArea;
- messageWindow.setPosition(area.x+Math.max(0,area.width-376),area.y+Math.max(0,area.height-236));
- messageWindow.setBackgroundColor(desktopChrome(desktopAppearance).background);messageWindow.webContents.send("pacifica:message-state",{...messageQueue[0],theme:desktopAppearance});messageWindow.showInactive();
+ messageWindow.setPosition(area.x+Math.max(0,area.width-392),area.y+Math.max(0,area.height-186));
+messageWindow.webContents.send("pacifica:message-state",{...messageQueue[0],theme:desktopAppearance});messageWindow.showInactive();
 }
 ipcMain.on("pacifica:message-state",(event,input)=>{
  if(!trustedMain(event)||!input||typeof input!=="object"||!Number.isSafeInteger(input.leadId))return;

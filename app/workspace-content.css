@@ -278,7 +278,7 @@ html[data-theme] .app-shell[data-pacifica-workspace] .report-filters select {
 }
 html[data-theme] .app-shell[data-pacifica-workspace] :is(.settings-page,[data-auto-worksheet],.clients-view,.report-filters) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,select):focus,
 html[data-theme] .app-shell[data-pacifica-workspace] .clients-view :is(input,select):focus,html[data-theme] .app-shell[data-pacifica-workspace] .report-filters :is(input,select):focus {
-  outline:0!important;box-shadow:inset 0 -2px var(--desk-accent)!important;
+  outline:0!important;box-shadow:none!important;
 }
 html[data-theme] .app-shell[data-pacifica-workspace] .settings-content .public-records-controls {display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px}
 html[data-theme] .app-shell[data-pacifica-workspace] .settings-content .public-records-controls>label {display:grid;gap:5px}

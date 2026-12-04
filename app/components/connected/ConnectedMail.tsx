@@ -147,7 +147,7 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
   return <section className={styles.mail} aria-label="Connected mail">
     <header className={styles.moduleHeader}><h1>Email</h1><div>
       <button type="button" className={styles.mobileMailboxes} aria-controls="pacifica-mailboxes" aria-expanded={mailboxesOpen} onClick={()=>setMailboxesOpen(open=>!open)}>Mailboxes</button>
-      <button type="button" onClick={onSettings}>Manage accounts</button></div></header>
+      </div></header>
     <div className={styles.emailLayout}><aside id="pacifica-mailboxes" className={styles.mailboxes} data-open={mailboxesOpen} aria-label="Mailboxes">
       <h2>Mailboxes</h2>
       <nav aria-label="Mail folders">{[...folders.slice(0,2), ...primary, ...folders.slice(2)].map(view =>
@@ -158,6 +158,8 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
           const selected=event.target.checked?[...choices.selected,account.id]:choices.selected.filter(id=>id!==account.id);
           select({...choices,selected,folder:undefined,view:choices.view==='folder'?'inbox':choices.view});
         }}/><span>{account.email}<small>{providerNames[account.provider]}</small></span></label>)}
+        {/* Adding or removing an account lives with the account list, like Mail (it replaced the "Manage accounts" link). */}
+        <button type="button" className={styles.addAccount} onClick={onSettings}>+ Add account</button>
       </div>
       {scoped&&scoped.folders.some(folder=>!folder.special)&&<><h2>Folders &amp; labels</h2><nav aria-label="Account folders">{scoped.folders.filter(folder=>!folder.special).map(folder=>
         <button key={folder.id} type="button" aria-pressed={choices.view==='folder'&&choices.folder===folder.id} onClick={()=>{select({...choices,view:'folder',folder:folder.id});setMailboxesOpen(false);}}><MailboxIcon view="folder"/>{folder.path||folder.name}</button>)}</nav></>}
