@@ -1,6 +1,10 @@
-export const runtime = "edge";
+import { isPacificaPlatformOwnerApi } from "../../../lib/clerk-access";
 
+export const runtime = "nodejs";
+
+// Shows how the platform's Twilio account is set up, so only the Pacifica platform owner may read it.
 export async function GET() {
+  if (!(await isPacificaPlatformOwnerApi())) return Response.json({ error: "Owner access required" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   const values = {
     accountSid: (process.env.TWILIO_ACCOUNT_SID || "").trim(),
     apiKeySid: (process.env.TWILIO_API_KEY_SID || "").trim(),
