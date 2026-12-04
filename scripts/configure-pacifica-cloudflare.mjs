@@ -7,7 +7,7 @@ const deployments = {
     workers_dev: true,
   },
   production: {
-    name: "onyx-pacificacrm-production",
+    name: "pacificacrm-production",
     origin: "https://pacificacrm.com",
     workers_dev: false,
   },

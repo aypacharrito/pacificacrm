@@ -1,4 +1,4 @@
-const productionSecrets = "https://dash.cloudflare.com/2d16af4c7e8131e8b99b15d11e06fd1a/workers/services/view/onyx-pacificacrm-production/production/settings";
+const productionSecrets = "https://dash.cloudflare.com/2d16af4c7e8131e8b99b15d11e06fd1a/workers/services/view/pacificacrm-production/production/settings";
 
 const providers = [
   {name:"Twilio", secrets:"TWILIO_AUTH_TOKEN, TWILIO_API_KEY_SECRET", settings:"TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_TWIML_APP_SID, TWILIO_PHONE_NUMBER"},
