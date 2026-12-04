@@ -94,7 +94,7 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
   return <section className={styles.accounts} aria-label="Connected accounts">
     <header className={styles.moduleHeader}><div><h2>Connected accounts</h2><p>Choose which mail and calendars to bring into this workspace. Your connections are private to you.</p></div>
       {state && <details className={styles.menu}><summary>Add account</summary><div>{providers.map(provider => {
-        const available = provider === 'icloud' ? configured?.icloud.mail || configured?.icloud.calendar : configured?.[provider];
+        const available = provider === 'icloud' ? configured?.icloud?.mail || configured?.icloud?.calendar : configured?.[provider];
         return <button key={provider} type="button" disabled={!available || Boolean(busy)} onClick={event => {event.currentTarget.closest('details')?.removeAttribute('open'); begin(provider);}}>
           <span className={styles.providerBadge} data-provider={provider}>{providerInitial[provider]}</span>{providerNames[provider]}{!available && <small>Setup required</small>}
         </button>;
@@ -111,9 +111,9 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
     {attempt && <form autoComplete="off" onSubmit={connect} className={styles.connectForm}>
       <h3>{attempt.id ? 'Reconnect ' + attempt.email : 'Connect ' + providerNames[attempt.provider]}</h3>
       <fieldset><legend>Services</legend>
-        <label><input type="checkbox" checked={services.mail} disabled={attempt.provider === 'icloud' && !configured?.icloud.mail}
+        <label><input type="checkbox" checked={services.mail} disabled={attempt.provider === 'icloud' && !configured?.icloud?.mail}
           onChange={event => setServices(old => ({...old, mail: event.target.checked, mailWrite: event.target.checked && old.mailWrite}))}/> Mail</label>
-        <label><input type="checkbox" checked={services.calendar} disabled={attempt.provider === 'icloud' && !configured?.icloud.calendar}
+        <label><input type="checkbox" checked={services.calendar} disabled={attempt.provider === 'icloud' && !configured?.icloud?.calendar}
           onChange={event => setServices(old => ({...old, calendar: event.target.checked}))}/> Calendar</label>
         <label><input type="checkbox" checked={services.mailWrite} disabled={!services.mail}
           onChange={event => setServices(old => ({...old, mailWrite: event.target.checked}))}/> Allow explicit mailbox actions</label>

@@ -83,7 +83,7 @@ window.fetch=async(input,init)=>{
  }
  if(url.pathname==='/api/connected/accounts'){
   if(init?.method==='POST'){mailPreferences=JSON.parse(String(init.body));return Response.json(mailPreferences);}
-  return Response.json({providers:{storage:true,google:true,microsoft:false,icloud:{mail:false,calendar:false}},preferences:mailPreferences,accounts:[{id:'sample-agency',email:'agency@example.test',provider:'google',enabled:{mail:true},actions:[],folders:[{id:'Label_1',name:'Renewals',kind:'label'}]}]});
+  return Response.json({providers:{storage:true,google:true,microsoft:false,icloud:{mail:false,calendar:false}},preferences:mailPreferences,accounts:[{id:'sample-agency',email:'agency@example.test',provider:'google',enabled:{mail:true,calendar:false,mailWrite:false},granted:{mail:true,calendar:false,mailWrite:false},actions:[],folders:[{id:'Label_1',name:'Renewals',kind:'label'}]}]});
  }
  if(url.pathname==='/api/connected/mail')return Response.json({rows:[],coverage:[]});
  if(url.pathname==='/api/crm/office'&&(!init?.method||init.method==='GET')){
