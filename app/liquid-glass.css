@@ -116,8 +116,9 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-
 @keyframes g-page { from { opacity:0; transform:translateY(10px) scale(.995); } to { opacity:1; transform:none; } }
 @keyframes g-rise { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace>.page-view:not([hidden]),
-html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .today-workspace { animation:g-page 380ms var(--g-out) both; }
-html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board>*,.day-figures>*,.carrier-tiles>*,.day-queue>.day-lead,.dialer-canvas>*) { animation:g-rise 520ms var(--g-spring) both; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .today-workspace { animation:g-page 380ms var(--g-out) backwards; }
+/* backwards, not both: a finished entrance must not keep holding transform, or dragged Dialer panels can't move. */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board>*,.day-figures>*,.day-queue>.day-lead,.dialer-canvas>*) { animation:g-rise 520ms var(--g-spring) backwards; }
 html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(2) { animation-delay:30ms; }
 html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(3) { animation-delay:60ms; }
 html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(4) { animation-delay:90ms; }
@@ -131,7 +132,7 @@ html[data-theme] body .app-shell[data-pacifica-workspace] :is(.note-reminder-tab
 /* Menus and sheets open with a little spring. */
 .apple-menu { animation:g-menu 260ms cubic-bezier(.32,1.32,.48,1)!important; }
 @keyframes g-menu { from { opacity:0; transform:scale(.92) translateY(-4px); } to { opacity:1; transform:none; } }
-html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer { animation:g-sheet 420ms var(--g-spring) both; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer { animation:g-sheet 420ms var(--g-spring) backwards; }
 @keyframes g-sheet { from { opacity:0; transform:translateX(24px) scale(.98); } to { opacity:1; transform:none; } }
 
 /* ---------- Respect people's settings ---------- */
@@ -163,7 +164,9 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.crm-su
   box-shadow:inset 0 1px 0 var(--g-edge-top),inset 0 0 0 .5px var(--g-edge),var(--g-shadow)!important;
 }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.client-summary,.report-metrics):is(.client-summary,.report-metrics)>button:is(.active,[aria-pressed=true]) {
-  box-shadow:inset 0 0 0 2px var(--a-blue),var(--g-shadow)!important;
+  /* A soft accent tint, not a hard ring (round 4). */
+  box-shadow:inset 0 0 0 1px rgb(10 132 255 / .35),var(--g-shadow)!important;
+  background:linear-gradient(rgb(10 132 255 / .12),rgb(10 132 255 / .12)),var(--a-group)!important;
 }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-summary.crm-summary :is(b,strong) { font-size:30px!important; line-height:1!important; font-weight:600!important; }
 /* Contact rows: one tidy height, round gradient avatars. */
@@ -173,3 +176,77 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .
   background:linear-gradient(180deg,#a1a1a6,#7c7c80)!important; color:#fff!important; font-style:normal; font-weight:600; font-size:14px!important; border:0!important;
 }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .table-row.table-row:hover { background:var(--a-fill)!important; }
+
+/* ---------- Round 4 ---------- */
+/* Dialer: a dragged panel lifts and follows the pointer 1:1 (no blur repaint while it moves), then settles. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view .dialer-widget.is-dragging {
+  scale:1.015; z-index:30!important; cursor:grabbing; will-change:transform;
+  -webkit-backdrop-filter:none!important; backdrop-filter:none!important; background:var(--a-group-hover)!important;
+  box-shadow:inset 0 1px 0 var(--g-edge-top),0 24px 60px rgb(0 0 0 / .45)!important; transition:scale 180ms var(--g-out)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view .dialer-widget:not(.is-dragging) { transition:scale 320ms var(--g-spring),box-shadow 260ms var(--g-out),left 260ms var(--g-out),top 260ms var(--g-out)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view .dialer-widget .widget-drag { cursor:grab; }
+
+/* Today: follow-ups and the right column are one row of equal height. The follow-ups
+   card holds its own header and tabs; its tiles scroll inside it, the sources scroll inside theirs. */
+@media(min-width:1101px){
+  html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split { align-items:stretch!important; max-height:clamp(560px,68vh,760px); }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-followups {
+    display:flex!important; flex-direction:column; min-height:0; padding:20px var(--g-pad) 0!important;
+    background:var(--a-group)!important; border-radius:var(--g-radius)!important; -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur);
+    box-shadow:inset 0 1px 0 var(--g-edge-top),inset 0 0 0 .5px var(--g-edge),var(--g-shadow)!important; overflow:hidden;
+  }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-followups>.followup-board { flex:1 1 auto; min-height:0; max-height:none!important; margin:4px calc(var(--g-pad) * -1) 0!important; padding:6px var(--g-pad) var(--g-pad)!important; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-secondary { display:flex!important; flex-direction:column; min-height:0; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-secondary>.day-sources { flex:1 1 auto; min-height:0; overflow:auto!important; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-secondary>:not(.day-sources) { flex:none; }
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-followups>.day-section-heading { margin:0 0 12px!important; align-items:flex-start!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-followups>.day-section-heading p { margin:2px 0 0!important; font-size:13px!important; color:var(--a-label-2)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-followups .today-notice { margin:10px 0 0!important; font-size:13px!important; color:var(--a-label-2)!important; }
+/* Tiles inside the follow-ups card sit one step lighter, like grouped cells on iPhone. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-followups .followup-card { background:var(--a-fill)!important; -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-followups .followup-card:hover { background:var(--a-fill-hover)!important; }
+
+/* ---------- Scrollbars like iPhone/macOS: a thin rounded thumb, no track or arrows, shown while you're over the area ---------- */
+@supports selector(::-webkit-scrollbar) {
+  html[data-theme] ::-webkit-scrollbar { width:9px; height:9px; background:transparent; }
+  html[data-theme] ::-webkit-scrollbar-track,html[data-theme] ::-webkit-scrollbar-corner { background:transparent; }
+  html[data-theme] ::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  html[data-theme] ::-webkit-scrollbar-thumb { min-height:36px; border-radius:9px; border:3px solid transparent; background-clip:padding-box; background-color:rgb(128 128 128 / .42); }
+  html[data-theme] ::-webkit-scrollbar-thumb:hover { border-width:2px; background-color:rgb(128 128 128 / .62); }
+  html[data-theme] body :not(:hover)::-webkit-scrollbar-thumb { background-color:transparent; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  html[data-theme] * { scrollbar-width:thin; scrollbar-color:rgb(128 128 128 / .4) transparent; }
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-followups>.note-reminder-tabs { align-self:flex-start; width:auto!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook :is(.day-followups,.day-sources,.day-queue) .day-section-heading h2 { font-size:22px!important; font-weight:700!important; line-height:1.2!important; letter-spacing:-.02em!important; margin:0!important; }
+
+/* Round 4 polish: Messages. The black panels go; list and conversation become two glass cards. */
+/* Older layers paint these black with !important; this prefix outranks them. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-center :is(.messages-layout,.message-history,.message-thread>header,.message-thread>footer:not(.thread-composer),.message-contacts>header) { background:transparent!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-center { background:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-center .message-thread>header { border-bottom:1px solid var(--a-separator,rgb(128 128 128 / .18)); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout { gap:var(--g-gap); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout>:is(.message-contacts,.message-thread) {
+  background:var(--a-group)!important; -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur);
+  border-radius:var(--g-radius)!important; border:0!important; overflow:hidden;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .08),0 10px 30px rgb(0 0 0 / .18)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] [data-conversation-id] { border-radius:14px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] [data-conversation-id]>i:first-child { border-radius:50%; width:40px; height:40px; flex:none; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .thread-composer { gap:8px; padding:12px 16px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .thread-composer textarea { min-height:44px; border-radius:20px; padding:11px 16px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .thread-composer :is(.message-permission-note,.message-attachment-panel,.composer-actions) { margin:0; }
+/* The plain ("color") wallpaper is the default; let the glass card show instead of a black sheet. Gradient and photo wallpapers keep theirs. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-center .message-thread[data-wallpaper="color"]>.wallpaper-backdrop { background:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-center .message-thread>.thread-composer { margin:0 12px 12px; border-radius:18px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts [data-conversation-id].active :is(time,small,b) { color:#fff!important; opacity:.92; }
+
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.crm-summary,.client-summary,.report-metrics)>button[aria-pressed="true"]>b { color:var(--a-blue,#0a84ff); }
+
+/* Clients search: icon inside one rounded field, like Contacts. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .client-list-toolbar>label { position:relative; display:flex; align-items:center; flex:0 1 380px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .client-list-toolbar>label>svg { position:absolute; left:12px; width:16px; height:16px; opacity:.6; pointer-events:none; z-index:1; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-list-toolbar>label>input:not(#_):not(#_) { width:100%; height:38px; padding:0 14px 0 36px!important; border-radius:12px!important; border:0!important; box-shadow:none!important; }
