@@ -2,6 +2,7 @@ import React from 'react';import {createRoot} from 'react-dom/client';
 import CRMClient from '../../app/CRMClient';
 import {LanguageProvider} from '../../app/components/LanguageProvider';
 import AppleMenus from '../../app/components/AppleMenus';
+import GlassLight from '../../app/components/GlassLight';
 import './performance';
 import {saveWorksheet,worksheetFields,worksheetSummary,WorksheetError,type AutoWorksheet} from '../../app/lib/auto-worksheet';
 import '../../app/typography.css';
@@ -35,6 +36,7 @@ import '../../app/conversation-phone.css';
 import '../../app/workspace-shell.css';
 import '../../app/workspace-content.css';
 import '../../app/apple-finish.css';
+import '../../app/liquid-glass.css';
 
 // Review harness only: synthetic records, isolated browser storage, no real API,
 // authentication, calling, messages, AI billing, or production mutations.
@@ -111,4 +113,4 @@ window.fetch=async(input,init)=>{
  if(url.pathname.includes('workspace'))return Response.json({leads,callLogs,profile:{appearance:'dark',displaySize:'comfortable'}});
  return Response.json({configured:false,items:[],numbers:[],error:'Disabled in local design review'},{status:404});
 };
-createRoot(document.getElementById('root')!).render(<LanguageProvider><AppleMenus/><CRMClient workspaceId={workspaceId} isOwner={options.get("role")!=="agent"} isPlatformOwner={options.has("tools")&&options.get("role")!=="agent"} featureAccess={{miner:options.has("tools"),industryTools:options.has("tools")}} memberId={options.get("member")||"design-review"} currentUserName="Design review"/></LanguageProvider>);
+createRoot(document.getElementById('root')!).render(<LanguageProvider><AppleMenus/><GlassLight/><CRMClient workspaceId={workspaceId} isOwner={options.get("role")!=="agent"} isPlatformOwner={options.has("tools")&&options.get("role")!=="agent"} featureAccess={{miner:options.has("tools"),industryTools:options.has("tools")}} memberId={options.get("member")||"design-review"} currentUserName="Design review"/></LanguageProvider>);

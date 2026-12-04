@@ -1,0 +1,175 @@
+/*
+ * Pacifica round 3 (David, 2026-12-04): proportion, motion and Liquid Glass.
+ * Loaded after apple-finish.css. Cards are translucent glass over a soft ambient
+ * light, so what's behind shows through blurred (iOS 26 / macOS Tahoe). The light
+ * on a card follows the pointer (GlassLight.tsx). Everything has a solid fallback
+ * for reduced transparency and stays still for reduced motion.
+ */
+html[data-theme] body .app-shell[data-pacifica-workspace] {
+  --g-radius:22px; --g-pad:20px; --g-gap:16px;
+  --g-blur:blur(28px) saturate(185%);
+  --g-spring:cubic-bezier(.32,1.32,.48,1); --g-out:cubic-bezier(.2,.8,.2,1);
+}
+html[data-theme="dark"] body .app-shell[data-pacifica-workspace] {
+  --a-group:rgb(40 40 44 / .52); --a-group-hover:rgb(58 58 64 / .6);
+  --g-edge:rgb(255 255 255 / .09); --g-edge-top:rgb(255 255 255 / .16); --g-shine:rgb(255 255 255 / .11);
+  --g-shadow:0 1px 1px rgb(0 0 0 / .25),0 10px 30px rgb(0 0 0 / .28);
+  --desk-card:rgb(40 40 44 / .52);
+}
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] {
+  --a-group:rgb(255 255 255 / .62); --a-group-hover:rgb(255 255 255 / .8);
+  --g-edge:rgb(0 0 0 / .05); --g-edge-top:rgb(255 255 255 / .95); --g-shine:rgb(255 255 255 / .55);
+  --g-shadow:0 1px 2px rgb(0 0 0 / .05),0 10px 30px rgb(0 0 0 / .07);
+  --desk-card:rgb(255 255 255 / .62);
+}
+
+/* Ambient light behind the whole workspace, so the glass has something to show. */
+html[data-theme] body .app-shell[data-pacifica-workspace]::after {
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(38vw 30vw at 78% 8%, color-mix(in srgb,var(--a-blue) 20%,transparent), transparent 70%),
+    radial-gradient(34vw 28vw at 30% 92%, rgb(191 90 242 / .12), transparent 70%),
+    radial-gradient(30vw 24vw at 96% 78%, rgb(48 209 88 / .07), transparent 70%);
+}
+html[data-theme="light"] body .app-shell[data-pacifica-workspace]::after {
+  background:
+    radial-gradient(38vw 30vw at 78% 8%, color-mix(in srgb,var(--a-blue) 14%,transparent), transparent 70%),
+    radial-gradient(34vw 28vw at 30% 92%, rgb(191 90 242 / .08), transparent 70%),
+    radial-gradient(30vw 24vw at 96% 78%, rgb(52 199 89 / .06), transparent 70%);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace]>.workspace { position:relative; z-index:1; }
+
+/* ---------- One glass card ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(
+  .followup-card,.day-tools,.day-sources,.day-queue,.day-figures>div,.dialer-widget,.crm-summary,.table-card,
+  .client-summary,.report-metrics,[data-glass],.reply-interest-prompt
+) {
+  position:relative; isolation:isolate; overflow:hidden;
+  background:var(--a-group)!important; border:0!important; border-radius:var(--g-radius)!important;
+  -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur);
+  box-shadow:inset 0 1px 0 var(--g-edge-top),inset 0 0 0 .5px var(--g-edge),var(--g-shadow)!important;
+}
+/* The light that follows the pointer, plus a faint sheen along the top edge. */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(
+  .followup-card,.day-tools>button,.day-figures>div,.day-lead,.dialer-widget,.crm-summary>article,.client-summary>button,
+  .report-metrics>button,.table-row,[data-glass]
+)::after {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; border-radius:inherit; opacity:0;
+  background:radial-gradient(220px circle at var(--glass-x,50%) var(--glass-y,0%), var(--g-shine), transparent 65%);
+  transition:opacity 260ms var(--g-out);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] [data-glass-lit]::after { opacity:1; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.day-tools>button,.day-lead,.crm-summary>article,.client-summary>button,.report-metrics>button,.table-row) { position:relative; isolation:isolate; }
+
+/* Hover lifts, press sinks, both on a spring. */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-card,[data-glass]):not(:disabled) {
+  transition:transform 420ms var(--g-spring),background-color 220ms var(--g-out),box-shadow 220ms var(--g-out)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-card,[data-glass]):not(:disabled):hover {
+  transform:translateY(-2px) scale(1.012)!important; background:var(--a-group-hover)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-card,[data-glass]):not(:disabled):active {
+  transform:scale(.965)!important; transition-duration:120ms!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(button,[role=button],summary):not(:disabled):active { transform:scale(.97); }
+
+/* ---------- Proportion: one rhythm, squared tiles ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-figures {
+  display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:var(--g-gap)!important; margin:8px 0 28px!important; border:0!important; background:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-figures>div {
+  display:flex!important; flex-direction:column-reverse; justify-content:space-between; gap:10px; min-height:112px; padding:18px var(--g-pad)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-figures>div+div { box-shadow:inset 0 1px 0 var(--g-edge-top),inset 0 0 0 .5px var(--g-edge),var(--g-shadow)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-figures dd { margin:0!important; font-size:34px!important; line-height:1!important; font-weight:600!important; letter-spacing:-.02em; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-figures dt { font-size:13px!important; font-weight:500!important; }
+@media(max-width:760px){ html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-figures { grid-template-columns:repeat(2,minmax(0,1fr))!important; } }
+
+/* Follow-ups as square tiles, three across the half page (FaceTime-style). */
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board {
+  grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important; gap:var(--g-gap)!important; padding:4px!important; max-height:min(620px,64vh);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-card {
+  aspect-ratio:1/1!important; min-height:0!important; padding:16px!important; gap:8px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-person { flex-direction:column!important; align-items:flex-start!important; gap:10px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-initial {
+  flex-basis:44px!important; width:44px!important; min-width:44px!important; height:44px!important; font-size:16px!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .25),0 2px 6px rgb(0 0 0 / .25);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-person strong { font-size:16px!important; white-space:normal!important; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-actions { -webkit-line-clamp:3!important; color:var(--a-label-2)!important; }
+
+/* The day's two halves line up at the top and share the same gap as the cards. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split { gap:24px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-secondary { gap:var(--g-gap)!important; padding-top:0; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tools { padding:6px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tools>button { min-height:52px!important; padding:0 14px!important; border-radius:16px!important; box-shadow:none!important; background:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tools>button:hover { background:var(--a-fill)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tools>button+button { margin-top:2px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook :is(.day-sources,.day-queue) { padding:20px var(--g-pad)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-lead { border-radius:14px!important; padding:10px 8px!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-lead:hover { background:var(--a-fill)!important; }
+@media(max-width:1100px){ html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-secondary { padding-top:0; } }
+
+/* ---------- Motion ---------- */
+@keyframes g-page { from { opacity:0; transform:translateY(10px) scale(.995); } to { opacity:1; transform:none; } }
+@keyframes g-rise { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace>.page-view:not([hidden]),
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .today-workspace { animation:g-page 380ms var(--g-out) both; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board>*,.day-figures>*,.carrier-tiles>*,.day-queue>.day-lead,.dialer-canvas>*) { animation:g-rise 520ms var(--g-spring) both; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(2) { animation-delay:30ms; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(3) { animation-delay:60ms; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(4) { animation-delay:90ms; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(5) { animation-delay:120ms; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(6) { animation-delay:150ms; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-board,.day-figures,.day-queue,.dialer-canvas)>:nth-child(n+7) { animation-delay:180ms; }
+/* Sidebar selection slides its highlight instead of jumping. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .sidebar :is(nav button,nav a) { transition:background-color 260ms var(--g-out),color 200ms var(--g-out),transform 380ms var(--g-spring)!important; }
+/* Segmented controls: the chosen segment eases across. */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.note-reminder-tabs,.inbox-filters,.lead-line-switch,.thread-channel-switch) button { transition:background-color 240ms var(--g-out),box-shadow 240ms var(--g-out),color 200ms var(--g-out)!important; }
+/* Menus and sheets open with a little spring. */
+.apple-menu { animation:g-menu 260ms cubic-bezier(.32,1.32,.48,1)!important; }
+@keyframes g-menu { from { opacity:0; transform:scale(.92) translateY(-4px); } to { opacity:1; transform:none; } }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer { animation:g-sheet 420ms var(--g-spring) both; }
+@keyframes g-sheet { from { opacity:0; transform:translateX(24px) scale(.98); } to { opacity:1; transform:none; } }
+
+/* ---------- Respect people's settings ---------- */
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] *,
+  html[data-theme] body .app-shell[data-pacifica-workspace] *::after { animation:none!important; transition-duration:0ms!important; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-card,[data-glass]):hover { transform:none!important; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  html[data-theme="dark"] body .app-shell[data-pacifica-workspace] { --a-group:#1c1c1e; --a-group-hover:#2c2c2e; }
+  html[data-theme="light"] body .app-shell[data-pacifica-workspace] { --a-group:#fff; --a-group-hover:#f5f5f7; }
+  html[data-theme] body .app-shell[data-pacifica-workspace]::after { display:none; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] * { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+}
+@media (forced-colors:active) {
+  html[data-theme] body .app-shell[data-pacifica-workspace]::after { display:none; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] :is(.followup-card,[data-glass],.dialer-widget,.day-figures>div) { border:1px solid CanvasText!important; }
+}
+
+/* Contacts, Clients, Reports: summary numbers as separate equal cards like Today. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.crm-summary,.client-summary,.report-metrics):is(.crm-summary,.client-summary,.report-metrics) {
+  display:grid!important; grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important; gap:var(--g-gap)!important;
+  background:none!important; box-shadow:none!important; -webkit-backdrop-filter:none; backdrop-filter:none; overflow:visible!important; border-radius:0!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.crm-summary,.client-summary,.report-metrics):is(.crm-summary,.client-summary,.report-metrics)>:is(article,button) {
+  display:flex!important; flex-direction:column; justify-content:space-between; gap:10px; min-height:104px; padding:16px 18px!important; text-align:left;
+  background:var(--a-group)!important; border-radius:var(--g-radius)!important; overflow:hidden;
+  -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur);
+  box-shadow:inset 0 1px 0 var(--g-edge-top),inset 0 0 0 .5px var(--g-edge),var(--g-shadow)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.client-summary,.report-metrics):is(.client-summary,.report-metrics)>button:is(.active,[aria-pressed=true]) {
+  box-shadow:inset 0 0 0 2px var(--a-blue),var(--g-shadow)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-summary.crm-summary :is(b,strong) { font-size:30px!important; line-height:1!important; font-weight:600!important; }
+/* Contact rows: one tidy height, round gradient avatars. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .table-row.table-row { padding-block:12px!important; min-height:0!important; align-items:center!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .table-row.table-row>span:first-child>i {
+  display:grid!important; place-items:center; width:40px!important; height:40px!important; min-width:40px; border-radius:50%!important;
+  background:linear-gradient(180deg,#a1a1a6,#7c7c80)!important; color:#fff!important; font-style:normal; font-weight:600; font-size:14px!important; border:0!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .table-row.table-row:hover { background:var(--a-fill)!important; }
