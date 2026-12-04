@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import portals from './carrier-portals.json' with {type:'json'};
 import {pageBounds} from './connected-browser.mjs';
+import {cleanLogin} from './carrier-sign-ins.mjs';
 
 export function carrierDestination(carrier, value) {
   try {
@@ -10,18 +11,24 @@ export function carrierDestination(carrier, value) {
   } catch { return false; }
 }
 
-// Carrier windows have no preload, page capture or renderer-to-host bridge.
-export function createCarrierTabs({getWindow, WebContentsView, session, onState}) {
+// Carrier windows have no page capture or host bridge. Their only preload is
+// carrier-preload.cjs (isolated world): it reports submitted sign-ins and fills saved ones.
+const PENDING_USER_MS = 10 * 60 * 1000;
+export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined}) {
   const tabs = new Map();
   const forgetting = new Set();
   let member = '', active = '';
   const current = () => tabs.get(active);
+  const memberKey = () => createHash('sha256').update('auto-save:' + member).digest('hex');
   function state() {
     const tab = current();
     const contents = tab?.view.webContents;
     const site = contents?.getURL() || tab?.carrier.url;
+    const saved = tab && vault ? vault.get(tab.hash) : null;
     return {id:active, host:site && carrierDestination(tab.carrier, site) ? new URL(site).hostname : '',
-      loading:Boolean(contents?.isLoading()), error:tab?.error || '', back:Boolean(contents?.navigationHistory.canGoBack())};
+      loading:Boolean(contents?.isLoading()), error:tab?.error || '', back:Boolean(contents?.navigationHistory.canGoBack()),
+      saved:saved?.username || '', autoSave:Boolean(vault && member && vault.autoSave(memberKey())), canSave:Boolean(vault?.available()),
+      offer:tab?.offer ? {username:tab.offer.username, update:tab.offer.update} : null, notice:tab?.notice || ''};
   }
   const publish = () => onState(state());
   function remove(id) {
@@ -52,8 +59,8 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState}
       const partition = session.fromPartition('persist:pacifica-carrier-' + hash);
       partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
       partition.setPermissionCheckHandler(() => false);
-      const view = new WebContentsView({webPreferences:{session:partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
-      const tab = {carrier, view, partition, hash, error:''};
+      const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
+      const tab = {carrier, view, partition, hash, error:'', offer:null, notice:'', pendingUser:null};
       tabs.set(id, tab);
       win.contentView.addChildView(view);
       view.setVisible(false);
@@ -96,6 +103,16 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState}
     if (!tab) return state();
     const wc = tab.view.webContents;
     if (name === 'close') remove(id);
+    try {
+      if (name === 'save-login' || name === 'always-save') {
+        if (name === 'always-save') vault?.setAutoSave(memberKey(), true);
+        if (tab.offer) { vault?.set(tab.hash, tab.offer); tab.notice = 'Saved your ' + tab.carrier.name + ' sign-in.'; }
+        tab.offer = null;
+      }
+      if (name === 'dismiss-login') tab.offer = null;
+      if (name === 'ask-first') vault?.setAutoSave(memberKey(), false);
+      if (name === 'remove-login') { vault?.remove(tab.hash); tab.offer = null; tab.notice = 'Removed the saved ' + tab.carrier.name + ' sign-in.'; }
+    } catch (error) { tab.offer = null; tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }
     if (name === 'forget') {
       forgetting.add(tab.hash);
       remove(id);
@@ -109,5 +126,36 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState}
     publish();
     return state();
   }
-  return {select, bounds, action, reset, state};
+  // Messages from carrier-preload.cjs. Only the main frame of a carrier tab that is
+  // on that carrier's own website is listened to or given a saved sign-in.
+  function login(event, payload) {
+    const tab = [...tabs.values()].find(item => item.view.webContents === event?.sender);
+    if (!tab || !vault || !payload || typeof payload !== 'object') return;
+    const wc = tab.view.webContents;
+    if (!event.senderFrame || event.senderFrame !== wc.mainFrame || !carrierDestination(tab.carrier, wc.getURL())) return;
+    if (payload.type === 'form') {
+      const saved = vault.get(tab.hash);
+      if (saved) wc.send('pacifica:carrier-fill', {username:payload.user ? saved.username : '', password:payload.password ? saved.password : ''});
+      return;
+    }
+    if (payload.type !== 'submit') return;
+    const typed = cleanLogin(payload);
+    if (!typed) return;
+    if (!typed.password) {
+      if (typed.username) tab.pendingUser = {username:typed.username, at:Date.now()};
+      return;
+    }
+    const username = typed.username || (tab.pendingUser && Date.now() - tab.pendingUser.at < PENDING_USER_MS ? tab.pendingUser.username : '');
+    if (!username) return;
+    const saved = vault.get(tab.hash);
+    if (saved && saved.username === username && saved.password === typed.password) return;
+    const offer = {username, password:typed.password, update:Boolean(saved)};
+    tab.notice = '';
+    if (vault.autoSave(memberKey())) {
+      try { vault.set(tab.hash, offer); tab.notice = 'Saved your ' + tab.carrier.name + ' sign-in.'; }
+      catch (error) { tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }
+    } else tab.offer = offer;
+    if (current() === tab) publish();
+  }
+  return {select, bounds, action, reset, state, login};
 }
