@@ -57,6 +57,14 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
   enterCallOverlay:()=>ipcRenderer.invoke("pacifica:enter-call-overlay"),
   exitCallOverlay:()=>ipcRenderer.invoke("pacifica:exit-call-overlay"),
   showMainWindow:()=>ipcRenderer.invoke("pacifica:show-main-window"),
+  // Always-on Cove: the floating bubble asks this signed-in page, which answers with its own Cove.
+  cove:{
+    ready:(value=true)=>ipcRenderer.send("pacifica:cove-ready",value!==false),
+    activity:state=>ipcRenderer.send("pacifica:cove-activity",String(state||"idle")),
+    reply:value=>ipcRenderer.send("pacifica:cove-reply",{id:String(value?.id||""),text:String(value?.text||"").slice(0,6000),review:value?.review===true,error:value?.error===true}),
+    onAsk:callback=>{if(typeof callback!=="function")return ()=>{};const handler=(_event,value)=>callback({id:String(value?.id||""),text:String(value?.text||"")});ipcRenderer.on("pacifica:cove-ask",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-ask",handler)},
+    onOpen:callback=>{if(typeof callback!=="function")return ()=>{};const handler=()=>callback();ipcRenderer.on("pacifica:cove-open",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-open",handler)},
+  },
 });
 
 // Native window controls share the CRM header. Auth screens get a quiet drag strip.

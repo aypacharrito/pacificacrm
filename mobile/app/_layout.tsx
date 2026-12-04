@@ -22,16 +22,24 @@ function MissingConfiguration() {
 }
 
 function ThemedStatusBar(){const p=usePalette();return <StatusBar style={p.dark?"light":"dark"}/>}
+// Native iOS transitions: cards slide with the edge-swipe back gesture, Cove opens as a sheet.
+function ThemedStack(){
+  const p=usePalette();
+  return <Stack screenOptions={{ headerShown: false, contentStyle:{backgroundColor:p.bg}, animation:"default", gestureEnabled:true, fullScreenGestureEnabled:true }}>
+    <Stack.Screen name="index" />
+    <Stack.Screen name="(tabs)" options={{animation:"fade"}} />
+    <Stack.Screen name="lead/[id]" options={{ presentation: "card" }} />
+    <Stack.Screen name="conversation/[id]" options={{ presentation: "card" }} />
+    <Stack.Screen name="calendar" options={{ presentation: "card" }} />
+    <Stack.Screen name="ai" options={{ presentation: "formSheet", sheetAllowedDetents:[0.6,1], sheetGrabberVisible:true, sheetCornerRadius:34, contentStyle:{backgroundColor:p.bg} }} />
+    <Stack.Screen name="drive/index" options={{ presentation: "fullScreenModal" }} />
+  </Stack>;
+}
 function AppStack() {
   return (
     <WorkspaceProvider><NativeVoiceProvider>
       <ThemedStatusBar/>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="lead/[id]" options={{ presentation: "card" }} />
-        <Stack.Screen name="drive/index" options={{ presentation: "fullScreenModal" }} />
-      </Stack>
+      <ThemedStack/>
     </NativeVoiceProvider></WorkspaceProvider>
   );
 }

@@ -53,7 +53,7 @@ import {createCallDigitQueue} from "./lib/call-digits";
 import { attachQuietCallAudio } from "./lib/quiet-call-audio";
 import { hasLeadDetail, supplementalLeadDetails, displayBirthDate } from "./lib/lead-presentation";
 import type {CallLog} from "./components/CallLogReport";
-import type {AiAction,AiCreateLead} from "./components/AiCommandCenter";
+import type {AiAction,AiCreateLead,CoveRemoteAsk,CoveRemoteReply} from "./components/AiCommandCenter";
 
 import {contactsCsv,downloadContactsCsv} from "./lib/contact-export";
 
@@ -99,6 +99,12 @@ const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()
 const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <p role="status">Loading Miner…</p>});
 const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <p role="status">Loading connected mail.</p>});
 const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <p role="status">Loading messages…</p>});
+type DesktopCove={ready:(value?:boolean)=>void;activity:(state:string)=>void;reply:(value:CoveRemoteReply)=>void;onAsk:(callback:(ask:CoveRemoteAsk)=>void)=>()=>void;onOpen:(callback:()=>void)=>()=>void};
+function desktopCove():DesktopCove|null{
+  if(typeof window==="undefined")return null;
+  const cove=(window as unknown as {pacificaDesktop?:{cove?:DesktopCove}}).pacificaDesktop?.cove;
+  return cove&&typeof cove.onAsk==="function"?cove:null;
+}
 type CommandCenter = typeof import("./components/AiCommandCenter").default;
 let loadedAssistant:CommandCenter|undefined;
 let assistantRequest:Promise<CommandCenter>|undefined;
@@ -255,6 +261,11 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [todayInspectorHost,setTodayInspectorHost]=useState<HTMLDivElement|null>(null);
   const [growthLeadId,setGrowthLeadId]=useState<number|null>(null); // PACIFICA_PRODUCT_SYSTEM_V3
   const [aiActivity,setAiActivity]=useState<AssistantActivity>("idle");
+  // Always-on Cove on the Windows app: the floating bubble sends questions here.
+  const [coveRemote,setCoveRemote]=useState<CoveRemoteAsk|null>(null);
+  const [coveDesktop,setCoveDesktop]=useState(false);
+  const replyToCove=useCallback((reply:CoveRemoteReply)=>desktopCove()?.reply(reply),[]);
+  useEffect(()=>{desktopCove()?.activity(aiActivity)},[aiActivity]);
   const [messageTarget,setMessageTarget]=useState<{leadId:number;channel:"sms"|"email"}|null>(null);
   const [search,setSearch]=useState("");
   const [stageFilter,setStageFilter]=useState("All stages");
@@ -1260,6 +1271,14 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   });
   const handleDesktopMessage=useEffectEvent((message:DesktopMessage)=>{const contact=leads.find(item=>item.id===message.leadId);if(contact)openLeadMessage(contact,message.channel)});
   useEffect(()=>desktopNotifications()?.onMessageAction?.(message=>handleDesktopMessage(message)),[]);
+  useEffect(()=>{
+    const cove=desktopCove();
+    if(!workspaceHydrated||!cove)return;
+    setCoveDesktop(true);cove.ready(true);
+    const offAsk=cove.onAsk(ask=>{if(ask.id&&ask.text.trim())setCoveRemote({id:ask.id,text:ask.text.slice(0,4000)})});
+    const offOpen=cove.onOpen(()=>setAssistantOpen(true));
+    return ()=>{offAsk();offOpen();cove.ready(false)};
+  },[workspaceHydrated]);
 
   const [quoteReviewOpen,setQuoteReviewOpen]=useState(false);
   const {t}=useLanguage();
@@ -1521,7 +1540,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
       <div hidden={view!=="messages"} className="page-view messages-view">{(messagesVisited||view==="messages")&&<MessagesCenter onOpenMail={()=>{setLinkedMail("");openView("connected-mail")}} memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/>}</div>
 
 
-      <AssistantLauncher privateWorkspace={archonOwner} onIntent={()=>preloadView("ai")} name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} open={assistantOpen} activity={aiActivity} blocked={showNewLead||Boolean(activeLead)||Boolean(growthLead)||Boolean(incomingCall)||Boolean(postCallLeadId)||folderOpen} away={view==="dialer"||view==="messages"||view==="connected-mail"} onOpen={()=>setAssistantOpen(true)} onClose={closeAssistant}><AiCommandCenter assistantName={visibleAssistantName} soundOwner={currentUserEmail} onQuoter={id=>{setQuoterRequest(current=>({id,serial:(current?.serial||0)+1}));openView("quoter")}} onSource={openAssistantSource} onScanFolder={openFolder} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={assistantOpen&&!showNewLead&&!activeLead&&!growthLead&&!incomingCall&&!postCallLeadId&&!folderOpen} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&assistantOpen&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></AssistantLauncher>
+      <AssistantLauncher keepMounted={coveDesktop} privateWorkspace={archonOwner} onIntent={()=>preloadView("ai")} name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} open={assistantOpen} activity={aiActivity} blocked={showNewLead||Boolean(activeLead)||Boolean(growthLead)||Boolean(incomingCall)||Boolean(postCallLeadId)||folderOpen} away={view==="dialer"||view==="messages"||view==="connected-mail"} onOpen={()=>setAssistantOpen(true)} onClose={closeAssistant}><AiCommandCenter remote={coveRemote} onRemoteReply={replyToCove} assistantName={visibleAssistantName} soundOwner={currentUserEmail} onQuoter={id=>{setQuoterRequest(current=>({id,serial:(current?.serial||0)+1}));openView("quoter")}} onSource={openAssistantSource} onScanFolder={openFolder} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={assistantOpen&&!showNewLead&&!activeLead&&!growthLead&&!incomingCall&&!postCallLeadId&&!folderOpen} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&assistantOpen&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></AssistantLauncher>
 
 
       {view==="clients"&&<div className="page-view clients-view"><ClientPortfolio leads={leads} profile={workspaceProfile} onOpen={id=>setSelectedLead(id)} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile} onImportDocument={openDocumentPicker}/></div>}

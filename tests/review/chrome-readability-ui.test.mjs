@@ -28,7 +28,7 @@ test('native caption backgrounds exactly match the final light and dark web-shel
 test('theme IPC updates native controls only for the trusted CRM and a valid theme',()=>{
  const source=read('desktop/main.mjs');const handler=source.match(/ipcMain.on\("pacifica:theme",([\s\S]*?)\n\}\);/)[1];
  const colors=[],overlays=[];const contents={};const window={webContents:contents,setBackgroundColor:c=>colors.push(c),setTitleBarOverlay:c=>overlays.push(c)};
- const context={mainWindow:window,desktopAppearance:'dark',saveOverlayLayout(){},nativeTheme:{},desktopChrome,lastCallState:{},overlayWindow:null,messageWindow:null,isAppUrl:url=>url==='https://pacificacrm.com/dashboard',overlayState:()=>({}),showMessagePopup(){}};
+ const context={mainWindow:window,desktopAppearance:'dark',saveOverlayLayout(){},nativeTheme:{},desktopChrome,lastCallState:{},overlayWindow:null,messageWindow:null,isAppUrl:url=>url==='https://pacificacrm.com/dashboard',overlayState:()=>({}),showMessagePopup(){},cove:null};
  const apply=vm.runInNewContext('('+handler+'\n})',context),event={sender:contents,senderFrame:{url:'https://pacificacrm.com/dashboard'}};
  apply(event,'light');assert.equal(colors.at(-1),shellColor('light'));assert.equal(overlays.at(-1).symbolColor,desktopChrome('light').symbols);assert.equal(overlays.at(-1).height,60);
  apply(event,'dark');assert.equal(colors.at(-1),shellColor('dark'));

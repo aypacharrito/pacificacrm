@@ -3,7 +3,7 @@
     "name": "Pacifica",
     "slug": "pacifica",
     "owner": "pacificacrm",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "scheme": "pacifica",
     "userInterfaceStyle": "automatic",
@@ -85,6 +85,14 @@
       "eas": {
         "projectId": "81a757fb-5912-49c8-8f7a-821eded66e39"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/81a757fb-5912-49c8-8f7a-821eded66e39",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }
