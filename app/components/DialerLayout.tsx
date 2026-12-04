@@ -16,6 +16,13 @@ type LayoutContext = {
 const Context = createContext<LayoutContext | null>(null);
 function useLayout() { const value = useContext(Context); if (!value) throw Error("Dialer panel requires a layout"); return value; }
 
+/** Like avoidPanelOverlap, but when no free spot exists the panel stays where it was dropped instead of
+ *  jumping back to its old position (that fallback made panels feel stuck). */
+function settlePanel(id: WidgetId, rect: PanelRect, rects: Record<WidgetId, PanelRect>, visible: (id: WidgetId) => boolean, width: number) {
+  const settled = avoidPanelOverlap(id, rect, rects, visible, width);
+  return settled === rects[id] ? rect : settled;
+}
+
 export function DialerLayout({workspaceId, theme, keypadOpen, onKeypadChange, protectedIds, detailsAvailable, children}: {
   workspaceId: string; theme: string; keypadOpen: boolean; onKeypadChange: (value: boolean) => void;
   protectedIds: WidgetId[]; detailsAvailable: boolean; children: ReactNode;
@@ -85,7 +92,7 @@ export function DialerLayout({workspaceId, theme, keypadOpen, onKeypadChange, pr
     layout, editing, setEditing: value => {setEditing(value);if(value)setLayout(old=>({...old,placement:"custom",panels:{...old.panels,...rects}}));}, width, height, bounded, compact: width < 820, rects, visible, protectedIds, measure,
     toggle: id => { if (protectedIds.includes(id)) return; if (id === "keypad") onKeypadChange(!keypadOpen); else setLayout(old => ({...old, hidden: old.hidden.includes(id) ? old.hidden.filter(x => x !== id) : [...old.hidden, id]})); },
     collapse: id => { if (!protectedIds.includes(id)) setLayout(old => ({...old, collapsed: old.collapsed.includes(id) ? old.collapsed.filter(x => x !== id) : [...old.collapsed, id]})); },
-    place: (id, rect) => setLayout(old => ({...old, placement:"custom", panels: {...rects, ...(old.placement === "custom" ? old.panels : {}), [id]: avoidPanelOverlap(id,constrainPanel(rect, width, dialerWidgets[id].minWidth, dialerWidgets[id].minHeight),rects,visible,width)}})),
+    place: (id, rect) => setLayout(old => ({...old, placement:"custom", panels: {...rects, ...(old.placement === "custom" ? old.panels : {}), [id]: settlePanel(id, constrainPanel(rect, width, dialerWidgets[id].minWidth, dialerWidgets[id].minHeight), rects, visible, width)}})),
     reset: () => {setLayout(emptyDialerLayout()); onKeypadChange(false);},
     toggleQueueLabel: () => setLayout(old => ({...old, showQueueLabel: !old.showQueueLabel})),
     setPlacement: placement => {setEditing(false);setLayout(old=>({...old,placement}));},
@@ -135,6 +142,7 @@ export function DialerPanel({id, children, className = ""}: {id: WidgetId; child
     return () => {window.removeEventListener("pointerdown", outside, true);window.removeEventListener("scroll", close, true);window.removeEventListener("resize", close);window.removeEventListener("blur", close);};
   }, [menu]);
   if (!visible) return null;
+  const isMove = (value: {kind: "move" | "resize"} | null) => value?.kind === "move";
   const paint = () => {
     frame.current = 0; const next = pending.current, element = node.current, current = gesture.current;
     if (!next || !element || !current) return;
@@ -153,15 +161,24 @@ export function DialerPanel({id, children, className = ""}: {id: WidgetId; child
     const minHeight = ["contact","mode","calls","conversations","phone"].includes(id) ? Math.max(dialerWidgets[id].minHeight, node.current?.querySelector(".dialer-widget-content")?.scrollHeight || 0) : dialerWidgets[id].minHeight;
     let next = constrainPanel(current.kind === "move" ? {...current.rect, x: current.rect.x + dx, y: current.rect.y + dy} : {...current.rect, width: Math.min(context.width-current.rect.x,current.rect.width+dx), height: (current.rect.height || 120)+dy}, context.width, dialerWidgets[id].minWidth, minHeight);
     if (!event.shiftKey) next = snapPanel(next, Object.entries(context.rects).filter(([other]) => other !== id && context.visible(other as WidgetId)).map(([,value]) => value), context.width, current.kind === "resize");
-    pending.current = avoidPanelOverlap(id, constrainPanel(next, context.width, dialerWidgets[id].minWidth, minHeight), context.rects, context.visible, context.width);
+    // Follow the pointer while dragging; other panels are only avoided when the panel is dropped (see finish).
+    pending.current = constrainPanel(next, context.width, dialerWidgets[id].minWidth, minHeight);
     if (!frame.current) frame.current = requestAnimationFrame(paint);
   };
   const finish = (event: PointerEvent<HTMLElement>) => {
     if (!gesture.current) return;
     if (frame.current) {cancelAnimationFrame(frame.current); paint();}
     if (pending.current) {
-      const next = pending.current;
-      if (node.current) Object.assign(node.current.style, {left: `${next.x}px`, top: `${next.y}px`, transform: ""});
+      const dropped = pending.current;
+      // Slide clear of other panels on drop (settlePanel keeps the drop spot when nothing is free).
+      const next = isMove(gesture.current) ? settlePanel(id, dropped, context.rects, context.visible, context.width) : dropped;
+      const element = node.current;
+      if (element) {
+        Object.assign(element.style, {left: `${next.x}px`, top: `${next.y}px`, transform: ""});
+        const dx = dropped.x - next.x, dy = dropped.y - next.y;
+        if ((dx || dy) && typeof element.animate === "function" && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+          element.animate([{transform: `translate3d(${dx}px,${dy}px,0)`}, {transform: "translate3d(0,0,0)"}], {duration: 260, easing: "cubic-bezier(.2,.8,.2,1)"});
+      }
       context.place(id, next);
     }
     gesture.current = null; pending.current = null; node.current?.classList.remove("is-dragging");

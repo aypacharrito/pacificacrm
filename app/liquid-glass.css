@@ -164,10 +164,19 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.crm-su
   box-shadow:inset 0 1px 0 var(--g-edge-top),inset 0 0 0 .5px var(--g-edge),var(--g-shadow)!important;
 }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.client-summary,.report-metrics):is(.client-summary,.report-metrics)>button:is(.active,[aria-pressed=true]) {
-  /* A soft accent tint, not a hard ring (round 4). */
-  box-shadow:inset 0 0 0 1px rgb(10 132 255 / .35),var(--g-shadow)!important;
-  background:linear-gradient(rgb(10 132 255 / .12),rgb(10 132 255 / .12)),var(--a-group)!important;
+  /* Chosen filter: no outline (David, round 5). The card just reads as lit glass, a step brighter than its neighbours. */
+  box-shadow:inset 0 1px 0 var(--g-edge-top),inset 0 0 0 .5px var(--g-edge),var(--g-shadow)!important;
+  background:linear-gradient(rgb(255 255 255 / .09),rgb(255 255 255 / .03)),var(--a-group)!important;
 }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .workspace :is(.client-summary,.report-metrics):is(.client-summary,.report-metrics)>button:is(.active,[aria-pressed=true]) {
+  background:linear-gradient(rgb(255 255 255 / .9),rgb(255 255 255 / .75)),var(--a-group)!important;
+}
+/* An older layer draws a 2px accent underline on the chosen card's ::after; give that pseudo-element back to the pointer light. */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics)>button[aria-pressed=true]::after {
+  inset:0!important; height:auto!important; border-radius:inherit!important;
+  background:radial-gradient(220px circle at var(--glass-x,50%) var(--glass-y,0%), var(--g-shine), transparent 65%)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics)>button:focus:not(:focus-visible) { outline:none!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-summary.crm-summary :is(b,strong) { font-size:30px!important; line-height:1!important; font-weight:600!important; }
 /* Contact rows: one tidy height, round gradient avatars. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .table-row.table-row { padding-block:12px!important; min-height:0!important; align-items:center!important; }
@@ -179,12 +188,15 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .
 
 /* ---------- Round 4 ---------- */
 /* Dialer: a dragged panel lifts and follows the pointer 1:1 (no blur repaint while it moves), then settles. */
+/* The glass card rule above sets position:relative; Dialer panels must stay absolutely placed or they stack in a column,
+   their saved x/y stop matching what's drawn, and dragging up or down does nothing. Compact (narrow) layout stacks on purpose. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-layout:not(.is-compact) .dialer-widget.dialer-widget { position:absolute; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view .dialer-widget.is-dragging {
   scale:1.015; z-index:30!important; cursor:grabbing; will-change:transform;
   -webkit-backdrop-filter:none!important; backdrop-filter:none!important; background:var(--a-group-hover)!important;
   box-shadow:inset 0 1px 0 var(--g-edge-top),0 24px 60px rgb(0 0 0 / .45)!important; transition:scale 180ms var(--g-out)!important;
 }
-html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view .dialer-widget:not(.is-dragging) { transition:scale 320ms var(--g-spring),box-shadow 260ms var(--g-out),left 260ms var(--g-out),top 260ms var(--g-out)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view .dialer-widget:not(.is-dragging) { transition:scale 320ms var(--g-spring),box-shadow 260ms var(--g-out)!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view .dialer-widget .widget-drag { cursor:grab; }
 
 /* Today: follow-ups and the right column are one row of equal height. The follow-ups
@@ -210,12 +222,17 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-
 
 /* ---------- Scrollbars like iPhone/macOS: a thin rounded thumb, no track or arrows, shown while you're over the area ---------- */
 @supports selector(::-webkit-scrollbar) {
-  html[data-theme] ::-webkit-scrollbar { width:9px; height:9px; background:transparent; }
+  /* Chromium ignores ::-webkit-scrollbar on any element whose scrollbar-width isn't auto, and older layers set "thin" on
+     panels like the follow-up board (which then drew Windows' wide bar with arrows). Force auto everywhere, and hide the
+     few scrollers that are meant to have none with the webkit rule instead. */
+  html[data-theme], html[data-theme] body, html[data-theme] body * { scrollbar-width:auto!important; scrollbar-color:auto!important; }
+  html[data-theme] ::-webkit-scrollbar { width:8px; height:8px; background:transparent; }
   html[data-theme] ::-webkit-scrollbar-track,html[data-theme] ::-webkit-scrollbar-corner { background:transparent; }
   html[data-theme] ::-webkit-scrollbar-button { display:none; width:0; height:0; }
-  html[data-theme] ::-webkit-scrollbar-thumb { min-height:36px; border-radius:9px; border:3px solid transparent; background-clip:padding-box; background-color:rgb(128 128 128 / .42); }
-  html[data-theme] ::-webkit-scrollbar-thumb:hover { border-width:2px; background-color:rgb(128 128 128 / .62); }
+  html[data-theme] ::-webkit-scrollbar-thumb { min-height:36px; border-radius:8px; border:2px solid transparent; background-clip:padding-box; background-color:rgb(128 128 128 / .45); }
+  html[data-theme] ::-webkit-scrollbar-thumb:hover { border-width:1px; background-color:rgb(128 128 128 / .65); }
   html[data-theme] body :not(:hover)::-webkit-scrollbar-thumb { background-color:transparent; }
+  html[data-theme] :is(.dialer-widget-content,.workspace>.conversation-workspace,.note-reminder-tabs,.inbox-filters,[class*="_tabs_"])::-webkit-scrollbar { display:none; width:0; height:0; }
 }
 @supports not selector(::-webkit-scrollbar) {
   html[data-theme] * { scrollbar-width:thin; scrollbar-color:rgb(128 128 128 / .4) transparent; }
@@ -250,3 +267,7 @@ html[data-theme] body .app-shell[data-pacifica-workspace] :is(.crm-summary,.clie
 html[data-theme] body .app-shell[data-pacifica-workspace] .client-list-toolbar>label { position:relative; display:flex; align-items:center; flex:0 1 380px; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .client-list-toolbar>label>svg { position:absolute; left:12px; width:16px; height:16px; opacity:.6; pointer-events:none; z-index:1; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-list-toolbar>label>input:not(#_):not(#_) { width:100%; height:38px; padding:0 14px 0 36px!important; border-radius:12px!important; border:0!important; box-shadow:none!important; }
+
+/* Round 5: the Windows app's header strip. The desktop preload paints it var(--desk-bg) (pure black) with !important,
+   which read as a black band over the page's ambient glow. Let the page show through instead. */
+html[data-theme][data-desktop-chrome="integrated"] body .app-shell[data-pacifica-workspace] .workspace>.topbar.topbar { background:transparent!important; }

@@ -191,6 +191,12 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
     const carrierTarget = !images.length && !pageContexts.length ? quoterIntent(typed) : null;
     if (onQuoter && carrierTarget) {setPrompt("");onQuoter(carrierTarget);return;}
     const todayQuestion = typed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f¿?¡!.]/g, "").trim();
+    // "Start calling" in Cove opens the AI dialer on the Dialer page (it replaced the Ava Autopilot button).
+    if (onAutopilot && profile.mode==="insurance" && !callBusy && !images.length && !pageContexts.length && /^(please )?(start|begin|run) (ai |auto |the ai |the auto )?(calling|dialing|calls|the dialer)( my leads| for me| now)?$|^call my leads( for me| now)?$|^(empieza|comienza) a llamar$/.test(todayQuestion)) {
+      setPrompt("");
+      onAutopilot();
+      return;
+    }
     if (onNavigate && !images.length && !pageContexts.length && /^(what needs me today|what needs my attention today|show my tasks today|que necesita mi atencion hoy|que tengo pendiente hoy)$/.test(todayQuestion)) {
       setPrompt("");
       onNavigate("today");
@@ -308,7 +314,7 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
         </div></details>
       </section>}
       <details className="doxa-context"><summary>{t("Workspace tools")}</summary>
-        <div className="ai-header-tools">{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Ava dialer</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button><label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b></span></label></div>
+        <div className="ai-header-tools">{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Start AI calling</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button><label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b></span></label></div>
         <small role="status">{service}</small>
       </details>
       {!result&&!eligible.length&&!images.length&&<p className="ai-error">Import contacts for contact analysis, or attach a photo or PDF to read.</p>}{error&&<div className="ai-error" role="alert"><p>{error}</p><button type="button" disabled={loading||sending||dictating} onClick={()=>void run(prompt||submittedPrompt)}>Try again</button>{onNavigate&&<button type="button" onClick={()=>onNavigate("messages")}>Open Messages</button>}</div>}
