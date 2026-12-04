@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {carrierPortals} from '../lib/carrier-portals';
+import CarrierLogo from './CarrierLogo';
 import {coverageChoices,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
 import {contactMatches} from '../lib/contact-sync';
 import Icon from './Icon';
@@ -121,7 +122,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
     <section className={styles.carrierPanel} aria-label="Carrier portals">
       <h2>Carrier portals</h2>
       <div className={styles.carrierTiles}>{carrierPortals.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)} title={`Open ${c.name} to price these details`}>
-        <span aria-hidden="true">{c.name.slice(0,1)}</span><b>{c.name}</b><small>{c.service}</small></button>)}</div>
+        <CarrierLogo id={c.id} name={c.name}/><b>{c.name}</b><small>{c.service}</small></button>)}</div>
     </section>
     <aside className={styles.savedList} aria-label="Saved quotes">
       <header><h2>Quotes</h2><button type="button" disabled={busy} onClick={()=>choose({kind:'new'})} aria-label="New quote" title="New quote"><Icon name="plus"/></button></header>

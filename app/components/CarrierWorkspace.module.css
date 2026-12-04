@@ -106,3 +106,7 @@
 .quoteSummary {animation:summary-in 320ms cubic-bezier(.2,.8,.2,1) backwards}
 @keyframes summary-in {from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){.quoteSummary{animation:none}}
+/* Real carrier logos: white rounded tile, logo inset, like an app icon. */
+.carrierTiles :global(.carrier-logo) {grid-row:1/3;display:grid;place-items:center;overflow:hidden;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .12)}
+.carrierTiles :global(.carrier-logo) img {width:82%;height:82%;object-fit:contain;image-rendering:auto}
+.carrierTiles :global(.carrier-logo-letter) {background:var(--a-blue,var(--desk-accent));color:var(--a-on-blue,#fff);font-weight:700;font-size:15px;box-shadow:none}
