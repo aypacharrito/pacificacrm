@@ -1,7 +1,8 @@
-import { app, BrowserWindow, WebContentsView, ipcMain, session, shell, screen, nativeTheme, systemPreferences, dialog } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, session, shell, screen, nativeTheme, systemPreferences, dialog, safeStorage } from "electron";
 import electronUpdater from "electron-updater";
 import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
+import {createSignInVault} from "./carrier-sign-ins.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice} from "./local-writing.mjs";
@@ -41,9 +42,11 @@ let rendererRecoveryTimer=null;
 let lastRendererRecovery=0;
 let unresponsiveTimer=null;
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
-const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,onState:state=>{
+const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
+const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
   if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:carrier-state',state);
 }});
+ipcMain.on('pacifica:carrier-login',(event,payload)=>carrierTabs.login(event,payload));
 function trustedPageControl(event){return trustedMain(event)&&event.senderFrame===mainWindow.webContents.mainFrame&&/^\/dashboard(?:\/|$)/.test(new URL(event.senderFrame.url).pathname)}
 let localWritingJob = null;
 ipcMain.handle("pacifica:writing-device", event => {
@@ -244,11 +247,11 @@ ipcMain.handle("pacifica:navigate",(event,action)=>{
 });
 
 function startDesktopUpdater(){
- desktopUpdater=createDesktopUpdater({updater:autoUpdater,supported:app.isPackaged&&process.platform==='win32',onState:state=>mainWindow?.webContents.send('pacifica:update-state',state),isBusy:()=>Boolean(lastCallState.active||lastCallState.incoming||lastCallState.wrapUp)});
+ desktopUpdater=createDesktopUpdater({updater:autoUpdater,supported:app.isPackaged&&process.platform==='win32',onState:state=>mainWindow?.webContents.send('pacifica:update-state',state),isBusy:()=>Boolean(lastCallState.active||lastCallState.incoming||lastCallState.wrapUp),current:app.getVersion()});
  void desktopUpdater.check();updateTimer=setInterval(()=>void desktopUpdater.check(),4*60*60*1000);
 }
 ipcMain.handle('pacifica:update-status',event=>trustedMain(event)?desktopUpdater?.status():null);
-ipcMain.handle('pacifica:update-check',event=>trustedMain(event)?desktopUpdater?.check():null);
+ipcMain.handle('pacifica:update-check',event=>trustedMain(event)?desktopUpdater?.check({manual:true}):null);
 ipcMain.handle('pacifica:update-install',event=>trustedMain(event)?desktopUpdater?.install():false);
 
 app.whenReady().then(()=>{
