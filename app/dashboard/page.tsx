@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage(){
   if(isClerkConfigured()){
     const access=await requirePacificaWorkspacePage();
-    if(!isPacificaPlatformOwnerEmail(access.email)&&[access.accessMetadata,access.memberMetadata].some(meta=>accessScope(meta||{})!=="full"))redirect("/miner-workspace");
+    if(!isPacificaPlatformOwnerEmail(access.email)&&[access.accessMetadata,access.memberMetadata].some(meta=>accessScope(meta||{})!=="full"))redirect("/access-required");
     return <>
       <CRMClient
         key={access.userId+":"+access.accountUserId}
