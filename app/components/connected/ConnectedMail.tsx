@@ -12,6 +12,23 @@ const viewLabel: Record<MailView, string> = {
   all: 'All Mail', starred: 'Starred', updates: 'Updates', inbox: 'Inbox', unread: 'Unread', sent: 'Sent', archive: 'Archive',
   drafts: 'Drafts', junk: 'Spam / Junk', trash: 'Trash', folder: 'Folder or label',
 };
+/** Outline glyphs like Apple Mail's sidebar (24px grid, stroke follows text color). */
+const mailboxGlyph: Record<MailView, string> = {
+  inbox: 'M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5Z',
+  unread: 'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+  all: 'M4 7h16M4 12h16M4 17h16',
+  starred: 'm12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z',
+  updates: 'M12 4v4m0 8v4M4 12h4m8 0h4M6.3 6.3l2.8 2.8m5.8 5.8 2.8 2.8m0-11.4-2.8 2.8m-5.8 5.8-2.8 2.8',
+  sent: 'M21 3 10 14M21 3l-7 18-4-7-7-4Z',
+  archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
+  drafts: 'M14 3H6v18h12V7Zm0 0v4h4M9 13h6M9 17h4',
+  junk: 'M12 3 21 19H3ZM12 10v4m0 3v.01',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  folder: 'M3 6h6l2 2h10v11H3Z',
+};
+function MailboxIcon({view}: {view: MailView}) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={mailboxGlyph[view]}/></svg>;
+}
 const primary: MailView[] = ['all', 'starred', 'updates'];
 const folders: MailView[] = ['inbox', 'unread', 'sent', 'archive', 'drafts', 'junk', 'trash'];
 const rowKey = (row: MailRow) => JSON.stringify([row.connection, row.id]);
@@ -19,6 +36,7 @@ const coverageLabel: Record<string, string> = {pending: 'More mail is available'
 
 export default function ConnectedMail({source, onSettings}: {source?: string; onSettings: () => void}) {
   const [mailboxesOpen, setMailboxesOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [overview, setOverview] = useState<AccountOverview | null>(null);
   const [choices, setChoices] = useState<Preferences>(defaultPreferences);
   const [draft, setDraft] = useState<Search>(emptySearch);
@@ -133,7 +151,7 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     <div className={styles.emailLayout}><aside id="pacifica-mailboxes" className={styles.mailboxes} data-open={mailboxesOpen} aria-label="Mailboxes">
       <h2>Mailboxes</h2>
       <nav aria-label="Mail folders">{[...folders.slice(0,2), ...primary, ...folders.slice(2)].map(view =>
-        <button key={view} type="button" aria-pressed={choices.view===view} onClick={()=>{select({...choices,view,folder:undefined});setMailboxesOpen(false);}}>{viewLabel[view]}</button>)}</nav>
+        <button key={view} type="button" aria-pressed={choices.view===view} onClick={()=>{select({...choices,view,folder:undefined});setMailboxesOpen(false);}}><MailboxIcon view={view}/>{viewLabel[view]}</button>)}</nav>
       <h2>Accounts</h2><div className={styles.mailAccounts}>
         <button type="button" aria-pressed={!choices.selected.length} onClick={()=>select({...choices,selected:[],folder:undefined,view:choices.view==='folder'?'inbox':choices.view})}>All accounts</button>
         {accounts.map(account=><label key={account.id}><input type="checkbox" checked={choices.selected.includes(account.id)} onChange={event=>{
@@ -142,18 +160,21 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
         }}/><span>{account.email}<small>{providerNames[account.provider]}</small></span></label>)}
       </div>
       {scoped&&scoped.folders.some(folder=>!folder.special)&&<><h2>Folders &amp; labels</h2><nav aria-label="Account folders">{scoped.folders.filter(folder=>!folder.special).map(folder=>
-        <button key={folder.id} type="button" aria-pressed={choices.view==='folder'&&choices.folder===folder.id} onClick={()=>{select({...choices,view:'folder',folder:folder.id});setMailboxesOpen(false);}}>{folder.path||folder.name}</button>)}</nav></>}
+        <button key={folder.id} type="button" aria-pressed={choices.view==='folder'&&choices.folder===folder.id} onClick={()=>{select({...choices,view:'folder',folder:folder.id});setMailboxesOpen(false);}}><MailboxIcon view="folder"/>{folder.path||folder.name}</button>)}</nav></>}
     </aside><div className={styles.mailContent}>
-    <form onSubmit={submit} className={styles.search}>
-      <div><input type="search" aria-label="Search mail" placeholder="Search mail" value={draft.q} onChange={event => setDraft(old => ({...old, q: event.target.value}))}/>
-        <button type="submit">Search</button><button type="button" onClick={() => {setDraft(emptySearch); setSearch(emptySearch);}}>Clear</button></div>
-      <details><summary>Search filters</summary><div className={styles.advanced}>
+    <form onSubmit={submit} className={styles.search} role="search">
+      <div className={styles.searchField}><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        <input type="search" aria-label="Search mail" placeholder="Search" value={draft.q} onChange={event => setDraft(old => ({...old, q: event.target.value}))}/>
+        {(draft.q||search.q)&&<button type="button" className={styles.searchClear} aria-label="Clear search" onClick={() => {setDraft(emptySearch); setSearch(emptySearch);}}>×</button>}</div>
+      <button type="button" className={styles.filterToggle} aria-pressed={filtersOpen} aria-controls="mail-search-filters" onClick={()=>setFiltersOpen(open=>!open)}>Filters</button>
+      {filtersOpen&&<div id="mail-search-filters" className={styles.advanced}>
         <label>Sender<input value={draft.from} onChange={event => setDraft(old => ({...old, from: event.target.value}))}/></label>
         <label>Subject<input value={draft.subject} onChange={event => setDraft(old => ({...old, subject: event.target.value}))}/></label>
         <label>From date (UTC)<input type="date" value={draft.start} onChange={event => setDraft(old => ({...old, start: event.target.value}))}/></label>
         <label>Through date (UTC)<input type="date" value={draft.end} onChange={event => setDraft(old => ({...old, end: event.target.value}))}/></label>
-        <label><input type="checkbox" checked={draft.attachments} onChange={event => setDraft(old => ({...old, attachments: event.target.checked}))}/> Has attachment</label>
-      </div></details>
+        <label className={styles.check}><input type="checkbox" checked={draft.attachments} onChange={event => setDraft(old => ({...old, attachments: event.target.checked}))}/> Has attachment</label>
+        <button type="submit" className={styles.applyFilters}>Search</button>
+      </div>}
     </form>
     <div className={styles.mailScope}><b>{choices.view === 'folder' ? scoped?.folders.find(folder => folder.id === choices.folder)?.name || viewLabel.folder : viewLabel[choices.view]}</b>
       <span>{scoped?.email || (choices.selected.length ? chosen.length + ' selected accounts' : 'All accounts')}

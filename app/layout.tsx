@@ -4,6 +4,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { isClerkConfigured } from "./lib/clerk-config";
 import { appearanceBootstrap } from "./lib/workspace-appearance";
 import AutocorrectDefaults from "./components/AutocorrectDefaults";
+import AppleMenus from "./components/AppleMenus";
 import "./typography.css";
 import "./globals.css";
 import "./professional-polish.css";
@@ -72,7 +73,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{__html: appearanceBootstrap}}/>
       </head>
-      <body><LanguageProvider><AutocorrectDefaults/>{clerkEnabled?<ClerkProvider dynamic>{children}</ClerkProvider>:children}</LanguageProvider></body>
+      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/>{clerkEnabled?<ClerkProvider dynamic>{children}</ClerkProvider>:children}</LanguageProvider></body>
     </html>
   );
 }

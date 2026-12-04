@@ -116,14 +116,15 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,s
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea):hover:not(:focus):not(:disabled) { background-color:var(--a-fill-hover)!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea):focus { outline:0!important; box-shadow:none!important; background-color:var(--a-fill-hover)!important; }
 /* Keyboard users still get a clear, local indicator: a blue underline inside the field. */
-html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea):focus-visible { box-shadow:inset 0 -2px 0 var(--a-blue)!important; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(label,.message-contact-search,.report-search,.client-list-toolbar label):focus-within { outline:0!important; box-shadow:none!important; }
+/* David: nothing around or under a field, focused or not. Focus shows as a brighter fill. */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(input,select,textarea):is(:focus,:focus-visible) { outline:0!important; box-shadow:none!important; border-color:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(label,[class*=search],[class*=Search],.client-list-toolbar label,.ai-chat-composer):focus-within { outline:0!important; box-shadow:none!important; border-color:transparent!important; }
 /* Search wrappers that paint their own box: let the field carry the fill. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.message-contact-search,.report-search) { background:var(--a-fill)!important; border:0!important; border-radius:10px!important; box-shadow:none!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.message-contact-search,.report-search) input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]) { background-color:transparent!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .thread-composer textarea { background-color:transparent!important; min-height:44px; }
 /* Selects get Apple's double chevron instead of the browser arrow. */
-html[data-theme] body .app-shell[data-pacifica-workspace] .workspace select:not([multiple]) {
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.workspace,.contact-drawer,#pacifica-assistant) select:not([multiple]):not([size="2"]):not([size="3"]):not([size="4"]):not([size="5"]):not([size="6"]) {
   -webkit-appearance:none; appearance:none; padding-right:32px!important;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1.5 5 5 1.6 8.5 5M1.5 9 5 12.4 8.5 9' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;
   background-repeat:no-repeat!important; background-position:right 12px center!important; background-size:9px 13px!important;
@@ -176,36 +177,50 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-ask {
   background:var(--a-glass)!important; -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
   box-shadow:inset 0 1px 0 var(--a-glass-edge),var(--a-glass-shadow)!important; border:0!important;
 }
-/* Follow-up tiles: square, side by side, the whole tile opens the person. */
+/* Today, top half: follow-ups on the left, lead tools and sources on the right; priority queue below. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; align-items:start; margin:8px 0 28px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-split>.day-secondary { display:grid; gap:16px; align-content:start; min-width:0; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-split>.day-followups { min-width:0; margin:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook>.day-queue { margin-top:0!important; }
+@media(max-width:1100px){ html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-split { grid-template-columns:minmax(0,1fr); } }
+/* Follow-ups as iPhone widgets: two per row, quiet, the whole card opens the person. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board {
-  grid-template-columns:repeat(auto-fill,minmax(176px,1fr))!important; gap:12px!important; max-width:1120px;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:12px!important; max-width:none!important;
+  max-height:min(560px,62vh); overflow:auto; overscroll-behavior:contain; padding:2px; scrollbar-width:thin;
 }
 html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card {
-  aspect-ratio:1/1!important; min-height:0!important; max-height:236px; padding:16px!important; gap:10px!important;
-  border-radius:var(--a-radius-lg)!important; background:var(--a-group)!important;
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / .04)!important;
+  aspect-ratio:auto!important; min-height:128px!important; max-height:none; padding:14px 16px!important; gap:8px!important;
+  display:flex!important; flex-direction:column!important; align-items:stretch!important; justify-content:flex-start!important; text-align:left!important;
+  border-radius:22px!important; background:var(--a-group)!important; border:0!important;
+  box-shadow:none!important;
   transition:background-color 160ms var(--a-ease),transform 220ms var(--a-spring),box-shadow 160ms var(--a-ease)!important;
 }
-html[data-theme="light"] body .app-shell[data-pacifica-workspace] .followup-board .followup-card { box-shadow:0 1px 2px rgb(0 0 0 / .05),0 4px 14px rgb(0 0 0 / .04)!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .followup-board .followup-card { box-shadow:0 1px 2px rgb(0 0 0 / .05),0 6px 18px rgb(0 0 0 / .05)!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card:hover { background:var(--a-group-hover)!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card:active { transform:scale(.97)!important; transition-duration:90ms!important; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card[data-selected=true] {
-  background:var(--a-select)!important; box-shadow:inset 0 0 0 2px var(--a-blue)!important;
-}
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person { flex-direction:column; align-items:flex-start; gap:10px; font-size:15px; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person svg { position:absolute; top:18px; right:16px; opacity:.5; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card { position:relative; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card[data-selected=true] { background:var(--a-select)!important; box-shadow:inset 0 0 0 2px var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person { display:flex!important; flex-direction:row!important; align-items:center!important; gap:10px!important; min-width:0; margin:0!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-initial {
-  min-width:38px; height:38px; font-size:13px; font-weight:600; letter-spacing:.02em;
-  background:linear-gradient(180deg,#a1a1a6,#7c7c80); color:#fff;
+  display:grid!important; place-items:center; flex:0 0 30px; min-width:30px!important; width:30px; height:30px!important; border-radius:50%!important;
+  font-size:12px!important; font-weight:600; letter-spacing:.01em; line-height:1;
+  background:linear-gradient(180deg,#a1a1a6,#7c7c80)!important; color:#fff!important;
 }
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person strong { font-size:16px; font-weight:600; letter-spacing:-.015em; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-actions { font-size:14.5px; line-height:1.35; color:var(--a-label); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-actions>span+span { color:var(--a-label-2); }
-html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-meta { margin-top:auto; font-size:12.5px; color:var(--a-label-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person strong {
+  font-size:15px!important; font-weight:600!important; letter-spacing:-.01em; line-height:1.25; text-transform:none!important;
+  min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-actions {
+  font-size:14px!important; line-height:1.35!important; color:var(--a-label)!important; margin:0!important;
+  display:-webkit-box!important; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-meta {
+  margin-top:auto!important; display:flex; align-items:center; gap:6px; font-size:12px!important; line-height:1.3;
+  color:var(--a-label-2)!important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:none!important; letter-spacing:0!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-meta::before { content:""; flex:0 0 7px; height:7px; border-radius:50%; background:var(--a-label-3,rgb(235 235 245 / .3)); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-meta[data-due]::before { background:#ff9f0a; }
 @media(max-width:600px){
-  html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:10px!important; }
-  html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-initial { display:grid; min-width:32px; height:32px; font-size:12px; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board { gap:10px!important; max-height:none; }
 }
 /* Grouped lists (priority queue, tools, sources) as inset groups. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .daybook :is(.day-queue,.day-tools,.day-sources) {
@@ -326,7 +341,6 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .recor
 html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer.contact-drawer :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
   background-color:var(--a-fill)!important; color:var(--a-label)!important; border:0!important; outline:0!important; box-shadow:none!important; border-radius:10px!important;
 }
-html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer :is(input,select,textarea):focus-visible { box-shadow:inset 0 -2px 0 var(--a-blue)!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer label { color:var(--a-label-2)!important; font-size:13px!important; font-weight:500!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .drawer-backdrop { background:rgb(0 0 0 / .18)!important; }
 @media (prefers-reduced-transparency:reduce) {
@@ -447,3 +461,131 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settin
 html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(h2,h3) { letter-spacing:-.01em; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(.workspace-appearance-setting>div>b,.palette-picker legend,.workspace-scale-heading label,.dialer-background-settings h3) { font-size:15px!important; font-weight:600!important; color:var(--a-label)!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(input[type=checkbox],input[type=radio],input[type=range]) { accent-color:var(--a-blue); }
+
+/* ---------- Pop-up menus (every select, mouse and pen; AppleMenus.tsx) ---------- */
+.apple-menu {
+  position:fixed; z-index:2147483000; overflow:auto; padding:5px; display:grid; gap:1px; align-content:start;
+  border-radius:12px; font:400 13.5px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  color:#fff; background:rgb(40 40 42 / .78); -webkit-backdrop-filter:blur(40px) saturate(180%); backdrop-filter:blur(40px) saturate(180%);
+  box-shadow:0 0 0 .5px rgb(255 255 255 / .14),0 12px 40px rgb(0 0 0 / .45),0 2px 6px rgb(0 0 0 / .25);
+  animation:apple-menu-in 140ms cubic-bezier(.2,.8,.2,1); transform-origin:top center; scrollbar-width:thin;
+}
+.apple-menu[data-above] { transform-origin:bottom center; }
+html[data-theme="light"] .apple-menu { color:#1d1d1f; background:rgb(246 246 248 / .82); box-shadow:0 0 0 .5px rgb(0 0 0 / .12),0 12px 40px rgb(0 0 0 / .16),0 2px 6px rgb(0 0 0 / .08); }
+.apple-menu>button {
+  display:grid; grid-template-columns:16px minmax(0,1fr); align-items:center; gap:6px; width:100%; min-height:28px; padding:4px 12px 4px 6px;
+  border:0; border-radius:7px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:default; white-space:nowrap;
+}
+.apple-menu>button>span:last-child { overflow:hidden; text-overflow:ellipsis; }
+.apple-menu>button[data-active]:not(:disabled) { background:var(--pacifica-accent,#0a84ff); color:var(--pacifica-accent-text,#fff); }
+.apple-menu>button:disabled { opacity:.35; }
+.apple-menu .apple-menu-check { font-size:12px; font-weight:700; text-align:center; }
+.apple-menu .apple-menu-group { padding:8px 12px 3px 28px; font-size:11.5px; font-weight:600; opacity:.55; }
+@keyframes apple-menu-in { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .apple-menu { animation:none; } }
+@media (prefers-reduced-transparency:reduce) { .apple-menu { background:#2c2c2e; -webkit-backdrop-filter:none; backdrop-filter:none; } html[data-theme="light"] .apple-menu { background:#fff; } }
+@media (forced-colors:active) { .apple-menu { border:1px solid CanvasText; } .apple-menu>button[data-active] { forced-color-adjust:none; background:Highlight; color:HighlightText; } }
+
+/* ---------- Contacts: toolbar like Finder / Contacts on Mac ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .crm-summary>article { padding:14px 18px!important; display:grid; gap:6px; align-content:start; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .crm-tools { display:flex!important; flex-wrap:wrap; align-items:center; gap:10px!important; margin:4px 0 14px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view.crm-view.crm-view .crm-search-shell { position:relative; flex:1 1 320px; min-width:240px; height:36px!important; min-height:0!important; align-self:center; display:block!important; padding:0!important; background:none!important; border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view.crm-view.crm-view .crm-search-shell>svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; opacity:.55; pointer-events:none; z-index:1; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view.crm-view.crm-view .crm-search-shell>input.crm-search-input { width:100%!important; height:36px!important; min-height:0!important; padding:0 12px 0 36px!important; border-radius:10px!important; font-size:14px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .contact-filter-fields { display:flex!important; flex-wrap:wrap; gap:8px!important; grid-template-columns:none!important; width:auto!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .contact-filter-fields>label { display:block!important; margin:0!important; padding:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .contact-filter-fields>label>span { position:absolute!important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view.crm-view.crm-view .contact-filter-fields select {
+  width:auto!important; min-width:0!important; height:36px!important; padding:0 32px 0 14px!important; border-radius:999px!important;
+  font-size:13.5px!important; font-weight:500!important; text-align:left!important; text-align-last:left; min-height:0!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1.5 5 5 1.6 8.5 5M1.5 9 5 12.4 8.5 9' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important; background-repeat:no-repeat!important; background-position:right 12px center!important; background-size:9px 13px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row :is(.priority-pill,.stage) {
+  display:inline-flex; align-items:center; height:22px; padding:0 9px!important; border:0!important; border-radius:999px!important;
+  font-size:11.5px!important; font-weight:600!important; letter-spacing:0!important; text-transform:none!important; font-style:normal;
+  background:var(--a-fill)!important; color:var(--a-label)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row .priority-pill:is(.hot,.high) { background:rgb(255 159 10 / .18)!important; color:#ff9f0a!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row .stage.follow-up { background:rgb(255 159 10 / .18)!important; color:#ff9f0a!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row .stage.new-lead { background:var(--a-select)!important; color:var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row .stage.appointment { background:rgb(48 209 88 / .18)!important; color:#30d158!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row .stage.quoted { background:rgb(191 90 242 / .18)!important; color:#bf5af2!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row :is(.priority-pill:is(.hot,.high),.stage.follow-up) { color:#c93400!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .workspace .crm-view.crm-view .table-row .stage.appointment { color:#248a3d!important; }
+/* Email: the search field's input sits inside the filled capsule, so it stays clear. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .connected-mail-page form[role=search] input[type=search]:not(#_) {
+  background:transparent!important; box-shadow:none!important; border:0!important; height:34px!important; min-height:0!important; padding:0!important; border-radius:0!important;
+}
+
+/* ---------- Disclosures: no triangles anywhere. A "Show …" section reads as a capsule button, open = tinted. ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] details>summary { list-style:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::-webkit-details-marker { display:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::marker { content:""!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::before,
+html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::after { content:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]) {
+  display:inline-flex!important; align-items:center; gap:6px; width:auto!important; min-height:32px!important; padding:0 14px!important; margin:4px 0!important;
+  border:0!important; border-radius:999px!important; background:var(--a-fill)!important; color:var(--a-blue)!important; box-shadow:none!important;
+  font-size:14px!important; font-weight:600!important; letter-spacing:0!important; text-transform:none!important; cursor:pointer; user-select:none;
+  transition:background-color 150ms var(--a-ease),transform 200ms var(--a-spring);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]):active { transform:scale(.97); }
+html[data-theme] body .app-shell[data-pacifica-workspace] details[open]:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]) { background:var(--a-select)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu) { border:0!important; box-shadow:none!important; background:transparent!important; padding-inline:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]) svg { display:none; }
+
+/* ---------- Dialer: widgets as cards with one alignment line, resize grips only on hover ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-widget { border-radius:22px!important; background:var(--a-group)!important; border:0!important; box-shadow:none!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-widget { box-shadow:0 1px 2px rgb(0 0 0 / .05),0 6px 18px rgb(0 0 0 / .05)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-widget-content { padding:20px 22px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-widget .widget-resize { opacity:0!important; transition:opacity 150ms; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-widget:hover .widget-resize,html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-widget .widget-resize:focus-visible { opacity:.45!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .call-status-line { font-size:13px!important; font-weight:600!important; letter-spacing:0!important; text-transform:none!important; color:var(--a-label-2)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .contact-card { display:grid!important; grid-template-columns:64px minmax(0,1fr)!important; align-items:start!important; gap:16px!important; padding:0!important; background:transparent!important; border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .contact-card>.avatar { width:64px!important; height:64px!important; border-radius:50%!important; display:grid!important; place-items:center; margin:0!important;
+  background:linear-gradient(180deg,#a1a1a6,#7c7c80)!important; color:#fff!important; font-size:22px!important; font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .contact-card>div { display:grid!important; gap:4px!important; justify-items:start; min-width:0; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .contact-card h2 { margin:0!important; font-size:26px!important; line-height:1.15!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .contact-card :is(.lead-product-label,p,a) { margin:0!important; font-size:15px!important; font-weight:400!important; letter-spacing:0!important; color:var(--a-label-2)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .contact-card a { color:var(--a-blue)!important; font-variant-numeric:tabular-nums; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .contact-card .contact-card-open-hint { margin-top:4px; font-size:13px!important; color:var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .call-controls .start-call { min-height:44px!important; padding:0 22px!important; border-radius:999px!important; font-size:15px!important; font-weight:600!important; gap:8px; background:var(--a-blue)!important; color:var(--a-on-blue)!important; border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .call-controls { margin-left:80px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-timeout-control { display:flex!important; align-items:center!important; justify-content:space-between; gap:16px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-timeout-control>span { font-size:15px!important; font-weight:600!important; color:var(--a-label)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-timeout-control>div { display:inline-flex!important; padding:2px!important; gap:0!important; border-radius:10px!important; background:var(--a-fill)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-timeout-control>div>button { min-height:30px!important; padding:0 14px!important; border:0!important; border-radius:8px!important; background:transparent!important; color:var(--a-label)!important; font-size:13.5px!important; font-weight:500!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-timeout-control>div>button.active { background:var(--a-seg-on,#636366)!important; box-shadow:0 1px 3px rgb(0 0 0 / .2)!important; font-weight:600!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-timeout-control>div>button.active { background:#fff!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-metric { display:grid!important; gap:6px!important; align-content:start; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-metric :is(span,small,dt) { font-size:13px!important; letter-spacing:0!important; text-transform:none!important; color:var(--a-label-2)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-card>header { display:flex!important; align-items:flex-start!important; justify-content:space-between; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-card>header span { font-size:17px!important; font-weight:600!important; color:var(--a-label)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-card>header b { display:block; font-size:13px!important; font-weight:500!important; letter-spacing:0!important; text-transform:none!important; color:var(--a-label-2)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-card>header button { font-size:14px!important; font-weight:600!important; color:var(--a-blue)!important; background:transparent!important; border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-row { display:grid!important; grid-template-columns:22px 36px minmax(0,1fr)!important; align-items:center!important; gap:12px!important; padding:10px 0!important; box-shadow:inset 0 -.5px 0 var(--a-sep)!important; border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-row:last-child { box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-row em { font-style:normal; font-size:12px; color:var(--a-label-2); font-variant-numeric:tabular-nums; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .queue-row .mini-avatar { width:36px!important; height:36px!important; border-radius:50%!important; display:grid!important; place-items:center; font-size:13px!important; font-weight:600!important; background:linear-gradient(180deg,#a1a1a6,#7c7c80)!important; color:#fff!important; }
+/* No shouting labels: anything a stylesheet capitalized reads in sentence case (Apple's style). */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(span,small,b,strong,em,label,dt,th,p,h3,h4,h5,h6,summary,legend,i) { text-transform:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .call-status-line :is(span,b,strong) { font-size:13px!important; font-weight:600!important; letter-spacing:0!important; }
+
+/* ---------- Messages: Text / Email as a small segment in the conversation header; fields grow, no resize grips ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace textarea { resize:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread .thread-channel-switch {
+  display:inline-flex!important; align-self:center; gap:0!important; padding:2px!important; margin:0 12px!important; border:0!important; border-radius:9px!important; background:var(--a-fill)!important; width:auto!important; flex:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread .thread-channel-switch>button {
+  min-height:28px!important; min-width:0!important; width:auto!important; padding:0 14px!important; border:0!important; border-radius:7px!important; background:transparent!important; box-shadow:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread .thread-channel-switch>button b { font-size:13px!important; font-weight:500!important; color:var(--a-label)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread .thread-channel-switch>button[aria-selected=true] { background:var(--a-seg-on,#636366)!important; box-shadow:0 1px 3px rgb(0 0 0 / .2)!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .message-thread .thread-channel-switch>button[aria-selected=true] { background:#fff!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread .thread-channel-switch>button[aria-selected=true] b { font-weight:600!important; }
+/* Today: one heading size, tool rows at body size, the documents button tucked under the sources. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-section-heading h2 { font-size:24px!important; line-height:1.2!important; letter-spacing:-.02em!important; margin:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-sources { padding:18px 22px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tools>button { font-size:15px!important; font-weight:500!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-secondary>details { margin:0!important; padding:0!important; min-height:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-secondary>details>summary { margin:0!important; }

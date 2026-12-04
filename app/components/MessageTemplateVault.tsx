@@ -58,7 +58,7 @@ export default function MessageTemplateVault({channel,lead,profile,subject,body,
     const previewBody=renderCommunicationTemplate(template.body,lead,profile);
     return <article className="template-card" key={template.id}>
       <button type="button" className="template-card-main" onClick={()=>applyTemplate(template)} aria-label={`Use and personalize ${template.name}`}>
-        <span><b>{template.name}</b><em>{starter?"PACIFICA":"SAVED"}</em></span>
+        <span><b>{template.name}</b><em>{starter?"Pacifica":"Saved"}</em></span>
         {previewSubject&&<strong>{previewSubject}</strong>}
         <small>{previewBody}</small>
         <i>Click anywhere to personalize for {lead.name.split(" ")[0]||"this contact"}</i>

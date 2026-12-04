@@ -4,8 +4,13 @@ import {visibleNoteReminders,type NoteReminder} from '../lib/note-reminders';
 import {createPortal} from 'react-dom';
 import Icon from "./Icon";
 import {useLanguage} from './LanguageProvider';
-import type {DocumentInsight} from '../lib/review-context';
 export type ReminderInspector = {selectedLeadId?:number|null; inspectorHost?:HTMLDivElement|null};
+/** Shows a person's name the way Contacts does: "EMILY PINAL" and "charlotte roa" both read as "Emily Pinal" / "Charlotte Roa". */
+export function displayName(name:string){
+ return name.trim().split(/\s+/).map(word=>word.length>1&&(word===word.toUpperCase()||word===word.toLowerCase())?word.charAt(0).toUpperCase()+word.slice(1).toLowerCase():word).join(' ');
+}
+function initialsOf(name:string){return name.split(/\s+/).slice(0,2).map(word=>word[0]||'').join('').toUpperCase()}
+function followupDue(task:NoteReminder,now:number){const due=task.dueAt?new Date(task.dueAt).getTime():NaN;return Number.isFinite(due)&&due<=now}
 function followupMeta(task:NoteReminder,now:number,translate:(text:string)=>string){
  const source=task.sourceLabel||translate('Call notes');
  if(!task.dueAt)return source;
@@ -16,14 +21,14 @@ function followupMeta(task:NoteReminder,now:number,translate:(text:string)=>stri
 }
 export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost}:ReminderInspector & {leads:Array<{id:number;name:string}>;onOpen:(id:number)=>void}){
  const {t:translate}=useLanguage();
- const [items,setItems]=useState<NoteReminder[]>([]),[documents,setDocuments]=useState<DocumentInsight[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(''),[reviewing,setReviewing]=useState(false),[view,setView]=useState('due'),[now,setNow]=useState(Date.now),[pending,setPending]=useState(0),[reviewed,setReviewed]=useState('');
+ const [items,setItems]=useState<NoteReminder[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(''),[reviewing,setReviewing]=useState(false),[view,setView]=useState('due'),[now,setNow]=useState(Date.now),[pending,setPending]=useState(0),[reviewed,setReviewed]=useState('');
  const running=useRef(false),mutating=useRef(false),generation=useRef(0),alive=useRef(true);
  const load=useCallback(async(action='',id?:string,hours?:number)=>{
   const mutation=Boolean(action&&!action.startsWith('review'));
   if(mutation?mutating.current:running.current)return;
   if(mutation){mutating.current=true;generation.current++;setBusy(id||action)}else{running.current=true;if(action)setReviewing(true)}
   const version=generation.current;
-  try{const response=await fetch('/api/crm/note-reminders',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hours})}:{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Today could not load.');if(alive.current&&version===generation.current){setItems(old=>JSON.stringify(old)===JSON.stringify(data.items)?old:data.items||[]);setDocuments(data.documents||[]);setError(data.error||data.review?.error||(!data.configured?'Connect OpenAI in Settings to review activity.':''));setNow(Date.now());setPending(data.pending||0);setReviewed(data.review?.lastRunAt?new Date(data.review.lastRunAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'')}}
+  try{const response=await fetch('/api/crm/note-reminders',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hours})}:{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Today could not load.');if(alive.current&&version===generation.current){setItems(old=>JSON.stringify(old)===JSON.stringify(data.items)?old:data.items||[]);setError(data.error||data.review?.error||(!data.configured?'Connect OpenAI in Settings to review activity.':''));setNow(Date.now());setPending(data.pending||0);setReviewed(data.review?.lastRunAt?new Date(data.review.lastRunAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'')}}
   catch(e){if(alive.current)setError(e instanceof Error?e.message:'Today could not load.')}finally{if(mutation){mutating.current=false;if(alive.current)setBusy('')}else{running.current=false;if(alive.current)setReviewing(false)}}
  },[]);
  useEffect(()=>{alive.current=true;const initial=window.setTimeout(()=>{void load().then(()=>{if(alive.current)void load('review')})},0);const timer=window.setInterval(()=>{if(document.visibilityState!=='hidden')void load('review')},20000);return()=>{alive.current=false;window.clearTimeout(initial);window.clearInterval(timer)}},[load]);
@@ -39,10 +44,10 @@ export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost
     const name=names.get(leadId)||translate('Contact');
     return <button type="button" key={leadId} className="followup-card" aria-haspopup="dialog"
       data-selected={selectedLeadId===leadId} onClick={()=>onOpen(leadId)}>
-      <span className="followup-person"><span className="followup-initial" aria-hidden="true">{name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span>
-        <strong>{name}</strong><Icon name="chevron"/></span>
-      <span className="followup-actions">{tasks.slice(0,2).map(task=><span key={task.id}>{task.title}</span>)}</span>
-      <small className="followup-meta">{followupMeta(tasks[0],now,translate)}{tasks.length>2&&<> · +{tasks.length-2} {translate('more')}</>}</small>
+      <span className="followup-person"><span className="followup-initial" aria-hidden="true">{initialsOf(displayName(name))}</span>
+        <strong>{displayName(name)}</strong></span>
+      <span className="followup-actions"><span>{tasks[0].title}</span></span>
+      <small className="followup-meta" data-due={followupDue(tasks[0],now)||undefined}>{followupMeta(tasks[0],now,translate)}{tasks.length>1&&<> · +{tasks.length-1} {translate('more')}</>}</small>
     </button>;
   })}</div>
   {inspectorHost&&selectedLeadId!=null&&items.some(task=>task.leadId===selectedLeadId)&&createPortal(
@@ -67,6 +72,6 @@ export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost
     </section>,inspectorHost)}
   {!shown.length&&<div className="today-empty"><span aria-hidden="true">✦</span><p>{view==='done'?'Finished tasks will appear here.':view==='dismissed'?'Removed suggestions stay here for reference.':view==='later'?'Nothing set aside for later.':pending?'Checking what still needs your attention.':'No outstanding actions found.'}</p></div>}
   {shown.length>60&&<p className="today-notice">{shown.length-60} more actions. Finish or remove a few to see the rest.</p>}
-  {documents.length>0&&<details className="today-documents"><summary>Document context <span>{documents.length}</span></summary>{documents.slice().reverse().slice(0,20).map(d=><article key={d.id}><b>{names.get(d.leadId)||'Contact'} · {d.name}</b><pre>{d.text}</pre><small>AI transcription · check the original</small></article>)}</details>}
+
  </section>;
 }

@@ -74,22 +74,20 @@ test('Cove captures a comparison once, preserves the dated question and opens it
   }finally{await ui.close();}
 });
 
-test('Quoter runs the filed case and preserves its results when a carrier tab closes',async()=>{
+test('Quoter opens carrier portals from the quote and closes carrier tabs',async()=>{
   const ui=await setup();
   try{
     await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:null,visible:true}));
     assert.ok(document.querySelector('input[placeholder="Customer name"]'));
-    await act(async()=>button('Rate references').click());
-    await act(async()=>button('Run filed example').click());
-    assert.match(document.body.textContent,/Example total \$2,635/);
-    assert.match(document.body.textContent,/All six coverages match/);
+    assert.equal(document.body.textContent.includes('Rate references'),false);
+    assert.ok(document.querySelector('[aria-label="Requested coverage"] button[type=button]'),'carrier portals sit beside the quote');
     await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:{id:'mercury',serial:1},visible:true}));
     assert.equal(document.querySelector('section[aria-label="Mercury portal"] a[target="_blank"]').href,'https://www.mercuryfirst.com/');
     assert.equal(document.querySelector('iframe'),null);
     assert.ok(button('Close Mercury tab'));
     await act(async()=>button('Close Mercury tab').click());
-    await act(async()=>button('Rate references').click());
-    assert.ok(button('Run again'));
+    assert.equal(document.querySelector('section[aria-label="Mercury portal"]'),null);
+    assert.ok(document.querySelector('input[placeholder="Customer name"]'));
   }finally{await ui.close();}
 });
 
@@ -310,7 +308,7 @@ test('Quoter opens contact details, accepts customer limits and reopens the same
     await act(async()=>button('Save quote draft').click());
     assert.equal(rows.length,1);assert.equal(rows[0].fields.contactId,4);assert.equal(rows[0].revision,1);
     await render(null,'reloaded');
-    await select(control('Saved quotes'),rows[0].id);
+    await act(async()=>[...document.querySelectorAll('aside[aria-label="Saved quotes"] nav button')].find(item=>item.textContent.includes('Sample Person')).click());
     assert.equal(control('Property damage').value,'$50,000');assert.equal(control('Towing and labor').value,'$50');
     assert.equal(document.querySelector('input[placeholder="Customer name"]').value,'Sample Person');
     await select(control('Bodily injury'),'$250,000 / $500,000');

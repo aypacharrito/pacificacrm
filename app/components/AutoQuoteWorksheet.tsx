@@ -38,7 +38,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
   const [dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
   const [error,setError]=useState(''),[listError,setListError]=useState(''),[notice,setNotice]=useState('');
   const [pending,setPending]=useState<Destination|null>(null);
-  const [search,setSearch]=useState(''),[carrier,setCarrier]=useState('');
+  const [search,setSearch]=useState('');
   const [scan,setScan]=useState<ScanFields|null>(null);
   const running=useRef(false);
   const [handledContact,setHandledContact]=useState<number|null>(null);
@@ -116,19 +116,23 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
   }
   const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)).slice(0,8):[];
   return <div className={styles.quoteDesk} data-auto-worksheet>
-    <div className={styles.quoteToolbar}>
-      <label>Saved quotes<select aria-label="Saved quotes" value={draft.revision?draft.id:''} disabled={busy} onChange={e=>choose(e.target.value?{kind:'saved',id:e.target.value}:{kind:'new'})}>
-        <option value="">Unsaved quote</option>{rows.map(row=><option key={row.id} value={row.id}>{row.name} · {clock(row.updatedAt)}</option>)}
-      </select></label>
-      <button type="button" disabled={busy} onClick={()=>choose({kind:'new'})}><Icon name="plus"/> New quote</button>
-    </div>
+    <aside className={styles.savedList} aria-label="Saved quotes">
+      <header><h2>Quotes</h2><button type="button" disabled={busy} onClick={()=>choose({kind:'new'})} aria-label="New quote" title="New quote"><Icon name="plus"/></button></header>
+      <nav>
+        {!draft.revision&&<button type="button" aria-pressed="true" disabled={busy}><b>{fields.name||'New quote'}</b><small>{dirty?'Not saved yet':'Draft'}</small></button>}
+        {rows.map(row=><button type="button" key={row.id} aria-pressed={draft.revision?draft.id===row.id:false} disabled={busy}
+          onClick={()=>choose({kind:'saved',id:row.id})}><b>{row.name||'Untitled quote'}</b><small>{clock(row.updatedAt)}</small></button>)}
+        {!rows.length&&<p>Saved quotes appear here.</p>}
+      </nav>
+    </aside>
+    <div className={styles.quoteMain}>
     {listError&&<p role="status">{listError} <button type="button" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
     {pending&&<div className={styles.unsaved} role="group" aria-label="Unsaved quote changes"><b>Discard the current edits?</b><button type="button" onClick={()=>setPending(null)}>Keep editing</button><button type="button" onClick={()=>void switchTo(pending)}>Discard edits</button></div>}
     <div className={styles.quoteColumns}><form className={styles.quoteForm} onSubmit={save}>
       <fieldset disabled={busy}><legend>Customer</legend>
-        <div className={styles.customerActions}><details><summary>Use a CRM contact</summary><label>Find a contact<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name, phone or email"/></label>
-          {search.trim()&&<ul>{matches.map(c=><li key={c.id}><button type="button" onClick={()=>choose({kind:'contact',contact:c})}><b>{c.name}</b><small>{c.phone||c.email}</small></button></li>)}{!matches.length&&<li>No matching contacts.</li>}</ul>}</details>
-        <label className={styles.scanButton}>Scan license<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scanLicense(file);}}/></label></div>
+        <div className={styles.customerActions}><label className={styles.contactFind}><span>Find a CRM contact</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a CRM contact"/></label>
+          <label className={styles.scanButton}>Scan license<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scanLicense(file);}}/></label>
+          {search.trim()&&<ul className={styles.contactResults}>{matches.map(c=><li key={c.id}><button type="button" onClick={()=>{choose({kind:'contact',contact:c});setSearch('');}}><b>{c.name}</b><small>{c.phone||c.email}</small></button></li>)}{!matches.length&&<li>No matching contacts.</li>}</ul>}</div>
         {scan&&<div className={styles.scanReview}><b>Review scan</b><p>{[scan.name,scan.zip].filter(Boolean).join(' · ')}</p><button type="button" onClick={()=>{setDraft(d=>({...d,fields:{...d.fields,name:scan.name||d.fields.name,zip:scan.zip||d.fields.zip}}));setDirty(true);setScan(null);}}>Use scanned details</button><button type="button" onClick={()=>setScan(null)}>Cancel</button></div>}
         <div className={styles.fieldPairs}>
           <label>Full name<input required autoComplete="off" maxLength={180} value={fields.name} onChange={e=>edit('name',e.target.value)} placeholder="Customer name"/></label>
@@ -139,9 +143,9 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
       </fieldset>
       <fieldset disabled={busy}><legend>Coverage</legend><div className={styles.fieldPairs}>
         {covers.map(coverageField)}
-      </div><details className={styles.additionalCovers}><summary>Additional coverages</summary>
+      </div><h3 className={styles.subhead}>Additional coverages</h3>
         <div className={styles.fieldPairs}>{additionalCovers.map(coverageField)}</div>
-      </details></fieldset>
+      </fieldset>
       <fieldset disabled={busy}><legend>Vehicle &amp; term</legend><div className={styles.fieldPairs}>
         <label>Vehicle<input maxLength={180} value={fields.vehicle} onChange={e=>edit('vehicle',e.target.value)} placeholder="Year, make and model"/></label>
         <label>VIN<input maxLength={17} autoCapitalize="characters" value={fields.vin} onChange={e=>edit('vin',e.target.value.toUpperCase())} placeholder="17 characters"/></label>
@@ -154,9 +158,10 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
     </form><aside className={styles.quoteSummary} aria-label="Requested coverage">
       <h2>Quote summary</h2><p>{fields.name||'New customer'}{fields.phone&&' · '+fields.phone}</p>
       <dl>{[...covers,...additionalCovers.filter(([key])=>fields[key])].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{fields[key]||'Not selected'}</dd></div>)}</dl>
-      <h3>Carrier pricing</h3><p>Open the carrier portal to request a current premium for these details.</p>
-      <label>Carrier<select aria-label="Carrier" value={carrier} onChange={e=>setCarrier(e.target.value)}><option value="">Choose a carrier</option>{carrierPortals.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <button type="button" className={styles.openCarrier} disabled={!carrier||busy} onClick={()=>onCarrier(carrier)}>Open carrier portal <Icon name="chevron"/></button>
+      <h3>Carrier portals</h3><p>Open a carrier to price these details. Pacifica keeps your sign-in.</p>
+      <div className={styles.carrierTiles}>{carrierPortals.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)}>
+        <span aria-hidden="true">{c.name.slice(0,1)}</span><b>{c.name}</b><small>{c.service}</small></button>)}</div>
     </aside></div>
+    </div>
   </div>;
 }

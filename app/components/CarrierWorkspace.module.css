@@ -33,8 +33,8 @@
 .quoteForm fieldset {min-width:0;margin:0;border:0;padding:0 0 20px;border-bottom:1px solid var(--desk-line);display:grid;gap:12px}
 .quoteForm legend,.quoteSummary h2 {font-size:clamp(19px,1.7vw,23px);line-height:1.2;font-weight:640;letter-spacing:-.035em;padding:0 0 10px}
 .fieldPairs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
-.quoteDesk :is(input:not([type=file]),select) {appearance:auto;box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:42px;border:0!important;border-radius:8px!important;box-shadow:none!important;background:var(--desk-card)!important;color:var(--desk-text)!important;padding:9px 11px!important;font:inherit}
-.quoteDesk :is(input:not([type=file]),select):focus {outline:none!important;box-shadow:inset 0 -2px var(--desk-accent)!important}
+.quoteDesk :is(input:not([type=file]),select) {box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:42px;border:0!important;border-radius:8px!important;box-shadow:none!important;background:var(--desk-card)!important;color:var(--desk-text)!important;padding:9px 11px!important;font:inherit}
+.quoteDesk :is(input:not([type=file]),select):focus {outline:none!important;box-shadow:none!important}
 .quoteDesk :is(button,summary,.scanButton):focus-visible,.scanButton:focus-within {outline:2px solid var(--desk-accent)!important;outline-offset:2px}
 .fieldPairs small,.quoteSummary dt,.saveRow span {font-size:.77rem;color:var(--desk-muted);font-weight:440}
 .customerActions {display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 18px}
@@ -60,3 +60,34 @@
 .additionalCovers[open]>div{margin-block:4px 8px}
 .saved{font-size:.85rem;color:var(--desk-muted);padding-inline:4px}
 .savePrompt{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;margin-bottom:10px;background:var(--desk-card);border-radius:12px;font-size:.9rem}.savePrompt>span{flex:1 1 280px}.savePrompt button{padding:7px 12px;border-radius:9px;min-height:34px}.savePrompt button:hover{color:var(--desk-accent)}.savePrompt .savePrimary{background:var(--desk-accent);color:var(--desk-bg,#07090d);font-weight:650}.savePrompt .savePrimary:hover{color:var(--desk-bg,#07090d);filter:brightness(1.08)}
+
+/* Quoter (2026-12-04): quotes list on the left like Mail, the quote in the middle, summary + carrier portals on the right. */
+.quoteDesk {display:grid;grid-template-columns:minmax(200px,240px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.quoteMain {min-width:0;display:grid;gap:16px}
+.savedList {position:sticky;top:12px;display:grid;gap:8px;max-height:calc(100dvh - 140px);overflow:auto;padding:12px;border-radius:18px;background:var(--a-group,var(--desk-card))}
+.savedList header {display:flex;align-items:center;justify-content:space-between;padding:2px 4px 6px}
+.savedList h2 {margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.quoteDesk .savedList header button {display:grid;place-items:center;width:30px;height:30px;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:var(--a-fill,rgb(118 118 128/.24))!important;color:var(--a-blue,var(--desk-accent))!important}
+.savedList nav {display:grid;gap:2px}
+.quoteDesk .savedList nav button {display:grid;gap:2px;justify-items:start;width:100%;min-height:0!important;padding:9px 12px!important;border:0!important;border-radius:10px!important;background:transparent!important;text-align:left;color:var(--a-label,var(--desk-text))!important;box-shadow:none!important}
+.quoteDesk .savedList nav button:hover {background:var(--a-fill,rgb(118 118 128/.2))!important}
+.quoteDesk .savedList nav button[aria-pressed=true] {background:var(--a-blue,var(--desk-accent))!important;color:var(--a-on-blue,#fff)!important}
+.savedList nav button b {font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.savedList nav button small {font-size:12px;opacity:.85}
+.savedList nav p {margin:6px 12px;font-size:13px;color:var(--a-label-2,var(--desk-muted))}
+.customerActions {align-items:center!important;gap:10px!important}
+.contactFind {flex:1 1 260px;display:block!important}
+.contactFind>span {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.quoteForm .scanButton {display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;background:var(--a-fill,rgb(118 118 128/.24));color:var(--a-blue,var(--desk-accent))!important;font-weight:600;font-size:14px!important}
+.contactResults {flex-basis:100%;display:grid;gap:2px;margin:0!important;padding:6px!important;border-radius:14px;background:var(--a-group,var(--desk-card))}
+.contactResults li button {padding:8px 10px!important;border:0!important;border-radius:9px!important;background:transparent!important;min-height:0!important}
+.contactResults li button:hover {background:var(--a-fill,rgb(118 118 128/.2))!important}
+.subhead {margin:22px 0 10px;font-size:15px;font-weight:600;color:var(--a-label-2,var(--desk-muted))}
+.carrierTiles {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+.quoteDesk .carrierTiles button {display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;justify-items:start;min-height:0!important;padding:10px!important;border:0!important;border-radius:14px!important;background:var(--a-group,var(--desk-card))!important;color:var(--a-label,var(--desk-text))!important;text-align:left;box-shadow:none!important;transition:transform 200ms cubic-bezier(.3,1.4,.5,1),background-color 150ms}
+.quoteDesk .carrierTiles button:hover {background:var(--a-group-hover,var(--desk-card))!important}
+.quoteDesk .carrierTiles button:active {transform:scale(.97)}
+.carrierTiles span {grid-row:1/3;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--a-blue,var(--desk-accent));color:var(--a-on-blue,#fff);font-weight:700;font-size:15px}
+.carrierTiles b {font-size:13.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carrierTiles small {font-size:11.5px;color:var(--a-label-2,var(--desk-muted));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){.quoteDesk{grid-template-columns:minmax(0,1fr)}.savedList{position:static;max-height:none}.savedList nav{grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);overflow-x:auto}}
