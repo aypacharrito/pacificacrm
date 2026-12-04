@@ -159,7 +159,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
       <h2>Quote summary</h2><p>{fields.name||'New customer'}{fields.phone&&' · '+fields.phone}</p>
       <dl>{[...covers,...additionalCovers.filter(([key])=>fields[key])].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{fields[key]||'Not selected'}</dd></div>)}</dl>
       <h3>Carrier portals</h3><p>Open a carrier to price these details. Pacifica keeps your sign-in.</p>
-      <div className={styles.carrierTiles}>{carrierPortals.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)}>
+      <div className={styles.carrierTiles}>{carrierPortals.map(c=><button key={c.id} type="button" data-glass disabled={busy} onClick={()=>onCarrier(c.id)}>
         <span aria-hidden="true">{c.name.slice(0,1)}</span><b>{c.name}</b><small>{c.service}</small></button>)}</div>
     </aside></div>
     </div>
