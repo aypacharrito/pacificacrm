@@ -91,3 +91,21 @@
 .carrierTiles small {font-size:11.5px;color:var(--a-label-2,var(--desk-muted));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:900px){.quoteDesk{grid-template-columns:minmax(0,1fr)}.savedList{position:static;max-height:none}.savedList nav{grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);overflow-x:auto}}
 
+/* Round 5: carrier portals sit on top of the left column, above the saved quotes. */
+.quoteSide {position:sticky;top:12px;display:grid;gap:14px;align-content:start;min-width:0;max-height:calc(100dvh - 120px);overflow:auto}
+.quoteSide .savedList {position:static;max-height:none;overflow:visible}
+.carrierPanel {display:grid;gap:4px;padding:12px;border-radius:18px;background:var(--a-group,var(--desk-card))}
+.carrierPanel h2 {margin:0;padding:2px 4px 4px;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.carrierPanel .carrierTiles {margin-top:0;gap:2px}
+.quoteDesk .carrierPanel .carrierTiles button {background:transparent!important;padding:8px!important;border-radius:12px!important}
+.quoteDesk .carrierPanel .carrierTiles button:hover {background:var(--a-fill,rgb(118 118 128/.18))!important}
+.carrierPanel .carrierTiles span {width:30px;height:30px;font-size:14px}
+/* No summary yet: the form uses the whole width (capped so lines stay readable). */
+.quoteColumns[data-summary=hidden] {grid-template-columns:minmax(0,880px)}
+.quoteSummary {animation:summary-in 320ms cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes summary-in {from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.quoteSummary{animation:none}}
+/* Real carrier logos: white rounded tile, logo inset, like an app icon. */
+.carrierTiles :global(.carrier-logo) {grid-row:1/3;display:grid;place-items:center;overflow:hidden;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .12)}
+.carrierTiles :global(.carrier-logo) img {width:82%;height:82%;object-fit:contain;image-rendering:auto}
+.carrierTiles :global(.carrier-logo-letter) {background:var(--a-blue,var(--desk-accent));color:var(--a-on-blue,#fff);font-weight:700;font-size:15px;box-shadow:none}

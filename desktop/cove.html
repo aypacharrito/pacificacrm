@@ -87,6 +87,8 @@ textarea::placeholder{color:var(--muted)}
 .send{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;transition:transform 320ms var(--spring),opacity 160ms,background 160ms}
 .send:disabled{opacity:.35;cursor:default;background:var(--muted)}.send:not(:disabled):active{transform:scale(.88)}
 .send svg{width:15px;height:15px}
+.tool{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background 160ms,color 160ms,transform 320ms var(--spring)}.tool:hover{background:var(--glass-hi);color:inherit}.tool:active{transform:scale(.88)}.tool svg{width:16px;height:16px}
+.composer{padding-left:6px}
 .hint{display:flex;justify-content:space-between;margin:7px 6px 0;color:var(--muted);font-size:11px}
 .hint button{color:var(--muted);font-size:11px}.hint button:hover{color:var(--text)}
 kbd{font:inherit;padding:0 5px;border-radius:5px;background:var(--glass);box-shadow:inset 0 0 0 .5px var(--hair)}
@@ -99,6 +101,8 @@ kbd{font:inherit;padding:0 5px;border-radius:5px;background:var(--glass);box-sha
     <radialGradient id="cove-h" cx="11" cy="8" r="13" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <symbol id="cove-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9.6" fill="url(#cove-w)"/><rect width="32" height="32" rx="9.6" fill="url(#cove-h)"/><path d="M22.4 9.6A9 9 0 1 0 22.4 22.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path class="wave" d="M11.2 17.1c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0" fill="none" stroke="#fff" stroke-opacity=".92" stroke-width="2.1" stroke-linecap="round"/></symbol>
     <symbol id="i-out" viewBox="0 0 16 16"><path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.5" y="1.8" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.2 7.6a4.8 4.8 0 0 0 9.6 0M8 12.4v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-phone" viewBox="0 0 20 20"><path d="M6.6 2.8 8.4 6.4 6.9 8a10.6 10.6 0 0 0 5.1 5.1l1.6-1.5 3.6 1.8-.6 3a1.6 1.6 0 0 1-1.6 1.3A13.7 13.7 0 0 1 2.3 4a1.6 1.6 0 0 1 1.3-1.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
@@ -136,7 +140,9 @@ kbd{font:inherit;padding:0 5px;border-radius:5px;background:var(--glass);box-sha
   </div>
   <footer>
     <form class="composer" id="composer">
+      <button class="tool" id="attach" type="button" aria-label="Add a photo or file" title="Add a photo or file"><svg><use href="#i-plus"/></svg></button>
       <textarea id="input" rows="1" maxlength="4000" placeholder="Ask Cove…" aria-label="Ask Cove"></textarea>
+      <button class="tool" id="mic" type="button" aria-label="Talk to Cove" title="Talk to Cove"><svg><use href="#i-mic"/></svg></button>
       <button class="send" id="send" type="submit" aria-label="Send" disabled><svg><use href="#i-up"/></svg></button>
     </form>
     <div class="hint"><span id="shortcut"></span><button type="button" id="clear" hidden>Clear</button></div>

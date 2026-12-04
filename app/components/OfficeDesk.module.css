@@ -39,3 +39,12 @@
 .viewSwitch button[aria-pressed=true] { background:#fff; color:#1d1d1f; font-weight:600; box-shadow:0 3px 8px rgb(0 0 0 / .12),0 1px 1px rgb(0 0 0 / .04); }
 :global(html[data-theme="dark"]) .viewSwitch button[aria-pressed=true] { background:#636366; color:#fff; }
 .viewSwitch button:focus-visible { outline:2px solid #0a84ff; outline-offset:1px; }
+
+/* Round 4 polish: the month grid sits on one glass card; events are rounded, tinted chips with an accent edge. */
+.calendar .board{background:light-dark(rgb(255 255 255 / .62),rgb(40 40 44 / .52));-webkit-backdrop-filter:blur(28px) saturate(185%);backdrop-filter:blur(28px) saturate(185%);border-radius:22px;box-shadow:inset 0 1px 0 rgb(255 255 255 / .08),0 10px 30px rgb(0 0 0 / .18)}
+.calendar .day{transition:background-color .2s ease}
+.calendar .day:hover{background:light-dark(rgb(0 0 0 / .03),rgb(255 255 255 / .035))}
+.calendar .event{border-radius:7px;box-shadow:inset 3px 0 0 currentColor;padding-left:9px}
+.calendar .appointment{background:light-dark(rgb(52 199 89 / .16),rgb(48 209 88 / .2));color:light-dark(#1f6b35,#a8efbb)}
+.calendar .payment{background:light-dark(rgb(255 159 10 / .16),rgb(255 159 10 / .2));color:light-dark(#7a4a00,#ffd28a)}
+.calendar .task{background:light-dark(rgb(175 82 222 / .14),rgb(191 90 242 / .2));color:light-dark(#5c2a7a,#e3c2f7)}

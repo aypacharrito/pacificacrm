@@ -80,7 +80,8 @@ test('Quoter opens carrier portals from the quote and closes carrier tabs',async
     await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:null,visible:true}));
     assert.ok(document.querySelector('input[placeholder="Customer name"]'));
     assert.equal(document.body.textContent.includes('Rate references'),false);
-    assert.ok(document.querySelector('[aria-label="Requested coverage"] button[type=button]'),'carrier portals sit beside the quote');
+    assert.ok(document.querySelector('[aria-label="Carrier portals"] button[type=button]'),'carrier portals sit above the saved quotes');
+    assert.equal(document.querySelector('[aria-label="Requested coverage"]'),null,'no summary before any coverage is chosen');
     await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:{id:'mercury',serial:1},visible:true}));
     assert.equal(document.querySelector('section[aria-label="Mercury portal"] a[target="_blank"]').href,'https://www.mercuryfirst.com/');
     assert.equal(document.querySelector('iframe'),null);

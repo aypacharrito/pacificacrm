@@ -166,6 +166,17 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
   useEffect(()=>{void fetch("/api/ai/crm",{cache:"no-store",credentials:"same-origin"}).then(async response=>{const data=await response.json().catch(()=>({})) as {providerConfigured?:boolean;error?:string};if(!response.ok)throw new Error(data.error||"AI service check failed");setService(data.providerConfigured?"AI enabled":"Local suggestions")}).catch(error=>setService(error instanceof Error?error.message:"AI connection unavailable"))},[]);
 
   useEffect(()=>{if(!toolsOpen)return;const close=(e:PointerEvent)=>{if(e.target instanceof Node&&!toolsRef.current?.contains(e.target))setToolsOpen(false)};const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setToolsOpen(false)};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}},[toolsOpen]);
+  // The Windows Cove bubble's mic and "+" buttons open this panel and start voice input or the file picker here
+  // (desktop/cove.mjs dispatches this with a user gesture so the picker and microphone are allowed).
+  useEffect(()=>{
+    const onTool=(event:Event)=>{
+      const tool=(event as CustomEvent<string>).detail;
+      if(tool==="attach"&&images.length<4&&!loading)imageInputRef.current?.click();
+      if(tool==="dictate")(composerRef.current?.closest(".ai-composer-row")?.querySelector(".voice-record") as HTMLButtonElement|null)?.click();
+    };
+    window.addEventListener("pacifica:cove-tool",onTool);
+    return()=>window.removeEventListener("pacifica:cove-tool",onTool);
+  },[images.length,loading]);
   useEffect(()=>{if(!visible)queueMicrotask(()=>{setQuoteLink('');setToolsOpen(false);setCameraOpen(false)})},[visible]);
   async function addFiles(files:FileList|File[]){
     const incoming=Array.from(files);if(!incoming.length)return;
@@ -191,6 +202,12 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
     const carrierTarget = !images.length && !pageContexts.length ? quoterIntent(typed) : null;
     if (onQuoter && carrierTarget) {setPrompt("");onQuoter(carrierTarget);return;}
     const todayQuestion = typed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f¿?¡!.]/g, "").trim();
+    // "Start calling" in Cove opens the AI dialer on the Dialer page (it replaced the Ava Autopilot button).
+    if (onAutopilot && profile.mode==="insurance" && !callBusy && !images.length && !pageContexts.length && /^(please )?(start|begin|run) (ai |auto |the ai |the auto )?(calling|dialing|calls|the dialer)( my leads| for me| now)?$|^call my leads( for me| now)?$|^(empieza|comienza) a llamar$/.test(todayQuestion)) {
+      setPrompt("");
+      onAutopilot();
+      return;
+    }
     if (onNavigate && !images.length && !pageContexts.length && /^(what needs me today|what needs my attention today|show my tasks today|que necesita mi atencion hoy|que tengo pendiente hoy)$/.test(todayQuestion)) {
       setPrompt("");
       onNavigate("today");
@@ -308,7 +325,7 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
         </div></details>
       </section>}
       <details className="doxa-context"><summary>{t("Workspace tools")}</summary>
-        <div className="ai-header-tools">{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Ava dialer</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button><label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b></span></label></div>
+        <div className="ai-header-tools">{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Start AI calling</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button><label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b></span></label></div>
         <small role="status">{service}</small>
       </details>
       {!result&&!eligible.length&&!images.length&&<p className="ai-error">Import contacts for contact analysis, or attach a photo or PDF to read.</p>}{error&&<div className="ai-error" role="alert"><p>{error}</p><button type="button" disabled={loading||sending||dictating} onClick={()=>void run(prompt||submittedPrompt)}>Try again</button>{onNavigate&&<button type="button" onClick={()=>onNavigate("messages")}>Open Messages</button>}</div>}

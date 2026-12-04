@@ -115,6 +115,9 @@
     document.querySelectorAll(".tile").forEach(tile => tile.addEventListener("click", () => void submit(tile.dataset.prompt)));
     document.getElementById("close").addEventListener("click", () => api.hide());
     document.getElementById("open-main").addEventListener("click", () => api.openMain());
+    // Voice input and attachments run in Pacifica's own Cove, which has the microphone, transcription and uploads.
+    document.getElementById("mic").addEventListener("click", () => api.openMain("dictate"));
+    document.getElementById("attach").addEventListener("click", () => api.openMain("attach"));
     document.getElementById("clear").addEventListener("click", () => api.clear());
     document.addEventListener("keydown", event => { if (event.key === "Escape") api.hide(); });
     api.onFocus(() => {

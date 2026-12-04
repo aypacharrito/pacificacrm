@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {carrierPortals} from '../lib/carrier-portals';
+import CarrierLogo from './CarrierLogo';
 import {coverageChoices,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
 import {contactMatches} from '../lib/contact-sync';
 import Icon from './Icon';
@@ -114,8 +115,15 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
       {coverageChoices[key].map(option=><option key={option}>{option}</option>)}
     </select><small>{detail}</small></label>;
   }
+  const hasQuote=[...covers,...additionalCovers].some(([key])=>Boolean(fields[key]));
   const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)).slice(0,8):[];
   return <div className={styles.quoteDesk} data-auto-worksheet>
+    <div className={styles.quoteSide}>
+    <section className={styles.carrierPanel} aria-label="Carrier portals">
+      <h2>Carrier portals</h2>
+      <div className={styles.carrierTiles}>{carrierPortals.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)} title={`Open ${c.name} to price these details`}>
+        <CarrierLogo id={c.id} name={c.name}/><b>{c.name}</b><small>{c.service}</small></button>)}</div>
+    </section>
     <aside className={styles.savedList} aria-label="Saved quotes">
       <header><h2>Quotes</h2><button type="button" disabled={busy} onClick={()=>choose({kind:'new'})} aria-label="New quote" title="New quote"><Icon name="plus"/></button></header>
       <nav>
@@ -125,10 +133,12 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
         {!rows.length&&<p>Saved quotes appear here.</p>}
       </nav>
     </aside>
+    </div>
     <div className={styles.quoteMain}>
     {listError&&<p role="status">{listError} <button type="button" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
     {pending&&<div className={styles.unsaved} role="group" aria-label="Unsaved quote changes"><b>Discard the current edits?</b><button type="button" onClick={()=>setPending(null)}>Keep editing</button><button type="button" onClick={()=>void switchTo(pending)}>Discard edits</button></div>}
-    <div className={styles.quoteColumns}><form className={styles.quoteForm} onSubmit={save}>
+    {/* The summary only appears once there's a quote to summarize (David: no redundant "Not selected" list). */}
+    <div className={styles.quoteColumns} data-summary={hasQuote?'shown':'hidden'}><form className={styles.quoteForm} onSubmit={save}>
       <fieldset disabled={busy}><legend>Customer</legend>
         <div className={styles.customerActions}><label className={styles.contactFind}><span>Find a CRM contact</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a CRM contact"/></label>
           <label className={styles.scanButton}>Scan license<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scanLicense(file);}}/></label>
@@ -155,13 +165,10 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier}
       <div className={styles.saveRow}><button className={styles.saveQuote} disabled={busy||(!dirty&&!!draft.revision)} type="submit">Save quote draft</button>
         <span role="status">{notice||(dirty?'Unsaved changes':draft.updatedAt?'Saved '+clock(draft.updatedAt):'')}</span></div>
       {error&&<p role="alert" className={styles.quoteError}>{error}</p>}
-    </form><aside className={styles.quoteSummary} aria-label="Requested coverage">
+    </form>{hasQuote&&<aside className={styles.quoteSummary} aria-label="Requested coverage">
       <h2>Quote summary</h2><p>{fields.name||'New customer'}{fields.phone&&' · '+fields.phone}</p>
-      <dl>{[...covers,...additionalCovers.filter(([key])=>fields[key])].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{fields[key]||'Not selected'}</dd></div>)}</dl>
-      <h3>Carrier portals</h3><p>Open a carrier to price these details. Pacifica keeps your sign-in.</p>
-      <div className={styles.carrierTiles}>{carrierPortals.map(c=><button key={c.id} type="button" data-glass disabled={busy} onClick={()=>onCarrier(c.id)}>
-        <span aria-hidden="true">{c.name.slice(0,1)}</span><b>{c.name}</b><small>{c.service}</small></button>)}</div>
-    </aside></div>
+      <dl>{[...covers,...additionalCovers].filter(([key])=>fields[key]).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{fields[key]}</dd></div>)}</dl>
+    </aside>}</div>
     </div>
   </div>;
 }

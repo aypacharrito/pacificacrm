@@ -243,10 +243,16 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
   ipcMain.on("cove:toggle", event => { if (fromCove(event)) togglePanel(); });
   ipcMain.on("cove:hide", event => { if (fromCove(event)) hidePanel(); });
   ipcMain.on("cove:clear", event => { if (fromCove(event)) { messages = []; publish(); } });
-  ipcMain.on("cove:open-main", event => {
+  ipcMain.on("cove:open-main", (event, tool) => {
     if (!fromCove(event)) return;
     hidePanel(); showMainWindow();
-    getMainWindow()?.webContents.send("pacifica:cove-open");
+    const main = getMainWindow();
+    main?.webContents.send("pacifica:cove-open");
+    // Start voice input or the file picker in Pacifica's Cove. Run with a user gesture (second argument) so Chromium
+    // allows the picker and the microphone. Only these two fixed names are ever sent.
+    if (main && (tool === "dictate" || tool === "attach")) {
+      setTimeout(() => { if (!main.isDestroyed()) void main.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent("pacifica:cove-tool",{detail:${JSON.stringify(tool)}}))`, true).catch(() => {}); }, 250);
+    }
   });
   ipcMain.on("cove:hide-bubble", event => { if (fromCove(event)) setBubbleVisible(false); });
   ipcMain.on("cove:drag", (event, point) => {
