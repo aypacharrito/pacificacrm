@@ -11,8 +11,9 @@ export function carrierDestination(carrier, value) {
   } catch { return false; }
 }
 
-// Carrier windows have no page capture or host bridge. Their only preload is
-// carrier-preload.cjs (isolated world): it reports submitted sign-ins and fills saved ones.
+// Carrier windows have no host bridge. Their only preload is carrier-preload.cjs (isolated world):
+// it reports submitted sign-ins and fills saved ones. Doxa can read the active tab only through the
+// fixed, read-only script in carrier-session.mjs, started from the signed-in CRM page.
 const PENDING_USER_MS = 10 * 60 * 1000;
 export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined}) {
   const tabs = new Map();
@@ -157,5 +158,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     } else tab.offer = offer;
     if (current() === tab) publish();
   }
-  return {select, bounds, action, reset, state, login};
+  // The active carrier tab's page, for Doxa's read-only page reader and owner-approved uploads (carrier-session.mjs).
+  function contents() { const wc = current()?.view.webContents; return wc && !wc.isDestroyed() && carrierDestination(current().carrier, wc.getURL()) ? wc : null; }
+  return {select, bounds, action, reset, state, login, contents};
 }

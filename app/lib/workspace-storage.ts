@@ -1,4 +1,5 @@
 import { isHostedRuntime } from "./hosted-runtime";
+import {mergeClientDocuments} from "./client-documents";
 import {cleanSmsLedger,type SmsLedger} from "./sms-budget";
 import {cleanVoicePilot,cleanVoiceHistory,type VoicePilotRun,type VoiceCallHistory} from "./voice-pilot";
 import {cleanDocumentInsights,type DocumentInsight} from "./review-context";
@@ -223,6 +224,7 @@ export function mergeStoredWorkspace(
         previous.communications,
         client.communications,
       ),
+      ...(previous.documents||client.documents?{documents:mergeClientDocuments(previous.documents,client.documents)}:{}),
       clientReminderKeys: reminderKeys,
       dailyOutreach: previous.dailyOutreach,
       nurture:previous.nurture,

@@ -27,6 +27,7 @@
       "carrier-sign-ins.mjs",
       "carrier-preload.cjs",
       "carrier-portals.json",
+      "carrier-session.mjs",
       "preload.cjs",
       "overlay-preload.cjs",
       "package.json",
