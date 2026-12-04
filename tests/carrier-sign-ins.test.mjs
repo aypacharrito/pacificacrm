@@ -34,7 +34,7 @@ function harness() {
   class View {
     constructor(options) {
       this.options = options; views.push(this);
-      const wc = new EventEmitter(); wc.navigationHistory = {canGoBack:() => false}; wc.mainFrame = {main:true}; wc.sent = [];
+      const wc = new EventEmitter(); wc.navigationHistory = {canGoBack:() => false}; wc.sent = [];
       Object.assign(wc, {getURL:() => this.url, isLoading:() => false, isDestroyed:() => false, close() {}, send:(channel, value) => wc.sent.push([channel, value]),
         setWindowOpenHandler() {}, loadURL:async url => { this.url = url; }});
       this.webContents = wc;
@@ -48,9 +48,9 @@ function harness() {
     session:{fromPartition:() => ({setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, clearStorageData:async () => {}, clearAuthCache:async () => {}})}});
   return {views, vault, tabs, states};
 }
-const from = view => ({sender:view.webContents, senderFrame:view.webContents.mainFrame});
+const from = view => ({sender:view.webContents, senderFrame:{parent:null, url:view.url}});
 
-test('a sign-in typed in a carrier tab is offered for saving, then filled next time', async () => {
+test('signing in once inside a carrier tab saves it with no other step, then fills it next time', async () => {
   const {views, tabs} = harness();
   tabs.select('mercury', 'agency/member-a');
   const mercury = views[0];
@@ -58,54 +58,39 @@ test('a sign-in typed in a carrier tab is offered for saving, then filled next t
   assert.equal(mercury.options.webPreferences.sandbox, true);
   // Two-step sign-in: username page, then password page.
   tabs.login(from(mercury), {type:'submit', username:'dcarranza', password:''});
+  assert.equal(tabs.state().saved, '');
   tabs.login(from(mercury), {type:'submit', username:'', password:'hunter22'});
-  assert.deepEqual(tabs.state().offer, {username:'dcarranza', update:false});
-  assert.equal(JSON.stringify(tabs.state()).includes('hunter22'), false, 'the password never goes to the CRM page');
-  await tabs.action('mercury', 'save-login');
   assert.equal(tabs.state().saved, 'dcarranza');
-  assert.equal(tabs.state().offer, null);
+  assert.match(tabs.state().notice, /Saved your Mercury sign-in/);
+  assert.equal(JSON.stringify(tabs.state()).includes('hunter22'), false, 'the password never goes to the CRM page');
   tabs.login(from(mercury), {type:'form', user:true, password:true});
   assert.deepEqual(mercury.webContents.sent.at(-1), ['pacifica:carrier-fill', {username:'dcarranza', password:'hunter22'}]);
-  // The same sign-in again is not offered again; a changed password is offered as an update.
-  tabs.login(from(mercury), {type:'submit', username:'dcarranza', password:'hunter22'});
-  assert.equal(tabs.state().offer, null);
+  // A changed password replaces the saved one.
   tabs.login(from(mercury), {type:'submit', username:'dcarranza', password:'newer33'});
-  assert.deepEqual(tabs.state().offer, {username:'dcarranza', update:true});
-  await tabs.action('mercury', 'dismiss-login');
-  tabs.login(from(mercury), {type:'form', user:true, password:true});
-  assert.equal(mercury.webContents.sent.at(-1)[1].password, 'hunter22');
+  assert.match(tabs.state().notice, /Updated/);
+  tabs.login(from(mercury), {type:'form', user:false, password:true});
+  assert.deepEqual(mercury.webContents.sent.at(-1)[1], {username:'', password:'newer33'});
   await tabs.action('mercury', 'remove-login');
   assert.equal(tabs.state().saved, '');
-});
-
-test('always save stores later sign-ins without asking, per member', async () => {
-  const {views, tabs} = harness();
-  tabs.select('mercury', 'agency/member-a');
-  tabs.login(from(views[0]), {type:'submit', username:'a', password:'one'});
-  await tabs.action('mercury', 'always-save');
-  assert.equal(tabs.state().autoSave, true);
-  tabs.select('farmers', 'agency/member-a');
-  tabs.login(from(views[1]), {type:'submit', username:'b', password:'two'});
-  assert.equal(tabs.state().offer, null);
-  assert.equal(tabs.state().saved, 'b');
-  assert.match(tabs.state().notice, /Saved your Farmers sign-in/);
-  tabs.select('farmers', 'agency/member-b');
-  assert.equal(tabs.state().autoSave, false);
-  assert.equal(tabs.state().saved, '', 'another member never sees this member’s sign-in');
+  // Another member never sees this member's sign-in.
+  tabs.login(from(mercury), {type:'submit', username:'a', password:'one'});
+  tabs.select('mercury', 'agency/member-b');
+  assert.equal(tabs.state().saved, '');
 });
 
 test('sign-ins are ignored from other sites, subframes and unknown senders', () => {
   const {views, tabs} = harness();
   tabs.select('mercury', 'agency/member-a');
   const mercury = views[0];
-  tabs.login({sender:mercury.webContents, senderFrame:{}}, {type:'submit', username:'x', password:'y'});
+  tabs.login({sender:mercury.webContents, senderFrame:{parent:{}, url:mercury.url}}, {type:'submit', username:'x', password:'y'});
+  tabs.login({sender:mercury.webContents, senderFrame:{parent:null, url:'https://evil.example.test/'}}, {type:'submit', username:'x', password:'y'});
   tabs.login({sender:new EventEmitter(), senderFrame:{}}, {type:'submit', username:'x', password:'y'});
   mercury.url = 'https://evil.example.test/login';
   tabs.login(from(mercury), {type:'submit', username:'x', password:'y'});
-  assert.equal(tabs.state().offer, null);
+  assert.equal(tabs.state().saved, '');
   mercury.url = 'https://www.mercuryfirst.com/';
   tabs.login(from(mercury), {type:'submit', username:'x', password:'y'});
-  tabs.action('mercury', 'save-login');
+  assert.equal(tabs.state().saved, 'x');
   mercury.url = 'https://evil.example.test/login';
   mercury.webContents.sent.length = 0;
   tabs.login(from(mercury), {type:'form', user:true, password:true});
