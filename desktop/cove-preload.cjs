@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld("cove", {
   toggle: () => ipcRenderer.send("cove:toggle"),
   hide: () => ipcRenderer.send("cove:hide"),
   clear: () => ipcRenderer.send("cove:clear"),
-  openMain: () => ipcRenderer.send("cove:open-main"),
+  openMain: tool => ipcRenderer.send("cove:open-main", tool === "dictate" || tool === "attach" ? tool : ""),
   hideBubble: () => ipcRenderer.send("cove:hide-bubble"),
   drag: point => ipcRenderer.send("cove:drag", {x: Number(point?.x), y: Number(point?.y)}),
   dragEnd: () => ipcRenderer.send("cove:drag-end"),

@@ -166,6 +166,17 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
   useEffect(()=>{void fetch("/api/ai/crm",{cache:"no-store",credentials:"same-origin"}).then(async response=>{const data=await response.json().catch(()=>({})) as {providerConfigured?:boolean;error?:string};if(!response.ok)throw new Error(data.error||"AI service check failed");setService(data.providerConfigured?"AI enabled":"Local suggestions")}).catch(error=>setService(error instanceof Error?error.message:"AI connection unavailable"))},[]);
 
   useEffect(()=>{if(!toolsOpen)return;const close=(e:PointerEvent)=>{if(e.target instanceof Node&&!toolsRef.current?.contains(e.target))setToolsOpen(false)};const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setToolsOpen(false)};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}},[toolsOpen]);
+  // The Windows Cove bubble's mic and "+" buttons open this panel and start voice input or the file picker here
+  // (desktop/cove.mjs dispatches this with a user gesture so the picker and microphone are allowed).
+  useEffect(()=>{
+    const onTool=(event:Event)=>{
+      const tool=(event as CustomEvent<string>).detail;
+      if(tool==="attach"&&images.length<4&&!loading)imageInputRef.current?.click();
+      if(tool==="dictate")(composerRef.current?.closest(".ai-composer-row")?.querySelector(".voice-record") as HTMLButtonElement|null)?.click();
+    };
+    window.addEventListener("pacifica:cove-tool",onTool);
+    return()=>window.removeEventListener("pacifica:cove-tool",onTool);
+  },[images.length,loading]);
   useEffect(()=>{if(!visible)queueMicrotask(()=>{setQuoteLink('');setToolsOpen(false);setCameraOpen(false)})},[visible]);
   async function addFiles(files:FileList|File[]){
     const incoming=Array.from(files);if(!incoming.length)return;

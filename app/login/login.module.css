@@ -86,3 +86,9 @@
 .panel :global(.cl-formButtonPrimary .cl-buttonArrowIcon), .panel :global(.cl-buttonArrowIcon) { display:none !important; }
 .panel :global(.cl-dividerLine) { background:var(--line) !important; }
 .panel :global(.cl-footerAction__signIn), .panel :global(.cl-footerAction__signUp) { justify-content:center; }
+
+/* Colours for Clerk's form (see app/lib/clerk-appearance.ts). */
+.page { --clerk-accent:#0a84ff; --clerk-on-accent:#fff; --clerk-surface:transparent; --clerk-ink:var(--ink); --clerk-muted:var(--muted); --clerk-control:var(--control); --clerk-line:var(--line); }
+.page[data-appearance="light"] { --clerk-accent:#007aff; }
+/* Clerk's "Secured by" strip and dev-mode badge stay quiet and small under the form. */
+.panel :global(.cl-footer) { font-size:12px; opacity:.7; }

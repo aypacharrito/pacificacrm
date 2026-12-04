@@ -271,3 +271,32 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-lis
 /* Round 5: the Windows app's header strip. The desktop preload paints it var(--desk-bg) (pure black) with !important,
    which read as a black band over the page's ambient glow. Let the page show through instead. */
 html[data-theme][data-desktop-chrome="integrated"] body .app-shell[data-pacifica-workspace] .workspace>.topbar.topbar { background:transparent!important; }
+
+/* Round 5: Cove's "+" menu was see-through and opened upward past the panel's top edge (text over the heading,
+   first item cut off). Open it downward as a solid Apple-style menu. */
+html[data-theme] body .app-shell .ai-tools .ai-tools-menu {
+  top:calc(100% + 8px); bottom:auto; z-index:60; width:236px; padding:5px; gap:1px; border:0;
+  border-radius:14px; background:rgb(38 38 42 / .96); -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 0 0 .5px rgb(255 255 255 / .12),0 18px 48px rgb(0 0 0 / .45);
+  animation:g-menu 160ms var(--g-out) backwards; transform-origin:top left;
+}
+html[data-theme="light"] body .app-shell .ai-tools .ai-tools-menu { background:rgb(250 250 252 / .97); box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .1),0 18px 48px rgb(0 0 0 / .18); }
+html[data-theme] body .app-shell .ai-tools .ai-tools-menu button { min-height:34px; padding:7px 12px; border-radius:9px; font-size:14px!important; }
+html[data-theme] body .app-shell .ai-tools .ai-tools-menu button:hover:not(:disabled) { background:var(--a-blue,#0a84ff); color:#fff; }
+
+/* Round 5: dialogs, sheets and popovers were picking up the see-through card glass (52% with no blur), so the page
+   behind showed through their text (New lead, Calendar event/settings, Dialer layout). Floating surfaces get a
+   nearly solid sheet with a strong blur, like macOS sheets and menus. */
+html[data-theme] { --g-sheet:rgb(30 30 34 / .94); --g-sheet-edge:rgb(255 255 255 / .1); }
+html[data-theme="light"] { --g-sheet:rgb(250 250 252 / .96); --g-sheet-edge:rgb(0 0 0 / .08); }
+html[data-theme] body :is(.app-shell,body) :is([role=dialog],[aria-modal=true],.dialer-layout-popover,.new-lead-modal,[class*="_dialog_"]):not(.assistant-panel):not([data-assistant]) {
+  background:var(--g-sheet)!important;
+  -webkit-backdrop-filter:blur(40px) saturate(180%)!important; backdrop-filter:blur(40px) saturate(180%)!important;
+  box-shadow:inset 0 0 0 .5px var(--g-sheet-edge),0 24px 70px rgb(0 0 0 / .45)!important;
+}
+/* Grouped rows inside sheets: filled, no hairline box (Calendar settings connections). */
+html[data-theme] body [role=dialog] .calendar-connection.calendar-connection { border:0!important; background:var(--a-fill,rgb(118 118 128 / .16))!important; border-radius:14px!important; box-shadow:none!important; }
+
+/* Clerk's avatar menu and Manage account window (app/lib/clerk-appearance.ts). */
+html[data-theme] { --clerk-accent:#0a84ff; --clerk-on-accent:#fff; --clerk-surface:#1c1c1f; --clerk-sheet:rgb(30 30 34 / .94); --clerk-ink:#f5f5f7; --clerk-muted:#a1a1a6; --clerk-control:rgb(118 118 128 / .24); --clerk-line:rgb(255 255 255 / .1); }
+html[data-theme="light"] { --clerk-accent:#007aff; --clerk-surface:#fff; --clerk-sheet:rgb(250 250 252 / .96); --clerk-ink:#1d1d1f; --clerk-muted:#6e6e73; --clerk-control:rgb(118 118 128 / .12); --clerk-line:rgb(0 0 0 / .08); }

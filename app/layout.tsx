@@ -1,6 +1,7 @@
 import {LanguageProvider} from "./components/LanguageProvider";
 import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { pacificaClerkAppearance } from "./lib/clerk-appearance";
 import { isClerkConfigured } from "./lib/clerk-config";
 import { appearanceBootstrap } from "./lib/workspace-appearance";
 import AutocorrectDefaults from "./components/AutocorrectDefaults";
@@ -76,7 +77,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{__html: appearanceBootstrap}}/>
       </head>
-      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/><GlassLight/>{clerkEnabled?<ClerkProvider dynamic>{children}</ClerkProvider>:children}</LanguageProvider></body>
+      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/><GlassLight/>{clerkEnabled?<ClerkProvider dynamic signInUrl="/login" signUpUrl="/sign-up" appearance={pacificaClerkAppearance}>{children}</ClerkProvider>:children}</LanguageProvider></body>
     </html>
   );
 }
