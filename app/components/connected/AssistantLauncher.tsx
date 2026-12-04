@@ -5,6 +5,7 @@ import {useDialogFocus} from '../../hooks/use-dialog-focus';
 import Icon from '../Icon';
 import {ArchonLink} from '../../dashboard/archon/ActivityFeed';
 import styles from './Assistant.module.css';
+import CoveMark from './CoveMark';
 
 export const defaultAssistantName = 'Cove';
 
@@ -62,14 +63,14 @@ export default function AssistantLauncher({name = defaultAssistantName, open, ac
     <div className={styles.launcher} data-away={away} hidden={open || blocked}>
       <button ref={button} type="button" className={styles.orb} data-state={activity} aria-label={'Open ' + name + '. ' + states[activity]}
         aria-haspopup="dialog" aria-controls="pacifica-assistant" onPointerEnter={onIntent} onFocus={onIntent} onPointerDown={onIntent} onClick={show}>
-        <i className={styles.core} aria-hidden="true"/><span>{name}</span>
+        <CoveMark className={styles.core}/><span>{name}</span>
       </button>
     </div>
     <div className={styles.scrim} data-blocked={blocked} aria-hidden="true" hidden={!open || blocked} onClick={close}/>
     <section ref={dialog} id="pacifica-assistant" role="dialog" aria-modal="true" aria-labelledby="assistant-label" tabIndex={-1}
       className={styles.panel} data-away={away} data-blocked={blocked} inert={!open || blocked} hidden={!open || blocked}>
       <div className={styles.bar}>
-        <div className={styles.identity}><i className={styles.core} aria-hidden="true"/><h2 id="assistant-label">{name}</h2><span role="status" data-state={activity}>{states[activity]}</span></div>
+        <div className={styles.identity}><CoveMark className={styles.core} size={24}/><h2 id="assistant-label">{name}</h2><span role="status" data-state={activity}>{states[activity]}</span></div>
         <div className={styles.barActions}>
           {onRename && <button ref={renameButton} type="button" aria-label="Rename assistant" title="Rename assistant" aria-expanded={editing} aria-controls={editing ? 'assistant-name-form' : undefined}
             onClick={() => { setDraftName(name); setRenameError(''); setEditing(value => !value); }}><Icon name="edit"/></button>}

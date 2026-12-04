@@ -102,7 +102,7 @@ export default function DashboardFixes({workspaceId}:{workspaceId:string}){
   return <aside className={styles.toast} role="status" aria-live="polite">
     <div className={styles.icon}>✓</div>
     <div className={styles.copy}>
-      <span>NEW INBOUND LEAD</span>
+      <span>New inbound lead</span>
       <strong>{latestLead.name||"New lead received"}</strong>
       <small>{[latestLead.phone,latestLead.product||latestLead.source].filter(Boolean).join(" · ")}</small>
       <em>{latestLead.deletedAt?"Matches a previously deleted contact":syncState==="ok"?"Saved to Pacifica CRM":"Syncing with Pacifica CRM…"}</em>

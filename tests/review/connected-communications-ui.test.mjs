@@ -38,6 +38,8 @@ test('Archon retains a verified timestamp on refresh failure and removes activit
       report:{sources:{events:true,jobs:true},events:[],jobs:[{id:'j1',title:'Review sample source',at:Date.now(),detail:'',state:'running'}]}}):
       Response.json({error:status===503?'Try again.':'Workspace unavailable.'},{status});
     await ui.render(React.createElement(PrivateWorkspace,{workspaceUrl:null}));
+    // The feed's first load is scheduled with setTimeout(0); let it settle before asserting.
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))});
     assert.match(document.body.textContent,/Review sample source/);
     const refresh=button('Refresh'); refresh.focus(); status=503;
     await act(async()=>refresh.click());

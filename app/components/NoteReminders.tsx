@@ -6,6 +6,14 @@ import Icon from "./Icon";
 import {useLanguage} from './LanguageProvider';
 import type {DocumentInsight} from '../lib/review-context';
 export type ReminderInspector = {selectedLeadId?:number|null; inspectorHost?:HTMLDivElement|null};
+function followupMeta(task:NoteReminder,now:number,translate:(text:string)=>string){
+ const source=task.sourceLabel||translate('Call notes');
+ if(!task.dueAt)return source;
+ const due=new Date(task.dueAt).getTime();
+ if(!Number.isFinite(due))return source;
+ const when=due<=now?translate('Due now'):new Date(due).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ return `${when} · ${source}`;
+}
 export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost}:ReminderInspector & {leads:Array<{id:number;name:string}>;onOpen:(id:number)=>void}){
  const {t:translate}=useLanguage();
  const [items,setItems]=useState<NoteReminder[]>([]),[documents,setDocuments]=useState<DocumentInsight[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(''),[reviewing,setReviewing]=useState(false),[view,setView]=useState('due'),[now,setNow]=useState(Date.now),[pending,setPending]=useState(0),[reviewed,setReviewed]=useState('');
@@ -34,7 +42,7 @@ export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost
       <span className="followup-person"><span className="followup-initial" aria-hidden="true">{name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span>
         <strong>{name}</strong><Icon name="chevron"/></span>
       <span className="followup-actions">{tasks.slice(0,2).map(task=><span key={task.id}>{task.title}</span>)}</span>
-      {tasks.length>2&&<small>+{tasks.length-2} {translate('more')}</small>}
+      <small className="followup-meta">{followupMeta(tasks[0],now,translate)}{tasks.length>2&&<> · +{tasks.length-2} {translate('more')}</>}</small>
     </button>;
   })}</div>
   {inspectorHost&&selectedLeadId!=null&&items.some(task=>task.leadId===selectedLeadId)&&createPortal(

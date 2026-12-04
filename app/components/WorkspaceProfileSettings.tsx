@@ -12,11 +12,11 @@ function ListInput({values,onChange,placeholder}:{values:string[];onChange:(valu
 export default function WorkspaceProfileSettings({profile,onChange}:{profile:WorkspaceProfile;onChange:(profile:WorkspaceProfile)=>void}){
   function update(patch:Partial<WorkspaceProfile>){onChange({...profile,...patch})}
   return <section className="workspace-profile-settings">
-    <header><div><span>WORKSPACE</span><h2>Account profile</h2></div><strong>{(profile.businessTypeLabel||industryLabels[profile.industry]).toUpperCase()}</strong></header>
+    <header><div><span>Workspace</span><h2>Account profile</h2></div><strong>{(profile.businessTypeLabel||industryLabels[profile.industry]).toUpperCase()}</strong></header>
 
     <article className="locked-business-profile">
-      <div><span>BUSINESS PROFILE</span><h3>{profile.businessName||"Pacifica workspace"}</h3><p>{profile.businessDescription||"Business details were set during account creation."}</p></div>
-      <strong>LOCKED TO THIS ACCOUNT</strong>
+      <div><span>Business profile</span><h3>{profile.businessName||"Pacifica workspace"}</h3><p>{profile.businessDescription||"Business details were set during account creation."}</p></div>
+      <strong>Locked to this account</strong>
       <small>Business type and core services are set during account creation.</small>
     </article>
 

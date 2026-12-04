@@ -33,6 +33,7 @@ import '../../app/conversation-materials.css';
 import '../../app/conversation-phone.css';
 import '../../app/workspace-shell.css';
 import '../../app/workspace-content.css';
+import '../../app/apple-finish.css';
 
 // Review harness only: synthetic records, isolated browser storage, no real API,
 // authentication, calling, messages, AI billing, or production mutations.
