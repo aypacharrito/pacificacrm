@@ -3,14 +3,14 @@
 import {useEffect, useMemo, useState} from "react";
 import AttachmentReview from "./AttachmentReview";
 import GmailTriagePanel from "./GmailTriagePanel";
-import NoteReminders from "./NoteReminders";
+import NoteReminders, {type ReminderInspector} from "./NoteReminders";
 import Icon from "./Icon";
 import {useLanguage} from "./LanguageProvider";
 import {dateValue, leadPriority, rankLeads, type LeadPriorityInput} from "../lib/lead-priority";
 
 type TodayLead = LeadPriorityInput & {name:string; phone:string; city:string; source:string; leadCost:number; product:string};
 type Source = {name:string; count:number; cost:number; appointments:number};
-type Props = {
+type Props = ReminderInspector & {
   leads:TodayLead[]; assistantName:string; isOwner?:boolean;
   onOpen:(id:number)=>void; onCall:(id:number)=>void; onImport:()=>void; onAdd:()=>void;
   onAssistant:()=>void; onAssistantIntent:()=>void;
@@ -43,7 +43,7 @@ function overview(leads:TodayLead[], now:number) {
   };
 }
 
-export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwner,assistantName,onAssistant,onAssistantIntent}:Props) {
+export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwner,assistantName,onAssistant,onAssistantIntent,selectedLeadId,inspectorHost}:Props) {
   const {language,t} = useLanguage();
   const dateFormat = useMemo(()=>new Intl.DateTimeFormat(language,{weekday:"long",month:"long",day:"numeric"}),[language]);
   const [now,setNow] = useState(Date.now);
@@ -67,9 +67,9 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
     <dl className="day-figures" aria-label="Workspace overview">
       {metrics.map(([label,count])=><div key={label}><dt>{t(label)}</dt><dd>{count.toLocaleString(language)}</dd></div>)}
     </dl>
+    <NoteReminders leads={leads} onOpen={onOpen} selectedLeadId={selectedLeadId} inspectorHost={inspectorHost}/>
     <div className="day-columns">
       <div className="day-primary">
-        <NoteReminders leads={leads} onOpen={onOpen}/>
         <section className="day-queue" aria-labelledby="day-queue-title">
           <header className="day-section-heading"><h2 id="day-queue-title">{t("Priority queue")}</h2><span>{total.toLocaleString(language)} {t("open")}</span></header>
           {ranked.map(lead=>{

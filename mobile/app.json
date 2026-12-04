@@ -68,8 +68,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Take photos of contact details for Doxa.",
-          "photosPermission": "Choose a photo to read contact details with Doxa.",
+          "cameraPermission": "Take photos of contact details for Cove.",
+          "photosPermission": "Choose a photo to read contact details with Cove.",
           "microphonePermission": "Pacifica uses the microphone for business calls when you enable calling."
         }
       ],

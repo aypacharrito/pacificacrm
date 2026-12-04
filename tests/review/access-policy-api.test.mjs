@@ -3,7 +3,32 @@ import assert from 'node:assert/strict';
 import {getPacificaAccess,workspaceAutomationAccess,isPacificaOwnerApi} from '../../app/lib/clerk-access.ts';
 import {archonWorkspaceUrl,canOpenArchon} from '../../app/lib/archon-owner.ts';
 import ArchonPage from '../../app/dashboard/archon/page.tsx';
+import {GET as privateGet, POST as privatePost} from '../../app/api/ai/archon/route.ts';
+import {POST as computerPost} from '../../app/api/integrations/archon/route.ts';
 const owner=metadata=>({id:'owner-id',primaryEmailAddress:{emailAddress:'test@example.com'},emailAddresses:[],privateMetadata:metadata});
+test('private activity, pairing and benchmark routes enforce the exact owner and origin',async t=>{
+  const permissions={pacificaManaged:true,pacificaPermanentAccess:true};
+  const old=[process.env.PACIFICA_ARCHON_OWNER_USER_ID,process.env.PACIFICA_ARCHON_WORKSPACE_ID];
+  const fields=['PACIFICA_ARCHON_OWNER_USER_ID','PACIFICA_ARCHON_WORKSPACE_ID'];
+  t.after(()=>fields.forEach((key,i)=>{if(old[i]===undefined)delete process.env[key];else process.env[key]=old[i];}));
+  for(const field of fields) process.env[field]='owner-id';
+  const url='https://preview.example.test/api/ai/archon';
+  const post=(origin)=>new Request(url,{method:'POST',headers:{origin},body:JSON.stringify({action:'pair'})});
+  globalThis.workspaceOwner=owner(permissions);
+  for(const identity of [undefined,{...owner(permissions),id:'different-owner'},
+    {...owner({pacificaRole:'manager',pacificaWorkspaceId:'owner-id'}),id:'manager'},
+    owner({...permissions,pacificaAccessScope:'read-only'}),owner({...permissions,pacificaAccessPaused:true})]){
+    globalThis.identity=identity;
+    assert.equal((await privateGet(new Request(url+'?run=private'))).status,404);
+    assert.equal((await privatePost(post('https://preview.example.test'))).status,404);
+  }
+  globalThis.identity=owner(permissions);
+  const allowed=await privateGet(new Request(url+'?capability=1'));
+  assert.deepEqual(await allowed.json(),{privateWorkspace:true});
+  assert.equal(allowed.headers.get('cache-control'),'no-store');
+  assert.equal((await privatePost(post('https://different.example.test'))).status,403);
+  assert.equal((await computerPost(post('https://preview.example.test'))).status,401);
+});
 test('workspace owners and their team lose API and cron access when trial expires or is locked',async()=>{
  globalThis.paid=false;globalThis.identity=owner({pacificaManaged:true,pacificaTrialEndsAt:'2000-01-01'});globalThis.workspaceOwner=globalThis.identity;
  assert.equal((await getPacificaAccess()).allowed,false);assert.equal(await workspaceAutomationAccess('owner-id'),false);assert.equal(await isPacificaOwnerApi(),false);

@@ -1,0 +1,449 @@
+/*
+  Apple finish: the last stylesheet in the stack.
+  One set of materials, controls and type for every signed-in page, modeled on
+  Apple's HIG (materials, grouped lists, segmented controls, text fields) and its
+  Liquid Glass controls, with Windows' own font and caption area respected.
+  Every rule is scoped with `body` so it wins over the earlier layers without
+  adding more !important chains than the layers it replaces.
+*/
+html[data-theme] body .app-shell[data-pacifica-workspace] {
+  --a-blue:var(--pacifica-accent,#007aff); --a-on-blue:var(--pacifica-accent-text,#fff);
+  --a-label:#1d1d1f; --a-label-2:rgb(60 60 67 / .64); --a-label-3:rgb(60 60 67 / .36);
+  --a-fill:rgb(118 118 128 / .12); --a-fill-hover:rgb(118 118 128 / .18); --a-fill-press:rgb(118 118 128 / .24);
+  --a-group:#fff; --a-group-hover:#f5f5f7; --a-sep:rgb(60 60 67 / .14);
+  --a-glass:rgb(250 250 252 / .72); --a-glass-edge:rgb(255 255 255 / .85); --a-glass-shadow:0 8px 32px rgb(0 0 0 / .1),0 1px 2px rgb(0 0 0 / .06);
+  --a-select:color-mix(in srgb,var(--a-blue) 14%,transparent);
+  --a-radius:12px; --a-radius-lg:20px; --a-spring:cubic-bezier(.3,1.25,.5,1); --a-ease:cubic-bezier(.25,.1,.25,1);
+  --font-pacifica:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI Variable","Segoe UI","Pacifica Inter",system-ui,sans-serif;
+  --font-pacifica-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI Variable","Segoe UI","Pacifica Inter",system-ui,sans-serif;
+  font-family:var(--font-pacifica);
+  -webkit-font-smoothing:antialiased;
+}
+html[data-theme="dark"] body .app-shell[data-pacifica-workspace] {
+  --a-blue:var(--pacifica-accent,#0a84ff); --a-on-blue:var(--pacifica-accent-text,#fff);
+  --a-label:#f5f5f7; --a-label-2:rgb(235 235 245 / .62); --a-label-3:rgb(235 235 245 / .32);
+  --a-fill:rgb(118 118 128 / .24); --a-fill-hover:rgb(118 118 128 / .3); --a-fill-press:rgb(118 118 128 / .36);
+  --a-group:#1c1c1e; --a-group-hover:#242426; --a-sep:rgb(84 84 88 / .5);
+  --a-glass:rgb(30 30 32 / .58); --a-glass-edge:rgb(255 255 255 / .13); --a-glass-shadow:0 12px 40px rgb(0 0 0 / .45),0 1px 3px rgb(0 0 0 / .35);
+  --a-select:color-mix(in srgb,var(--a-blue) 22%,transparent);
+  --desk-accent:var(--a-blue); --desk-tint:var(--a-select); --desk-card:#1c1c1e; --desk-hover:#242426; --desk-muted:rgb(235 235 245 / .62);
+  --desk-line:rgb(84 84 88 / .5); --nav-select:rgb(118 118 128 / .26); --nav-hover:rgb(118 118 128 / .14);
+}
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] {
+  --desk-accent:var(--a-blue); --desk-tint:var(--a-select); --desk-bg:#f2f2f7; --desk-card:#fff;
+  --nav-select:rgb(118 118 128 / .16); --nav-hover:rgb(118 118 128 / .08);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(h1,h2,.day-heading h1) { font-family:var(--font-pacifica-display)!important; }
+
+/* ---------- Glass: sidebar, toolbar capsule, floating controls ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar {
+  background:var(--a-glass)!important;
+  -webkit-backdrop-filter:blur(40px) saturate(180%); backdrop-filter:blur(40px) saturate(180%);
+  /* A light top edge and a soft drop, never a continuous stroke. */
+  box-shadow:inset 0 1px 0 var(--a-glass-edge),inset 1px 0 0 rgb(255 255 255 / .03),var(--a-glass-shadow)!important;
+  border:0!important; border-radius:22px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar nav button {
+  border-radius:10px!important; min-height:38px; font-size:14.5px!important; font-weight:500!important; letter-spacing:-.005em;
+  transition:background-color 140ms var(--a-ease),color 140ms var(--a-ease)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar nav button:hover:not(.active) { background:var(--nav-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar nav button.active {
+  background:var(--nav-select)!important; color:var(--a-label)!important; font-weight:600!important; box-shadow:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar nav button.active svg { color:var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar nav button em {
+  font-style:normal; font-size:12px!important; font-weight:500; color:var(--a-label-2)!important; background:transparent!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar :is(.pwa-install,.desktop-download-link) {
+  background:var(--a-fill)!important; border:0!important; box-shadow:none!important; border-radius:12px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar .language-select select { background:transparent!important; border:0!important; box-shadow:none!important; }
+
+/* Toolbar: the queue switch becomes a real segmented control; actions sit in one glass capsule. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .lead-line-switch {
+  display:inline-flex!important; gap:2px!important; padding:2px!important; border-radius:10px!important;
+  background:var(--a-fill)!important; border:0!important; box-shadow:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .lead-line-switch button {
+  min-height:30px!important; padding:0 14px!important; border-radius:8px!important; border:0!important; box-shadow:none!important;
+  background:transparent!important; color:var(--a-label)!important; font-size:13px!important; font-weight:500!important;
+  transition:background-color 200ms var(--a-ease)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .lead-line-switch button.active {
+  background:#fff!important; color:#1d1d1f!important; font-weight:600!important; box-shadow:0 3px 8px rgb(0 0 0 / .12),0 1px 1px rgb(0 0 0 / .04)!important;
+}
+html[data-theme="dark"] body .app-shell[data-pacifica-workspace] .topbar .lead-line-switch button.active { background:#636366!important; color:#fff!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .top-actions {
+  border-radius:999px!important; padding:3px 6px!important; gap:2px!important;
+  background:var(--a-glass)!important; -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 1px 0 var(--a-glass-edge),var(--a-glass-shadow)!important; border:0!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .top-actions>button {
+  border-radius:999px!important; min-height:32px; background:transparent!important; border:0!important; box-shadow:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .top-actions>button:hover { background:var(--a-fill)!important; }
+/* Windows: the caption buttons sit on the same black as the page, so the capsule stops before them. */
+html[data-desktop-chrome="integrated"] body .app-shell[data-pacifica-workspace] .workspace>.topbar { background:transparent!important; box-shadow:none!important; border:0!important; }
+
+/* ---------- Buttons: one family ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(
+  .module-bar button,.module-actions button,.today-refresh,.call-report>header>button,.recording-readiness>button,
+  .settings-update-check>button,.client-edit-button,.reply-interest-prompt>button,.inbox-desktop-tools+button,
+  button.secondary,button.primary,[class*="_quoteToolbar_"]>button,[class*="_openCarrier_"],[class*="_saveQuote_"],
+  [data-calendar-toolbar]>button,[data-calendar-toolbar] [class*="_toolbarEnd_"]>button:not([class*="_viewSwitch_"] *)
+) {
+  min-height:34px; padding:0 15px!important; border:0!important; border-radius:999px!important; box-shadow:none!important;
+  background:var(--a-fill)!important; color:var(--a-blue)!important; font-size:14px!important; font-weight:590!important; letter-spacing:-.005em;
+  transition:background-color 140ms var(--a-ease),transform 160ms var(--a-spring)!important; cursor:pointer;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(
+  button.primary,[class*="_saveQuote_"],.reply-interest-prompt>button:first-of-type,.send-message,[data-calendar-toolbar] button[class*="_primary_"]
+) { background:var(--a-blue)!important; color:var(--a-on-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.module-bar button,.module-actions button,.today-refresh,button.secondary,button.primary,.client-edit-button,.send-message,[class*="_saveQuote_"],[class*="_openCarrier_"],[class*="_quoteToolbar_"]>button,.call-report>header>button,.recording-readiness>button,.settings-update-check>button):hover:not(:disabled) { filter:brightness(1.12); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace button:active:not(:disabled) { transform:scale(.97); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace button:disabled { opacity:.42; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .send-message { border-radius:999px!important; min-width:72px; font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-edit-button { min-height:30px; padding:0 13px!important; font-size:13px!important; }
+
+/* ---------- Text fields: filled, no outline, no halo ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea) {
+  background-color:var(--a-fill)!important; color:var(--a-label)!important; border:0!important; outline:0!important;
+  box-shadow:none!important; border-radius:10px!important; min-height:36px; font-size:15px!important;
+  transition:background-color 140ms var(--a-ease)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea)::placeholder { color:var(--a-label-3)!important; opacity:1; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea):hover:not(:focus):not(:disabled) { background-color:var(--a-fill-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea):focus { outline:0!important; box-shadow:none!important; background-color:var(--a-fill-hover)!important; }
+/* Keyboard users still get a clear, local indicator: a blue underline inside the field. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea):focus-visible { box-shadow:inset 0 -2px 0 var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(label,.message-contact-search,.report-search,.client-list-toolbar label):focus-within { outline:0!important; box-shadow:none!important; }
+/* Search wrappers that paint their own box: let the field carry the fill. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.message-contact-search,.report-search) { background:var(--a-fill)!important; border:0!important; border-radius:10px!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.message-contact-search,.report-search) input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]) { background-color:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .thread-composer textarea { background-color:transparent!important; min-height:44px; }
+/* Selects get Apple's double chevron instead of the browser arrow. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace select:not([multiple]) {
+  -webkit-appearance:none; appearance:none; padding-right:32px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1.5 5 5 1.6 8.5 5M1.5 9 5 12.4 8.5 9' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important; background-position:right 12px center!important; background-size:9px 13px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input[type=checkbox],input[type=radio]) { accent-color:var(--a-blue); }
+
+/* ---------- Segmented controls ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .inbox-filters.inbox-filters { display:flex!important; width:100%!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .inbox-filters.inbox-filters>button { flex:1 1 auto!important; padding:0 8px!important; justify-content:center; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.note-reminder-tabs,.inbox-filters,[class*="_tabs_"]) {
+  display:inline-flex!important; flex-wrap:nowrap; gap:2px!important; padding:2px!important; width:auto!important; max-width:100%; overflow-x:auto;
+  background:var(--a-fill)!important; border:0!important; border-radius:9px!important; box-shadow:none!important; scrollbar-width:none;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.note-reminder-tabs,.inbox-filters,[class*="_tabs_"])>button {
+  flex:none; min-height:28px!important; padding:0 13px!important; border:0!important; border-radius:7px!important; box-shadow:none!important;
+  background:transparent!important; color:var(--a-label)!important; font-size:13px!important; font-weight:500!important; line-height:1.15!important; white-space:nowrap;
+  display:inline-flex; align-items:center; gap:6px; transition:background-color 200ms var(--a-ease)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.note-reminder-tabs,.inbox-filters,[class*="_tabs_"])>button:is([aria-pressed=true],[aria-selected=true],[aria-current=page],.active,[data-active=true]) {
+  background:#fff!important; color:#1d1d1f!important; font-weight:600!important; box-shadow:0 3px 8px rgb(0 0 0 / .12),0 1px 1px rgb(0 0 0 / .04)!important;
+}
+html[data-theme="dark"] body .app-shell[data-pacifica-workspace] .workspace :is(.note-reminder-tabs,.inbox-filters,[class*="_tabs_"])>button:is([aria-pressed=true],[aria-selected=true],[aria-current=page],.active,[data-active=true]) { background:#636366!important; color:#fff!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .note-reminder-tabs>button>span {
+  min-width:18px; height:18px; padding:0 5px; border-radius:9px; display:inline-grid; place-items:center;
+  background:var(--a-blue)!important; color:var(--a-on-blue)!important; font-size:11px; font-weight:650;
+}
+
+/* ---------- Section labels: sentence case, quiet, no tracking ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(
+  .eyebrow,.table-head span,.client-table-head span,.call-log-head span,.quote-section-label,.new-lead-section-label,
+  header>div>span:first-child,.lead-detail-group>span,.config-section>span,.recording-readiness span,.reputation-panel article>span,.locked-business-profile span
+) { text-transform:none!important; letter-spacing:0!important; font-size:13px!important; font-weight:500!important; color:var(--a-label-2)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.table-head,.client-table-head,.call-log-head) {
+  background:transparent!important; border:0!important; box-shadow:inset 0 -.5px 0 var(--a-sep)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.table-row,.client-table-row,.call-log-row) { border:0!important; box-shadow:inset 0 -.5px 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .conversation-status { text-transform:none!important; letter-spacing:0!important; font-size:12px!important; }
+/* Badges drop the pill stroke. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.call-log-row em,.locked-business-profile strong,.workspace-profile-settings header strong,.reputation-panel header strong) {
+  border:0!important; box-shadow:none!important; text-transform:none!important; letter-spacing:0!important; font-weight:600!important;
+  background:var(--a-fill)!important; color:var(--a-label-2)!important; border-radius:6px!important; padding:2px 8px!important; font-size:12px!important;
+}
+
+/* ---------- Today ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-figures>div { border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-figures>div+div { box-shadow:inset .5px 0 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-figures :is(dd,strong,b) { font-family:var(--font-pacifica-display); font-variant-numeric:tabular-nums; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-figures dt { color:var(--a-label-2)!important; font-size:13px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-ask {
+  background:var(--a-glass)!important; -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 1px 0 var(--a-glass-edge),var(--a-glass-shadow)!important; border:0!important;
+}
+/* Follow-up tiles: square, side by side, the whole tile opens the person. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board {
+  grid-template-columns:repeat(auto-fill,minmax(176px,1fr))!important; gap:12px!important; max-width:1120px;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card {
+  aspect-ratio:1/1!important; min-height:0!important; max-height:236px; padding:16px!important; gap:10px!important;
+  border-radius:var(--a-radius-lg)!important; background:var(--a-group)!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .04)!important;
+  transition:background-color 160ms var(--a-ease),transform 220ms var(--a-spring),box-shadow 160ms var(--a-ease)!important;
+}
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .followup-board .followup-card { box-shadow:0 1px 2px rgb(0 0 0 / .05),0 4px 14px rgb(0 0 0 / .04)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card:hover { background:var(--a-group-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card:active { transform:scale(.97)!important; transition-duration:90ms!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board .followup-card[data-selected=true] {
+  background:var(--a-select)!important; box-shadow:inset 0 0 0 2px var(--a-blue)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person { flex-direction:column; align-items:flex-start; gap:10px; font-size:15px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person svg { position:absolute; top:18px; right:16px; opacity:.5; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card { position:relative; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-initial {
+  min-width:38px; height:38px; font-size:13px; font-weight:600; letter-spacing:.02em;
+  background:linear-gradient(180deg,#a1a1a6,#7c7c80); color:#fff;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-person strong { font-size:16px; font-weight:600; letter-spacing:-.015em; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-actions { font-size:14.5px; line-height:1.35; color:var(--a-label); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-actions>span+span { color:var(--a-label-2); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-meta { margin-top:auto; font-size:12.5px; color:var(--a-label-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media(max-width:600px){
+  html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:10px!important; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .followup-card .followup-initial { display:grid; min-width:32px; height:32px; font-size:12px; }
+}
+/* Grouped lists (priority queue, tools, sources) as inset groups. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook :is(.day-queue,.day-tools,.day-sources) {
+  background:var(--a-group)!important; border:0!important; border-radius:var(--a-radius-lg)!important; box-shadow:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-lead { border:0!important; box-shadow:inset 0 -.5px 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook .day-call { background:rgb(48 209 88 / .16)!important; color:#30d158!important; border:0!important; }
+
+/* ---------- Settings: grouped rows on the page, no charcoal slab ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page :is(.settings-section,.workspace-profile-settings) { background:transparent!important; box-shadow:none!important; border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-nav button:not(.active) {
+  border-radius:8px!important; min-height:34px; font-size:14px!important; font-weight:500!important; color:var(--a-label)!important; background:transparent!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-nav button:hover:not(.active) { background:var(--nav-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-nav button.active.active { background:var(--a-blue)!important; color:var(--a-on-blue)!important; font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .locked-business-profile { background:var(--a-group)!important; border:0!important; border-radius:var(--a-radius)!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page label { font-weight:500; }
+
+/* ---------- Messages ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts>button {
+  border:0!important; border-radius:12px!important; box-shadow:none!important; background:transparent!important;
+  transition:background-color 120ms var(--a-ease)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts>button:hover:not(.active) { background:var(--nav-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts>button:is(.active,[data-conversation-id].active) { background:var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts>button.active :is(strong,b,span,small) { color:var(--a-on-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread { background:transparent!important; border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread>header { background:transparent!important; border:0!important; box-shadow:inset 0 -.5px 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread>header .thread-contact-actions button { color:var(--a-blue)!important; font-weight:500!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-history article.incoming { background:#3a3a3c!important; border:0!important; border-radius:18px!important; box-shadow:none!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] .message-history article.incoming { background:#e9e9eb!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-history article:not(.incoming) { border-radius:18px!important; border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .reply-interest-prompt { background:var(--a-group)!important; border:0!important; border-radius:14px!important; box-shadow:none!important; }
+/* Composer: one floating glass bar instead of a gray block. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .thread-composer {
+  margin:12px!important; border-radius:22px!important; border:0!important;
+  background:var(--a-glass)!important; -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 1px 0 var(--a-glass-edge),var(--a-glass-shadow)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .thread-composer :is(.message-attachment-toolbar button,.composer-actions>button:not(.send-message),.voice-record,.message-permission-note button) {
+  background:transparent!important; color:var(--a-label-2)!important; font-weight:500!important; border:0!important; box-shadow:none!important; border-radius:999px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .thread-composer :is(.message-attachment-toolbar button,.composer-actions>button:not(.send-message),.voice-record):hover { background:var(--a-fill)!important; color:var(--a-label)!important; }
+
+/* ---------- Clients and Reports: figures as one quiet strip ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics,.crm-summary) {
+  border:0!important; box-shadow:none!important; background:var(--a-group)!important; border-radius:var(--a-radius-lg)!important; overflow:hidden;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics,.crm-summary)>:is(button,article) {
+  border:0!important; box-shadow:none!important; background:transparent!important;
+  transition:background-color 140ms var(--a-ease)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics,.crm-summary)>:is(button,article)+:is(button,article) { box-shadow:inset .5px 0 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics)>button:hover { background:var(--a-group-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics)>button:is(.active,[aria-pressed=true]) { background:var(--a-select)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics)>button:is([aria-pressed],.active)::after { display:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics,.crm-summary) :is(span,small) { color:var(--a-label-2)!important; letter-spacing:0!important; text-transform:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.client-summary,.report-metrics,.crm-summary) :is(b,strong) { font-family:var(--font-pacifica-display); font-variant-numeric:tabular-nums; font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.recording-readiness,.reputation-panel,.call-report) { background:transparent!important; border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .reputation-panel { background:var(--a-group)!important; border-radius:var(--a-radius-lg)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .reputation-panel :is(article,.reputation-grid>*) { border:0!important; }
+
+/* ---------- Motion and accessibility ---------- */
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] * { transition-duration:0ms!important; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .workspace button:active { transform:none!important; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] { --a-glass:var(--a-group); }
+  html[data-theme] body .app-shell[data-pacifica-workspace] :is(.sidebar,.top-actions,.thread-composer,.day-ask) { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+}
+@media (prefers-contrast:more) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] { --a-label-2:var(--a-label); --a-sep:currentColor; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea) { box-shadow:inset 0 0 0 1px currentColor!important; }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] { --a-glass:var(--a-group); }
+}
+@media (forced-colors:active) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(input,select,textarea,button) { border:1px solid ButtonText!important; }
+}
+
+/* Calendar: round arrow buttons and a quiet view picker, like Calendar on Mac. */
+html[data-theme] body .app-shell[data-pacifica-workspace] [data-calendar-toolbar] [class*="_arrows_"] button {
+  width:30px; height:30px; border-radius:50%!important; border:0!important; background:transparent!important; color:var(--a-label-2)!important; font-size:20px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] [data-calendar-toolbar] [class*="_arrows_"] button:hover { background:var(--a-fill)!important; color:var(--a-label)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] [data-calendar-toolbar] select { min-height:34px!important; font-size:14px!important; border-radius:999px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.crm-filters,.lead-filters) select { text-align:left!important; text-align-last:left; font-size:14px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-nav button.active.active :is(b,span,small) { color:var(--a-on-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-nav button b { font-weight:500!important; font-size:14px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-nav button.active.active b { font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .workspace-profile-fields>label { font-size:13px!important; font-weight:500!important; color:var(--a-label-2)!important; letter-spacing:0!important; }
+
+/* ---------- Contact inspector (opens from a Today tile, a row, a message) ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer {
+  background:var(--a-glass)!important; -webkit-backdrop-filter:blur(50px) saturate(180%); backdrop-filter:blur(50px) saturate(180%);
+  border:0!important; box-shadow:inset 1px 0 0 var(--a-glass-edge),-20px 0 60px rgb(0 0 0 / .35)!important; color:var(--a-label)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .drawer-person small { text-transform:none!important; letter-spacing:0!important; font-size:13px!important; color:var(--a-label-2)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .drawer-person i { border-radius:50%!important; background:linear-gradient(180deg,#a1a1a6,#7c7c80)!important; color:#fff!important; font-style:normal; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer header>button {
+  width:30px; height:30px; border-radius:50%!important; border:0!important; background:var(--a-fill)!important; color:var(--a-label-2)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer :is(section,header,.record-actions,.followup-inspector) { border-color:var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .section-label { text-transform:none!important; letter-spacing:0!important; font-size:13px!important; font-weight:500!important; color:var(--a-label-2)!important; }
+/* Apple Contacts style actions: tinted tiles, icon over label. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .record-actions { display:grid!important; grid-template-columns:repeat(auto-fill,minmax(76px,1fr))!important; gap:8px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .record-actions>button {
+  display:flex!important; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:56px!important; padding:8px 4px!important;
+  border:0!important; border-radius:12px!important; box-shadow:none!important; background:var(--a-fill)!important; color:var(--a-blue)!important;
+  font-size:12px!important; font-weight:500!important; transition:background-color 140ms var(--a-ease),transform 160ms var(--a-spring)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .record-actions>button:hover:not(:disabled) { background:var(--a-fill-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .record-actions>button:active:not(:disabled) { transform:scale(.95); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .record-actions>button:disabled { color:var(--a-label-3)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer .record-actions>button:last-child { color:#ff453a!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer.contact-drawer :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  background-color:var(--a-fill)!important; color:var(--a-label)!important; border:0!important; outline:0!important; box-shadow:none!important; border-radius:10px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer :is(input,select,textarea):focus-visible { box-shadow:inset 0 -2px 0 var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer label { color:var(--a-label-2)!important; font-size:13px!important; font-weight:500!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .drawer-backdrop { background:rgb(0 0 0 / .18)!important; }
+@media (prefers-reduced-transparency:reduce) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; background:var(--a-group)!important; }
+}
+
+/* ---------- Cove panel: glass sheet, borderless composer ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant {
+  --doxa-surface:rgb(28 28 30 / .74); --doxa-line:rgb(84 84 88 / .45); --doxa-field:rgb(118 118 128 / .24); --doxa-soft:rgb(118 118 128 / .2);
+  -webkit-backdrop-filter:blur(50px) saturate(180%); backdrop-filter:blur(50px) saturate(180%);
+  border:0!important; border-radius:26px!important; box-shadow:inset 0 1px 0 rgb(255 255 255 / .12),0 30px 90px rgb(0 0 0 / .55)!important;
+}
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] #pacifica-assistant {
+  --doxa-surface:rgb(250 250 252 / .8); --doxa-line:rgb(60 60 67 / .14); --doxa-field:rgb(118 118 128 / .12); --doxa-soft:rgb(118 118 128 / .1);
+  box-shadow:inset 0 1px 0 #fff,0 30px 90px rgb(0 0 0 / .18)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant .ai-chat-composer,
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant .ai-chat-composer:focus-within {
+  border:0!important; outline:0!important; box-shadow:none!important; background:var(--doxa-field)!important; border-radius:22px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant .ai-chat-composer textarea {
+  background:transparent!important; border:0!important; box-shadow:none!important; outline:0!important; padding-inline:4px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant .ai-starters button {
+  background:var(--doxa-soft)!important; border:0!important; box-shadow:none!important; border-radius:14px!important; color:var(--a-label)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant .ai-starters button:hover { background:var(--a-fill-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant .ai-submit { background:var(--a-blue)!important; color:var(--a-on-blue)!important; border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant .ai-submit:disabled { background:var(--a-fill)!important; color:var(--a-label-3)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant :is(details,summary) { border-color:var(--doxa-line)!important; }
+@media (prefers-reduced-transparency:reduce) {
+  html[data-theme] body .app-shell[data-pacifica-workspace] #pacifica-assistant { --doxa-surface:#1c1c1e; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  html[data-theme="light"] body .app-shell[data-pacifica-workspace] #pacifica-assistant { --doxa-surface:#fff; }
+}
+
+/* ---------- Accent color picker (Settings → Appearance), like macOS Appearance ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker>div { display:flex; flex-wrap:wrap; gap:14px 10px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button,.accent-custom) {
+  position:relative; display:flex!important; flex-direction:column; align-items:center; gap:6px!important; width:58px; padding:0!important;
+  background:transparent!important; border:0!important; box-shadow:none!important; color:var(--a-label-2)!important; font-size:11px!important; font-weight:500!important; cursor:pointer;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button,.accent-custom) i {
+  width:26px!important; height:26px!important; border-radius:50%!important; background:var(--swatch)!important;
+  box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .18),0 1px 2px rgb(0 0 0 / .2); transition:transform 180ms var(--a-spring),box-shadow 160ms var(--a-ease);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker i[data-swatch=system] { background:conic-gradient(from 210deg,#0a84ff,#bf5af2,#ff375f,#ff9f0a,#30d158,#0a84ff)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker i[data-swatch=custom] {
+  background:radial-gradient(circle,var(--swatch) 0 38%,transparent 40%),conic-gradient(#ff3b30,#ff9500,#ffcc00,#34c759,#30b0c7,#007aff,#af52de,#ff2d55,#ff3b30)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button:hover,.accent-custom:hover) i { transform:scale(1.08); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button[aria-pressed=true],.accent-custom[data-pressed=true]) i,
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button:focus-visible,.accent-custom:focus-within) i {
+  box-shadow:0 0 0 2px var(--desk-bg,#000),0 0 0 4px var(--a-blue),0 1px 2px rgb(0 0 0 / .2);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button[aria-pressed=true],.accent-custom[data-pressed=true]) span { color:var(--a-label)!important; font-weight:600; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker .accent-custom input[type=color] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:0; padding:0; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker button:focus-visible { outline:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace-appearance-controls .appearance-picker {
+  display:inline-flex!important; gap:2px!important; padding:2px!important; border-radius:9px!important; background:var(--a-fill)!important; border:0!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace-appearance-controls .appearance-picker button {
+  min-height:28px!important; padding:0 14px!important; border:0!important; border-radius:7px!important; background:transparent!important; color:var(--a-label)!important; box-shadow:none!important; font-size:13px!important; font-weight:500!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace-appearance-controls .appearance-picker button[aria-pressed=true] { background:#fff!important; color:#1d1d1f!important; font-weight:600!important; box-shadow:0 3px 8px rgb(0 0 0 / .12),0 1px 1px rgb(0 0 0 / .04)!important; }
+html[data-theme="dark"] body .app-shell[data-pacifica-workspace] .workspace-appearance-controls .appearance-picker button[aria-pressed=true] { background:#636366!important; color:#fff!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace-appearance-controls input[type=range] { accent-color:var(--a-blue); }
+
+/* ---------- Ambient light behind the glass ----------
+   On a black canvas a blur has nothing to show. A soft wash of the accent color sits
+   behind the sidebar and top bar (like a Mac wallpaper behind a translucent sidebar),
+   so the glass reads as glass. It never sits behind body content. */
+html[data-theme] body .app-shell[data-pacifica-workspace]::before {
+  content:""; position:fixed; z-index:0; pointer-events:none; inset:0 auto 0 0; width:min(420px,50vw);
+  background:
+    radial-gradient(260px 340px at 30% 16%,color-mix(in srgb,var(--a-blue) 58%,transparent),transparent 72%),
+    radial-gradient(240px 320px at 8% 62%,color-mix(in srgb,var(--a-blue) 22%,#bf5af2 34%),transparent 74%),
+    radial-gradient(260px 260px at 40% 96%,color-mix(in srgb,var(--a-blue) 34%,transparent),transparent 72%);
+  opacity:.55; filter:saturate(120%);
+}
+html[data-theme="light"] body .app-shell[data-pacifica-workspace]::before { opacity:.42; }
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar { z-index:2; }
+html[data-theme] body .app-shell[data-pacifica-workspace]>.workspace { position:relative; z-index:1; }
+html[data-theme="dark"] body .app-shell[data-pacifica-workspace]>.sidebar { background:rgb(28 28 30 / .5)!important; }
+html[data-theme="light"] body .app-shell[data-pacifica-workspace]>.sidebar { background:rgb(255 255 255 / .55)!important; }
+@media (max-width:760px) { html[data-theme] body .app-shell[data-pacifica-workspace]::before { display:none; } }
+@media (prefers-reduced-transparency:reduce) {
+  html[data-theme] body .app-shell[data-pacifica-workspace]::before { display:none; }
+  html[data-theme="dark"] body .app-shell[data-pacifica-workspace]>.sidebar { background:#1c1c1e!important; }
+  html[data-theme="light"] body .app-shell[data-pacifica-workspace]>.sidebar { background:#fff!important; }
+}
+
+/* ---------- Every Settings screen: one material, one control family ----------
+   Older layers painted navy cards, teal buttons and 1px strokes per screen.
+   Here: grouped cards in the system gray, quiet separators, tinted capsules. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(section,article,header,div,summary,details,aside,label,ul,li,form,fieldset):not(.dialer-scene-plain):not(.dialer-native-preview):not([class*="dialer-"]) {
+  background-color:transparent!important; border-color:var(--a-sep)!important; box-shadow:none!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section :is(article,.team-management,.phone-workspace-setup,.email-workspace-setup,.smart-connect,.billing-compliance,.network-test,.clearvoice-panel,[class*="_account_"],.system-health-panel,.provider-card,.connected-summary) {
+  background-color:var(--a-group)!important; border:0!important; border-radius:16px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section article article { background-color:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section .pricing-grid article.featured { box-shadow:inset 0 0 0 2px var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(span,strong,em,b,small,h3,h4,legend,label):not(.accent-picker *) { text-transform:none!important; letter-spacing:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(strong,em)[class] {
+  border:0!important; border-radius:6px!important; padding:2px 8px!important; font-size:12px!important; font-weight:600!important;
+  background:var(--a-fill)!important; color:var(--a-label-2)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(strong,em):is(.ready,.connected,.good,.active) { background:rgb(48 209 88 / .16)!important; color:#30d158!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(strong,em):is(.waiting,.attention,.risk) { background:rgb(255 159 10 / .16)!important; color:#ff9f0a!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section button:not(.accent-picker *):not(.appearance-picker *):not([role=switch]):not([class*="_providerBadge_"]) {
+  border:0!important; box-shadow:none!important; border-radius:999px!important; min-height:32px; padding:0 14px!important;
+  background:var(--a-fill)!important; color:var(--a-blue)!important; font-size:13.5px!important; font-weight:590!important; text-transform:none!important; letter-spacing:0!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section button:not(.accent-picker *):not(.appearance-picker *):hover:not(:disabled) { background:var(--a-fill-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section :is(.pricing-grid button,button.primary,button[class*="_primary_"],button[type=submit]):not(.accent-picker *) { background:var(--a-blue)!important; color:var(--a-on-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section button:is(.active,[aria-pressed=true]):not(.accent-picker *):not(.appearance-picker *) { background:var(--a-select)!important; color:var(--a-blue)!important; box-shadow:inset 0 0 0 1.5px var(--a-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section .pricing-grid button { width:100%; min-height:40px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(h2,h3) { letter-spacing:-.01em; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(.workspace-appearance-setting>div>b,.palette-picker legend,.workspace-scale-heading label,.dialer-background-settings h3) { font-size:15px!important; font-weight:600!important; color:var(--a-label)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section :is(input[type=checkbox],input[type=radio],input[type=range]) { accent-color:var(--a-blue); }

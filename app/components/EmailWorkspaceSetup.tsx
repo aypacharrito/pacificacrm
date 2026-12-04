@@ -20,7 +20,7 @@ export default function EmailWorkspaceSetup(){
   }
   useEffect(()=>{const timer=window.setTimeout(()=>void load(),0);return()=>window.clearTimeout(timer)},[]);
   return <article className="email-workspace-setup" aria-busy={loading}>
-    <header><div><span>EMAIL</span><h2>{loading?"Checking connection":status.configured?"Email connected":"Connect your email"}</h2></div><strong className={status.configured?"ready":"attention"}>{loading?"CHECKING":status.error?"UNAVAILABLE":status.configured?"CONNECTED":"SETUP NEEDED"}</strong></header>
+    <header><div><span>Email</span><h2>{loading?"Checking connection":status.configured?"Email connected":"Connect your email"}</h2></div><strong className={status.configured?"ready":"attention"}>{loading?"CHECKING":status.error?"UNAVAILABLE":status.configured?"CONNECTED":"SETUP NEEDED"}</strong></header>
     <p role="status">{loading?"Checking your workspace’s email service…":status.error||(status.configured?`Sending from ${status.from||"your configured address"}${status.provider?` through ${status.provider}`:""}.`:status.message||"Add an email provider to send messages from your workspace.")}</p>
     <details className="integration-details"><summary>Connection details</summary><div className="integration-detail-grid">
       <section><b>Outbound · Resend</b><code>RESEND_API_KEY</code><code>PACIFICA_EMAIL_FROM</code></section>

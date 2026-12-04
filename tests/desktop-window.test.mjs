@@ -56,7 +56,7 @@ test('untrusted frames cannot create native call windows',()=>{
  const {windows,handlers,event}=desktop();handlers.get('pacifica:call-state')({...event,senderFrame:{url:'https://example.com'}},{active:true});assert.equal(windows.length,1);
 });
 test('theme changes update native chrome outside a call',()=>{
- const {windows,handlers,event}=desktop();handlers.get('pacifica:theme')(event,'dark');assert.equal(windows[0].theme.color,'#101216');assert.equal(windows[0].theme.height,60);
+ const {windows,handlers,event}=desktop();handlers.get('pacifica:theme')(event,'dark');assert.equal(windows[0].theme.color,'#000000');assert.equal(windows[0].theme.height,60);
 });
 
 test('layout changes preserve position, clamp to screen and persist across launches',()=>{
@@ -138,16 +138,16 @@ test('connected page controls require the CRM main frame, including same-origin 
 
 test('native startup defaults to dark and restores the selected appearance on relaunch',()=>{
  const settings={},first=desktop(settings);
- assert.equal(first.windows[0].options.backgroundColor,'#101216');
+ assert.equal(first.windows[0].options.backgroundColor,'#000000');
  first.handlers.get('pacifica:theme')(first.event,'light');
- assert.equal(first.windows[0].background,'#f2f3f5');assert.equal(JSON.parse(settings.value).appearance,'light');
- const second=desktop(settings);assert.equal(second.windows[0].options.backgroundColor,'#f2f3f5');assert.equal(second.windows[0].options.titleBarOverlay.color,'#f2f3f5');assert.equal(second.windows[0].options.titleBarOverlay.height,60);
+ assert.equal(first.windows[0].background,'#f5f5f7');assert.equal(JSON.parse(settings.value).appearance,'light');
+ const second=desktop(settings);assert.equal(second.windows[0].options.backgroundColor,'#f5f5f7');assert.equal(second.windows[0].options.titleBarOverlay.color,'#f5f5f7');assert.equal(second.windows[0].options.titleBarOverlay.height,60);
  second.handlers.get('pacifica:theme')(second.event,'dark');
- assert.equal(desktop(settings).windows[0].options.backgroundColor,'#101216');
+ assert.equal(desktop(settings).windows[0].options.backgroundColor,'#000000');
 });
 test('untrusted or invalid themes cannot replace the saved native appearance',()=>{
  const settings={},h=desktop(settings);
  h.handlers.get('pacifica:theme')({...h.event,senderFrame:{url:'https://example.com'}},'light');
  h.handlers.get('pacifica:theme')(h.event,'unknown');
- assert.equal(settings.value,undefined);assert.equal(h.windows[0].options.backgroundColor,'#101216');
+ assert.equal(settings.value,undefined);assert.equal(h.windows[0].options.backgroundColor,'#000000');
 });

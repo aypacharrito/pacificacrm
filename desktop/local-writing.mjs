@@ -38,20 +38,33 @@ export function proofreadOnDevice(device, worker, draft, signal) {
   if (!device || typeof draft?.text !== "string" || !draft.text.trim() || draft.text.length > maxDraftLength)
     throw new Error("Local proofreading supports drafts up to 1,000 characters on a configured computer.");
   const language = ["en", "es", "fr", "pt"].includes(draft.language) ? draft.language : "auto";
+  return runLocalText(device, worker, {text:draft.text, language}, signal);
+}
+
+export function summarizeOnDevice(device, worker, text, signal) {
+  if (!device || typeof text !== "string" || !text.trim() || text.length > 2400)
+    throw new Error("Use up to 2,400 characters from a source on a computer with a configured local model.");
+  return runLocalText(device, worker, {task:"research", text}, signal);
+}
+
+function runLocalText(device, worker, request, signal) {
   return new Promise((resolve, reject) => {
     const child = execFile(device.python, ["-I","-B","-X","utf8",worker], {
       windowsHide:true, timeout:90000, maxBuffer:128*1024, signal, encoding:"utf8",
       env:Object.fromEntries(["SystemRoot","WINDIR","PATH","TEMP","TMP","USERPROFILE","LOCALAPPDATA"].map(k=>[k,process.env[k]]).filter(([,v])=>v)),
     }, (error, stdout) => {
-      if (error) return reject(new Error("Local proofreading could not finish. Your draft was kept."));
+      if (error) return reject(new Error(request.task === "research" ? "The local model could not finish the source note." : "Local proofreading could not finish. Your draft was kept."));
       try {
         const result = JSON.parse(stdout);
         if (typeof result.text !== "string" || !result.text.trim() || result.text.length > 1600)
           throw new Error();
-        resolve({text:result.text, model:device.label});
-      } catch { reject(new Error("Local proofreading returned no usable suggestion. Your draft was kept.")); }
+        if (request.task === "research") {
+          if (typeof result.quote !== "string" || !result.quote.trim() || !request.text.includes(result.quote)) throw new Error();
+          resolve({text:result.text, quote:result.quote, model:device.label});
+        } else resolve({text:result.text, model:device.label});
+      } catch { reject(new Error("The local model returned no usable result.")); }
     });
     child.stdin.on("error", () => {}); // The child may exit before accepting input.
-    child.stdin.end(JSON.stringify({model:device.file, text:draft.text, language}));
+    child.stdin.end(JSON.stringify({model:device.file, ...request}));
   });
 }

@@ -1,6 +1,6 @@
 import {cleanWarming,defaultWarming,type WarmingSettings} from "./lead-warming-policy";
 import {cleanDisplayScale, displayScaleLimits} from "./display-scale";
-import {cleanColorPalette,type ColorPalette} from "./color-palettes";
+import {cleanAccent,cleanColorPalette,type ColorPalette} from "./color-palettes";
 // PACIFICA_VERTICAL_PLATFORM_V1
 export type WorkspaceMode="sales"|"insurance";
 export type WorkspaceIndustry="general"|"insurance"|"automotive"|"home-services"|"legal"|"real-estate"|"financial-services"|"health-beauty"|"custom";
@@ -53,6 +53,8 @@ export type WorkspaceProfile={
   maxAutomatedTouchesPerLeadPerDay:number;
   appearance:WorkspaceAppearance;
   colorPalette:ColorPalette;
+  /** Hex color used when colorPalette is "custom". */
+  accentColor:string;
   dialerLightBackdropUrl:string;
   dialerDarkBackdropUrl:string;
   dialerBackdropMotion:boolean;
@@ -109,6 +111,7 @@ export const defaultWorkspaceProfile:WorkspaceProfile={
   maxAutomatedTouchesPerLeadPerDay:1,
   appearance:"dark",
   colorPalette:"system",
+  accentColor:"",
   dialerLightBackdropUrl:"",
   dialerDarkBackdropUrl:"",
   dialerBackdropMotion:true,
@@ -209,6 +212,7 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
     maxAutomatedTouchesPerLeadPerDay:Math.min(3,Math.max(1,Math.round(Number(profile.maxAutomatedTouchesPerLeadPerDay)||1))),
     appearance:profile.appearance==="light"?"light":profile.appearance==="system"?"system":"dark",
     colorPalette:cleanColorPalette(profile.colorPalette),
+    accentColor:cleanAccent(profile.accentColor)||"",
     dialerLightBackdropUrl:cleanDialerBackdropUrl(profile.dialerLightBackdropUrl),
     dialerDarkBackdropUrl:cleanDialerBackdropUrl(profile.dialerDarkBackdropUrl),
     dialerBackdropMotion:profile.dialerBackdropMotion!==false,

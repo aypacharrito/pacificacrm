@@ -39,17 +39,17 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
  await act(async()=>new Promise(resolve=>setTimeout(resolve,750)));
  return {dom,root,requests,cleanup:async()=>{await act(async()=>root.unmount());dom.window.close()}};
 }
-test('Today opens the Doxa composer before suggestions and avoids an inbox request',async()=>{
+test('Today opens the Cove composer before suggestions and avoids an inbox request',async()=>{
  const h=await setup(false,defaultWorkspaceProfile.mode,{local:true});
  try {
   const trigger=document.querySelector('.day-ask');
-  assert.equal(trigger.textContent.trim(),'Ask Doxa');
+  assert.equal(trigger.textContent.trim(),'Ask Cove');
   assert.equal(document.querySelector('.messages-center'),null);
   trigger.focus();
   await act(async()=>trigger.click());
   await waitForText(/How can I help/);
   const dialog=document.getElementById('pacifica-assistant');
-  const field=dialog.querySelector('textarea[aria-label="Message Doxa"]');
+  const field=dialog.querySelector('textarea[aria-label="Message Cove"]');
   const suggestions=dialog.querySelector('.ai-starters');
   assert.ok(field.compareDocumentPosition(suggestions)&h.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(suggestions.querySelectorAll(':scope>button').length,2);
@@ -136,8 +136,8 @@ test('video navigation merges quote preparation into Industry Tools and billing 
  try{
   const nav=label=>document.querySelector(`.sidebar nav button[aria-label="${label}"]`);
   assert.equal(nav('Quote desk'),null);assert.equal(nav('Plans & Billing'),null);
-  assert.equal(nav('Miner'),null);assert.equal(nav('Doxa'),null);
-  assert.ok(document.querySelector('button[aria-label^="Open Doxa"]'));
+  assert.equal(nav('Miner'),null);assert.equal(nav('Cove'),null);
+  assert.ok(document.querySelector('button[aria-label^="Open Cove"]'));
   await act(async()=>nav('Industry Tools').click());assert.match(await waitForText(/Quote preparation/),/Quote preparation/);assert.match(document.body.textContent,/Scan license or policy/);assert.doesNotMatch(document.querySelector('.industry-tools').textContent,/COMING SOON/);
   await act(async()=>nav('Contacts').click());assert.ok([...document.querySelectorAll('button')].find(b=>/Export CSV/.test(b.textContent)));
   const settings=[...document.querySelectorAll('.sidebar button')].find(b=>b.getAttribute('aria-label')==='Owner settings');await act(async()=>settings.click());
@@ -207,7 +207,7 @@ test('local appearance changes paint immediately and pending saves flush on page
  }finally{if(closed)h.dom.window.close();else await h.cleanup()}
 });
 
-test('the CRM assistant uses a saved name after reload and can reset to Doxa',async()=>{
+test('the CRM assistant uses a saved name after reload and can reset to Cove',async()=>{
  const preference={name:''};
  const click=async label=>{
   const button=[...document.querySelectorAll('button')].find(item=>item.getAttribute('aria-label')?.startsWith(label)||item.textContent.trim()===label);
@@ -216,7 +216,7 @@ test('the CRM assistant uses a saved name after reload and can reset to Doxa',as
  };
  let h=await setup(false,defaultWorkspaceProfile.mode,{assistant:preference});
  try{
-  await click('Open Doxa.');
+  await click('Open Cove.');
   await click('Rename assistant');
   const input=document.querySelector('#assistant-name-form input');
   assert.ok(input);
@@ -235,8 +235,8 @@ test('the CRM assistant uses a saved name after reload and can reset to Doxa',as
   await waitForText(/How can I help/);
   assert.ok(document.querySelector('[aria-label="Message Aster"]'));
   await click('Rename assistant');
-  await click('Reset to Doxa');
+  await click('Reset to Cove');
   assert.equal(preference.name,'');
-  assert.ok(document.querySelector('[aria-label="Message Doxa"]'));
+  assert.ok(document.querySelector('[aria-label="Message Cove"]'));
  }finally{await h.cleanup()}
 });

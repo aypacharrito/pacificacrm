@@ -9,6 +9,8 @@ import AiCommandCenter from '../../app/components/AiCommandCenter.tsx';
 import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
 import ConnectedMail from '../../app/components/connected/ConnectedMail.tsx';
 import CarrierWorkspace from '../../app/components/CarrierWorkspace.tsx';
+import {saveWorksheet,worksheetFields,worksheetSummary} from '../../app/lib/auto-worksheet.ts';
+import PrivateWorkspace from '../../app/dashboard/archon/PrivateWorkspace.tsx';
 
 async function setup(){
   const dom=new JSDOM('<div id="root"></div>',{url:'https://preview.example.test/dashboard',pretendToBeVisual:true});
@@ -28,10 +30,56 @@ async function setup(){
 const button=(name)=>[...document.querySelectorAll('button')].find(item=>item.textContent.trim()===name||item.getAttribute('aria-label')===name);
 const idle=()=>new Promise(resolve=>setTimeout(resolve,28));
 
+test('Archon retains a verified timestamp on refresh failure and removes activity after access is lost',async()=>{
+  const ui=await setup();
+  try{
+    let status=200;
+    globalThis.fetch=async()=>status===200?Response.json({paired:true,receivedAt:Date.now(),
+      report:{sources:{events:true,jobs:true},events:[],jobs:[{id:'j1',title:'Review sample source',at:Date.now(),detail:'',state:'running'}]}}):
+      Response.json({error:status===503?'Try again.':'Workspace unavailable.'},{status});
+    await ui.render(React.createElement(PrivateWorkspace,{workspaceUrl:null}));
+    // The feed's first load is scheduled with setTimeout(0); let it settle before asserting.
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))});
+    assert.match(document.body.textContent,/Review sample source/);
+    const refresh=button('Refresh'); refresh.focus(); status=503;
+    await act(async()=>refresh.click());
+    assert.match(document.body.textContent,/Last received/);
+    assert.match(document.body.textContent,/Review sample source/);
+    assert.equal(document.activeElement,refresh);
+    status=404; await act(async()=>refresh.click());
+    assert.doesNotMatch(document.body.textContent,/Review sample source|Last received/);
+  }finally{await ui.close();}
+});
+
+test('Cove captures a comparison once, preserves the dated question and opens its saved Dot answer',async()=>{
+  const ui=await setup();
+  try{
+    let runs=0;
+    const trial={id:'d27f8dea-959d-4924-bdd7-e4c8d144da8b',kind:'mail',at:Date.now(),elapsedMs:620,
+      prompt:'Read starred mail for example@test.invalid, 1–7 December. Make no changes.',rows:[],warnings:['One account needs reconnection.'],dot:'',accounts:['example@test.invalid']};
+    globalThis.fetch=async(path,init)=>{
+      if(init?.body){assert.equal(JSON.parse(init.body).action,'compare');runs++;return Response.json(trial);}
+      if(String(path).includes('?run='))return Response.json({...trial,dot:'One message missing from the comparison.'});
+      return Response.json({paired:false,receivedAt:0,report:null});
+    };
+    await ui.render(React.createElement(PrivateWorkspace,{workspaceUrl:null}));
+    await act(async()=>button('Compare with Dot').click());
+    const compare=button('Check starred mail');
+    await act(async()=>{compare.click();compare.click();});
+    assert.equal(runs,1);assert.equal(new URL(ui.window.location.href).searchParams.get('run'),trial.id);
+    assert.equal(document.querySelector('textarea[readonly]').value,trial.prompt);
+    assert.match(document.body.textContent,/needs reconnection/);
+    await ui.render(React.createElement(PrivateWorkspace,{key:'fresh',workspaceUrl:null,initialRun:trial.id}));
+    assert.equal([...document.querySelectorAll('textarea')].at(-1).value,'One message missing from the comparison.');
+  }finally{await ui.close();}
+});
+
 test('Quoter runs the filed case and preserves its results when a carrier tab closes',async()=>{
   const ui=await setup();
   try{
     await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:null,visible:true}));
+    assert.ok(document.querySelector('input[placeholder="Customer name"]'));
+    await act(async()=>button('Rate references').click());
     await act(async()=>button('Run filed example').click());
     assert.match(document.body.textContent,/Example total \$2,635/);
     assert.match(document.body.textContent,/All six coverages match/);
@@ -40,6 +88,7 @@ test('Quoter runs the filed case and preserves its results when a carrier tab cl
     assert.equal(document.querySelector('iframe'),null);
     assert.ok(button('Close Mercury tab'));
     await act(async()=>button('Close Mercury tab').click());
+    await act(async()=>button('Rate references').click());
     assert.ok(button('Run again'));
   }finally{await ui.close();}
 });
@@ -97,7 +146,7 @@ test('the floating assistant keeps its session and releases the microphone on Es
   }
   try{
     await ui.render(React.createElement(Fixture));
-    const launcher=button('Open Doxa. Ready');
+    const launcher=button('Open Cove. Ready');
     launcher.focus();
     assert.equal(document.activeElement,launcher);
     await act(async()=>launcher.click());
@@ -154,7 +203,7 @@ for (const {browser, supportedType, blobType, filename} of [
         draft: 'Hi Taylor, are you free for a quick call?', channel: 'sms', recipientIds: [5]});
       return Response.json({providerConfigured: true, configured: true, rules: []});
     };
-    const props = {assistantName: 'Doxa', visible: true, workspaceId: 'test', profile: defaultWorkspaceProfile,
+    const props = {assistantName: 'Cove', visible: true, workspaceId: 'test', profile: defaultWorkspaceProfile,
       leads: [{id: 5, name: 'Taylor', phone: '8185550105', smsConsent: true}], recentCalls: [],
       onActivity(){}, onApply(){}, onCreateLead(){}, onOpen(){}, onCall(){}};
     try {
@@ -162,25 +211,25 @@ for (const {browser, supportedType, blobType, filename} of [
         open: true, activity: 'idle', onOpen(){}, onClose(){}, away: false, blocked: false,
       }, React.createElement(AiCommandCenter, {...props, callBusy}));
       await ui.render(assistant(false));
-      assert.equal(document.getElementById('assistant-label').textContent, 'Doxa');
+      assert.equal(document.getElementById('assistant-label').textContent, 'Cove');
       await act(async () => button('Voice input').click());
-      assert.equal(button('Send to Doxa').disabled, true);
+      assert.equal(button('Send to Cove').disabled, true);
       await act(async () => button('Finish recording').click());
       assert.equal(stops, 1);
       assert.deepEqual(requests.map(request => request.path), ['/api/ai/transcribe']);
       const audio = requests[0].body.get('audio');
       assert.equal(audio.type, blobType.split(';')[0]);
       assert.equal(audio.name, filename);
-      const input = document.querySelector('[aria-label="Message Doxa"]');
+      const input = document.querySelector('[aria-label="Message Cove"]');
       assert.equal(input.value, 'Prepare a follow-up for Taylor');
       await act(async () => {
         Object.getOwnPropertyDescriptor(ui.window.HTMLTextAreaElement.prototype, 'value').set.call(input, 'Draft a text for Taylor');
         input.dispatchEvent(new ui.window.Event('input', {bubbles: true}));
       });
-      await act(async () => button('Send to Doxa').click());
+      await act(async () => button('Send to Cove').click());
       assert.deepEqual(requests.map(request => request.path), ['/api/ai/transcribe', '/api/ai/crm']);
       assert.match(requests[1].body, /Draft a text for Taylor/);
-      assert.equal(document.querySelector('.ai-assistant-message header b').textContent, 'Doxa');
+      assert.equal(document.querySelector('.ai-assistant-message header b').textContent, 'Cove');
       assert.match(document.querySelector('[aria-label="Review message before sending"]').value, /Hi Taylor/);
       assert.deepEqual(spoken, []);
       await act(async () => button('Read aloud').click());
@@ -209,7 +258,7 @@ for (const {browser, supportedType, blobType, filename} of [
   });
 }
 
-test('Doxa opens the real Today queue without a model call', async () => {
+test('Cove opens the real Today queue without a model call', async () => {
   const ui = await setup();
   const visits = [];
   const requests = [];
@@ -237,4 +286,36 @@ test('the floating assistant keeps an explicit display name', async () => {
   } finally {
     await ui.close();
   }
+});
+test('Quoter opens contact details, accepts customer limits and reopens the same saved draft',async()=>{
+  const ui=await setup();let rows=[];
+  const render=(request,key='stable')=>ui.render(React.createElement(CarrierWorkspace,{key,scope:'test/agent',visible:true,
+    contacts:[{id:4,name:'Sample Person',phone:'2025550104'}],request}));
+  const select=async(element,value)=>{await act(async()=>{element.value=value;element.dispatchEvent(new ui.window.Event('change',{bubbles:true}));});};
+  const control=label=>document.querySelector(`select[aria-label="${label}"]`);
+  try{
+    globalThis.fetch=async(url,options)=>{
+      const id=new URL(url,'https://example.test').searchParams.get('id');
+      if(options?.method==='PUT'){
+        const item=JSON.parse(options.body);
+        rows=saveWorksheet(rows,item.id,item.revision,worksheetFields(item.fields),new Date().toISOString());
+        return Response.json(rows.find(row=>row.id===item.id));
+      }
+      return Response.json(id?rows.find(row=>row.id===id):{rows:rows.map(worksheetSummary)});
+    };
+    await render({id:'quoter',serial:1,leadId:4});
+    assert.equal(document.querySelector('input[type=tel]').value,'2025550104');
+    for(const [label,value] of [['Bodily injury','$100,000 / $300,000'],['Property damage','$50,000'],['Comprehensive','$250'],['Collision','$500'],['Towing and labor','$50'],['Medical payments','$5,000']])await select(control(label),value);
+    assert.match(document.querySelector('[aria-label="Requested coverage"]').textContent,/100,000 \/ \$300,000/);
+    await act(async()=>button('Save quote draft').click());
+    assert.equal(rows.length,1);assert.equal(rows[0].fields.contactId,4);assert.equal(rows[0].revision,1);
+    await render(null,'reloaded');
+    await select(control('Saved quotes'),rows[0].id);
+    assert.equal(control('Property damage').value,'$50,000');assert.equal(control('Towing and labor').value,'$50');
+    assert.equal(document.querySelector('input[placeholder="Customer name"]').value,'Sample Person');
+    await select(control('Bodily injury'),'$250,000 / $500,000');
+    await act(async()=>button('New quote').click());await act(async()=>button('Keep editing').click());
+    assert.equal(control('Bodily injury').value,'$250,000 / $500,000');
+    await act(async()=>button('Save quote draft').click());assert.equal(rows[0].revision,2);
+  }finally{await ui.close();}
 });

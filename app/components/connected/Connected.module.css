@@ -110,3 +110,7 @@
 .mail .search>div{border-bottom:1px solid var(--connected-border)}.mail .search input[type=search]:focus-visible{outline:0;box-shadow:none}
 @media(max-width:1050px) and (min-width:761px){.emailLayout{grid-template-columns:140px minmax(0,1fr)}.mailGrid{grid-template-columns:minmax(145px,.9fr) minmax(0,1.4fr)}}
 @media(max-width:760px){.emailLayout{display:block}.mail .mobileMailboxes{display:inline-block}.mailboxes{display:none;position:static;padding:12px;max-height:55dvh;border-radius:12px;background:var(--desk-card);margin-bottom:12px}.mailboxes[data-open=true]{display:block}.mailboxes nav{grid-template-columns:repeat(2,minmax(0,1fr))}.mail .mailboxes button[aria-pressed=true]{background:color-mix(in srgb,var(--desk-accent) 15%,transparent)}}
+.mail .search>div{border:0;background:var(--desk-card);border-radius:9px;padding-inline:8px}
+.mail .search>div:focus-within{box-shadow:inset 0 -2px var(--desk-accent)}
+.mail .mailToolbar select,.mail .menu>summary{border:0;background:var(--desk-card)}
+.mail .reader,.mail .mailGrid{box-shadow:none}

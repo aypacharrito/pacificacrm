@@ -88,7 +88,7 @@ export default function MessageTemplateVault({channel,lead,profile,subject,body,
       </div>
       <p>Templates stay private to this workspace. Pacifica stores reusable placeholders, then fills in the selected contact’s real details when you use one.</p>
       {editing&&<div className="template-editor" role="region" aria-label="Template editor">
-        <header><div><span>TEMPLATE EDITOR</span><b>{editing.isNew?"Customize a Pacifica starter":"Edit saved template"}</b></div><button type="button" onClick={()=>setEditing(null)} aria-label="Close template editor">×</button></header>
+        <header><div><span>Template editor</span><b>{editing.isNew?"Customize a Pacifica starter":"Edit saved template"}</b></div><button type="button" onClick={()=>setEditing(null)} aria-label="Close template editor">×</button></header>
         <label>Template name<input value={editing.name} onChange={event=>setEditing({...editing,name:event.target.value})}/></label>
         {channel==="email"&&<label>Subject<input value={editing.subject} onChange={event=>setEditing({...editing,subject:event.target.value})}/></label>}
         <label>Message<textarea value={editing.body} onChange={event=>setEditing({...editing,body:event.target.value})}/></label>

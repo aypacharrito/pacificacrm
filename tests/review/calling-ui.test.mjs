@@ -220,7 +220,7 @@ test('an older incoming cancellation cannot clear a newer caller',async()=>{
 test('Home or Auto stays visible in Contacts, dialer and active call bar; Contacts omits VIN lookup',async()=>{
  const h=await setup();try{
   await h.nav('Contacts');await click(document.querySelector('.table-row'));
-  assert.match(document.querySelector('.drawer-person small').textContent,/HOME CONTACT/);
+  assert.match(document.querySelector('.drawer-person small').textContent,/Home contact/);
   assert.equal(document.querySelector('.contact-drawer .vin-lookup-field'),null);
   await click(document.querySelector('[aria-label="Close contact"]'));
   await h.nav('Dialer');assert.equal(document.querySelector('.contact-card .lead-product-label').textContent,'Home');

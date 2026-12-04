@@ -33,3 +33,9 @@
 .sidebar { padding:12px; background:var(--desk-card); border-radius:14px; align-self:start; }
 .miniMonth button[aria-pressed=true] { color:var(--desk-accent); background:var(--desk-tint); }
 @media(max-width:760px){.calendar{padding-inline:14px}.toolbar h1{width:100%}.sidebar{padding:6px}}
+.viewSwitch { display:inline-flex; gap:2px; padding:2px; border-radius:9px; background:rgb(118 118 128 / .16); }
+:global(html[data-theme="dark"]) .viewSwitch { background:rgb(118 118 128 / .24); }
+.viewSwitch button { min-height:28px; padding:0 12px; border:0; border-radius:7px; background:transparent; color:inherit; font:inherit; font-size:13px; font-weight:500; cursor:pointer; transition:background-color 200ms ease; }
+.viewSwitch button[aria-pressed=true] { background:#fff; color:#1d1d1f; font-weight:600; box-shadow:0 3px 8px rgb(0 0 0 / .12),0 1px 1px rgb(0 0 0 / .04); }
+:global(html[data-theme="dark"]) .viewSwitch button[aria-pressed=true] { background:#636366; color:#fff; }
+.viewSwitch button:focus-visible { outline:2px solid #0a84ff; outline-offset:1px; }
