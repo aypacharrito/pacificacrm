@@ -3,7 +3,7 @@ name: Pacifica Desktop Release
 on:
   push:
     branches:
-      - main
+      - fix/host-neutral
     paths:
       - "desktop/**"
       - ".github/workflows/pacifica-desktop-release.yml"
@@ -40,6 +40,19 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npm run dist:win -- --publish never
 
+      - name: Verify Windows installer and update metadata
+        working-directory: desktop/dist
+        shell: pwsh
+        run: |
+          $version = "0.2.${{ github.run_number }}"
+          $installer = Get-Item -LiteralPath "Pacifica-Setup-$version.exe"
+          $manifest = Get-Content -Raw -LiteralPath latest.yml
+          if ($manifest -notmatch "(?m)^version: '?$([regex]::Escape($version))'?\s*$") { throw "Update feed version does not match the installer." }
+          if ($manifest -notmatch [regex]::Escape($installer.Name)) { throw "Update manifest does not identify the installer." }
+          $sha = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA512).Hash))
+          if (-not $manifest.Contains($sha)) { throw "Installer SHA-512 does not match the update manifest." }
+          if (-not (Test-Path -LiteralPath "$($installer.Name).blockmap" -PathType Leaf)) { throw "Differential update map is missing." }
+
       - name: Save installer artifact
         uses: actions/upload-artifact@v4
         with:
@@ -50,11 +63,18 @@ jobs:
             desktop/dist/*.blockmap
           if-no-files-found: error
 
+      - name: Create stable website download
+        working-directory: desktop/dist
+        shell: pwsh
+        run: Copy-Item -LiteralPath "Pacifica-Setup-0.2.${{ github.run_number }}.exe" -Destination Pacifica-Setup.exe
+
       - name: Publish Pacifica Desktop release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: pacifica-desktop-${{ github.run_number }}
-          name: Pacifica Desktop ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Pacifica Desktop 0.2.${{ github.run_number }}
+          body: Install Pacifica on Windows using the setup file below. Existing installations receive this version through the built-in updater.
           make_latest: true
           files: |
             desktop/dist/*.exe

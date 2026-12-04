@@ -3,9 +3,10 @@ import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import {useNativeVoice} from '../../src/state/NativeVoiceProvider';
 import React, { useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Screen } from "../../src/components/Screen";
-import { Button, Card, Field, Muted, Title, usePalette, useDisplayScale } from "../../src/components/Primitives";
+import { Button, Card, Icon, IconTile, ListRow, Muted, PressableScale, Title, usePalette, useDisplayScale } from "../../src/components/Primitives";
+import { tileColors } from "../../src/lib/theme";
 import type { LiveCallSession } from "../../src/lib/types";
 import { openDeviceAction, phoneCallUrl, textMessageUrl } from "../../src/lib/device-actions";
 import { useWorkspace } from "../../src/state/WorkspaceProvider";
@@ -35,60 +36,57 @@ export default function DialerScreen() {
     }
   }
 
+  const keySize=Math.min(84,Math.max(70,78*scale));
+  const call=()=>voice.available?void voice.call(normalized).catch(error=>Alert.alert("Call unavailable",String(error.message||error))):void open(phoneCallUrl(normalized));
+  const text=()=>{if(match)router.push(`/conversation/${match.id}`);else if(voice.available)Alert.alert("Save this contact first", "Add this number in Contacts to text from your Pacifica business line.");else void open(textMessageUrl(normalized));};
   return (
     <Screen>
-      <Title eyebrow="PACIFICA">Dialer</Title>{voice.available&&<Card><Text style={{color:p.text,fontWeight:"700"}}>Your Pacifica business line</Text><Muted>{voice.notice}</Muted><Button title={voice.status==="ready"?"Pause incoming calls":voice.status==="starting"?"Connecting…":"Enable incoming calls"} disabled={voice.status==="starting"||voice.busy} onPress={()=>void (voice.status==="ready"?voice.disable():voice.enable()).catch(error=>Alert.alert("Native calls",String(error.message||error)))}/></Card>}
-      {liveCall ? <Card style={[styles.liveCall, { borderColor: p.green }]}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={[styles.liveEyebrow, { color: p.green }]}>{liveCall.status === "connected" ? "LIVE ON PACIFICA WEB" : "CALLING ON PACIFICA WEB"}</Text>
-          <Text style={[styles.liveName, { color: p.text }]}>{liveCall.name}</Text>
-          <Muted>{liveCall.phone}</Muted>
-        </View>
-        <Button title="Open" kind="secondary" onPress={() => { setNumber(liveCall.phone); if (liveCall.leadId) router.push(`/lead/${liveCall.leadId}`); }} />
-      </Card> : null}
-      <Card style={styles.card}>
-        <Field
-          value={number}
-          onChangeText={setNumber}
-          keyboardType="phone-pad"
-          placeholder="Enter a number"
-          style={styles.number}
-        />
-        {match ? <Text style={[styles.match, { color: p.green }]}>{match.name}</Text> : null}
-        <View style={styles.pad}>
-          {keys.map((key,index) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={key}
-              key={key}
-              onPress={() => setNumber(value => value + key)}
-              style={({ pressed }) => [styles.key, { minHeight:Math.max(48,52*scale), backgroundColor: pressed?p.greenSoft:"transparent" }]}
-            >
-              <Text style={[styles.keyText, { color: p.text }]}>{key}</Text>
-              <Text style={{color:p.muted,fontSize:10,fontWeight:"600",minHeight:12}}>{letters[index]}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.actions}>
-          <Button title="⌫" kind="secondary" onPress={() => setNumber(value => value.slice(0, -1))} style={{ flex: 1 }} />
-          <Button title="Call" onPress={() => voice.available?void voice.call(normalized).catch(error=>Alert.alert("Call unavailable",String(error.message||error))):void open(phoneCallUrl(normalized))} disabled={!normalized} style={{ flex: 2 }} />
-          <Button title="Text" kind="secondary" onPress={() => {if(match)router.push(`/conversation/${match.id}`);else if(voice.available)Alert.alert("Save this contact first", "Add this number in Contacts to text from your Pacifica business line.");else void open(textMessageUrl(normalized));}} disabled={!normalized} style={{ flex: 1 }} />
-        </View>
-      </Card>
-      <Muted>{voice.available?"Business calls use your Pacifica number. Incoming calls require notifications, a network connection and completed Firebase setup. Android force-stop, disabled notifications or a disconnected phone can prevent ringing.":"Calls and texts opened here use your phone’s native service after you confirm them. Automated Pacifica outreach uses the workspace number."}</Muted>
+      <Title>Calls</Title>
+      {voice.available&&<Card padded={false}><ListRow title="Pacifica business line" detail={voice.notice}
+        icon={<IconTile ios="antenna.radiowaves.left.and.right" android="cell_tower" color={voice.status==="ready"?tileColors.green:tileColors.gray}/>}
+        accessory={<Button kind="secondary" title={voice.status==="ready"?"Pause":voice.status==="starting"?"…":"Turn on"} disabled={voice.status==="starting"||voice.busy} onPress={()=>void (voice.status==="ready"?voice.disable():voice.enable()).catch(error=>Alert.alert("Native calls",String(error.message||error)))}/>} last/></Card>}
+      {liveCall ? <Card padded={false}><ListRow title={liveCall.name} detail={`${liveCall.status === "connected" ? "Live on Pacifica web" : "Calling on Pacifica web"} · ${liveCall.phone}`}
+        icon={<IconTile ios="waveform" android="graphic_eq" color={tileColors.green}/>} onPress={() => { setNumber(liveCall.phone); if (liveCall.leadId) router.push(`/lead/${liveCall.leadId}`); }} last/></Card> : null}
+
+      <View style={styles.display}>
+        <TextInput value={number} onChangeText={setNumber} keyboardType="phone-pad" placeholder=" " showSoftInputOnFocus={false}
+          accessibilityLabel="Phone number" selectionColor={p.accent} style={[styles.number,{color:p.text,fontSize:number.length>12?30:38}]}/>
+        <View style={{minHeight:30,justifyContent:"center"}}>{match ? <Pressable onPress={()=>router.push(`/lead/${match.id}`)} style={[styles.match,{backgroundColor:p.fill}]}><Text style={{ color: p.text, fontSize: 14, fontWeight: "500" }}>{match.name}</Text></Pressable> : number ? <Text onPress={()=>router.push("/contacts")} style={{color:p.accent,fontSize:15}}>Add number</Text> : null}</View>
+      </View>
+
+      <View style={styles.pad}>
+        {keys.map((key,index) => (
+          <PressableScale key={key} scaleTo={.9} accessibilityRole="button" accessibilityLabel={key}
+            onPress={() => setNumber(value => value + key)} style={[styles.key, { width:keySize, height:keySize, borderRadius:keySize/2, backgroundColor: p.fill }]}>
+            <Text style={[styles.keyText, { color: p.text }]}>{key}</Text>
+            {letters[index]?<Text style={{color:p.text,fontSize:10,fontWeight:"700",letterSpacing:1.6,marginTop:-3}}>{letters[index]}</Text>:null}
+          </PressableScale>
+        ))}
+      </View>
+      <View style={styles.actions}>
+        <PressableScale scaleTo={.9} accessibilityRole="button" accessibilityLabel="Text this number" disabled={!normalized} onPress={text} style={[styles.side,{width:keySize,height:keySize}]}>
+          {normalized?<Icon ios="message.fill" android="chat_bubble" size={24} color={p.accent}/>:null}
+        </PressableScale>
+        <PressableScale scaleTo={.9} accessibilityRole="button" accessibilityLabel="Call" disabled={!normalized} onPress={call} style={[styles.call,{width:keySize,height:keySize,borderRadius:keySize/2}]}>
+          <Icon ios="phone.fill" android="call" size={32} color="#FFFFFF"/>
+        </PressableScale>
+        <PressableScale scaleTo={.9} accessibilityRole="button" accessibilityLabel="Delete" disabled={!number} onPress={() => setNumber(value => value.slice(0, -1))} style={[styles.side,{width:keySize,height:keySize}]}>
+          {number?<Icon ios="delete.left.fill" android="backspace" size={26} color={p.muted}/>:null}
+        </PressableScale>
+      </View>
+      <Muted style={{textAlign:"center",fontSize:13}}>{voice.available?"Business calls use your Pacifica number. Incoming calls need notifications and a connection.":"Calls and texts use your phone’s own number and open in Phone and Messages."}</Muted>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  liveCall: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1.5 },
-  liveEyebrow: { fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  liveName: { fontSize: 18, fontWeight: "900" },
-  card: { gap: 14 },
-  number: { minHeight: 58, fontSize: 23, textAlign: "center", letterSpacing: 1 },
-  match: { textAlign: "center", fontSize: 14, fontWeight: "800" },
-  pad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-  key: { width: "30%", minHeight:48, paddingVertical:5, borderWidth: 0, borderRadius: 4, alignItems: "center", justifyContent: "center" },
-  keyText: { fontSize: 22, fontWeight: "700" },
-  actions: { flexDirection: "row", gap: 8 },
+  display: { alignItems: "center", gap: 4, paddingTop: 8 },
+  number: { minHeight: 52, width: "100%", textAlign: "center", fontWeight: "400", letterSpacing: 1, fontVariant: ["tabular-nums"] },
+  match: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
+  pad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 24, rowGap: 16, paddingHorizontal: 18 },
+  key: { alignItems: "center", justifyContent: "center" },
+  keyText: { fontSize: 34, fontWeight: "400", lineHeight: 40 },
+  actions: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 24, marginTop: 2 },
+  side: { alignItems: "center", justifyContent: "center" },
+  call: { backgroundColor: "#34C759", alignItems: "center", justifyContent: "center" },
 });

@@ -1,0 +1,105 @@
+/* The thread owns the wallpaper. Each message can transmit its color without
+   allocating a separate blur layer for every row in a long conversation. */
+html[data-theme] .app-shell {
+  --conversation-chrome: var(--ps-surface);
+  --conversation-chrome-filter: none;
+  --conversation-glow: color-mix(in srgb, var(--ps-accent) 11%, transparent);
+  --conversation-incoming: rgb(225 234 248 / 11%);
+  --conversation-outgoing: color-mix(in srgb, var(--ps-accent) 24%, transparent);
+  --conversation-secondary: color-mix(in srgb, var(--ps-text-strong) 82%, var(--ps-bg));
+}
+
+html[data-theme="light"] .app-shell {
+  --conversation-incoming: rgb(255 255 255 / 73%);
+  --conversation-outgoing: color-mix(in srgb, var(--ps-accent) 17%, transparent);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme] .app-shell {
+    --conversation-chrome: color-mix(in srgb, var(--ps-surface) 79%, transparent);
+    --conversation-chrome-filter: blur(14px) saturate(1.08);
+  }
+}
+
+html[data-theme] .app-shell .messages-center.channel-sms .message-thread {
+  background:
+    radial-gradient(ellipse at 96% 8%, var(--conversation-glow), transparent 58%),
+    radial-gradient(ellipse at 7% 92%, var(--conversation-glow), transparent 52%),
+    var(--ps-bg) !important;
+}
+
+html[data-theme] .app-shell .messages-center.channel-sms .message-history {
+  background: transparent !important;
+  padding-inline: clamp(10px, 2.5vw, 32px) !important;
+  gap: 10px !important;
+}
+
+html[data-theme] .app-shell .channel-sms .message-history > article {
+  background: var(--conversation-incoming) !important;
+  color: var(--ps-text-strong) !important;
+  border: 0 !important;
+  border-radius: 21px 21px 21px 13px !important;
+  box-shadow: none !important;
+  max-width: min(86%, 42rem) !important;
+  padding: 11px 16px !important;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme] .app-shell .channel-sms .message-history > article.outgoing {
+  background: var(--conversation-outgoing) !important;
+  border-radius: 21px 21px 13px 21px !important;
+}
+
+html[data-theme] .app-shell .workspace .channel-sms.messages-center .message-history > article > small {
+  color: var(--conversation-secondary) !important;
+  font-size: max(.75rem, calc(.75rem * var(--workspace-text-scale, 1))) !important;
+  line-height: 1.4;
+}
+
+html[data-theme] .app-shell .channel-sms .message-history > article > .message-failure {
+  border: 0;
+  font-weight: 600;
+}
+
+html[data-theme] .app-shell .messages-center.channel-sms .message-thread > :is(header, footer),
+html[data-theme] .app-shell .mobile-navigation {
+  background: var(--conversation-chrome) !important;
+  -webkit-backdrop-filter: var(--conversation-chrome-filter);
+  backdrop-filter: var(--conversation-chrome-filter);
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] .app-shell .workspace .messages-center.channel-sms .message-thread > footer textarea {
+  background: var(--conversation-incoming) !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] .app-shell .mobile-navigation > button[aria-current="page"] {
+  background: var(--conversation-outgoing) !important;
+  border-radius: 18px !important;
+}
+
+html[data-theme] .app-shell :is(.channel-sms, .mobile-navigation) :is(button, a, textarea, input, summary):focus-visible {
+  outline: 2px solid var(--ps-accent) !important;
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html[data-theme] .app-shell {
+    --conversation-chrome: var(--ps-surface);
+    --conversation-chrome-filter: none;
+    --conversation-glow: transparent;
+    --conversation-incoming: var(--ps-surface-2);
+    --conversation-outgoing: var(--ps-accent-soft);
+    --conversation-secondary: var(--ps-text-strong);
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-theme] .app-shell :is(.channel-sms, .mobile-navigation) :focus-visible {
+    outline-color: Highlight !important;
+  }
+}

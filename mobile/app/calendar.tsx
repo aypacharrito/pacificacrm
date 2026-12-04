@@ -1,12 +1,12 @@
-import {ScaledText as Text} from "../../src/components/Primitives";
+import {ScaledText as Text} from "../src/components/Primitives";
 import {router,useFocusEffect} from 'expo-router';
 import {useAuth} from '@clerk/expo';
 import React,{useCallback,useState} from 'react';
-import { Linking, View } from "react-native";
-import {Screen} from '../../src/components/Screen';
-import {Button,Card,Muted,Title,usePalette} from '../../src/components/Primitives';
-import {useWorkspace} from '../../src/state/WorkspaceProvider';
-import {API_URL} from '../../src/lib/api';
+import { Linking, Pressable, View } from "react-native";
+import {Screen} from '../src/components/Screen';
+import {Button,Card,Icon,Muted,Title,usePalette} from '../src/components/Primitives';
+import {useWorkspace} from '../src/state/WorkspaceProvider';
+import {API_URL} from '../src/lib/api';
 
 export default function CalendarScreen(){
  const {workspace,calendarReminders,setCalendarReminders,refresh}=useWorkspace(),p=usePalette();
@@ -17,7 +17,7 @@ export default function CalendarScreen(){
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const items=(workspace.officeItems||[]).filter(item=>item.status==='open'&&(item.leadId===0||workspace.leads.some(lead=>lead.id===item.leadId&&!lead.deletedAt))).sort((a,b)=>Date.parse(a.dueAt)-Date.parse(b.dueAt));
  async function toggle(){setBusy(true);try{await setCalendarReminders(!calendarReminders);setMessage('Reminder preference saved.')}catch(e){setMessage(e instanceof Error?e.message:'Could not enable reminders.')}finally{setBusy(false)}}
- return <Screen><Title eyebrow="YOUR WORKSPACE">Calendar</Title>
+ return <Screen><Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={()=>router.back()} style={{width:36,height:36,borderRadius:18,alignItems:"center",justifyContent:"center",backgroundColor:p.fill,marginTop:4}}><Icon ios="chevron.left" android="arrow_back" size={17} color={p.text} weight="bold"/></Pressable><Title>Calendar</Title>
   <Card><Muted>Appointments and payment due dates from your CRM. Open an item to see its contact.</Muted><Button title="Refresh calendar" kind="secondary" onPress={()=>void Promise.all([refresh(),loadExternal().then(data=>{if(data){setOutside(data.events);setExternalError(data.errors.join(' '))}})]).catch(()=>setMessage('Calendar refresh failed. Try again.'))}/></Card>
   <Card><View style={{gap:12}}><Text style={{color:p.text,fontWeight:'800'}}>Phone reminders</Text><Muted>Schedule the next 60 reminders on this phone, including while Pacifica is closed. Open the app after changes on another device to refresh them.</Muted><Button loading={busy} title={calendarReminders?'Turn off phone reminders':'Enable phone reminders'} onPress={()=>void toggle()}/>{message?<Muted>{message}</Muted>:null}</View></Card>
   <Card><View style={{gap:12}}><Text style={{color:p.text,fontWeight:'800'}}>Connected calendars</Text><Muted>Connect Google or Outlook in the web CRM when ready. Their calendar apps can notify you without opening Pacifica.</Muted><Button kind="secondary" title="Open CRM calendar" onPress={()=>void Linking.openURL(`${API_URL}/dashboard?calendar=open`)}/></View></Card>

@@ -31,8 +31,8 @@ test('calendar provides month, week and agenda navigation, excludes cold follow-
  try{await h.render(React.createElement(OfficeDesk,{workspaceId:'a',leads:[{id:7,name:'Saved follow-up',phone:'8185550100',followUp:new Date().toISOString()}],profile:defaultWorkspaceProfile,isOwner:true,onProfile(){},onOpen:id=>{opened=id}}));
  assert.equal(document.querySelectorAll('[aria-label^="Create event on"]').length,42);
  assert.equal([...document.querySelectorAll('button')].some(x=>x.title.startsWith('Saved follow-up')),false);assert.equal(opened,undefined);
- const select=document.querySelector('[aria-label="Calendar view"]');await act(async()=>{select.value='week';select.dispatchEvent(new Event('change',{bubbles:true}))});assert.equal(document.querySelectorAll('[aria-label^="Create event on"]').length,7);
- await act(async()=>{select.value='agenda';select.dispatchEvent(new Event('change',{bubbles:true}))});assert.doesNotMatch(document.body.textContent,/Saved follow-up/);
+ const week=[...document.querySelectorAll('[aria-label="Calendar view"] button')].find(button=>button.textContent==='Week');await act(async()=>{week.click()});assert.equal(document.querySelectorAll('[aria-label^="Create event on"]').length,7);
+ const agenda=[...document.querySelectorAll('[aria-label="Calendar view"] button')].find(button=>button.textContent==='Agenda');await act(async()=>{agenda.click()});assert.doesNotMatch(document.body.textContent,/Saved follow-up/);
  await act(async()=>button('+ Create').click());assert.ok(document.querySelector('[role=dialog]'));const labels=[...document.querySelectorAll('#calendar-editor label')];assert.equal(labels.find(x=>x.textContent.startsWith('Contact')).querySelector('select').value,'0');assert.equal(document.querySelector('#calendar-editor input[type=checkbox]').disabled,true);
  await act(async()=>document.querySelector('[aria-label="Close calendar dialog"]').click());assert.equal(document.querySelector('[role=dialog]'),null);
  }finally{await h.close()}

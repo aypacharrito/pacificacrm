@@ -1,9 +1,12 @@
 import {LanguageProvider} from "./components/LanguageProvider";
 import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { pacificaClerkAppearance } from "./lib/clerk-appearance";
 import { isClerkConfigured } from "./lib/clerk-config";
 import { appearanceBootstrap } from "./lib/workspace-appearance";
 import AutocorrectDefaults from "./components/AutocorrectDefaults";
+import AppleMenus from "./components/AppleMenus";
+import GlassLight from "./components/GlassLight";
 import "./typography.css";
 import "./globals.css";
 import "./professional-polish.css";
@@ -30,6 +33,13 @@ import "./phone-workspace.css";
 import "./floating-workspace.css";
 import "./palette-workspace.css";
 import "./branding.css";
+import "./conversation-materials.css";
+import "./conversation-phone.css";
+import "./workspace-shell.css";
+import "./workspace-content.css";
+import "./apple-finish.css";
+import "./liquid-glass.css";
+import "./public-site.css";
 
 export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",interactiveWidget:"resizes-content",themeColor:[{media:"(prefers-color-scheme: dark)",color:"#0b0e0d"},{media:"(prefers-color-scheme: light)",color:"#f3f1eb"}]};
 
@@ -67,7 +77,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{__html: appearanceBootstrap}}/>
       </head>
-      <body><LanguageProvider><AutocorrectDefaults/>{clerkEnabled?<ClerkProvider dynamic>{children}</ClerkProvider>:children}</LanguageProvider></body>
+      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/><GlassLight/>{clerkEnabled?<ClerkProvider dynamic signInUrl="/login" signUpUrl="/sign-up" appearance={pacificaClerkAppearance}>{children}</ClerkProvider>:children}</LanguageProvider></body>
     </html>
   );
 }

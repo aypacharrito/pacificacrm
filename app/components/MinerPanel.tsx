@@ -82,7 +82,7 @@ export default function MinerPanel({
 
   return <div className="page-view miner-view miner-pro">
     <header className="module-bar miner-pro-header">
-      <div><span className="eyebrow">PROSPECTING</span><div className="miner-title-line"><h1>Miner</h1></div></div>
+      <div><span className="eyebrow">Prospecting</span><div className="miner-title-line"><h1>Miner</h1></div></div>
       <button className="primary" disabled={!callableCount||running} onClick={()=>onStart(mode)}>{running?"Dialing…":`Start dialer · ${callableCount}`}</button>
     </header>
     <section className="miner-engine-card miner-simple">
@@ -105,7 +105,7 @@ export default function MinerPanel({
     {mode==="commercial"&&<PublicBusinessSearch onResults={onResults}/>}
     <h2 className="miner-results-heading">{modeLabel(mode)} <small>{visible.length} prospects</small></h2>
     <div className="table-card crm-table miner-table miner-pro-table">
-      <div className="table-head"><span>PROSPECT</span><span>PRODUCT / SOURCE</span><span>STATUS</span><span>ACTIONS</span></div>
+      <div className="table-head"><span>Prospect</span><span>Product / source</span><span>Status</span><span>Actions</span></div>
       {visible.map(lead=><div className="table-row" key={lead.id}>
         <button className="miner-person" onClick={()=>onOpen(lead.id)}><i>{lead.name.split(" ").map(part=>part[0]).slice(0,2).join("")}</i><span><b>{lead.name}</b><small>{lead.phone||"No phone"} · {[lead.city,lead.state].filter(Boolean).join(", ")}</small>{lead.vin&&<small>VIN {lead.vin} · {lead.vehicle||"decode pending"}</small>}</span></button>
         <span><b>{lead.product||"Insurance prospect"}</b><small>{lead.source}</small>{mode==="commercial"&&<small title={assessCommercial(lead).nextStep}>{assessCommercial(lead).reason}</small>}</span>

@@ -1,22 +1,21 @@
-import { requirePacificaWorkspacePage } from "../lib/clerk-access";
+import type {Metadata} from "next";
+import Link from "next/link";
+import AccessFrame from "../components/AccessFrame";
+import {requirePacificaWorkspacePage} from "../lib/clerk-access";
+import styles from "../login/login.module.css";
 
-export default async function DesktopDownloadPage(){
-  const access=await requirePacificaWorkspacePage();
-  return <main className="desktop-download-page">
-    <section className="desktop-download-hero">
-      <span>PACIFICA DESKTOP</span>
-      <h1>Your CRM stays open. Your call controls stay above everything.</h1>
-      <p>Signed in as <b>{access.email}</b>. The Windows app uses the same Pacifica account, CRM, Twilio calling, messages, and subscription access as the web version. During a call, a separate native controller stays always on top while the full CRM remains open.</p>
-      <div className="desktop-download-actions">
-        <a className="desktop-primary" href="/api/desktop/download?platform=windows">Download Pacifica for Windows</a>
-        <a className="desktop-secondary" href="/dashboard">Back to Pacifica</a>
-      </div>
-      <small>The app installer does not contain your Twilio or OpenAI secrets. Signing in to an active Pacifica account is still required after installation.</small>
-    </section>
-    <section className="desktop-feature-grid">
-      <article><b>Native call overlay</b><p>Mute, DTMF keypad, queue pause, open CRM, and end-call controls in a separate always-on-top window.</p></article>
-      <article><b>Same workspace</b><p>No duplicate database. Web and desktop use the same account-scoped Pacifica records.</p></article>
-      <article><b>Paid access enforced</b><p>This page and download route require Pacifica workspace access; the installed app still requires sign-in.</p></article>
-    </section>
-  </main>;
+export const metadata: Metadata = {title:"Download for Windows | Pacifica"};
+
+export default async function DesktopDownloadPage() {
+  await requirePacificaWorkspacePage("/desktop");
+  return <AccessFrame title="Pacifica for Windows" intro="Open your agency workspace in its own window. Your contacts, conversations and appointments follow your account.">
+    <a className={styles.primary} href="/api/desktop/download?platform=windows">Download the Windows installer</a>
+    <ul className={styles.features}>
+      <li>Run the installer, then open Pacifica from the Start menu and sign in.</li>
+      <li>Keep native call controls in reach while you work in other windows.</li>
+      <li>Pacifica checks for updates at launch. Use the update control to restart after your call and wrap-up are complete.</li>
+    </ul>
+    <p className={styles.note}>With a compatible local Qwen model installed, choose <strong>Fix grammar on this PC</strong> in a draft. You can review or discard its suggestion before applying it.</p>
+    <Link className={styles.link} href="/dashboard">Continue in the browser</Link>
+  </AccessFrame>;
 }

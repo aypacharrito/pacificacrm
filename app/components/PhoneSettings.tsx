@@ -234,19 +234,19 @@ export default function PhoneSettings({ ensureDevice, compact = false, onClose }
   const speakerOptions=choices(outputs,speaker,deviceLabels.speaker,"Browser default output");
   const ringOptions=choices(outputs,ring,deviceLabels.ring,"Browser default output");
   return <section ref={dialogRef} role={compact?"dialog":undefined} aria-modal={compact||undefined} aria-label={compact?"Communication devices":undefined} tabIndex={compact?-1:undefined} className={`phone-config ${compact?"compact":""}`}>
-    <header><div><span>PHONE SETTINGS</span><b>Communication devices</b></div>{onClose&&<button aria-label="Close phone settings" onClick={onClose}>×</button>}</header>
+    <header><div><span>Phone settings</span><b>Communication devices</b></div>{onClose&&<button aria-label="Close phone settings" onClick={onClose}>×</button>}</header>
     <button className="network-test" onClick={runTest} disabled={testing}><span>⌁</span><div><b>{testing?"Testing…":"Run device & connection test"}</b><small>{message}</small></div><em>{meter}%</em></button>
 
     <section className={`clearvoice-card ${clearVoiceEnabled?"enabled":""}`}>
-      <div className="clearvoice-head"><div><span>AUDIO</span><h3>ClearVoice</h3></div><label className="clearvoice-switch"><input type="checkbox" checked={clearVoiceEnabled} onChange={event=>void updateClearVoice(event.target.checked)}/><i/><b>{clearVoiceEnabled?"ON":"OFF"}</b></label></div>
-      <div className="clearvoice-status"><strong><i/>{clearVoiceSupported?"NEURAL ENGINE READY":"NATIVE FALLBACK"}</strong><span>{clearVoiceSupported?`${clearVoiceEngine} · audio stays on this device.`:"Update Chrome or Edge for the full engine."}</span></div>
+      <div className="clearvoice-head"><div><span>Audio</span><h3>ClearVoice</h3></div><label className="clearvoice-switch"><input type="checkbox" checked={clearVoiceEnabled} onChange={event=>void updateClearVoice(event.target.checked)}/><i/><b>{clearVoiceEnabled?"ON":"OFF"}</b></label></div>
+      <div className="clearvoice-status"><strong><i/>{clearVoiceSupported?"Neural engine ready":"Native fallback"}</strong><span>{clearVoiceSupported?`${clearVoiceEngine} · audio stays on this device.`:"Update Chrome or Edge for the full engine."}</span></div>
       <div className="clearvoice-modes" aria-label="ClearVoice suppression level">{(["natural","balanced","focus"] as ClearVoiceMode[]).map(mode=><button key={mode} className={clearVoiceMode===mode?"active":""} disabled={!clearVoiceEnabled} onClick={()=>void updateClearVoice(true,mode)} title={clearVoiceEngineInfo(mode).description}><b>{clearVoiceModeLabels[mode]}</b><small>{clearVoiceEngineInfo(mode).label}</small></button>)}</div>
-      <div className="clearvoice-meter"><div><span>VOICE</span><i className={clearVoiceMetrics.voiceDetected?"speaking":""}/></div><div><span>LIVE REDUCTION</span><b>{listening==="clearvoice"?`${clearVoiceMetrics.reduction}%`:listening?"BYPASS":"READY"}</b></div></div>
+      <div className="clearvoice-meter"><div><span>Voice</span><i className={clearVoiceMetrics.voiceDetected?"speaking":""}/></div><div><span>Live reduction</span><b>{listening==="clearvoice"?`${clearVoiceMetrics.reduction}%`:listening?"BYPASS":"READY"}</b></div></div>
       <div className={`clearvoice-live-monitor ${listening?"active":""}`}><span>{listening?listening==="clearvoice"?`ClearVoice · ${clearVoiceModeLabels[clearVoiceMode]}`:"Microphone live":"Live monitor"}</span><button type="button" className={listening?"stop":""} aria-pressed={Boolean(listening)} onClick={()=>void toggleLiveMonitor()}>{listening?"Stop live monitor":"Start live monitor"}</button></div>
       <audio ref={monitorAudioRef} className="live-microphone-output" autoPlay playsInline aria-label="Live microphone monitor"/>
     </section>
 
-    <div className="config-section"><span>HEADSET SETTINGS</span>
+    <div className="config-section"><span>Headset settings</span>
       <label>Microphone<select value={input} onChange={event=>void selectInput(event.target.value)}>{inputOptions.map(item=><option key={item.deviceId} value={item.deviceId}>{item.label}</option>)}</select></label>
       <div className="volume-row"><small>Input level</small><i><b style={{width:`${meter}%`}}/></i><em>{meter}%</em></div>
       <label>Speaker / live monitor output<select value={speaker} onChange={event=>void selectOutput("speaker",event.target.value)}>{speakerOptions.map(item=><option key={item.deviceId} value={item.deviceId}>{item.label}</option>)}</select></label>

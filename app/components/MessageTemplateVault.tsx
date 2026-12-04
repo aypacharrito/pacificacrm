@@ -58,7 +58,7 @@ export default function MessageTemplateVault({channel,lead,profile,subject,body,
     const previewBody=renderCommunicationTemplate(template.body,lead,profile);
     return <article className="template-card" key={template.id}>
       <button type="button" className="template-card-main" onClick={()=>applyTemplate(template)} aria-label={`Use and personalize ${template.name}`}>
-        <span><b>{template.name}</b><em>{starter?"PACIFICA":"SAVED"}</em></span>
+        <span><b>{template.name}</b><em>{starter?"Pacifica":"Saved"}</em></span>
         {previewSubject&&<strong>{previewSubject}</strong>}
         <small>{previewBody}</small>
         <i>Click anywhere to personalize for {lead.name.split(" ")[0]||"this contact"}</i>
@@ -88,7 +88,7 @@ export default function MessageTemplateVault({channel,lead,profile,subject,body,
       </div>
       <p>Templates stay private to this workspace. Pacifica stores reusable placeholders, then fills in the selected contact’s real details when you use one.</p>
       {editing&&<div className="template-editor" role="region" aria-label="Template editor">
-        <header><div><span>TEMPLATE EDITOR</span><b>{editing.isNew?"Customize a Pacifica starter":"Edit saved template"}</b></div><button type="button" onClick={()=>setEditing(null)} aria-label="Close template editor">×</button></header>
+        <header><div><span>Template editor</span><b>{editing.isNew?"Customize a Pacifica starter":"Edit saved template"}</b></div><button type="button" onClick={()=>setEditing(null)} aria-label="Close template editor">×</button></header>
         <label>Template name<input value={editing.name} onChange={event=>setEditing({...editing,name:event.target.value})}/></label>
         {channel==="email"&&<label>Subject<input value={editing.subject} onChange={event=>setEditing({...editing,subject:event.target.value})}/></label>}
         <label>Message<textarea value={editing.body} onChange={event=>setEditing({...editing,body:event.target.value})}/></label>

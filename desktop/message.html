@@ -1,6 +1,26 @@
-<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'"><title>Pacifica message</title><style>
-*{box-sizing:border-box}body{margin:0;padding:15px 16px 14px;font:13px system-ui;color:#1d2b33;background:#f4f7f6;border:1px solid #cbd8d4;border-radius:14px;box-shadow:0 18px 48px #071b2238}header{display:flex;justify-content:space-between;align-items:center;color:#58706a;font-size:10px;letter-spacing:.11em;-webkit-app-region:drag}button{-webkit-app-region:no-drag;cursor:pointer;border:1px solid #cbd9d4;border-radius:8px;min-height:32px;padding:7px 12px;font:600 12px system-ui;background:#e8eeeb;color:#29493e}header button{width:30px;padding:0;font-size:16px}h2{font-size:16px;line-height:1.2;margin:10px 0 5px;color:inherit}p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:42px;overflow:hidden;line-height:1.45;margin:5px 0 10px;color:#40534d}footer{display:flex;justify-content:space-between;align-items:center;gap:12px}#open{background:#305e4c;color:#f8fbfa;border-color:#305e4c}small{color:#6f807a;font-size:11px}body.dark{background:#131a20;color:#eef4f3;border-color:#33434a;box-shadow:0 18px 48px #0008}body.dark p{color:#bdc9cc}body.dark small{color:#8f9ea2}body.dark button{background:#202b30;color:#e8f0ef;border-color:#3a4a50}body.dark #open{background:#8ebead;color:#10211b;border-color:#8ebead}
-
-body{background:#faf9f4;color:#13271c;border-color:#20382b35}body p{color:#25372e}body small{color:#4f6255}body button{background:transparent;color:#25372e;border-color:#20382b35}body #open{background:#2c5b43;color:#fff;border-color:#2c5b43}body.dark{background:#141414;color:#ffffff;border-color:#ffffff36}body.dark p{color:#ededed}body.dark small{color:#c2c2c2}body.dark button{background:transparent;color:#ededed;border-color:#ffffff36}body.dark #open{background:#abd9c8;color:#10251d;border-color:#abd9c8}
-body{font-size:14px;line-height:1.5}header{font-size:12px;letter-spacing:.04em;color:inherit}h2{font-size:18px;font-weight:750;line-height:1.25}button{font-size:13px;min-height:40px;font-weight:650}header button{width:40px}small{font-size:12px}
-</style></head><body><header><b>PACIFICA · MESSAGE</b><button id="dismiss" aria-label="Dismiss notification">×</button></header><h2 id="name"></h2><p id="body"></p><footer><small>New reply received</small><button id="open">Open conversation</button></footer><script src="message.js"></script></body></html>
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'"><title>Pacifica message</title><style>
+/* A notification banner in the style of macOS / iOS: one rounded glass card, app icon, sender, two lines of text. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{padding:10px 12px 14px;font:14px/1.35 "Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:#1d1d1f;user-select:none}
+.card{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);gap:4px 12px;padding:14px 14px 12px;border-radius:20px;background:rgb(250 249 244/.97);box-shadow:inset 0 0 0 .5px rgb(0 0 0/.12),inset 0 1px 0 rgb(255 255 255/.7),0 10px 30px rgb(0 0 0/.18),0 1px 3px rgb(0 0 0/.08);-webkit-app-region:drag;animation:in 380ms cubic-bezier(.2,.9,.25,1.1) both}
+body.dark .card{background:rgb(20 20 20/.96);color:#f5f5f7;box-shadow:inset 0 0 0 .5px rgb(255 255 255/.14),inset 0 1px 0 rgb(255 255 255/.08),0 12px 34px rgb(0 0 0/.5)}
+@keyframes in{from{opacity:0;transform:translateY(12px) scale(.98)}}
+.icon{grid-row:1/3;width:38px;height:38px;border-radius:10px;background:#0b0b0f url(assets/pacifica-mark.png) center/26px no-repeat;box-shadow:inset 0 0 0 .5px rgb(255 255 255/.18)}
+.top{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:12px;color:#6e6e73}
+.top b{font-weight:600;letter-spacing:.01em;color:inherit}
+.top span{margin-left:auto;padding-right:26px}
+body.dark .top{color:#a1a1a6}
+h2{margin:0;font-size:15px;font-weight:650;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
+p{grid-column:2;margin:1px 0 0;color:#3a3a3c;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+body.dark p{color:#d1d1d6}
+footer{grid-column:2;display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+button{-webkit-app-region:no-drag;cursor:pointer;border:0;border-radius:999px;font:600 13px/1 inherit;padding:0 14px;min-height:30px;background:rgb(0 0 0/.06);color:#1d1d1f;transition:background-color 160ms ease,transform 120ms ease}
+button:hover{background:rgb(0 0 0/.1)}button:active{transform:scale(.96)}
+button:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
+body.dark button{background:rgb(255 255 255/.1);color:#f5f5f7}body.dark button:hover{background:rgb(255 255 255/.16)}
+#open{background:#0a84ff;color:#fff}#open:hover{background:#0077ed}
+#dismiss{position:absolute;top:10px;right:10px;width:24px;min-height:24px;padding:0;font-size:15px;font-weight:500;color:#6e6e73;background:rgb(0 0 0/.05)}
+body.dark #dismiss{color:#a1a1a6;background:rgb(255 255 255/.08)}
+@media(prefers-reduced-motion:reduce){.card{animation:none}}
+</style></head><body><div class="card" role="alert"><div class="icon" aria-hidden="true"></div><div class="top"><b>Pacifica</b><span id="kind">Text message</span></div><h2 id="name"></h2><p id="body"></p><footer><button id="open" type="button">Open</button></footer><button id="dismiss" type="button" aria-label="Dismiss notification">×</button></div><script src="message.js"></script></body></html>

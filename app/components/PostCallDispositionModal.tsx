@@ -25,7 +25,7 @@ export default function PostCallDispositionModal({lead,draft,technicalOutcome,co
   useDialogFocus(dialogRef,true);
   return <div className="post-call-modal-backdrop" role="presentation">
     <section ref={dialogRef} tabIndex={-1} className="post-call-modal" role="dialog" aria-modal="true" aria-labelledby="post-call-title">
-      <header><div><span>CALL COMPLETE · RESULT REQUIRED</span><h2 id="post-call-title">What happened with {lead.name}?</h2><p>{lead.phone} · {connected?"Connected conversation":technicalOutcome}</p></div><em>{lead.source||"Lead source"}</em></header>
+      <header><div><span>Call complete · result required</span><h2 id="post-call-title">What happened with {lead.name}?</h2><p>{lead.phone} · {connected?"Connected conversation":technicalOutcome}</p></div><em>{lead.source||"Lead source"}</em></header>
       <div className="post-call-outcomes" aria-label="Choose call result">{outcomes.map(outcome=><button type="button" key={outcome} className={draft.crmOutcome===outcome?"active":""} aria-pressed={draft.crmOutcome===outcome} onClick={()=>onSelect(outcome)}><span>{outcome}</span>{draft.crmOutcome===outcome&&<span aria-hidden="true">✓</span>}</button>)}</div>
       {lead.stage==="Closed"&&<p className="post-call-context">This contact stays closed unless you change the stage.</p>}
       {draft.crmOutcome==="Call back later"&&<p className="post-call-context">A cold follow-up stays in Contacts and does not appear on your calendar.</p>}

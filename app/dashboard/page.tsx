@@ -1,3 +1,4 @@
+import { isHostedRuntime } from "../lib/hosted-runtime";
 import {accessScope} from "../lib/account-access-policy";
 import CRMClient from "../CRMClient";
 import DashboardFixes from "../components/DashboardFixes";
@@ -6,29 +7,32 @@ import { isPacificaPlatformOwnerEmail, requirePacificaWorkspacePage } from "../l
 import { isClerkConfigured } from "../lib/clerk-config";
 import { redirect } from "next/navigation";
 import {getPlatformFeatures} from "../lib/platform-feature-store";
+import {canOpenArchon} from "../lib/archon-owner";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage(){
   if(isClerkConfigured()){
     const access=await requirePacificaWorkspacePage();
-    if(!isPacificaPlatformOwnerEmail(access.email)&&[access.accessMetadata,access.memberMetadata].some(meta=>accessScope(meta||{})!=="full"))redirect("/miner-workspace");
+    if(!isPacificaPlatformOwnerEmail(access.email)&&[access.accessMetadata,access.memberMetadata].some(meta=>accessScope(meta||{})!=="full"))redirect("/access-required");
     return <>
       <CRMClient
-        key={access.userId}
+        key={access.userId+":"+access.accountUserId}
         clerkEnabled
         isOwner={access.role==="owner"||access.role==="manager"}
         isPlatformOwner={isPacificaPlatformOwnerEmail(access.email)}
+        archonOwner={canOpenArchon(access)}
         featureAccess={await getPlatformFeatures()}
         workspaceId={access.userId}
         currentUserName={access.displayName}
         currentUserEmail={access.email}
+        memberId={access.accountUserId}
         userRole={access.role}
       />
       {(access.role==="owner"||access.role==="manager")&&<DashboardFixes workspaceId={access.userId}/>}
     </>;
   }
-  if(process.env.VERCEL)redirect("/login?error=auth_not_configured");
+  if(isHostedRuntime())redirect("/login?error=auth_not_configured");
   await requireChatGPTUser("/dashboard");
   return <CRMClient/>;
 }
