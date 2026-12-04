@@ -131,15 +131,15 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
   function placePanel() {
     if (!panel || panel.isDestroyed()) return;
     const anchor = bubble && !bubble.isDestroyed() && bubble.isVisible() ? bubble.getBounds() : null;
-    const [width, height] = panel.getSize();
+    const {width, height} = PANEL; // fixed size, so a scaled display can't make it creep
     if (anchor) {
       const area = screen.getDisplayMatching(anchor).workArea;
       const spot = panelBesideBubble(anchor, area, {width, height});
-      panel.setPosition(spot.x, spot.y);
+      panel.setBounds({x: spot.x, y: spot.y, width, height});
     } else {
       // Hotkey with the bubble hidden: open centered near the top, like Spotlight.
       const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-      panel.setPosition(Math.round(area.x + (area.width - width) / 2), Math.round(area.y + area.height * 0.18));
+      panel.setBounds({x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + area.height * 0.18), width, height});
     }
   }
 
@@ -259,7 +259,9 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
     if (!bubble || event.sender !== bubble.webContents || !point) return;
     const x = Number(point.x), y = Number(point.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    bubble.setPosition(Math.round(x), Math.round(y));
+    // setBounds with a fixed size: on Windows with display scaling, repeated setPosition
+    // calls make a frameless transparent window grow a pixel at a time while it is dragged.
+    bubble.setBounds({x: Math.round(x), y: Math.round(y), width: BUBBLE, height: BUBBLE});
     if (panel?.isVisible()) placePanel();
   });
   ipcMain.on("cove:drag-end", event => {
@@ -267,9 +269,9 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
     const bounds = bubble.getBounds();
     const area = screen.getDisplayMatching(bounds).workArea;
     // Snap to the nearest side edge so the bubble tucks in neatly.
-    const left = bounds.x + bounds.width / 2 < area.x + area.width / 2;
+    const left = bounds.x + BUBBLE / 2 < area.x + area.width / 2;
     const snapped = clampToArea({x: left ? area.x + 16 : area.x + area.width - BUBBLE - 16, y: bounds.y}, {width: BUBBLE, height: BUBBLE}, area);
-    bubble.setPosition(snapped.x, snapped.y, true);
+    bubble.setBounds({x: snapped.x, y: snapped.y, width: BUBBLE, height: BUBBLE}, true);
     settings.position = snapped; save();
     if (panel?.isVisible()) placePanel();
   });
