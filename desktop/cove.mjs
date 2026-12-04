@@ -65,13 +65,17 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
   let messages = [];
   const pending = new Map();
   const save = () => writeCoveSettings(file, settings);
-  const acrylic = supportsAcrylic();
   const icon = path.join(dir, "assets", "pacifica.ico");
 
-  const state = () => ({activity, connected, unread, messages, theme: getTheme(), hotkey, acrylic});
+  const state = () => ({activity, connected, unread, messages, theme: getTheme(), hotkey});
   const publish = () => {
     for (const win of [bubble, panel]) if (win && !win.isDestroyed()) win.webContents.send("cove:state", state());
     refreshTray();
+  };
+  // The CRM hides its own Cove pill while the desktop bubble is showing, so there is one Cove on screen.
+  const tellMain = () => {
+    const main = getMainWindow();
+    if (main && !main.isDestroyed()) main.webContents.send("pacifica:cove-bubble", Boolean(settings.enabled && settings.bubble));
   };
   const secure = win => {
     win.webContents.setWindowOpenHandler(() => ({action: "deny"}));
@@ -108,10 +112,11 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
   function createPanel() {
     if (panel && !panel.isDestroyed()) return panel;
     panel = new BrowserWindow({
-      width: PANEL.width, height: PANEL.height, minWidth: 340, minHeight: 420, frame: false, resizable: true, show: false,
+      // A fully transparent window: the page draws the rounded glass card and its shadow, so the corners are smooth.
+      // (Windows acrylic fills the whole rectangle and left square, jagged edges around the rounded card.)
+      width: PANEL.width, height: PANEL.height, frame: false, resizable: false, show: false, transparent: true,
+      backgroundColor: "#00000000", hasShadow: false, thickFrame: false,
       skipTaskbar: true, alwaysOnTop: true, minimizable: false, maximizable: false, fullscreenable: false, title: "Cove",
-      roundedCorners: true, hasShadow: true,
-      ...(acrylic ? {backgroundMaterial: "acrylic", backgroundColor: "#00000000"} : {transparent: true, backgroundColor: "#00000000"}),
       webPreferences: {preload: path.join(dir, "cove-preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true},
     });
     panel.setAlwaysOnTop(true, "floating");
@@ -161,13 +166,13 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
     settings.bubble = visible; save();
     if (visible && settings.enabled) { const win = createBubble(); if (!win.webContents.isLoading()) win.showInactive(); }
     else bubble?.hide();
-    refreshTray();
+    tellMain(); refreshTray();
   }
   function setEnabled(enabled) {
     settings.enabled = enabled; save();
     if (!enabled) { bubble?.hide(); hidePanel(); }
     else if (settings.bubble) setBubbleVisible(true);
-    registerHotkey(); refreshTray();
+    registerHotkey(); tellMain(); refreshTray();
   }
 
   function trayImage() {
@@ -265,7 +270,7 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
 
   // Main window side: the signed-in CRM page says it can answer, reports activity and replies.
   function fromMain(event) { const main = getMainWindow(); return Boolean(main && event.sender === main.webContents); }
-  ipcMain.on("pacifica:cove-ready", (event, ready) => { if (!fromMain(event)) return; connected = ready !== false; publish(); });
+  ipcMain.on("pacifica:cove-ready", (event, ready) => { if (!fromMain(event)) return; connected = ready !== false; tellMain(); publish(); });
   ipcMain.on("pacifica:cove-activity", (event, value) => {
     if (!fromMain(event) || typeof value !== "string") return;
     activity = pending.size && value === "idle" ? "working" : value.slice(0, 20); publish();

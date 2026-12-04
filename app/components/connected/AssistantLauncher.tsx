@@ -15,9 +15,9 @@ const states: Record<AssistantActivity, string> = {
   listening: 'Listening', speaking: 'Speaking', error: 'Needs attention',
 };
 
-export default function AssistantLauncher({name = defaultAssistantName, keepMounted = false, open, activity, blocked, away, onOpen, onClose, onRename, onIntent, privateWorkspace, children}: {
+export default function AssistantLauncher({name = defaultAssistantName, keepMounted = false, launcherHidden = false, open, activity, blocked, away, onOpen, onClose, onRename, onIntent, privateWorkspace, children}: {
   name?: string; open: boolean; activity: AssistantActivity; blocked: boolean; away: boolean;
-  keepMounted?: boolean; privateWorkspace?: boolean; onIntent?: () => void; onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
+  keepMounted?: boolean; launcherHidden?: boolean; privateWorkspace?: boolean; onIntent?: () => void; onOpen: () => void; onClose: () => void; onRename?: (name: string) => Promise<void>; children: ReactNode;
 }) {
   const [visited, setVisited] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -60,7 +60,7 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
   }
 
   return <>
-    <div className={styles.launcher} data-away={away} hidden={open || blocked}>
+    <div className={styles.launcher} data-away={away} hidden={open || blocked || launcherHidden}>
       <button ref={button} type="button" className={styles.orb} data-state={activity} aria-label={'Open ' + name + '. ' + states[activity]}
         aria-haspopup="dialog" aria-controls="pacifica-assistant" onPointerEnter={onIntent} onFocus={onIntent} onPointerDown={onIntent} onClick={show}>
         <CoveMark className={styles.core}/><span>{name}</span>

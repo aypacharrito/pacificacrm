@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     activity:state=>ipcRenderer.send("pacifica:cove-activity",String(state||"idle")),
     reply:value=>ipcRenderer.send("pacifica:cove-reply",{id:String(value?.id||""),text:String(value?.text||"").slice(0,6000),review:value?.review===true,error:value?.error===true}),
     onAsk:callback=>{if(typeof callback!=="function")return ()=>{};const handler=(_event,value)=>callback({id:String(value?.id||""),text:String(value?.text||"")});ipcRenderer.on("pacifica:cove-ask",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-ask",handler)},
+    onBubble:callback=>{if(typeof callback!=="function")return ()=>{};const handler=(_event,value)=>callback(value===true);ipcRenderer.on("pacifica:cove-bubble",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-bubble",handler)},
     onOpen:callback=>{if(typeof callback!=="function")return ()=>{};const handler=()=>callback();ipcRenderer.on("pacifica:cove-open",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-open",handler)},
   },
 });
