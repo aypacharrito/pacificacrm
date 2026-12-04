@@ -98,3 +98,20 @@ test('questions go to the signed-in Pacifica window only, and replies come back 
   h.ipcMain.emit('cove:drag-end',{sender:bubble.webContents});assert.equal(bubble.getPosition()[0],16);
  }finally{h.cove.dispose();h.cleanup()}
 });
+
+test('Cove keeps one entry point on screen and draws its panel as a smooth rounded card',()=>{
+ const h=harness({enabled:true,bubble:true});
+ try{
+  h.cove.start();
+  h.ipcMain.emit('pacifica:cove-ready',{sender:h.main.webContents},true);
+  const bubbleNotes=()=>h.main.webContents.sent.filter(([name])=>name==='pacifica:cove-bubble').map(([,value])=>value);
+  assert.deepEqual(bubbleNotes(),[true],'the CRM is told to hide its own Cove pill while the bubble shows');
+  const bubble=Win.all.find(win=>win.surface==='bubble');
+  h.ipcMain.emit('cove:hide-bubble',{sender:bubble.webContents});
+  assert.deepEqual(bubbleNotes(),[true,false],'hiding the bubble brings the CRM pill back');
+  h.ipcMain.emit('cove:toggle',{sender:bubble.webContents});
+  const panel=Win.all.find(win=>win.surface==='panel');
+  assert.equal(panel.options.transparent,true);
+  assert.equal(panel.options.backgroundMaterial,undefined,'no acrylic rectangle behind the rounded card');
+ }finally{h.cove.dispose();h.cleanup()}
+});
