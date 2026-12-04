@@ -6,9 +6,9 @@ import PrivateWorkspace from "./PrivateWorkspace";
 
 export const dynamic = "force-dynamic";
 
-export default async function ArchonPage({searchParams}: {searchParams?: Promise<{run?: string}>} = {}) {
+export default async function ArchonPage(props: {searchParams?: Promise<{run?: string}>}) {
   if (!isClerkConfigured()) notFound();
   const access = await requirePacificaWorkspacePage();
   if (!canOpenArchon(access)) notFound();
-  return <PrivateWorkspace workspaceUrl={archonWorkspaceUrl()?.href ?? null} initialRun={(await searchParams)?.run}/>;
+  return <PrivateWorkspace workspaceUrl={archonWorkspaceUrl()?.href ?? null} initialRun={(await props?.searchParams)?.run}/>;
 }
