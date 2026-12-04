@@ -6,13 +6,14 @@
 :root{
   font:14px/1.45 "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
   --accent:#0a84ff;--text:#f5f5f7;--muted:rgb(235 235 245 / .6);--hair:rgb(255 255 255 / .12);
-  --glass:rgb(255 255 255 / .07);--glass-hi:rgb(255 255 255 / .13);--fill:rgb(24 24 28 / .62);--solid:rgb(28 28 31 / .94);
+  --glass:rgb(255 255 255 / .07);--glass-hi:rgb(255 255 255 / .13);--fill:rgb(30 30 34 / .9);
   --spring:cubic-bezier(.2,.9,.25,1.15);--ease:cubic-bezier(.2,.8,.2,1);color-scheme:dark;
 }
-html[data-theme="light"]{--text:#1d1d1f;--muted:rgb(60 60 67 / .62);--hair:rgb(0 0 0 / .08);--glass:rgb(255 255 255 / .5);--glass-hi:rgb(255 255 255 / .78);--fill:rgb(246 246 248 / .55);--solid:rgb(246 246 248 / .95);--accent:#007aff;color-scheme:light}
+html[data-theme="light"]{--text:#1d1d1f;--muted:rgb(60 60 67 / .62);--hair:rgb(0 0 0 / .08);--glass:rgb(255 255 255 / .5);--glass-hi:rgb(255 255 255 / .78);--fill:rgb(248 248 250 / .92);--accent:#007aff;color-scheme:light}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:transparent;color:var(--text);overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
 button,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}[hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea:focus,textarea:focus-visible{outline:none}
 svg{display:block}
 
 /* ---------- Bubble ---------- */
@@ -37,9 +38,12 @@ body[data-connected="false"] .orb .mark{filter:grayscale(.6) opacity(.7)}
 @keyframes wave{from{transform:translateY(-.8px)}to{transform:translateY(.8px)}}
 
 /* ---------- Panel ---------- */
-.panel{position:fixed;inset:0;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:var(--fill);
-  box-shadow:inset 0 0 0 .5px var(--hair),inset 0 1px 0 rgb(255 255 255 / .1)}
-html[data-acrylic="false"] .panel{background:var(--solid)}
+/* The window is transparent; this card is the whole visible panel. The 10px margin leaves room for its soft shadow. */
+.panel{position:fixed;inset:10px;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;isolation:isolate;
+  background:linear-gradient(180deg,rgb(255 255 255 / .07),rgb(255 255 255 / 0) 42%),var(--fill);
+  border:1px solid var(--hair);box-shadow:inset 0 1px 0 rgb(255 255 255 / .1),0 10px 28px rgb(0 0 0 / .38),0 1px 3px rgb(0 0 0 / .3);
+  transform-origin:100% 100%;will-change:transform,opacity}
+html[data-theme="light"] .panel{box-shadow:inset 0 1px 0 #fff,0 10px 28px rgb(0 0 0 / .18),0 1px 3px rgb(0 0 0 / .12)}
 body[data-surface="panel"] .panel{animation:arrive 320ms var(--spring) both}
 @keyframes arrive{from{opacity:0;transform:scale(.965) translateY(6px)}to{opacity:1;transform:none}}
 header{display:flex;align-items:center;gap:10px;padding:14px 14px 10px 16px;-webkit-app-region:drag}
@@ -77,7 +81,7 @@ body[data-connected="false"] .who small i{background:#ff9f0a}body[data-activity=
 footer{padding:8px 12px 12px}
 .composer{display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 14px;border-radius:22px;background:var(--glass);
   box-shadow:inset 0 0 0 .5px var(--hair),inset 0 1px 0 rgb(255 255 255 / .07);transition:box-shadow 200ms var(--ease),background 200ms}
-.composer:focus-within{background:var(--glass-hi);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
+.composer:focus-within{background:var(--glass-hi);box-shadow:inset 0 0 0 .5px var(--hair),inset 0 1px 0 rgb(255 255 255 / .1)}
 textarea{flex:1;min-height:22px;max-height:120px;resize:none;border:0;outline:0;background:transparent;padding:5px 0;font-size:14px;line-height:1.4}
 textarea::placeholder{color:var(--muted)}
 .send{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;transition:transform 320ms var(--spring),opacity 160ms,background 160ms}

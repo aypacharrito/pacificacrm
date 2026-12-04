@@ -13,15 +13,18 @@ function textInput(input) { return /^(text|email|tel|)$/i.test(input.getAttribut
 function describe(input) {
   return [input.autocomplete, input.name, input.id, input.placeholder, input.getAttribute('aria-label')].filter(Boolean).join(' ');
 }
+// A password field stays one after its "show password" eye turns it into a text field.
+const secrets = new WeakSet();
 function fields() {
   const inputs = [...document.querySelectorAll('input')].filter(shown);
-  const password = inputs.find(input => input.type === 'password') || null;
+  for (const input of inputs) if (input.type === 'password') secrets.add(input);
+  const password = inputs.find(input => secrets.has(input)) || null;
   let user = null;
   if (password) {
     // The text field closest before the password field is the username, as browsers assume.
     for (const input of inputs) {
       if (input === password) break;
-      if (textInput(input)) user = input;
+      if (textInput(input) && !secrets.has(input)) user = input;
     }
   } else {
     const candidates = inputs.filter(input => textInput(input) && (/username|email/.test(input.autocomplete) || USERISH.test(describe(input))));

@@ -59,7 +59,6 @@
 .additionalCovers summary {width:fit-content;cursor:pointer;color:var(--desk-accent);font-size:.85rem;min-height:38px;align-content:center}
 .additionalCovers[open]>div{margin-block:4px 8px}
 .saved{font-size:.85rem;color:var(--desk-muted);padding-inline:4px}
-.savePrompt{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;margin-bottom:10px;background:var(--desk-card);border-radius:12px;font-size:.9rem}.savePrompt>span{flex:1 1 280px}.savePrompt button{padding:7px 12px;border-radius:9px;min-height:34px}.savePrompt button:hover{color:var(--desk-accent)}.savePrompt .savePrimary{background:var(--desk-accent);color:var(--desk-bg,#07090d);font-weight:650}.savePrompt .savePrimary:hover{color:var(--desk-bg,#07090d);filter:brightness(1.08)}
 
 /* Quoter (2026-12-04): quotes list on the left like Mail, the quote in the middle, summary + carrier portals on the right. */
 .quoteDesk {display:grid;grid-template-columns:minmax(200px,240px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}

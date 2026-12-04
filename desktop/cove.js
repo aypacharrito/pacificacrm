@@ -11,7 +11,6 @@
   function apply(state) {
     current = state || current;
     root.dataset.theme = current.theme === "light" ? "light" : "dark";
-    root.dataset.acrylic = String(Boolean(current.acrylic));
     body.dataset.activity = current.activity || "idle";
     body.dataset.connected = String(current.connected !== false);
     body.dataset.unread = String(Boolean(current.unread));

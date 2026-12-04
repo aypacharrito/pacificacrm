@@ -19,8 +19,8 @@ export function createSignInVault({file, crypto}) {
     if (data) return data;
     try {
       const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-      data = {logins: value?.logins && typeof value.logins === 'object' ? value.logins : {}, auto: Array.isArray(value?.auto) ? value.auto.filter(item => typeof item === 'string') : []};
-    } catch { data = {logins:{}, auto:[]}; }
+      data = {logins: value?.logins && typeof value.logins === 'object' ? value.logins : {}};
+    } catch { data = {logins:{}}; }
     return data;
   }
   function write() {
@@ -43,12 +43,5 @@ export function createSignInVault({file, crypto}) {
     write();
   }
   function remove(key) { if (load().logins[key]) { delete data.logins[key]; write(); } }
-  const autoSave = scope => load().auto.includes(scope);
-  function setAutoSave(scope, on) {
-    const list = load().auto.filter(item => item !== scope);
-    if (on) list.push(scope);
-    data.auto = list;
-    write();
-  }
-  return {available, get, set, remove, autoSave, setAutoSave};
+  return {available, get, set, remove};
 }

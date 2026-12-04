@@ -8,14 +8,13 @@ import type {WorksheetContact} from '../lib/auto-worksheet';
 import styles from './CarrierWorkspace.module.css';
 
 type TabState = {id:string; host:string; error:string; loading:boolean; back:boolean;
-  saved?:string; autoSave?:boolean; canSave?:boolean; offer?:{username:string; update:boolean}|null; notice?:string};
-type TabAction = 'back'|'reload'|'forget'|'close'|'save-login'|'always-save'|'dismiss-login'|'remove-login'|'ask-first';
+  saved?:string; canSave?:boolean; notice?:string};
+type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
   select:(id:string, member:string)=>Promise<TabState>;
   bounds:(id:string, value:{visible:boolean; bounds?:Box})=>Promise<void>;
   action:(id:string, name:TabAction)=>Promise<TabState>;
-  openBedrock:()=>Promise<void>;
   onState:(callback:(state:TabState)=>void)=>()=>void;
 };
 
@@ -101,16 +100,9 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
       {bridge ? <>
         <div className={styles.tools}><button type="button" disabled={!state?.back} onClick={()=>void bridge.action(active,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
           <button type="button" onClick={()=>void bridge.action(active,'reload').catch(()=>setError('Reload is unavailable.'))}>Reload</button>
-          <button type="button" onClick={()=>void bridge.openBedrock().then(()=>setError('In Bedrock, open your agency project and choose Private storage.')).catch(()=>setError('Open Bedrock on this computer to use your saved login.'))}>Open Bedrock</button>
           <button type="button" onClick={()=>closeTab(active,true)}>Forget sign-in</button>
           {state?.saved&&<><span className={styles.saved}>Saved sign-in · {state.saved}</span>
-            <button type="button" onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}
-          {state?.autoSave&&<button type="button" title="Pacifica saves new carrier sign-ins without asking" onClick={()=>loginAction('ask-first')}>Ask before saving</button>}</div>
-        {state?.offer&&<div className={styles.savePrompt} role="group" aria-label="Save sign-in">
-          <span>{state.offer.update?'Update':'Save'} your {carrier.name} sign-in for <b>{state.offer.username}</b>? It’s encrypted on this computer.</span>
-          <button type="button" className={styles.savePrimary} onClick={()=>loginAction('save-login')}>{state.offer.update?'Update':'Save'}</button>
-          <button type="button" onClick={()=>loginAction('always-save')}>Always save</button>
-          <button type="button" onClick={()=>loginAction('dismiss-login')}>Not now</button></div>}
+            <button type="button" onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}</div>
         {(state?.error||error||state?.loading||state?.notice)&&<p role="status">{state?.error||error||(state?.loading?'Loading carrier portal…':state?.notice)}</p>}
         <div className={styles.viewport} ref={frame}/>
       </> : <div className={styles.handoff}><Icon name="shield"/><h3>Continue to {carrier.service}</h3><p>Sign in on the carrier’s website and enter any phone code there. The updated Windows app opens this website inside Pacifica.</p>
