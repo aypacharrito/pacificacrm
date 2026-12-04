@@ -24,6 +24,8 @@
       "local-writing.mjs",
       "connected-browser.mjs",
       "carrier-tabs.mjs",
+      "carrier-sign-ins.mjs",
+      "carrier-preload.cjs",
       "carrier-portals.json",
       "preload.cjs",
       "overlay-preload.cjs",

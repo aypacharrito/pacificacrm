@@ -53,9 +53,13 @@ export default function SettingsUpdateCheck({busy}: {busy: boolean}) {
   };
   const working = checking || native?.phase === "checking" || native?.phase === "downloading" || native?.phase === "installing";
   const desktopReady = native?.phase === "ready", webReady = web === "ready";
-  const status = native?.phase === "downloading" ? `Downloading ${native.percent}%` : native?.phase === "installing" ? "Restarting…" : working ? "Checking…" : desktopReady ? "Desktop update ready" : download ? "Install the latest desktop app to enable in-app updates." : native?.phase === "error" ? native.message : web === "error" ? "Could not check updates. Try again." : native?.phase === "unavailable" ? "Desktop updates are unavailable in this build." : webReady ? "CRM update ready" : web === "current" ? "Up to date" : "";
+  // Say which desktop version is installed and when GitHub was last asked, so "up to date"
+  // can be told apart from "the newer build was never released".
+  const checkedAt = native?.checkedAt ? new Date(native.checkedAt).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : "";
+  const nativeCurrent = native?.phase === "idle" && native.current && checkedAt ? `Pacifica ${native.current} is the newest version · checked ${checkedAt}` : "";
+  const status = native?.phase === "downloading" ? `Downloading ${native.percent}%` : native?.phase === "installing" ? "Restarting…" : working ? "Checking…" : desktopReady ? "Desktop update ready" : download ? "Install the latest desktop app to enable in-app updates." : native?.phase === "error" ? native.message : web === "error" ? "Could not check updates. Try again." : native?.phase === "unavailable" ? "Desktop updates are unavailable in this build." : webReady ? "CRM update ready" : nativeCurrent ? nativeCurrent : web === "current" ? "Up to date" : "";
   return <div className="settings-update-check">
-    <span role="status" aria-live="polite">{status}</span>
+    <span role="status" aria-live="polite">{status}{native?.current && !nativeCurrent && native.phase !== "unavailable" ? <small> · Version {native.current}</small> : null}</span>
     {download && <a href={download}>Update desktop app</a>}
     <button type="button" disabled={working || ((desktopReady || webReady) && busy)} title={(desktopReady || webReady) && busy ? "Finish your call or edit and wait for changes to save" : undefined} onClick={() => {if (desktopReady) void install();else if (webReady && !busy) window.location.reload();else void check();}}>{working ? native?.phase === "downloading" ? "Downloading…" : native?.phase === "installing" ? "Restarting…" : "Checking…" : desktopReady ? "Restart to update" : webReady ? "Update CRM" : "Check for updates"}</button>
   </div>;

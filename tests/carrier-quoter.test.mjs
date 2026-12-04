@@ -37,7 +37,7 @@ test('native tabs reuse only the same member session, isolate carrier pages, and
     return sessions.get(key);
   }}});
   service.select('mercury','agency/member-a');service.bounds('mercury',{visible:true,bounds:{x:10,y:70,width:300,height:200}});
-  const mercury=views[0];assert.equal(mercury.visible,true);assert.equal(mercury.options.webPreferences.preload,undefined);assert.equal(mercury.options.webPreferences.sandbox,true);
+  const mercury=views[0];assert.equal(mercury.visible,true);assert.equal(mercury.options.webPreferences.sandbox,true);
   service.select('farmers','agency/member-a');assert.equal(mercury.visible,false);
   service.select('mercury','agency/member-a');assert.equal(views.length,2);
   let blocked=false;mercury.webContents.emit('will-redirect',{preventDefault(){blocked=true;}},'https://example.test');
