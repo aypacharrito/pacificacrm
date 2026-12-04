@@ -6,6 +6,7 @@ import {createSignInVault} from "./carrier-sign-ins.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
+import {offerBedrock} from "./bedrock-setup.mjs";
 import {execFile} from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
@@ -309,6 +310,7 @@ app.whenReady().then(()=>{
   loadOverlayLayout();
   createWindow();
   setTimeout(startDesktopUpdater,6000);
+  if(app.isPackaged)setTimeout(()=>offerBedrock({resourcesPath:process.resourcesPath,userData:app.getPath("userData"),openPath:file=>shell.openPath(file)}).catch(()=>{}),8000);
   app.on("activate",()=>{if(BrowserWindow.getAllWindows().length===0)createWindow()});
 });
 app.on("window-all-closed",()=>{if(updateTimer){clearInterval(updateTimer);updateTimer=null}if(process.platform!=="darwin")app.quit()});
