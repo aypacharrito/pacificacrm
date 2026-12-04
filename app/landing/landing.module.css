@@ -291,3 +291,153 @@
   .hero h1 > span, .finalCta h2 > span { color:CanvasText; background:none; }
   .heroActions a { border:1px solid ButtonText; }
 }
+
+/* ── Apple finish (round 3): the CRM's look on the website ──────────────────────────────
+   System blue accent, filled surfaces with no outlines, pill buttons with a soft press,
+   no arrows or disclosure glyphs, sentence-case labels and one rhythm of spacing. */
+.site { --paper:#000; --panel:#1c1c1e; --panel-soft:#2c2c2e; --ink:#f5f5f7; --muted:#a1a1a6; --line:rgb(255 255 255 / .08);
+  --accent:#0a84ff; --accent-soft:rgb(10 132 255 / .18); --button:#0a84ff; --button-ink:#fff;
+  --public-glass:rgb(22 22 24 / .72); --public-rim:rgb(255 255 255 / .07); --ease:cubic-bezier(.25,.1,.25,1);
+  -webkit-font-smoothing:antialiased; }
+.site[data-landing-theme="light"] { --paper:#f5f5f7; --panel:#fff; --panel-soft:#e8e8ed; --ink:#1d1d1f; --muted:#6e6e73; --line:rgb(0 0 0 / .08);
+  --accent:#0071e3; --accent-soft:rgb(0 113 227 / .1); --button:#0071e3; --button-ink:#fff; --public-glass:rgb(255 255 255 / .72); --public-rim:rgb(255 255 255 / .9); }
+.site .brand img { filter:var(--pacifica-mark-filter); }
+.site :is(a,button,summary):focus-visible { outline:3px solid var(--accent-soft); outline-offset:3px; border-radius:12px; }
+
+/* Glass bar: sticky, centered links, even pill hover states */
+.site .nav { position:sticky; top:12px; z-index:20; min-height:56px; padding:6px 8px 6px 20px; border-radius:28px; box-shadow:inset 0 1px 0 var(--public-rim),0 8px 30px rgb(0 0 0 / .18); }
+.site .navLinks { gap:4px; }
+.site .navLinks a, .site .navActions > a:not(.navCta) { min-height:40px; padding:0 14px; border-radius:20px; color:var(--muted); transition:background-color .2s var(--ease),color .2s var(--ease); }
+.site .nav a:hover { color:var(--ink); }
+.site .navLinks a:hover, .site .navActions > a:not(.navCta):hover { background:var(--line); }
+.site .navActions { gap:4px; }
+.site .themeToggle { width:40px; min-width:40px; height:40px; min-height:40px; border-radius:50%; font-size:17px!important; transition:background-color .2s; }
+.site .themeToggle:hover { background:var(--line); color:var(--ink); }
+.site .nav .navCta { gap:0; min-height:40px; padding:0 18px; border-radius:999px; background:var(--button); color:var(--button-ink); font-weight:590; }
+.site .nav .navCta:hover { color:var(--button-ink); filter:brightness(1.1); }
+
+/* Type: bolder, tighter, like the CRM's large titles */
+.site h2 { font-weight:650; letter-spacing:-.04em; }
+.hero h1 { font-weight:650; letter-spacing:-.05em; }
+.kicker { font-size:15px; font-weight:600; letter-spacing:0; color:var(--accent); }
+.kicker>i { display:none; }
+.industries>p, .featureNumber, .reminderDemo>span, .workspaceLabel, .frameTop>div>span, .queueHeading>span, .enterpriseContact>div>span, .aiAnswer>span { letter-spacing:0; font-size:13px; font-weight:500; }
+.featureNumber, .enterpriseContact>div>span, .aiAnswer>span { color:var(--accent); }
+.industries>p { font-size:14px; color:var(--muted); }
+.sub { font-size:19px; line-height:1.5; }
+.sectionIntro>p:last-child, .aiSectionCopy>p:not(.kicker) { font-size:17px; line-height:1.55; }
+.featureGrid h3 { font-weight:650; letter-spacing:-.03em; }
+.featureGrid p { font-size:15px; line-height:1.6; }
+
+/* Buttons and links: pills, no arrows, a soft press */
+.heroActions { gap:12px; }
+.heroActions a, .finalCta>a, .enterpriseContact>a { gap:0; min-height:50px; padding:0 26px; border-radius:999px; font-size:16px; font-weight:590;
+  transition:transform .15s var(--ease),filter .2s var(--ease),background-color .2s var(--ease); }
+.heroActions a:first-child, .finalCta>a, .enterpriseContact>a { background:var(--button); color:var(--button-ink); box-shadow:none; }
+.heroActions a:nth-child(2) { background:var(--panel-soft); color:var(--ink); padding-inline:26px; }
+.heroActions a:hover, .finalCta>a:hover, .enterpriseContact>a:hover { filter:brightness(1.1); }
+.heroNote { font-size:13px; }
+.heroNote a { color:var(--accent); text-decoration:none; }
+.featureGrid a, .aiSectionCopy>a, .dialerPreview>a, .aiPreview>a, .faq a { gap:0; font-size:15px; font-weight:500; color:var(--accent); border-radius:8px; transition:opacity .2s; }
+.featureGrid a:hover, .aiSectionCopy>a:hover, .faq a:hover { text-decoration:underline; text-underline-offset:4px; }
+@media (prefers-reduced-motion:no-preference) {
+  .site :is(.heroActions a,.finalCta>a,.enterpriseContact>a,.planGrid button,.navCta,.themeToggle,.navLinks a,.productBody>aside>button,.faq summary,.planDetails>summary):active { transform:scale(.97); }
+}
+
+/* Product tour: CRM sidebar look */
+.productFrame { border-radius:22px; box-shadow:0 30px 100px rgb(0 0 0 / .45); background:var(--paper); }
+.site[data-landing-theme="light"] .productFrame { box-shadow:0 30px 80px rgb(0 0 0 / .12); }
+.productFrame>header { height:56px; }
+.productBody>aside { gap:2px; border-radius:20px; }
+.workspaceLabel { margin:0 12px 10px; }
+.productBody>aside>button { gap:10px; min-height:40px; padding:0 12px; border-radius:12px; font-size:13px; transition:background-color .2s var(--ease),color .2s var(--ease); }
+.productBody>aside>button:hover { background:var(--line); color:var(--ink); }
+.productBody>aside>button[aria-pressed="true"] { background:var(--panel-soft); color:var(--ink); }
+.productBody>aside>button[aria-pressed="true"] svg { color:var(--accent); }
+.frameTop h2 { font-size:34px; font-weight:700; }
+.frameStats b { font-weight:600; }
+.queue article { border-top:0; border-radius:14px; padding:12px; margin:0 -12px; transition:background-color .2s; }
+.queue article:hover { background:var(--line); }
+.queue article>i { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+.queue small { padding:3px 9px; border-radius:10px; background:var(--panel-soft); }
+.productFrame>footer { border-top:0; }
+.callDemo { gap:10px; border-radius:999px; background:#30d158; color:#fff; }
+.callDemo svg { width:16px; height:16px; }
+.contactOrb { background:var(--accent-soft); box-shadow:none; color:var(--accent); font-weight:600; }
+.sampleComposer>div>span:last-child { background:var(--accent); color:#fff; }
+
+/* Feature cards: no outlines, even padding */
+.featureGrid { gap:16px; }
+.featureGrid>article, .featureGrid .featureWide { border-radius:28px; }
+.reminderDemo>div:last-child { border-radius:16px; }
+.reminderDemo>div:last-child>i { width:20px; height:20px; flex-shrink:0; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--accent); }
+.connectLine { width:2px; height:28px; margin:0 0 14px 30px; padding:0; border-radius:2px; background:linear-gradient(var(--accent),transparent); }
+.wave>i { background:linear-gradient(var(--accent),transparent); }
+.messageDemo>div { color:var(--accent); }
+.aiAnswer { border-radius:24px; }
+
+/* Plans */
+.pricing { border-top:0; }
+.planGrid { gap:16px; }
+.planGrid>article { display:flex; flex-direction:column; padding:32px; border-radius:28px; }
+.planGrid>article.popular { background:var(--panel); box-shadow:inset 0 0 0 2px var(--accent); }
+.planName h3 { font-size:20px; font-weight:650; }
+.planName>span { padding:4px 10px; border-radius:12px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:600; }
+.planPrice { font-weight:650; letter-spacing:-.05em; }
+.planGrid article>p:not(.planPrice) { font-size:14px; line-height:1.55; }
+.planGrid button { justify-content:center; min-height:48px; border-radius:999px; font-size:15px; font-weight:590; background:var(--panel-soft);
+  transition:transform .15s var(--ease),filter .2s var(--ease); }
+.popular button { background:var(--button); color:var(--button-ink); }
+.planGrid button:hover { filter:brightness(1.1); }
+.planGrid li { font-size:14px; gap:10px; }
+.enterpriseContact { border:0; border-radius:28px; padding:28px 32px; }
+.enterpriseContact h3 { font-weight:650; }
+.enterpriseContact p { font-size:14px; }
+.priceNote { font-size:13px; }
+
+/* Disclosures without arrows or plus signs: the whole row is the control, it lifts on hover */
+.site summary > span { display:none; }
+.planDetails { margin-top:24px; padding:0; border:0; border-radius:22px; background:var(--panel); }
+.planDetails>summary { justify-content:center; min-height:56px; align-items:center; padding:0 24px; border-radius:22px; font-size:15px; font-weight:500; color:var(--accent);
+  transition:background-color .2s var(--ease); }
+.planDetails>summary:hover { background:var(--line); }
+.planDetails[open] { padding-bottom:24px; }
+.planDetails :global(.plan-comparison) { padding:0 24px; }
+.faq details { border:0; padding:0; margin-bottom:8px; border-radius:20px; background:var(--panel); transition:background-color .2s var(--ease); }
+.faq summary { align-items:center; min-height:60px; padding:0 22px; border-radius:20px; font-size:16px; font-weight:500; transition:background-color .2s var(--ease); }
+.faq summary:hover { background:var(--line); }
+.faq details p { margin:0; padding:0 22px 22px; font-size:15px; line-height:1.6; }
+.faq h2 { font-weight:650; }
+
+/* Closing and footer */
+.finalCta { background:none; }
+.finalCta h2 > span { background:none; color:var(--accent); }
+.footer { flex-wrap:wrap; border-top:1px solid var(--line); }
+.footer p { font-size:13px; }
+.footer>div:nth-child(2) { gap:4px; font-size:13px; }
+.footer>div:nth-child(2) a { display:inline-flex; align-items:center; min-height:40px; padding:0 12px; border-radius:20px; transition:background-color .2s,color .2s; }
+.footer>div:nth-child(2) a:hover { background:var(--line); color:var(--ink); }
+.site :global(.plan-comparison) th, .site :global(.plan-comparison) td { border-bottom-color:var(--line); }
+.site :global(.plan-comparison) .plan-included, .site :global(.plan-comparison) :global(.plan-included) { color:var(--accent); }
+
+@media (max-width:960px) { .site .nav { padding:6px 8px 4px 16px; border-radius:24px; } }
+@media (max-width:700px) {
+  .kicker { font-size:14px; }
+  .sub { font-size:17px; }
+  .heroActions a { min-height:48px; padding:0 20px; font-size:15px; }
+  .planGrid>article { padding:26px; }
+  .featureGrid>article, .featureGrid .featureWide { border-radius:24px; }
+  .frameTop h2 { font-size:28px; }
+  .queue article { margin:0; padding:10px 4px; }
+}
+.reminderDemo>div:last-child>span:last-child { margin-left:0; color:inherit; }
+.reminderDemo b { font-size:14px; }
+.reminderDemo small { font-size:12px; }
+.productFrame { background:linear-gradient(180deg,#141416,#0b0b0c); box-shadow:inset 0 1px 0 rgb(255 255 255 / .06),0 30px 100px rgb(0 0 0 / .45); }
+.site[data-landing-theme="light"] .productFrame { background:linear-gradient(180deg,#fbfbfd,#f2f2f7); box-shadow:inset 0 1px 0 #fff,0 30px 80px rgb(0 0 0 / .12); }
+@media (max-width:960px) { .site .navLinks { gap:0; } .site .navLinks a { padding:0 10px; } }
+@media (max-width:650px) {
+  .heroActions { flex-direction:column; align-items:center; }
+  .heroActions a { width:min(100%,280px); }
+  .site .navLinks a { padding:0 8px; font-size:12px; }
+}

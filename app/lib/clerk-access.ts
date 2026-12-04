@@ -70,9 +70,24 @@ export async function getPacificaAccess(){
     return {allowed:false,role:"trial-expired" as const,...identity};
   }
   if(PACIFICA_ADMIN_EMAILS.has(identity.email))return {allowed:true,role:"owner" as const,...identity};
-  if(identity.teamRole)return {allowed:true,role:identity.teamRole,...identity};
+  if(identity.teamRole&&identity.userId!==identity.accountUserId){
+    // A team seat is only as good as the workspace it belongs to: the workspace owner must hold a
+    // paid plan (or be a Pacifica admin). Otherwise anyone once added to a team kept the CRM for free.
+    if(await workspaceOwnerPays(identity.userId))return {allowed:true,role:identity.teamRole,...identity};
+    return {allowed:false,role:"subscription-required" as const,...identity};
+  }
   if(await hasPaidSubscription(identity.email))return {allowed:true,role:"owner" as const,...identity};
   return {allowed:false,role:"subscription-required" as const,...identity};
+}
+
+async function workspaceOwnerPays(workspaceId:string){
+  try{
+    const owner=await clerkUser(workspaceId);
+    const email=(owner.primaryEmailAddress?.emailAddress||owner.emailAddresses[0]?.emailAddress||"").toLowerCase();
+    if(!email)return false;
+    if(isPacificaPlatformOwnerEmail(email)||PACIFICA_ADMIN_EMAILS.has(email))return true;
+    return await hasPaidSubscription(email);
+  }catch{return false}
 }
 
 export async function connectedAutomationAccess(workspaceId:string,memberId:string){
