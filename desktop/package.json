@@ -25,6 +25,7 @@
       "connected-browser.mjs",
       "carrier-tabs.mjs",
       "carrier-sign-ins.mjs",
+      "bedrock-setup.mjs",
       "carrier-preload.cjs",
       "carrier-portals.json",
       "preload.cjs",
@@ -41,7 +42,8 @@
     ],
     "extraResources": [
       {"from":"local-writing.py","to":"local-writing.py"},
-      {"from":"../public/downloads/pacifica-cove.py","to":"pacifica-cove.py"}
+      {"from":"../public/downloads/pacifica-cove.py","to":"pacifica-cove.py"},
+      {"from":"vendor/Get-Bedrock.exe","to":"Get-Bedrock.exe"}
     ],
     "directories": {
       "output": "dist"
