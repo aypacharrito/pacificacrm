@@ -1,11 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {JSDOM} from 'jsdom';
 test('native call and message surfaces use the black/charcoal and ivory CRM colors',()=>{
- for(const [file,selector,dark,light]of [['overlay.html','body[data-theme="dark"]','rgb(0, 0, 0)','rgb(243, 242, 236)'],['message.html','body.dark','rgb(20, 20, 20)','rgb(250, 249, 244)']]){
+ for(const [file,selector,dark,light]of [['overlay.html','body[data-theme="dark"]','rgb(0, 0, 0)','rgb(243, 242, 236)'],['message.html','body.dark','rgba(20, 20, 20, 0.96)','rgba(250, 249, 244, 0.97)']]){
   const html=fs.readFileSync(new URL(`../../desktop/${file}`,import.meta.url),'utf8').replace(/<script[\s\S]*?<\/script>/g,'');
   const dom=new JSDOM(html);try{
-   assert.equal(dom.window.getComputedStyle(dom.window.document.body).backgroundColor,light);
+   // The message banner is a rounded card inside a transparent window.
+   const surface=()=>dom.window.document.querySelector('.card')||dom.window.document.body;
+   assert.equal(dom.window.getComputedStyle(surface()).backgroundColor,light);
    if(selector.includes('.dark'))dom.window.document.body.className='dark';else dom.window.document.body.dataset.theme='dark';
-   assert.equal(dom.window.getComputedStyle(dom.window.document.body).backgroundColor,dark);
+   assert.equal(dom.window.getComputedStyle(surface()).backgroundColor,dark);
   }finally{dom.window.close()}
  }
 });

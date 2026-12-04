@@ -58,6 +58,9 @@ const reviewTasks=[
  {id:'sample',leadId:1,title:'Email the revised coverage limits',evidence:'Alex asked for the revised coverage limits before the renewal.',sourceLabel:'Call notes',status:'open',snoozedUntil:'',dueAt},
  {id:'sample-renewal',leadId:2,title:'Confirm the renewal date',evidence:'Jamie wants a callback after 3 p.m. to confirm the renewal date.',sourceLabel:'Message',status:'open',snoozedUntil:'',dueAt},
 ];
+// ?followups=N fills Today with N follow-ups (checks that the board scrolls when there are many).
+const extraFollowups=Number(new URLSearchParams(location.search).get('followups')||0);
+for(let i=0;i<extraFollowups;i++)reviewTasks.push({id:'extra-'+i,leadId:(i%Math.max(1,leads.length))+1,title:['Call back with a quote','Prepare a quote','Send an email','Confirm the renewal date'][i%4],evidence:'Fixture follow-up.',sourceLabel:'Call notes',status:'open',snoozedUntil:'',dueAt});
 const inboxMessage={id:'review-inbound',direction:'inbound',from:'+12025550100',to:'+12025550188',body:'Could you send me the revised coverage limits?',status:'received',sentAt:'2026-12-03T17:24:00Z'};
 const originalFetch=window.fetch.bind(window);
 let mailPreferences={view:'inbox',selected:[]};
