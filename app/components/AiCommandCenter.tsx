@@ -264,7 +264,7 @@ export default function AiCommandCenter({clerkEnabled=false,leads,recentCalls,on
       {!result&&<section className="ai-starters" aria-label="Suggested actions">
         {quickPrompts.filter(item=>item.title==="Plan my calls"||item.title==="Write a follow-up").map(item=>
           <button type="button" key={item.title} disabled={!eligible.length||loading||sending||dictating} onClick={()=>void run(item.prompt)}>
-            <Icon name={item.title==="Plan my calls"?"dial":"edit"}/><b>{t(item.title)}</b><Icon name="chevron"/>
+            <Icon name={item.title==="Plan my calls"?"dial":"edit"}/><b>{t(item.title)}</b>
           </button>)}
         <details className="doxa-more"><summary>{t("More actions")}</summary><div>
           {onNavigate&&<button type="button" onClick={()=>onNavigate("today")}>{t("What needs me today?")}</button>}

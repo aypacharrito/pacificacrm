@@ -3,7 +3,7 @@
 import {useEffect, useMemo, useState} from "react";
 import AttachmentReview from "./AttachmentReview";
 import GmailTriagePanel from "./GmailTriagePanel";
-import NoteReminders, {type ReminderInspector} from "./NoteReminders";
+import NoteReminders, {displayName, type ReminderInspector} from "./NoteReminders";
 import Icon from "./Icon";
 import {useLanguage} from "./LanguageProvider";
 import {dateValue, leadPriority, rankLeads, type LeadPriorityInput} from "../lib/lead-priority";
@@ -67,30 +67,12 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
     <dl className="day-figures" aria-label="Workspace overview">
       {metrics.map(([label,count])=><div key={label}><dt>{t(label)}</dt><dd>{count.toLocaleString(language)}</dd></div>)}
     </dl>
-    <NoteReminders leads={leads} onOpen={onOpen} selectedLeadId={selectedLeadId} inspectorHost={inspectorHost}/>
-    <div className="day-columns">
-      <div className="day-primary">
-        <section className="day-queue" aria-labelledby="day-queue-title">
-          <header className="day-section-heading"><h2 id="day-queue-title">{t("Priority queue")}</h2><span>{total.toLocaleString(language)} {t("open")}</span></header>
-          {ranked.map(lead=>{
-            const priority = leadPriority(lead,now);
-            const initials = lead.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("");
-            return <article className="day-lead" data-contact-row={lead.id} key={lead.id}>
-              <button className="day-contact" onClick={()=>onOpen(lead.id)}>
-                <span aria-hidden="true" className="day-avatar">{initials}</span>
-                <span><strong data-contact-label="">{lead.name}</strong><small>{[lead.product,lead.source].filter(Boolean).join(" · ")}</small></span>
-              </button>
-              <span className="day-reason" title={priority.detail}>{priority.reason}</span>
-              <button className="day-call" type="button" aria-label={"Call "+lead.name} onClick={()=>onCall(lead.id)}><Icon name="dial"/></button>
-            </article>;
-          })}
-          {!ranked.length&&<p className="day-empty">{t("Your queue is clear.")}</p>}
-        </section>
-      </div>
+    <div className="day-split">
+      <NoteReminders leads={leads} onOpen={onOpen} selectedLeadId={selectedLeadId} inspectorHost={inspectorHost}/>
       <aside className="day-secondary">
         <section className="day-tools" aria-label="Contact actions">
-          <button type="button" onClick={onAdd}><span><Icon name="plus"/></span>{t("New lead")}<Icon name="chevron"/></button>
-          <button type="button" onClick={onImport}><span><Icon name="upload"/></span>{t("Import contacts")}<Icon name="chevron"/></button>
+          <button type="button" onClick={onAdd}><span><Icon name="plus"/></span>{t("New lead")}</button>
+          <button type="button" onClick={onImport}><span><Icon name="upload"/></span>{t("Import contacts")}</button>
         </section>
         <section className="day-sources" aria-labelledby="day-sources-title">
           <header className="day-section-heading"><h2 id="day-sources-title">{t("Lead sources")}</h2></header>
@@ -104,5 +86,22 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
         {isOwner&&<GmailTriagePanel today/>}
       </aside>
     </div>
+    <section className="day-queue" aria-labelledby="day-queue-title">
+      <header className="day-section-heading"><h2 id="day-queue-title">{t("Priority queue")}</h2><span>{total.toLocaleString(language)} {t("open")}</span></header>
+      {ranked.map(lead=>{
+        const priority = leadPriority(lead,now);
+        const name = displayName(lead.name);
+        const initials = name.split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase();
+        return <article className="day-lead" data-contact-row={lead.id} key={lead.id}>
+          <button className="day-contact" onClick={()=>onOpen(lead.id)}>
+            <span aria-hidden="true" className="day-avatar">{initials}</span>
+            <span><strong data-contact-label="">{name}</strong><small>{[lead.product,lead.source].filter(Boolean).join(" · ")}</small></span>
+          </button>
+          <span className="day-reason" title={priority.detail}>{priority.reason}</span>
+          <button className="day-call" type="button" aria-label={"Call "+lead.name} onClick={()=>onCall(lead.id)}><Icon name="dial"/></button>
+        </article>;
+      })}
+      {!ranked.length&&<p className="day-empty">{t("Your queue is clear.")}</p>}
+    </section>
   </div>;
 }
