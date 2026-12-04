@@ -19,7 +19,6 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
   const forgetting = new Set();
   let member = '', active = '';
   const current = () => tabs.get(active);
-  const memberKey = () => createHash('sha256').update('auto-save:' + member).digest('hex');
   function state() {
     const tab = current();
     const contents = tab?.view.webContents;
@@ -27,8 +26,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const saved = tab && vault ? vault.get(tab.hash) : null;
     return {id:active, host:site && carrierDestination(tab.carrier, site) ? new URL(site).hostname : '',
       loading:Boolean(contents?.isLoading()), error:tab?.error || '', back:Boolean(contents?.navigationHistory.canGoBack()),
-      saved:saved?.username || '', autoSave:Boolean(vault && member && vault.autoSave(memberKey())), canSave:Boolean(vault?.available()),
-      offer:tab?.offer ? {username:tab.offer.username, update:tab.offer.update} : null, notice:tab?.notice || ''};
+      saved:saved?.username || '', canSave:Boolean(vault?.available()), notice:tab?.notice || ''};
   }
   const publish = () => onState(state());
   function remove(id) {
@@ -60,7 +58,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
       partition.setPermissionCheckHandler(() => false);
       const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
-      const tab = {carrier, view, partition, hash, error:'', offer:null, notice:'', pendingUser:null};
+      const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null};
       tabs.set(id, tab);
       win.contentView.addChildView(view);
       view.setVisible(false);
@@ -103,16 +101,10 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!tab) return state();
     const wc = tab.view.webContents;
     if (name === 'close') remove(id);
-    try {
-      if (name === 'save-login' || name === 'always-save') {
-        if (name === 'always-save') vault?.setAutoSave(memberKey(), true);
-        if (tab.offer) { vault?.set(tab.hash, tab.offer); tab.notice = 'Saved your ' + tab.carrier.name + ' sign-in.'; }
-        tab.offer = null;
-      }
-      if (name === 'dismiss-login') tab.offer = null;
-      if (name === 'ask-first') vault?.setAutoSave(memberKey(), false);
-      if (name === 'remove-login') { vault?.remove(tab.hash); tab.offer = null; tab.notice = 'Removed the saved ' + tab.carrier.name + ' sign-in.'; }
-    } catch (error) { tab.offer = null; tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }
+    if (name === 'remove-login') {
+      try { vault?.remove(tab.hash); tab.notice = 'Removed the saved ' + tab.carrier.name + ' sign-in.'; }
+      catch { tab.error = 'Could not remove the saved sign-in.'; }
+    }
     if (name === 'forget') {
       forgetting.add(tab.hash);
       remove(id);
@@ -132,7 +124,9 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const tab = [...tabs.values()].find(item => item.view.webContents === event?.sender);
     if (!tab || !vault || !payload || typeof payload !== 'object') return;
     const wc = tab.view.webContents;
-    if (!event.senderFrame || event.senderFrame !== wc.mainFrame || !carrierDestination(tab.carrier, wc.getURL())) return;
+    const frame = event.senderFrame;
+    // WebFrameMain wrappers aren't guaranteed to be the same object, so check for the top frame itself.
+    if (!frame || frame.parent || !carrierDestination(tab.carrier, frame.url) || !carrierDestination(tab.carrier, wc.getURL())) return;
     if (payload.type === 'form') {
       const saved = vault.get(tab.hash);
       if (saved) wc.send('pacifica:carrier-fill', {username:payload.user ? saved.username : '', password:payload.password ? saved.password : ''});
@@ -149,12 +143,9 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!username) return;
     const saved = vault.get(tab.hash);
     if (saved && saved.username === username && saved.password === typed.password) return;
-    const offer = {username, password:typed.password, update:Boolean(saved)};
-    tab.notice = '';
-    if (vault.autoSave(memberKey())) {
-      try { vault.set(tab.hash, offer); tab.notice = 'Saved your ' + tab.carrier.name + ' sign-in.'; }
-      catch (error) { tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }
-    } else tab.offer = offer;
+    // Saved without asking: signing in once inside Pacifica is the owner's whole step.
+    try { vault.set(tab.hash, {username, password:typed.password}); tab.error = ''; tab.notice = (saved ? 'Updated' : 'Saved') + ' your ' + tab.carrier.name + ' sign-in on this computer.'; }
+    catch (error) { tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }
     if (current() === tab) publish();
   }
   return {select, bounds, action, reset, state, login};
