@@ -414,3 +414,6 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace>.settings-p
 html[data-theme] body .app-shell[data-pacifica-workspace] .settings-section .workspace-appearance-controls { max-width:none!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .team-management .team-roster>p:only-child { margin:0!important; padding:4px 0 0!important; color:var(--a-label-2)!important; font-size:13px!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .team-management>.team-roster { padding:14px 24px 18px!important; }
+
+/* Today: the follow-ups header, tabs and notes never shrink; only the tiles scroll. */
+@media(min-width:1101px){ html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-split>.day-followups>:not(.followup-board) { flex:none!important; } }
