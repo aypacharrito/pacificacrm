@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     bounds:(id,value)=>ipcRenderer.invoke('pacifica:carrier-bounds',id,value),
     action:(id,name)=>ipcRenderer.invoke('pacifica:carrier-action',id,name),
     openBedrock:()=>ipcRenderer.invoke('pacifica:carrier-bedrock'),
+    quote:(id,name,value)=>ipcRenderer.invoke('pacifica:carrier-quote-action',id,name,value),
     onState:callback=>{
       if(typeof callback!=='function')return ()=>{};
       const receive=(_event,state)=>callback(state);

@@ -1,14 +1,18 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {carrierPortals} from '../lib/carrier-portals';
 import Icon from './Icon';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
-import type {WorksheetContact} from '../lib/auto-worksheet';
+import type {WorksheetContact, WorksheetFields} from '../lib/auto-worksheet';
 import styles from './CarrierWorkspace.module.css';
 
+type UnknownBox = {selector:string; label:string; kind:string; options:string[]};
+type CoveQuote = {mode:''|'teach'|'fill'; steps:number; lessons:number; filled:number; unknown:UnknownBox[];
+  premiums:{label:string; amount:number}[]; message:string; canTeach:boolean};
 type TabState = {id:string; host:string; error:string; loading:boolean; back:boolean;
-  saved?:string; canSave?:boolean; notice?:string};
+  saved?:string; canSave?:boolean; notice?:string; quote?:CoveQuote|null};
+type QuoteAction = 'teach'|'fill'|'stop'|'learn'|'forget-lessons';
 type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
@@ -16,6 +20,7 @@ type Bridge = {
   bounds:(id:string, value:{visible:boolean; bounds?:Box})=>Promise<void>;
   action:(id:string, name:TabAction)=>Promise<TabState>;
   onState:(callback:(state:TabState)=>void)=>()=>void;
+  quote?:(id:string, name:QuoteAction, value?:unknown)=>Promise<TabState>;
 };
 
 function desktop() {
@@ -32,6 +37,10 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
   const [error,setError] = useState('');
   const [handledRequest,setHandledRequest] = useState<CarrierRequest|null>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const draft = useRef<WorksheetFields|null>(null);
+  const [client,setClient] = useState('');
+  const onDraft = useCallback((fields:WorksheetFields)=>{draft.current=fields;setClient(fields.name);},[]);
+  const asked = useRef('');
   const carrier = carrierPortals.find(item=>item.id === active);
   function open(id:string) {
     if (id === 'quoter' || id === 'filings') {setActive('');return;}
@@ -87,6 +96,25 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
   function loginAction(name:TabAction) {
     void bridge?.action(active,name).then(setNativeState).catch(()=>setError('Could not update the saved sign-in.'));
   }
+  // Teach Cove / fill with Cove. The open quote's details go to the desktop app for this run only.
+  function coveAction(name:QuoteAction, extra:Record<string,unknown>={}) {
+    if(!bridge?.quote)return;
+    setError('');
+    void bridge.quote(active,name,{client:draft.current,...extra}).then(setNativeState)
+      .catch(e=>setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,'') : 'Cove could not do that.'));
+  }
+  const cove=state?.quote;
+  // Boxes Cove hasn't seen: ask OpenAI once per set (labels only), then fill and remember them.
+  useEffect(()=>{
+    const boxes=cove?.mode==='fill'?cove.unknown:[];
+    const key=active+':'+boxes.map(b=>b.selector).join('|');
+    if(!boxes.length||!bridge?.quote||asked.current===key)return;
+    asked.current=key;
+    void fetch('/api/ai/quote-fields',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({carrier:active,fields:boxes})})
+      .then(r=>r.json()).then((result:{answers?:unknown[]})=>{
+        if(Array.isArray(result.answers)&&result.answers.length)return bridge.quote?.(active,'learn',{client:draft.current,mappings:result.answers}).then(next=>{if(next)setNativeState(next);});
+      }).catch(()=>{});
+  },[cove,active,bridge]);
   return <section className={styles.workspace} aria-label="Quoter">
     <header className={styles.header}><h1>Quoter</h1></header>
     {tabs.length>0&&<nav className={styles.tabs} aria-label="Quoter tabs">
@@ -94,7 +122,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
       {tabs.map(id=><span key={id} className={styles.tab} data-active={active===id}><button type="button" aria-current={active===id?'page':undefined} onClick={()=>open(id)}>{carrierPortals.find(item=>item.id===id)?.name}</button>
         <button type="button" aria-label={'Close '+carrierPortals.find(item=>item.id===id)?.name+' tab'} onClick={()=>closeTab(id)}><Icon name="close"/></button></span>)}
     </nav>}
-    <div hidden={Boolean(active)}><AutoQuoteWorksheet contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open}/></div>
+    <div hidden={Boolean(active)}><AutoQuoteWorksheet contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={onDraft}/></div>
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       <header><div><h2>{carrier.name}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>
@@ -103,6 +131,18 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
           <button type="button" onClick={()=>closeTab(active,true)}>Forget sign-in</button>
           {state?.saved&&<><span className={styles.saved}>Saved sign-in · {state.saved}</span>
             <button type="button" onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}</div>
+        {cove&&bridge.quote&&<div className={styles.cove} aria-label="Cove quoting">
+          {cove.mode==='teach' ? <><span className={styles.recording}>Cove is learning · {cove.steps} step{cove.steps===1?'':'s'}</span>
+            <button type="button" onClick={()=>coveAction('stop')}>Stop and save lesson</button></>
+          : cove.mode==='fill' ? <><span>{cove.message}</span><button type="button" onClick={()=>coveAction('stop')}>Stop</button></>
+          : <><span>{cove.lessons ? `Cove learned from ${cove.lessons} ${carrier.name} quote${cove.lessons===1?'':'s'}` : `Teach Cove how you quote in ${carrier.name}`}{client?` · for ${client}`:''}</span>
+            <button type="button" disabled={!cove.canTeach||!client} title={client?'Cove watches this quote and learns the steps':'Open the client’s quote in the Quote tab first'} onClick={()=>coveAction('teach')}>Teach Cove</button>
+            {cove.lessons>0&&<><button type="button" disabled={!client} onClick={()=>coveAction('fill',{auto:false})}>Fill this page</button>
+              <button type="button" disabled={!client} onClick={()=>coveAction('fill',{auto:true})}>Fill and continue</button>
+              <button type="button" onClick={()=>coveAction('forget-lessons')}>Forget lessons</button></>}</>}
+          {cove.premiums.length>0&&<b className={styles.premium}>${cove.premiums[0].amount.toLocaleString()} · {cove.premiums[0].label}</b>}
+          {cove.mode==='teach'&&<small>Quote as usual. Cove saves which box gets which client detail and your coverage choices, never the typed values. Passwords, SSNs, bank and card numbers are never recorded.</small>}
+        </div>}
         {(state?.error||error||state?.loading||state?.notice)&&<p role="status">{state?.error||error||(state?.loading?'Loading carrier portal…':state?.notice)}</p>}
         <div className={styles.viewport} ref={frame}/>
       </> : <div className={styles.handoff}><Icon name="shield"/><h3>Continue to {carrier.service}</h3><p>Sign in on the carrier’s website and enter any phone code there. The updated Windows app opens this website inside Pacifica.</p>
