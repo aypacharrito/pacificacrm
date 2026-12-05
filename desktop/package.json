@@ -25,6 +25,7 @@
       "connected-browser.mjs",
       "carrier-tabs.mjs",
       "carrier-sign-ins.mjs",
+      "quote-lessons.mjs",
       "bedrock-setup.mjs",
       "cove.mjs",
       "cove.html",
