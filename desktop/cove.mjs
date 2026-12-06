@@ -9,7 +9,9 @@ import fs from "node:fs";
 import {randomUUID} from "node:crypto";
 
 export const COVE_HOTKEYS = ["Alt+Space", "Control+Alt+Space", "Control+Shift+Space"];
-const BUBBLE = 64, PANEL = {width: 400, height: 560}, GAP = 10, MAX_MESSAGES = 30;
+// The Cove tab: pinned flush to the left or right edge (a small side tab), or left floating anywhere as a glass pill.
+export const TAB = {docked: {width: 56, height: 64}, floating: {width: 132, height: 56}};
+const SNAP = 48, PANEL = {width: 400, height: 560}, GAP = 10, MAX_MESSAGES = 30;
 
 // Windows 11 22H2 (build 22621) and later can blur what is behind a window (acrylic).
 export function supportsAcrylic(platform = process.platform, release = os.release()) {
@@ -19,13 +21,15 @@ export function supportsAcrylic(platform = process.platform, release = os.releas
 }
 
 export function readCoveSettings(file) {
-  const defaults = {enabled: true, bubble: true, position: null, hotkey: COVE_HOTKEYS[0], openAtLogin: false, trayHintShown: false};
+  const defaults = {enabled: true, bubble: true, position: null, dock: "right", hotkey: COVE_HOTKEYS[0], openAtLogin: false, trayHintShown: false};
   try {
     const value = JSON.parse(fs.readFileSync(file, "utf8"));
     return {
       enabled: value.enabled !== false,
       bubble: value.bubble !== false,
       position: Number.isFinite(value.position?.x) && Number.isFinite(value.position?.y) ? {x: value.position.x, y: value.position.y} : null,
+      // Older versions always snapped the bubble to a side, so a missing value means "pinned" (side worked out later).
+      dock: value.dock === "left" || value.dock === "right" || value.dock === "none" ? value.dock : "auto",
       hotkey: COVE_HOTKEYS.includes(value.hotkey) ? value.hotkey : defaults.hotkey,
       openAtLogin: value.openAtLogin === true,
       trayHintShown: value.trayHintShown === true,
@@ -49,6 +53,14 @@ export function clampToArea(point, size, area) {
     y: Math.round(Math.max(area.y, Math.min(point.y, area.y + area.height - size.height))),
   };
 }
+// Where the tab goes when it is let go: within SNAP px of a side edge it pins flush to that side; anywhere else it stays put.
+export function settleTab(bounds, area, snap = SNAP) {
+  if (bounds.x - area.x <= snap) return {dock: "left", ...clampToArea({x: area.x, y: bounds.y}, TAB.docked, area), ...TAB.docked};
+  if (area.x + area.width - (bounds.x + bounds.width) <= snap) {
+    return {dock: "right", ...clampToArea({x: area.x + area.width - TAB.docked.width, y: bounds.y}, TAB.docked, area), ...TAB.docked};
+  }
+  return {dock: "none", ...clampToArea(bounds, TAB.floating, area), ...TAB.floating};
+}
 export function panelBesideBubble(bubble, area, panel = PANEL) {
   const right = bubble.x + bubble.width / 2 > area.x + area.width / 2;
   const below = bubble.y + bubble.height / 2 < area.y + area.height / 2;
@@ -67,7 +79,7 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
   const save = () => writeCoveSettings(file, settings);
   const icon = path.join(dir, "assets", "pacifica.ico");
 
-  const state = () => ({activity, connected, unread, messages, theme: getTheme(), hotkey});
+  const state = () => ({activity, connected, unread, messages, theme: getTheme(), hotkey, dock: settings.dock === "left" || settings.dock === "right" ? settings.dock : "none"});
   const publish = () => {
     for (const win of [bubble, panel]) if (win && !win.isDestroyed()) win.webContents.send("cove:state", state());
     refreshTray();
@@ -82,14 +94,33 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
     win.webContents.on("will-navigate", event => event.preventDefault());
   };
 
-  function defaultBubblePosition() {
-    const area = screen.getPrimaryDisplay().workArea;
-    return {x: area.x + area.width - BUBBLE - 24, y: area.y + area.height - BUBBLE - 24};
-  }
+  const tabSize = () => settings.dock === "left" || settings.dock === "right" ? TAB.docked : TAB.floating;
   function bubbleBounds() {
-    const point = settings.position || defaultBubblePosition();
-    const area = screen.getDisplayMatching({...point, width: BUBBLE, height: BUBBLE}).workArea;
-    return {...clampToArea(point, {width: BUBBLE, height: BUBBLE}, area), width: BUBBLE, height: BUBBLE};
+    const primary = screen.getPrimaryDisplay().workArea;
+    const point = settings.position || {x: primary.x + primary.width - TAB.docked.width, y: primary.y + Math.round(primary.height * 0.62)};
+    const area = screen.getDisplayMatching({...point, ...TAB.docked}).workArea;
+    if (settings.dock !== "left" && settings.dock !== "right" && settings.dock !== "none") settings.dock = point.x + TAB.docked.width / 2 < area.x + area.width / 2 ? "left" : "right";
+    const size = tabSize();
+    const x = settings.dock === "left" ? area.x : settings.dock === "right" ? area.x + area.width - size.width : point.x;
+    return {...clampToArea({x, y: point.y}, size, area), ...size};
+  }
+  function setDock(dock) {
+    if (!bubble || bubble.isDestroyed()) { settings.dock = dock; save(); return; }
+    const bounds = bubble.getBounds(), area = screen.getDisplayMatching(bounds).workArea;
+    let next;
+    if (dock === "none") {
+      // Float it a little way in from the side it was pinned to.
+      const x = bounds.x - area.x < area.x + area.width - bounds.x - bounds.width ? area.x + 24 : area.x + area.width - TAB.floating.width - 24;
+      next = {dock, ...clampToArea({x, y: bounds.y}, TAB.floating, area), ...TAB.floating};
+    } else next = settleTab({...bounds, x: dock === "left" ? area.x : area.x + area.width - bounds.width}, area);
+    applyTab(next);
+  }
+  function applyTab(next) {
+    const {dock, ...bounds} = next;
+    settings.dock = dock; settings.position = {x: bounds.x, y: bounds.y}; save();
+    bubble?.setBounds(bounds, true);
+    publish();
+    if (panel?.isVisible()) placePanel();
   }
 
   function createBubble() {
@@ -255,25 +286,37 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
     }
   });
   ipcMain.on("cove:hide-bubble", event => { if (fromCove(event)) setBubbleVisible(false); });
+  // Right-click on the tab: pin it to a side, let it float, or hide it.
+  ipcMain.on("cove:tab-menu", event => {
+    if (!bubble || event.sender !== bubble.webContents) return;
+    Menu.buildFromTemplate([
+      {label: "Pin to left side", type: "radio", checked: settings.dock === "left", click: () => setDock("left")},
+      {label: "Pin to right side", type: "radio", checked: settings.dock === "right", click: () => setDock("right")},
+      {label: "Float anywhere", type: "radio", checked: settings.dock === "none", click: () => setDock("none")},
+      {type: "separator"},
+      {label: "Hide Cove tab", click: () => setBubbleVisible(false)},
+    ]).popup?.({window: bubble});
+  });
+  // While dragging, the tab is a floating pill centred under the pointer; letting go pins it to a side or leaves it there.
+  let dragging = false;
   ipcMain.on("cove:drag", (event, point) => {
     if (!bubble || event.sender !== bubble.webContents || !point) return;
-    const x = Number(point.x), y = Number(point.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const cx = Number(point.cx), cy = Number(point.cy);
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    if (!dragging) { dragging = true; if (settings.dock !== "none") { settings.dock = "dragging"; publish(); } }
     // setBounds with a fixed size: on Windows with display scaling, repeated setPosition
     // calls make a frameless transparent window grow a pixel at a time while it is dragged.
-    bubble.setBounds({x: Math.round(x), y: Math.round(y), width: BUBBLE, height: BUBBLE});
+    const size = TAB.floating;
+    const offX = settings.dock === "dragging" ? size.width / 2 : Number(point.offX), offY = settings.dock === "dragging" ? size.height / 2 : Number(point.offY);
+    if (!Number.isFinite(offX) || !Number.isFinite(offY)) return;
+    bubble.setBounds({x: Math.round(cx - offX), y: Math.round(cy - offY), ...size});
     if (panel?.isVisible()) placePanel();
   });
   ipcMain.on("cove:drag-end", event => {
     if (!bubble || event.sender !== bubble.webContents) return;
+    dragging = false;
     const bounds = bubble.getBounds();
-    const area = screen.getDisplayMatching(bounds).workArea;
-    // Snap to the nearest side edge so the bubble tucks in neatly.
-    const left = bounds.x + BUBBLE / 2 < area.x + area.width / 2;
-    const snapped = clampToArea({x: left ? area.x + 16 : area.x + area.width - BUBBLE - 16, y: bounds.y}, {width: BUBBLE, height: BUBBLE}, area);
-    bubble.setBounds({x: snapped.x, y: snapped.y, width: BUBBLE, height: BUBBLE}, true);
-    settings.position = snapped; save();
-    if (panel?.isVisible()) placePanel();
+    applyTab(settleTab(bounds, screen.getDisplayMatching(bounds).workArea));
   });
 
   // Main window side: the signed-in CRM page says it can answer, reports activity and replies.

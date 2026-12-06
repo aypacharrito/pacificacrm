@@ -15,6 +15,7 @@
     body.dataset.connected = String(current.connected !== false);
     body.dataset.unread = String(Boolean(current.unread));
     if (surface === "bubble") {
+      body.dataset.dock = current.dock === "left" || current.dock === "none" ? current.dock : "right";
       const orb = document.getElementById("orb");
       orb.setAttribute("aria-label", current.connected === false ? "Cove · open Pacifica to sign in" : "Ask Cove · " + (statusText[current.activity] || "Ready"));
       orb.title = current.hotkey ? "Cove · " + current.hotkey.replace("Control", "Ctrl") : "Cove";
@@ -28,7 +29,7 @@
     renderMessages();
   }
 
-  // ---------- Bubble: click to toggle, drag to move, right-click to hide ----------
+  // ---------- Tab: click to toggle, drag to pin to a side or leave anywhere, right-click for pin options ----------
   if (surface === "bubble") {
     const orb = document.getElementById("orb");
     let start = null, moved = false;
@@ -42,7 +43,7 @@
       if (!start) return;
       if (!moved && Math.hypot(event.screenX - start.x, event.screenY - start.y) < 4) return;
       moved = true; orb.dataset.dragging = "true";
-      api.drag({x: event.screenX - start.offX, y: event.screenY - start.offY});
+      api.drag({cx: event.screenX, cy: event.screenY, offX: start.offX, offY: start.offY});
     });
     const finish = event => {
       if (!start) return;
@@ -53,7 +54,7 @@
     orb.addEventListener("pointerup", finish);
     orb.addEventListener("pointercancel", finish);
     orb.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); api.toggle(); } });
-    orb.addEventListener("contextmenu", event => { event.preventDefault(); api.hideBubble(); });
+    orb.addEventListener("contextmenu", event => { event.preventDefault(); if (api.tabMenu) api.tabMenu(); else api.hideBubble(); });
   }
 
   // ---------- Panel ----------
