@@ -29,12 +29,13 @@ test('vault encrypts username and password together and refuses without OS encry
   assert.equal(cleanLogin({username:'x'.repeat(300), password:'y'}), null);
 });
 
-function harness() {
+function harness({memory = null} = {}) {
   const views = [];
   class View {
     constructor(options) {
       this.options = options; views.push(this);
       const wc = new EventEmitter(); wc.navigationHistory = {canGoBack:() => false}; wc.sent = [];
+      wc.reloads = 0; wc.reload = () => { wc.reloads++; };
       Object.assign(wc, {getURL:() => this.url, isLoading:() => false, isDestroyed:() => false, close() {}, send:(channel, value) => wc.sent.push([channel, value]),
         setWindowOpenHandler() {}, loadURL:async url => { this.url = url; }});
       this.webContents = wc;
@@ -44,7 +45,7 @@ function harness() {
   const win = {isDestroyed:() => false, getContentSize:() => [800, 600], contentView:{addChildView() {}, removeChildView() {}}};
   const vault = createSignInVault({file:tempFile(), crypto:fakeCrypto()});
   const states = [];
-  const tabs = createCarrierTabs({getWindow:() => win, WebContentsView:View, vault, preload:'/app/carrier-preload.cjs', onState:state => states.push(state),
+  const tabs = createCarrierTabs({getWindow:() => win, WebContentsView:View, vault, memory, preload:'/app/carrier-preload.cjs', onState:state => states.push(state),
     session:{fromPartition:() => ({setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, clearStorageData:async () => {}, clearAuthCache:async () => {}})}});
   return {views, vault, tabs, states};
 }
@@ -171,4 +172,31 @@ test('carriers with a saved sign-in open hidden in the background, only for the 
   tabs.select('mercury', 'agency/member-a');
   assert.equal(views.length, before + 2);
   assert.ok(vault);
+});
+
+test('the next launch opens remembered carriers before the workspace loads; unused ones are kept signed in', () => {
+  let stored = null;
+  const memory = {load:() => stored, save:value => { stored = JSON.parse(JSON.stringify(value)); }};
+  const first = harness({memory});
+  first.tabs.select('mercury', 'agency/member-a');
+  first.tabs.login(from(first.views[0]), {type:'submit', username:'a', password:'one'});
+  first.tabs.warm([{id:'mercury', portal:{url:'https://www.mercuryfirst.com/', name:'Mercury'}}, {id:'farmers'}], 'agency/member-a');
+  assert.equal(stored.scope, 'agency/member-a');
+  assert.deepEqual(stored.items.map(item => item.id), ['mercury', 'farmers']);
+  assert.equal(JSON.stringify(stored).includes('one'), false, 'no sign-ins in the remembered list');
+  // Another computer (empty vault) opens nothing; this one opens Mercury, the carrier with a saved sign-in.
+  assert.deepEqual(harness({memory}).tabs.warmSaved(), []);
+  assert.deepEqual(first.tabs.warmSaved(), ['mercury']);
+  // Keep-warm reloads only background tabs nobody has looked at, and only after a while.
+  void first.tabs.action('mercury', 'close');
+  first.tabs.warmSaved();
+  const warmed = first.views.at(-1);
+  first.tabs.keepWarm(Date.now() + 1000);
+  assert.equal(warmed.webContents.reloads, 0);
+  first.tabs.keepWarm(Date.now() + 11 * 60 * 1000);
+  assert.equal(warmed.webContents.reloads, 1);
+  first.tabs.select('mercury', 'agency/member-a');
+  first.tabs.bounds('mercury', {visible:true, bounds:{x:0, y:0, width:400, height:300}});
+  first.tabs.keepWarm(Date.now() + 60 * 60 * 1000);
+  assert.equal(warmed.webContents.reloads, 1, 'a tab the owner used is never reloaded');
 });
