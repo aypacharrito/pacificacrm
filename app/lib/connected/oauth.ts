@@ -84,9 +84,26 @@ export async function providerFetch(url: URL | string, init: RequestInit = {}) {
   return response;
 }
 
+// Google reports per-user rate limits and short-lived backend limits as 403 with a reason code;
+// those are waits, not missing permission, so they must not mark the account "limited".
+const rateReasons = new Set(['ratelimitexceeded', 'userratelimitexceeded', 'quotaexceeded', 'dailylimitexceeded', 'backenderror']);
+async function deniedReason(response: Response) {
+  try {
+    const body = await response.clone().json() as {error?: {status?: string; errors?: Array<{reason?: string}>; details?: Array<{reason?: string}>}};
+    return String(body.error?.errors?.[0]?.reason || body.error?.details?.[0]?.reason || body.error?.status || '').slice(0, 60);
+  } catch { return ''; }
+}
 export async function responseError(response: Response) {
   if (response.status === 401) return new ConnectedError(401, 'Reconnect this account to restore provider access.');
-  if (response.status === 403) return new ConnectedError(403, 'This item needs additional provider permission.');
+  if (response.status === 403) {
+    const reason = await deniedReason(response);
+    let path = '';
+    try { path = new URL(response.url).pathname.replace(/\/[A-Za-z0-9_-]{12,}(?=\/|$)/g, '/:id').slice(0, 80); } catch {}
+    console.warn('[connected provider denied]', {status: 403, reason: reason || 'unknown', path});
+    if (rateReasons.has(reason.toLowerCase()))
+      return new ConnectedError(429, 'The provider is limiting requests. Try again later.', retryTime(response) ?? Date.now() + 60_000);
+    return new ConnectedError(403, 'This item needs additional provider permission.');
+  }
   if (response.status === 404) return new ConnectedError(404, 'The provider could not find this item.');
   if (response.status === 410) return new ConnectedError(410, 'The provider change cursor expired.');
   if (response.status === 429 || response.status === 503)

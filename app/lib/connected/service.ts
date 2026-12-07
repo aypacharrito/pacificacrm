@@ -277,6 +277,12 @@ export async function syncAccount(owner: Owner, id: string, manual = false) {
         try {await indexGmailWatch(current); cache.watchUntil = await client.watch(push.topic);}
         catch {console.info('[connected sync]', {provider: current.provider, push: 'using scheduled reconciliation'});}
       }
+      if (unknown) {
+        const reason = unknown.reason;
+        console.warn('[connected sync failed]', {provider: current.provider, part: results.indexOf(unknown) === 0 ? 'mail' : 'calendar',
+          status: reason instanceof ConnectedError ? reason.status : undefined, name: reason instanceof Error ? reason.name : typeof reason,
+          message: reason instanceof ConnectedError ? reason.message : undefined});
+      }
       current.state = unknown ? issueState(unknown.reason) : stateFor(current, pending);
       if (!unknown && !pending) current.lastSync = now;
       current.retryAt = errors.reduce((latest, result) => result.reason instanceof ConnectedError ? Math.max(latest, result.reason.retryAt || 0) : latest, 0) || undefined;
