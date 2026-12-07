@@ -11,7 +11,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {title:"Sign in | Pacifica"};
 
 export default async function LoginPage({searchParams}: {searchParams: Promise<{next?: string | string[]}>}) {
-  const destination = (await searchParams)?.next === "/desktop" ? "/desktop" : "/dashboard";
+  const next = (await searchParams)?.next;
+  // The Windows app's browser sign-in comes back here with its one-time challenge.
+  if (typeof next === "string" && /^\/desktop\/sign-in\?challenge=[A-Za-z0-9_-]{43}$/.test(next) && isClerkConfigured())
+    return <ClerkLogin destination={next as `/desktop/sign-in?challenge=${string}`}/>;
+  const destination = next === "/desktop" ? "/desktop" : "/dashboard";
   if (isClerkConfigured()) return <ClerkLogin destination={destination}/>;
   if (isHostedRuntime()) return <AccessFrame title="Sign-in is unavailable" intro="Please try again shortly. Your workspace requires a secure sign-in.">
     <Link className={styles.link} href={destination === "/desktop" ? "/login?next=%2Fdesktop" : "/login"}>Try again</Link>

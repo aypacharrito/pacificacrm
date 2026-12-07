@@ -3,6 +3,7 @@
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {defaultPreferences, providerNames, type MailAction, type MailDetail, type MailRow, type MailView, type Preferences} from '../../lib/connected/types';
 import {connectedOverview, connectedPost, connectedRequest, connectionChanged, errorText, type AccountOverview} from './client';
+import {clearMailCache, readMailCache, writeMailCache} from './mail-cache';
 import styles from './Connected.module.css';
 
 type Page = {rows: MailRow[]; next?: string; coverage: Array<{connection: string; account: string; status: string; reason?: string}>};
@@ -34,7 +35,31 @@ const folders: MailView[] = ['inbox', 'unread', 'sent', 'archive', 'drafts', 'ju
 const rowKey = (row: MailRow) => JSON.stringify([row.connection, row.id]);
 const coverageLabel: Record<string, string> = {pending: 'More mail is available', unavailable: 'Incomplete', 'no-updates': 'No Updates mapping', searched: 'Searched'};
 
-export default function ConnectedMail({source, onSettings}: {source?: string; onSettings: () => void}) {
+// Gmail-style list labels: "Google <no-reply@…>" shows as "Google"; today shows the time, older mail the date.
+function senderName(sender: string) {
+  const name = sender.replace(/\s*<[^>]*>\s*$/, '').replace(/^"(.*)"$/, '$1').trim();
+  return name || sender;
+}
+function rowDate(at: number) {
+  const date = new Date(at), now = new Date();
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  return date.toLocaleDateString(undefined, date.getFullYear() === now.getFullYear() ? {month: 'short', day: 'numeric'} : {year: 'numeric', month: 'short', day: 'numeric'});
+}
+
+// Shown like Gmail: the sender's HTML in a frame with no scripts, forms or same-origin access.
+// Its own policy blocks everything but inline styles and https/data images; links open outside the app.
+const emailFrame = "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src https: data:\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\"><style>html,body{margin:0;background:#fff;color:#202124;font:14px/1.5 Arial,Helvetica,sans-serif;word-wrap:break-word}body{padding:18px}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>";
+function emailDocument(html: string) {
+  return emailFrame + html + '</body></html>';
+}
+
+function SkeletonRows() {
+  return <div className={styles.skeleton} role="status" aria-label="Loading mail">
+    {Array.from({length: 8}, (_, index) => <div key={index} className={styles.skeletonRow} aria-hidden="true"><i/><i/><i/></div>)}
+  </div>;
+}
+
+export default function ConnectedMail({source, onSettings, cacheScope = ''}: {source?: string; onSettings: () => void; cacheScope?: string}) {
   const [mailboxesOpen, setMailboxesOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [overview, setOverview] = useState<AccountOverview | null>(null);
@@ -57,6 +82,18 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
   const lastOpened = useRef<HTMLButtonElement | null>(null);
   const detailHeading = useRef<HTMLHeadingElement | null>(null);
   const [ready, setReady] = useState(false);
+  const pageQuery = useRef('');
+
+  // Show the last inbox from this device at once; the live list replaces it when it arrives.
+  useEffect(() => {
+    const cached = readMailCache<Page>(cacheScope);
+    if (!cached) return;
+    pageQuery.current = cached.query;
+    setPage(current => current || cached.page);
+    // Highlight the mailbox that list belongs to until the saved preferences arrive.
+    const saved = cached.choices as Preferences | undefined;
+    if (saved && typeof saved.view === 'string' && Array.isArray(saved.selected)) setChoices(current => current === defaultPreferences ? saved : current);
+  }, [cacheScope]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,19 +121,22 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     const controller = new AbortController();
     listRequest.current = controller;
     setLoading(true); setListError('');
-    if (!cursor) setPage(null);
+    const query = new URLSearchParams(cursor ? {cursor} : {
+      view: choices.view, ...(choices.folder ? {folder: choices.folder} : {}),
+      q: search.q, from: search.from, subject: search.subject, start: search.start, end: search.end, attachments: String(search.attachments),
+    });
+    if (!cursor) choices.selected.forEach(id => query.append('account', id));
+    const key = query.toString();
+    // Same mailbox as what's on screen: keep it up while refreshing. Different one: placeholders.
+    if (!cursor && pageQuery.current !== key) { setPage(null); pageQuery.current = key; }
     try {
-      const query = new URLSearchParams(cursor ? {cursor} : {
-        view: choices.view, ...(choices.folder ? {folder: choices.folder} : {}),
-        q: search.q, from: search.from, subject: search.subject, start: search.start, end: search.end, attachments: String(search.attachments),
-      });
-      if (!cursor) choices.selected.forEach(id => query.append('account', id));
-      const data = await connectedRequest<Page>('mail?' + query, {signal: controller.signal});
+      const data = await connectedRequest<Page>('mail?' + key, {signal: controller.signal});
       if (controller.signal.aborted) return;
+      if (!cursor) writeMailCache(cacheScope, key, data, choices);
       setPage(previous => cursor && previous ? {...data, rows: [...new Map([...previous.rows, ...data.rows].map(row => [rowKey(row), row])).values()]} : data);
     } catch (error) { if (!controller.signal.aborted) setListError(errorText(error)); }
     finally { if (!controller.signal.aborted) setLoading(false); }
-  }, [choices, search, storageReady]);
+  }, [cacheScope, choices, search, storageReady]);
   useEffect(() => {
     if (ready) void loadMail();
     return () => listRequest.current?.abort();
@@ -114,6 +154,16 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     return () => controller.abort();
   }, [active]);
   useEffect(() => { if (detail) detailHeading.current?.focus({preventScroll: true}); }, [detail]);
+  useEffect(() => {
+    if (!active) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || (event.target instanceof HTMLElement && event.target.closest('input,select,textarea'))) return;
+      setActive(''); setDetail(null); setDetailError(''); setReading(false);
+      requestAnimationFrame(() => lastOpened.current?.focus());
+    };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [active]);
 
   const accounts = (overview?.accounts || []).filter(account => account.enabled.mail);
   const chosen = choices.selected.length ? accounts.filter(account => choices.selected.includes(account.id)) : accounts;
@@ -197,13 +247,14 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <div className={styles.mailGrid} data-reading={Boolean(active)}>
       <div className={styles.messageList} aria-label="Messages" aria-busy={loading}>
-        {loading && !page && <p role="status" className={styles.empty}>Loading mail…</p>}
+        {!page && !listError && (loading || !ready) && <SkeletonRows/>}
         {!loading && !listError && (page?.rows.length === 0 || ready && !accounts.length) && <p className={styles.empty}>{accounts.length ? 'No messages in this view.' : 'Connect a mail account to start.'}</p>}
         {page?.rows.map(row => <button key={rowKey(row)} type="button" aria-pressed={detail ? rowKey(detail) === rowKey(row) : active === row.source}
-          onClick={event => {lastOpened.current = event.currentTarget; setActive(row.source);}} className={styles.message} data-unread={row.unread}>
-          <div><b>{row.sender || row.account}</b><time dateTime={new Date(row.at).toISOString()}>{new Date(row.at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}</time></div>
-          <strong>{row.starred && <span className={styles.star} aria-label="Starred">★ </span>}{row.subject || '(No subject)'}</strong>
-          <p>{row.preview}</p><small>{row.account}{row.unread ? ' · Unread' : ''}{row.hasAttachments ? ' · Attachment' : ''}</small>
+          onClick={event => {lastOpened.current = event.currentTarget; setActive(row.source);}} className={styles.message} data-unread={row.unread}
+          title={row.account + (row.unread ? ' · Unread' : '')}>
+          <b className={styles.sender}>{row.starred && <span className={styles.star} aria-label="Starred">★ </span>}{senderName(row.sender || row.account)}</b>
+          <span className={styles.line}><strong>{row.subject || '(No subject)'}</strong>{row.preview && <span className={styles.snippet}> – {row.preview}</span>}</span>
+          <span className={styles.meta}>{row.hasAttachments && <span aria-label="Has attachment">📎</span>}<time dateTime={new Date(row.at).toISOString()}>{rowDate(row.at)}</time>{row.unread && <span className={styles.srOnly}>Unread</span>}</span>
         </button>)}
         {page?.next && <button className={styles.moreButton} type="button" disabled={loading} onClick={() => void loadMail(page.next)}>{loading ? 'Loading…' : 'Load more'}</button>}
         {listError && <button className={styles.moreButton} type="button" onClick={() => setReload(value => value + 1)}>Retry</button>}
@@ -212,7 +263,6 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
         <button className={styles.back} type="button" onClick={back}>← Back to messages</button>
         {reading && <p role="status">Opening message…</p>}
         {detailError && <p role="alert" className={styles.error}>{detailError}</p>}
-        {!active && <p className={styles.empty}>Select a message to read it.</p>}
         {detail && <><header className={styles.detailHeader}><p>{detail.account} · {providerNames[detail.provider]}</p>
           <h2 ref={detailHeading} tabIndex={-1}>{detail.subject || '(No subject)'}</h2>
           <div><b>{detail.sender}</b><time dateTime={new Date(detail.at).toISOString()}>{new Date(detail.at).toLocaleString()}</time></div>
@@ -228,7 +278,9 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
               <option value="">Move to…</option>{moves.map(folder => <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>)}</select>
               <button type="button" disabled={!target || busy} onClick={() => void write('move')}>Move</button></>}
           </div> : null}
-          <div className={styles.body}>{detail.text || 'No text available.'}</div>
+          {detail.html ? <iframe className={styles.htmlBody} title={'Message: ' + (detail.subject || '(No subject)')}
+            sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={emailDocument(detail.html)}/>
+            : <div className={styles.body}>{detail.text || 'No text available.'}</div>}
           {detail.attachments.length > 0 && <section><h3>Attachments</h3><ul className={styles.attachments}>{detail.attachments.map(item =>
             <li key={item.id}><a href={item.download}>{item.name}</a></li>)}</ul></section>}
           {detail.related.length > 0 && <section><h3>Other messages in this thread</h3><ul className={styles.attachments}>{detail.related.map(row =>

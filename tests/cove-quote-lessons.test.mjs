@@ -105,7 +105,7 @@ test('OpenAI only sees box labels and can only answer with worksheet fields or l
     {selector:'#b', label:'Card Number', kind:'text', options:[]},
     {selector:'#c', label:'Payment Plan', kind:'select', options:['Monthly', 'Pay in full']}]});
   assert.deepEqual(request.boxes.map(b => b.selector), ['#a', '#c']);
-  assert.equal(cleanQuoteFieldRequest({carrier:'evil', fields:[{selector:'#a', label:'x', kind:'text'}]}), null);
+  assert.equal(cleanQuoteFieldRequest({carrier:'Evil Site!', fields:[{selector:'#a', label:'x', kind:'text'}]}), null);
   const answers = cleanQuoteFieldAnswers({answers:[{selector:'#a', key:'vehicleYear', format:0, choice:''}, {selector:'#c', key:'', format:0, choice:'Monthly'},
     {selector:'#c', key:'', format:0, choice:'Wire me money'}, {selector:'#zz', key:'zip', format:0, choice:''}]}, request.boxes);
   assert.deepEqual(answers, [{selector:'#a', key:'vehicleYear', format:0}, {selector:'#c', choice:'Monthly'}]);

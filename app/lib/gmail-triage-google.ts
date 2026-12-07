@@ -66,7 +66,7 @@ export async function gmailTokens(parameters: Record<string, string>) {
     method: "POST",
     body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, ...parameters }),
     signal: AbortSignal.timeout(6500),
-    redirect: "error",
+    redirect: "manual",
     cache: "no-store",
   });
   if (!response.ok) throw new GmailRequestError(response.status);
@@ -82,7 +82,7 @@ export function gmailClient(accessToken: string) {
       body: options?.body === undefined ? undefined : JSON.stringify(options.body),
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(6500),
-      redirect: "error",
+      redirect: "manual",
       cache: "no-store",
     });
     if (!response.ok) throw new GmailRequestError(response.status);
@@ -119,7 +119,7 @@ export async function authenticateGmailPush(authorization: string | null, config
         typeof claims.exp !== "number" || !Number.isFinite(claims.exp) || claims.exp <= now ||
         typeof claims.iat !== "number" || !Number.isFinite(claims.iat) || claims.iat > now + 60 || claims.iat < now - 7200) return false;
     if (!googleKeys || googleKeys.until <= Date.now()) {
-      const response = await fetch("https://www.googleapis.com/oauth2/v3/certs", { signal: AbortSignal.timeout(4500), redirect: "error" });
+      const response = await fetch("https://www.googleapis.com/oauth2/v3/certs", { signal: AbortSignal.timeout(4500), redirect: "manual" });
       if (!response.ok) return false;
       const data = await response.json() as { keys?: Array<JsonWebKey & { kid?: string }> };
       if (!Array.isArray(data.keys)) return false;

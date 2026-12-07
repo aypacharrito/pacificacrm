@@ -9,14 +9,14 @@ export type UnknownBox = {selector:string; label:string; kind:'text'|'select'|'r
 export type BoxAnswer = {selector:string; key?:QuoteFieldKey; format?:number; choice?:string};
 
 const PRIVATE = /pass(?:word|code)?|ssn|social\s*sec|tax\s*id|bank|routing|account\s*(?:number|no|#)|card|cvv|cvc|expir|driver'?s?\s*lic|licen[cs]e\s*(?:number|no|#)|\bpin\b/i;
-const CARRIERS = new Set(['mercury','national-general','farmers','bristol-west','hagerty','ethos']);
+const CARRIER_ID = /^[a-z0-9][a-z0-9-]{0,39}$/; // built-in portals and ones the owner added
 const clip = (value:unknown, max:number) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
 export function cleanQuoteFieldRequest(raw:unknown):{carrier:string; boxes:UnknownBox[]}|null {
   if (!raw || typeof raw !== 'object') return null;
   const input = raw as {carrier?:unknown; fields?:unknown};
   const carrier = clip(input.carrier, 40);
-  if (!CARRIERS.has(carrier) || !Array.isArray(input.fields)) return null;
+  if (!CARRIER_ID.test(carrier) || !Array.isArray(input.fields)) return null;
   const boxes:UnknownBox[] = [];
   for (const item of input.fields.slice(0, 25)) {
     const box = item as Partial<UnknownBox>;

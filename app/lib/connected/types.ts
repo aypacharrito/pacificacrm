@@ -33,7 +33,7 @@ export type Message = {
   hasAttachments: boolean; link?: string;
 };
 export type Attachment = {id: string; name: string; size?: number};
-export type Detail = Message & {text: string; attachments: Attachment[]; related: Message[]};
+export type Detail = Message & {text: string; html?: string; attachments: Attachment[]; related: Message[]};
 export type MailRow = Message & {connection: string; source: string; account: string; provider: Provider};
 export type MailDetail = Omit<Detail, 'related' | 'attachments'> & MailRow & {related: MailRow[]; attachments: Array<Attachment & {download: string}>};
 export type Event = {

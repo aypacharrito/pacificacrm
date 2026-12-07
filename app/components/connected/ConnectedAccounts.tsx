@@ -6,8 +6,23 @@ import {connectedOverview, connectedPost, connectionChanged, errorText, provider
 import styles from './Connected.module.css';
 
 const defaults: Services = {mail: true, calendar: true, mailWrite: false};
+type DesktopBridge = {openInBrowser?: (url: string) => Promise<unknown>};
+const desktopBridge = () => typeof window === 'undefined' ? undefined : (window as unknown as {pacificaDesktop?: DesktopBridge}).pacificaDesktop;
+const serviceKeys = ['mail', 'calendar', 'mailWrite'] as const;
+// The Windows app hands Google/Microsoft sign-in to the user's own browser (where they are already
+// signed in). The browser opens this same page with ?connect=… and continues to the provider there.
+function browserConnectRequest() {
+  if (typeof window === 'undefined') return null;
+  const query = new URLSearchParams(window.location.search);
+  const provider = query.get('connect');
+  if (provider !== 'google' && provider !== 'microsoft') return null;
+  const wanted = new Set((query.get('services') || '').split(','));
+  const id = query.get('account') || undefined;
+  return {provider: provider as Provider, id: id && /^[A-Za-z0-9_-]{8,200}$/.test(id) ? id : undefined,
+    services: Object.fromEntries(serviceKeys.map(key => [key, wanted.has(key)])) as Services};
+}
 const messages: Record<string, string> = {
-  connected: 'Account connected. Discovery and sync will continue in the background.',
+  connected: 'Account connected. Mail and calendar sync continue in the background. If you started from the Pacifica app, you can go back to it now.',
   declined: 'The provider did not grant access. You can connect again when ready.',
   'wrong-account': 'Choose the original account when reconnecting.',
   invalid: 'This connection request expired. Start again below.',
@@ -50,6 +65,24 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
     catch (error) { if (!signal?.aborted) setError(errorText(error)); }
   }, []);
   useEffect(() => {
+    const request = browserConnectRequest();
+    if (!request || desktopBridge()?.openInBrowser) return;
+    const url = new URL(window.location.href);
+    ['connect', 'services', 'account'].forEach(key => url.searchParams.delete(key));
+    history.replaceState(null, '', url.pathname + url.search);
+    setBusy('connect'); setNotice('Opening ' + providerNames[request.provider] + ' sign-in…');
+    void connectedPost<{url?: string}>('accounts', {action: 'connect', ...request}).then(response => {
+      if (response.url) window.location.assign(response.url);
+      else {setBusy(''); setNotice(messages.connected); window.dispatchEvent(new Event(connectionChanged));}
+    }).catch(error => {setBusy(''); setNotice(''); setError(errorText(error));});
+  }, []);
+  useEffect(() => {
+    // Coming back to the app after finishing in the browser: show the new account right away.
+    const refresh = () => {if (document.visibilityState === 'visible') {void load(); window.dispatchEvent(new Event(connectionChanged));}};
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [load]);
+  useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
@@ -66,6 +99,14 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
     if (!attempt || busy) return;
     setBusy('connect'); setError(''); setNotice('');
     try {
+      const bridge = desktopBridge();
+      if (attempt.provider !== 'icloud' && bridge?.openInBrowser) {
+        const query = new URLSearchParams({connect: attempt.provider, services: serviceKeys.filter(key => services[key]).join(',')});
+        if (attempt.id) query.set('account', attempt.id);
+        await bridge.openInBrowser(window.location.origin + '/dashboard?' + query);
+        setAttempt(null); setNotice('Finish connecting in your browser. This page updates when you come back.');
+        return;
+      }
       const response = await connectedPost<{url?: string}>('accounts', {
         action: 'connect', provider: attempt.provider, id: attempt.id, services,
         ...(attempt.provider === 'icloud' ? {login, password} : {}),
@@ -91,9 +132,20 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
     finally {setBusy('');}
   }
 
+  useEffect(() => {
+    // The Add account list closes on Escape or a click elsewhere, like other menus.
+    const close = (event: Event) => {
+      document.querySelectorAll<HTMLDetailsElement>('details[data-add-account][open]').forEach(menu => {
+        if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.contains(event.target as Node)) menu.removeAttribute('open');
+      });
+    };
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', close);
+    return () => {document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close);};
+  }, []);
+
   return <section className={styles.accounts} aria-label="Connected accounts">
     <header className={styles.moduleHeader}><div><h2>Connected accounts</h2><p>Choose which mail and calendars to bring into this workspace. Your connections are private to you.</p></div>
-      {state && <details className={styles.menu}><summary>Add account</summary><div>{providers.map(provider => {
+      {state && <details className={styles.menu} data-add-account><summary>Add account</summary><div>{providers.map(provider => {
         const available = provider === 'icloud' ? configured?.icloud?.mail || configured?.icloud?.calendar : configured?.[provider];
         return <button key={provider} type="button" disabled={!available || Boolean(busy)} onClick={event => {event.currentTarget.closest('details')?.removeAttribute('open'); begin(provider);}}>
           <span className={styles.providerBadge} data-provider={provider}>{providerInitial[provider]}</span>{providerNames[provider]}{!available && <small>Setup required</small>}
@@ -149,7 +201,7 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
               <option value="">No mapping</option>{account.folders.filter(folder => !['drafts', 'junk', 'trash'].includes(folder.special || '')).map(folder =>
                 <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>)}
             </select></label>}
-          {account.provider === 'google' && account.enabled.mail && <p>Updates uses Gmail’s native category.</p>}
+          {account.provider === 'google' && account.enabled.mail && <p>The Updates mailbox shows Gmail’s own Updates tab.</p>}
         </details>
       </article>)}</div>
     {state && state.accounts.length > shown && <button type="button" onClick={() => setShown(value => value + 10)}>Show more accounts</button>}

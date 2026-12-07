@@ -318,3 +318,91 @@ test('Quoter opens contact details, accepts customer limits and reopens the same
     await act(async()=>button('Save quote draft').click());assert.equal(rows[0].revision,2);
   }finally{await ui.close();}
 });
+
+test('on a computer Cove is a movable, resizable window that leaves Pacifica usable and minimizes to a corner',async()=>{
+  const ui=await setup();
+  function Fixture(){
+    const [open,setOpen]=useState(false);
+    return React.createElement(React.Fragment,null,
+      React.createElement('button',{type:'button'},'Page button'),
+      React.createElement(AssistantLauncher,{open,activity:'idle',onOpen:()=>setOpen(true),onClose:useCallback(()=>setOpen(false),[]),away:false,blocked:false},
+        React.createElement('textarea',{'aria-label':'Message Cove'})));
+  }
+  const pointer=(target,type,x,y)=>target.dispatchEvent(new ui.window.MouseEvent(type,{bubbles:true,clientX:x,clientY:y,button:0}));
+  try{
+    ui.window.innerWidth=1440;ui.window.innerHeight=900;
+    await ui.render(React.createElement(Fixture));
+    await act(async()=>button('Open Cove. Ready').click());
+    const panel=document.getElementById('pacifica-assistant');
+    assert.equal(panel.hidden,false);
+    assert.equal(panel.getAttribute('aria-modal'),'false','not a modal: the page behind stays usable');
+    assert.equal(document.querySelector('[class*="scrim"]'),null);
+    assert.notEqual(document.body.style.overflow,'hidden');
+    assert.equal(document.activeElement.getAttribute('aria-label'),'Message Cove');
+    // Opens docked bottom-right, then follows a drag of its top bar.
+    assert.deepEqual([panel.style.left,panel.style.top,panel.style.width,panel.style.height],['956px','196px','460px','680px']);
+    const bar=panel.querySelector('h2').closest('div').parentElement;
+    await act(async()=>{pointer(bar,'pointerdown',1100,210);pointer(bar,'pointermove',700,110);pointer(bar,'pointerup',700,110);});
+    assert.deepEqual([panel.style.left,panel.style.top],['556px','96px']);
+    assert.deepEqual(JSON.parse(ui.window.localStorage.getItem('pacifica.cove.frame')),{x:556,y:96,w:460,h:680});
+    // Resize from the corner grip, never smaller than the minimum.
+    const grip=panel.querySelector('[data-cove-grip]');
+    await act(async()=>{pointer(grip,'pointerdown',1000,770);pointer(grip,'pointermove',600,500);pointer(grip,'pointerup',600,500);});
+    assert.deepEqual([panel.style.width,panel.style.height],['340px','410px']);
+    // Clicking the page leaves Cove open.
+    await act(async()=>button('Page button').click());
+    assert.equal(panel.hidden,false);
+    // Minimize keeps the chat (still mounted) as a small bar in the corner; clicking the bar restores it.
+    await act(async()=>button('Minimize Cove').click());
+    assert.equal(panel.dataset.minimized,'true');assert.equal(panel.style.right,'24px');
+    assert.ok(panel.querySelector('textarea'));
+    await act(async()=>{pointer(bar,'pointerdown',1300,860);pointer(bar,'pointerup',1300,860);});
+    assert.equal(panel.dataset.minimized,'false');assert.equal(panel.style.left,'556px');
+  }finally{await ui.close();}
+});
+
+test('mail opens with the last inbox from this device, then refreshes it', async () => {
+  const ui = await setup();
+  const {readMailCache, clearMailCache} = await import('../../app/components/connected/mail-cache.ts');
+  const now = Date.now();
+  const row = (id, subject) => ({id, subject, sender: 'Ana <ana@example.test>', at: now, preview: '', unread: false, starred: false, folders: [], inbox: true, sent: false,
+    hasAttachments: false, connection: 'google-account', source: 'src-' + id, account: 'me@example.test', provider: 'google'});
+  let release;
+  const gate = new Promise(resolve => {release = resolve;});
+  globalThis.fetch = async (path) => {
+    if (path === '/api/connected/accounts') return Response.json({
+      accounts: [{id: 'google-account', provider: 'google', email: 'me@example.test', enabled: {mail: true}, actions: [], folders: []}],
+      preferences: {view: 'inbox', selected: []}, providers: {storage: true, google: true, microsoft: false, icloud: {mail: false, calendar: false}},
+    });
+    await gate;
+    return Response.json({rows: [row('2', 'Fresh mail')], coverage: []});
+  };
+  const scope = '["ws","member"]';
+  try {
+    // First visit: placeholders, not an empty panel.
+    await ui.render(React.createElement(ConnectedMail, {onSettings() {}, cacheScope: scope}));
+    assert.ok(document.querySelector('[aria-label="Loading mail"]'));
+    assert.doesNotMatch(document.body.textContent, /Loading mail…/);
+    await act(async () => {release(); await gate; await idle();});
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Fresh mail/);
+    assert.equal(readMailCache(scope).page.rows[0].subject, 'Fresh mail');
+    await ui.render(React.createElement('div'));
+
+    // Next visit: the saved inbox shows at once while the network is still pending.
+    let hold;
+    const pending = new Promise(resolve => {hold = resolve;});
+    const before = globalThis.fetch;
+    globalThis.fetch = async (path, options) => path === '/api/connected/accounts' ? before(path, options) : (await pending, Response.json({rows: [row('3', 'Newest mail')], coverage: []}));
+    await ui.render(React.createElement(ConnectedMail, {onSettings() {}, cacheScope: scope}));
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Fresh mail/);
+    assert.equal(document.querySelector('[aria-label="Loading mail"]'), null);
+    assert.equal(button('Inbox').getAttribute('aria-pressed'), 'true');
+    await act(async () => {hold(); await pending; await idle();});
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Newest mail/);
+
+    // Another person's scope never sees it, and log out wipes it.
+    assert.equal(readMailCache('["ws","other"]'), null);
+    clearMailCache();
+    assert.equal(readMailCache(scope), null);
+  } finally {await ui.close();}
+});

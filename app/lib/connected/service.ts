@@ -277,6 +277,12 @@ export async function syncAccount(owner: Owner, id: string, manual = false) {
         try {await indexGmailWatch(current); cache.watchUntil = await client.watch(push.topic);}
         catch {console.info('[connected sync]', {provider: current.provider, push: 'using scheduled reconciliation'});}
       }
+      if (unknown) {
+        const reason = unknown.reason;
+        console.warn('[connected sync failed]', {provider: current.provider, part: results.indexOf(unknown) === 0 ? 'mail' : 'calendar',
+          status: reason instanceof ConnectedError ? reason.status : undefined, name: reason instanceof Error ? reason.name : typeof reason,
+          message: reason instanceof ConnectedError ? reason.message : undefined});
+      }
       current.state = unknown ? issueState(unknown.reason) : stateFor(current, pending);
       if (!unknown && !pending) current.lastSync = now;
       current.retryAt = errors.reduce((latest, result) => result.reason instanceof ConnectedError ? Math.max(latest, result.reason.retryAt || 0) : latest, 0) || undefined;
@@ -418,9 +424,21 @@ export async function readMail(owner: Owner, source: string): Promise<MailDetail
   await stillAvailable(grant, 'mail');
   return mailDetail(grant, detail);
 }
+// HTML bodies are shown like Gmail, but only inside a sandboxed frame with no scripts, forms or plugins
+// (see ConnectedMail). Active content is still stripped here so it never leaves the server.
+const htmlLimit = 600_000;
+function mailHtml(html?: string) {
+  if (!html || html.length > htmlLimit) return undefined;
+  return html
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+    .replace(/<(script|iframe|object|embed|applet|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?(script|iframe|frame|frameset|object|embed|applet|form|base|meta|link|template|noscript)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action|formaction|xlink:href)\s*=\s*("|')?\s*(javascript|vbscript|data:text\/html)[^"'\s>]*\2?/gi, '$1="#"');
+}
 function mailDetail(grant: Grant, detail: Detail): MailDetail {
-  const {related, text, attachments, ...message} = detail;
-  return {...mailRow(grant, message), text: text.slice(0, textLimit),
+  const {related, text, html, attachments, ...message} = detail;
+  return {...mailRow(grant, message), text: text.slice(0, textLimit), html: mailHtml(html),
     related: related.map(row => mailRow(grant, row)), attachments: attachments.map(item => ({
       ...item, download: '/api/connected/attachment?source=' + encodeURIComponent(encodeSource(grant.owner, 'attachment',
         [grant.id, message.id, item.id, item.name], Date.now() + 300_000)),

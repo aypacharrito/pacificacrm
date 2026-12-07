@@ -1,5 +1,7 @@
 import {accountAllows} from '../account-access-policy';
 import {getPacificaAccess} from '../clerk-access';
+import {logError} from '../observability';
+import {WorkspaceLoadError} from '../workspace-load';
 import {ConnectedError} from './types';
 
 export const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
@@ -20,6 +22,15 @@ export const fail = (error: unknown) => {
     if (error.retryAt) headers['Retry-After'] = String(Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)));
     return json({error: error.message}, error.status, headers);
   }
+  // Unexpected failures were silent in production logs, which hid why Connect failed.
+  // Log the error type and message (never request bodies, tokens or grants).
+  logError('connected_accounts_failed', error, {
+    name: error instanceof Error ? error.name : typeof error,
+    ...(error instanceof WorkspaceLoadError ? {code: error.code} : {}),
+    stack: error instanceof Error ? error.stack?.split('\n').slice(0, 4).join(' | ') : undefined,
+  });
+  if (error instanceof WorkspaceLoadError)
+    return json({error: 'Connected accounts could not reach Pacifica storage (' + error.code + '). Try again shortly.'}, 503);
   return json({error: 'Connected accounts could not complete this request. Try again shortly.'}, 503);
 };
 export async function objectBody(request: Request): Promise<Record<string, unknown>> {

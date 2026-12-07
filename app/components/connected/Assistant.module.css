@@ -121,3 +121,15 @@
 @media (prefers-reduced-motion:reduce) { .orb { transition:none; } .orb .core :global([data-cove-wave]) { animation:none!important; } }
 @media (prefers-reduced-transparency:reduce) { .orb { background:#2c2c2e; -webkit-backdrop-filter:none; backdrop-filter:none; } :global(html[data-theme="light"]) .orb { background:#fff; } }
 @media (forced-colors:active) { .orb { border:1px solid ButtonText; } }
+
+/* Floating Cove window (computers): sits over Pacifica without blocking it; drag by the bar, resize from the corner. */
+.panel[data-floating=true] { box-shadow:inset 0 1px 0 var(--doxa-rim),inset 0 0 0 1px var(--doxa-line),0 18px 60px #0208175c; }
+.panel[data-floating=true] .bar { cursor:grab; user-select:none; touch-action:none; }
+.panel[data-floating=true] .bar:active { cursor:grabbing; }
+.panel[data-floating=true] .content { flex:1; min-height:0; overflow:auto; }
+.panel[data-minimized=true] .content { display:none; }
+.panel[data-minimized=true] .bar { border-bottom:0; cursor:pointer; padding:10px 12px 10px 16px; }
+.panel[data-minimized=true] { border-radius:22px!important; }
+.grip { position:absolute; right:0; bottom:0; width:22px; height:22px; cursor:nwse-resize; touch-action:none; z-index:2; }
+.grip::after { content:""; position:absolute; right:7px; bottom:7px; width:8px; height:8px; border-right:2px solid var(--doxa-muted); border-bottom:2px solid var(--doxa-muted); border-bottom-right-radius:3px; opacity:.55; }
+.grip:hover::after { opacity:.9; }

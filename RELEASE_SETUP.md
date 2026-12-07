@@ -4,9 +4,7 @@
 
 - `CRON_SECRET`: long random secret used to authenticate the scheduled automation worker.
 - `TWILIO_A2P_APPROVED`: keep `false` until the messaging campaign is approved; then change to `true` and redeploy.
-- `RESEND_API_KEY` and `PACIFICA_EMAIL_FROM`: outbound email delivery and verified sender.
-- `RESEND_WEBHOOK_SECRET`: verifies delivery, bounce, complaint, suppression, and inbound-email events.
-- `PACIFICA_INBOUND_EMAIL_DOMAIN`: receiving subdomain used for private workspace reply addresses.
+- Email: no email provider variables. Pacifica sends from the workspace owner's Google account connected in **Settings → Integrations → Connected accounts** (with "Allow explicit mailbox actions"). See `docs/connected-accounts.md` for the `PACIFICA_CONNECTED_*` settings.
 - `OPENAI_API_KEY`: AI drafting, CRM analysis, transcription, and call summaries.
 
 Existing Clerk, Upstash Redis, Twilio, Stripe, and lead webhook variables remain required. The production Vercel Pro project runs saved automation every five minutes, including while all browsers are closed. CRON_SECRET is required. The existing browser check remains a supplementary trigger; the server lease and per-action claims prevent duplicate delivery. The miner feed retains its daily schedule. After changing environment variables, redeploy Production.
@@ -16,7 +14,7 @@ Existing Clerk, Upstash Redis, Twilio, Stripe, and lead webhook variables remain
 - Twilio Voice application: `https://pacificacrm.com/api/twilio/voice` using `POST`.
 - Twilio number Messaging webhook: `https://pacificacrm.com/api/twilio/inbound` using `POST`. Assigning or repairing a number through Phone Number Center applies this automatically.
 - Twilio outbound delivery callbacks are attached automatically at `https://pacificacrm.com/api/twilio/messages/status`.
-- Resend webhook: `https://pacificacrm.com/api/email/webhook`; subscribe to received, delivered, bounced, complained, and suppressed email events.
+- Google OAuth redirect: `https://pacificacrm.com/api/connected/oauth/google`.
 
 ## Turn on a customer workspace
 

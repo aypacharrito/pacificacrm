@@ -92,3 +92,11 @@ html[data-theme] .app-shell .ai-chat-composer:has(textarea:focus-visible){outlin
 .ai-composer-row>.ai-tools{grid-column:1;grid-row:2}
 html[data-theme] .app-shell .ai-composer-row>button:last-child{grid-column:3;grid-row:2;border-radius:50%}
 html[data-theme] .app-shell .ai-composer-row .ai-attach-button{background:transparent}
+
+/* Cove: settings changes and the secure carrier sign-in form */
+.cove-settings-changes button+button,.cove-signin form div button+button{margin-left:8px;background:transparent;border:1px solid var(--ui-border)}
+.cove-settings-changes li small{display:block}
+.cove-signin form{display:grid;gap:10px;margin-top:8px}
+.cove-signin label{display:grid;gap:4px;font-weight:600}
+.cove-signin input,.cove-signin select{padding:9px 11px;border:1px solid var(--ui-border);border-radius:9px;background:transparent;color:inherit;font:inherit}
+.cove-signin select option{color:#111}

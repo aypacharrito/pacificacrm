@@ -10,7 +10,7 @@ import {renderCommunicationTemplate,starterCommunicationTemplates} from './messa
 import {ownerWritingStyle} from './owner-writing-style';
 import {personalizeAutomationMessage} from './ai-outreach';
 import {outboundSmsStatus,sendOutboundSms} from './outbound-sms';
-import {outboundEmailStatus,sendOutboundEmail,inboundReplyAddress} from './outbound-email';
+import {outboundEmailStatus,sendOutboundEmail} from './outbound-email';
 import {assertAutomatedContact} from './automated-contact';
 import {emailWithComplianceFooter} from './message-footer';
 
@@ -47,7 +47,7 @@ export async function runDailyOutreach(options:{workspaceId?:string;workspaceLim
   for(const channel of ['sms','email'] as const){
    const candidates=dailyCandidates(record.workspace,channel);summary.due+=candidates.length;
    if(!candidates.length)continue;
-   const ready=channel==='sms'?await outboundSmsStatus(record.workspaceId):outboundEmailStatus();
+   const ready=channel==='sms'?await outboundSmsStatus(record.workspaceId):await outboundEmailStatus(record.workspaceId);
    if(!ready.configured){summary.unavailable+=candidates.length;continue;}
    // Bounded concurrency keeps one slow/invalid number from holding the entire queue.
    let cursor=0;
@@ -73,7 +73,7 @@ export async function runDailyOutreach(options:{workspaceId?:string;workspaceLim
        await assertAutomatedContact(record.workspaceId,claimed.email||'',channel,true);
        const body=emailWithComplianceFooter(rendered.body,profile),receipt=claimed.dailyOutreach![channel]!;
        const key=createHash('sha256').update(`${record.workspaceId}:${address(claimed,channel)}:${receipt.day}`).digest('hex');
-       const result=await sendOutboundEmail({to:claimed.email!,subject:rendered.subject,fromName:profile.businessName||profile.agentName,replyTo:inboundReplyAddress(record.workspaceId)||profile.replyToEmail,text:body,deadline,idempotencyKey:`daily:${key}`});
+       const result=await sendOutboundEmail({workspaceId:record.workspaceId,to:claimed.email!,subject:rendered.subject,fromName:profile.businessName||profile.agentName,replyTo:profile.replyToEmail,text:body,deadline,idempotencyKey:`daily:${key}`});
        communication={id:result.id,providerId:result.id,channel,direction:'outbound',body,subject:rendered.subject,status:'sent',provider:result.provider,sentAt:new Date().toISOString()};
       }
       summary.sent++;

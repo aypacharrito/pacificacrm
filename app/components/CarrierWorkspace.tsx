@@ -1,8 +1,9 @@
 'use client';
 
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {carrierPortals} from '../lib/carrier-portals';
+import {carrierPortals as builtInCarriers, type CarrierPortal} from '../lib/carrier-portals';
 import Icon from './Icon';
+import {avoidBox} from '../lib/native-view-bounds';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
 import type {WorksheetContact, WorksheetFields} from '../lib/auto-worksheet';
 import styles from './CarrierWorkspace.module.css';
@@ -16,8 +17,10 @@ type QuoteAction = 'teach'|'fill'|'stop'|'learn'|'forget-lessons';
 type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
-  select:(id:string, member:string)=>Promise<TabState>;
-  bounds:(id:string, value:{visible:boolean; bounds?:Box})=>Promise<void>;
+  select:(id:string, member:string, portal?:{url:string; name:string})=>Promise<TabState>;
+  signIn?:unknown;
+  warm?:(items:{id:string; portal:{url:string; name:string}}[], member:string)=>Promise<string[]>;
+  bounds:(id:string, value:{visible:boolean; bounds?:Box; dark?:boolean})=>Promise<void>;
   action:(id:string, name:TabAction)=>Promise<TabState>;
   onState:(callback:(state:TabState)=>void)=>()=>void;
   quote?:(id:string, name:QuoteAction, value?:unknown)=>Promise<TabState>;
@@ -29,7 +32,7 @@ function desktop() {
 }
 export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
-export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[]}) {
+export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true}:{dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
   const bridge = desktop();
   const [tabs,setTabs] = useState<string[]>([]);
   const [active,setActive] = useState('');
@@ -53,6 +56,14 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
     if(request) open(request.id);
   }
   useEffect(()=>bridge?.onState(setNativeState),[bridge]);
+  // Carriers with a saved sign-in start loading (and signing in) hidden as soon as the Quoter shows,
+  // so clicking one opens an already signed-in portal.
+  const warmKey=carrierPortals.map(item=>item.id+' '+item.url).join('|');
+  useEffect(()=>{
+    if(!bridge?.warm||!visible||!scope)return;
+    void bridge.warm(carrierPortals.map(item=>({id:item.id,portal:{url:item.url,name:item.name}})),scope).catch(()=>{});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[bridge,visible,scope,warmKey]);
   useEffect(()=>{
     if (!bridge || !carrier || !visible) return;
     let cancelled=false, ready=false, timer=0;
@@ -67,22 +78,30 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
         const topbar=frame.current?.closest('.workspace')?.querySelector('.topbar')?.getBoundingClientRect();
         const top=box ? Math.max(0,box.top,parent?.top??0,topbar?.bottom??0) : 0;
         const bottom=box ? Math.min(window.innerHeight,box.bottom,parent?.bottom??Infinity) : 0;
-        void bridge.bounds(active,{visible:Boolean(box&&!overlapped&&!document.hidden&&bottom>top),
-          bounds:box ? {x:box.x,y:top,width:box.width,height:Math.max(0,bottom-top)} : undefined}).catch(()=>{});
+        // The open, floating Cove window stays on top: the site takes the space beside it.
+        const cove=document.querySelector<HTMLElement>('#pacifica-assistant[data-floating="true"]:not([hidden])');
+        const coveBox=cove?.getBoundingClientRect();
+        const shown=box ? avoidBox({x:box.x,y:top,width:box.width,height:Math.max(0,bottom-top)},coveBox&&coveBox.width?{x:coveBox.x-8,y:coveBox.y-8,width:coveBox.width+16,height:coveBox.height+16}:null) : undefined;
+        void bridge.bounds(active,{visible:Boolean(shown&&!overlapped&&!document.hidden&&shown.width>20&&shown.height>20),bounds:shown,dark}).catch(()=>{});
       });
     };
-    void bridge.select(active,scope).then(state=>{if(!cancelled){ready=true;setNativeState(state);sync();}})
+    // Older Windows apps ignore the address and open the built-in one (see the notice below).
+    void bridge.select(active,scope,{url:carrier.url,name:carrier.name}).then(state=>{if(!cancelled){ready=true;setNativeState(state);sync();}})
       .catch(()=>{if(!cancelled)setError('The carrier tab could not open. Continue in your browser.');});
     const size=new ResizeObserver(sync);
     if(frame.current)size.observe(frame.current);
     const overlays=new MutationObserver(sync);
     overlays.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','inert','open','aria-modal']});
+    // Moving, resizing or minimizing Cove changes its style, not the attributes above.
+    const coveWindow=document.getElementById('pacifica-assistant');
+    if(coveWindow){overlays.observe(coveWindow,{attributes:true,attributeFilter:['style','data-minimized','data-floating']});size.observe(coveWindow);}
     window.addEventListener('resize',sync);window.addEventListener('scroll',sync,true);
     document.addEventListener('visibilitychange',sync);
     return ()=>{cancelled=true;cancelAnimationFrame(timer);size.disconnect();overlays.disconnect();
       window.removeEventListener('resize',sync);window.removeEventListener('scroll',sync,true);document.removeEventListener('visibilitychange',sync);
       void bridge.bounds(active,{visible:false}).catch(()=>{});};
-  },[active,bridge,scope,visible,carrier]);
+  },[active,bridge,scope,visible,carrier,dark]);
+  const outdated=Boolean(bridge&&!bridge.signIn&&(carrier?.changed||carrier?.custom));
   const owned=useRef(tabs);
   useEffect(()=>{owned.current=tabs;},[tabs]);
   useEffect(()=>()=>{for(const id of owned.current)void bridge?.action(id,'close').catch(()=>{});},[bridge]);
@@ -122,7 +141,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
       {tabs.map(id=><span key={id} className={styles.tab} data-active={active===id}><button type="button" aria-current={active===id?'page':undefined} onClick={()=>open(id)}>{carrierPortals.find(item=>item.id===id)?.name}</button>
         <button type="button" aria-label={'Close '+carrierPortals.find(item=>item.id===id)?.name+' tab'} onClick={()=>closeTab(id)}><Icon name="close"/></button></span>)}
     </nav>}
-    <div hidden={Boolean(active)}><AutoQuoteWorksheet contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={onDraft}/></div>
+    <div hidden={Boolean(active)}><AutoQuoteWorksheet carriers={carrierPortals} contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={onDraft}/></div>
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       <header><div><h2>{carrier.name}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>
@@ -143,6 +162,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
           {cove.premiums.length>0&&<b className={styles.premium}>${cove.premiums[0].amount.toLocaleString()} · {cove.premiums[0].label}</b>}
           {cove.mode==='teach'&&<small>Quote as usual. Cove saves which box gets which client detail and your coverage choices, never the typed values. Passwords, SSNs, bank and card numbers are never recorded.</small>}
         </div>}
+        {outdated&&<p role="status">Update Pacifica for Windows (Settings → Updates) to open {carrier.name} at its new address here. Until then use Open in browser.</p>}
         {(state?.error||error||state?.loading||state?.notice)&&<p role="status">{state?.error||error||(state?.loading?'Loading carrier portal…':state?.notice)}</p>}
         <div className={styles.viewport} ref={frame}/>
       </> : <div className={styles.handoff}><Icon name="shield"/><h3>Continue to {carrier.service}</h3><p>Sign in on the carrier’s website and enter any phone code there. The updated Windows app opens this website inside Pacifica.</p>

@@ -80,6 +80,7 @@ import ClerkTopAuth from "./components/ClerkTopAuth";
 import PlanComparison from "./components/PlanComparison";
 import { pacificaPlans } from "./lib/plans";
 import { cleanWorkspaceProfile, defaultWorkspaceProfile, type WorkspaceMode, type WorkspaceProfile } from "./lib/workspace-profile";
+import { workspaceCarriers } from "./lib/carrier-portals";
 import { crmFieldsForDisposition, dateValue, isDialerEligibleLead, leadCreatedAt, leadLineForProduct, leadPriority, rankLeads, rankDialerLeads, refreshDialerRun, sourceDispositionForOutcome, suggestedRetryAt, validReceivedDate } from "./lib/lead-priority";
 import { mergeProviderLeads, type ProviderLeadRecord } from "./lib/provider-lead-merge";
 import { deduplicateCsvLeads, mergeCsvLeads, normalizedCsvEmail, normalizedCsvPhone } from "./lib/csv-lead-merge";
@@ -150,6 +151,17 @@ function preloadView(view:string){
   const load=view==="ai"?prepareAssistant:view==="messages"?()=>import("./components/MessagesCenter"):view==="office"?()=>import("./components/OfficeDesk"):view==="miner"?()=>import("./components/MinerPanel"):view==="clients"?()=>import("./components/ClientPortfolio"):view==="quoter"?()=>import("./components/CarrierWorkspace"):view==="connected-mail"?()=>import("./components/connected/ConnectedMail"):view==="quotes"?()=>import("./components/IndustryTools"):view==="activity"?()=>import("./components/CallLogReport"):view==="settings"?()=>import("./components/PhoneSettings"):null;
   if(load)void load().catch(()=>{});
 }
+// Every page's code is fetched once the workspace is idle after opening, one page at a time, so the first
+// click on a tab shows it at once instead of waiting a second for its code to download.
+const WARM_VIEWS=["quoter","messages","clients","settings","activity","connected-mail","office","quotes","miner","ai"];
+function warmViews(){
+  let cancelled=false,timer=0;
+  const idle=(next:()=>void)=>{const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};if(w.requestIdleCallback)w.requestIdleCallback(next,{timeout:2000});else timer=window.setTimeout(next,200)};
+  const queue=[...WARM_VIEWS];
+  const step=()=>{if(cancelled)return;const view=queue.shift();if(!view)return;preloadView(view);idle(step)};
+  timer=window.setTimeout(()=>idle(step),1200);
+  return ()=>{cancelled=true;clearTimeout(timer)};
+}
 
 
 type LeadLine = "life" | "home-auto";
@@ -197,6 +209,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [view,setView]=useState<View>("today");
   const [messagesVisited,setMessagesVisited]=useState(false);
   useEffect(()=>{if(view==="messages")setMessagesVisited(true)},[view]);
+  useEffect(()=>warmViews(),[]);
   const [assistantOpen,setAssistantOpen]=useState(false);
   const [quoterRequest,setQuoterRequest]=useState<CarrierRequest|null>(null);
   const [quoterMounted,setQuoterMounted]=useState(false);
@@ -359,6 +372,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   })}),[workspaceId]);
   useEffect(()=>()=>workspaceSaveQueue.queue.cancelPending(),[workspaceSaveQueue]);
   const workspaceSaveTimerRef=useRef<number|undefined>(undefined);
+  // Settings as last loaded or saved: sent with each save so settings this window didn't touch can't undo newer ones.
+  const profileBaseRef=useRef<WorkspaceProfile|null>(null);
   const flushLocalSaveRef=useRef<(()=>void)|null>(null);
   useEffect(()=>()=>flushLocalSaveRef.current?.(),[]);
   const resumeAfterWrapRef=useRef(false);
@@ -368,6 +383,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const leadFeedSyncRef=useRef(false);
   const latestInboundRef=useRef(0);
   const dialerRunsRef=useRef(workspaceProfile.dialerRuns); // PACIFICA_STABLE_DIALER_RUN_V2
+  const carrierList=useMemo(()=>workspaceCarriers(workspaceProfile.carrierPortals),[workspaceProfile.carrierPortals]);
   const lineLeads=useMemo(()=>leads.filter(item=>item.line===activeLine),[leads,activeLine]);
   const scopedDialerLeads=useMemo(()=>dialerScope==="miner-personal-auto"?minerLeads.filter(item=>/Personal Auto/i.test(item.source)):dialerScope==="miner-home"?minerLeads.filter(item=>/Pacifica Miner\s*·\s*Home/i.test(item.source)):dialerScope==="miner-commercial"?minerLeads.filter(item=>/Commercial/i.test(item.source)):lineLeads,[dialerScope,minerLeads,lineLeads]);
   const activeDialerRun=dialerScope==="crm"?workspaceProfile.dialerRuns[activeLine]:null;
@@ -437,9 +453,9 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
           }catch{}
         }
         if(canceled)return;
-        setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);
+        setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);profileBaseRef.current=localProfile;
         const query=new URLSearchParams(window.location.search);
-        if(query.has("connections")||query.has("gmail")&&isOwner){
+        if(query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")||"");setSettingsSection("integrations");setView("settings");
         }else if(query.has("quoter")){
           setQuoterMounted(true);setView("quoter");
@@ -479,7 +495,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
       return()=>{window.clearTimeout(timer);window.removeEventListener("pagehide",persistLocal)};
     }
     queueMicrotask(()=>setWorkspaceSyncStatus("Saving changes…"));
-    workspaceSaveTimerRef.current=window.setTimeout(()=>{workspaceSaveTimerRef.current=undefined;void workspaceSaveQueue.queue.save(JSON.stringify({leads:allLeads,callLogs:callLogs.slice(0,500),profile:workspaceProfile})).then(latest=>{if(latest)setWorkspaceSyncStatus(`Saved ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`)}).catch(()=>setWorkspaceSyncStatus("Offline · automatic retry pending"))},600);
+    workspaceSaveTimerRef.current=window.setTimeout(()=>{workspaceSaveTimerRef.current=undefined;const sentProfile=workspaceProfile;void workspaceSaveQueue.queue.save(JSON.stringify({leads:allLeads,callLogs:callLogs.slice(0,500),profile:sentProfile,profileBase:profileBaseRef.current})).then(latest=>{if(latest)profileBaseRef.current=sentProfile;if(latest)setWorkspaceSyncStatus(`Saved ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`)}).catch(()=>setWorkspaceSyncStatus("Offline · automatic retry pending"))},600);
     return()=>{if(workspaceSaveTimerRef.current){window.clearTimeout(workspaceSaveTimerRef.current);workspaceSaveTimerRef.current=undefined}};
   },[allLeads,callLogs,workspaceProfile,workspaceHydrated,clerkEnabled,workspaceId,workspaceSavePulse,workspaceSaveQueue]);
   useEffect(()=>{if(!workspaceHydrated||!workspaceSyncStatus.startsWith("Offline"))return;const retry=window.setTimeout(()=>setWorkspaceSavePulse(value=>value+1),5000);return()=>window.clearTimeout(retry)},[workspaceSyncStatus,workspaceHydrated]);
@@ -1394,8 +1410,13 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     if(action.patch.stage)patch.stage=action.patch.stage;
     if(action.patch.outcome)patch.outcome=action.patch.outcome;
     if(action.patch.followUp)patch.followUp=action.patch.followUp;
-    if(action.patch.notesToAppend)patch.notes=[current.notes,`AI suggestion: ${action.patch.notesToAppend}`].filter(Boolean).join("\n");
+    if(action.patch.notesToAppend)patch.notes=[current.notes,`Cove: ${action.patch.notesToAppend}`].filter(Boolean).join("\n");
+    for(const key of ["name","phone","email","city","state","product"] as const)if(action.patch[key])patch[key]=action.patch[key]!;
     updateLead(action.leadId,patch);setToast(`Updated ${current.name}`);
+  }
+  // Cove's settings changes, after the owner pressed Save in Cove. Saved with the rest of the workspace.
+  function applyCoveSettings(patch:Partial<WorkspaceProfile>){
+    setWorkspaceProfile(profile=>({...profile,...patch}));setToast("Settings saved");
   }
   function switchLine(line:LeadLine){
     if(dialing||postCallLeadId){if(postCallLeadId)setToast("Save the connected call result before switching queues");return}
@@ -1537,12 +1558,12 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
       {view==="miner"&&isPlatformOwner&&enabledTools.miner&&<><MinerStudio onOpen={setSelectedLead} readOnly={userRole==="agent"} initialKind={workspaceProfile.industry==="real-estate"?"real-estate":"auto"} onProspects={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))}/>{workspaceProfile.mode==="insurance"&&<details className="miner-advanced"><summary>Phone queues & licensed feeds</summary><MinerPanel mode={minerMode} onMode={setMinerMode} prospects={minerLeads} dialing={dialing} activeScope={dialerScope} onStart={startMinerDialer} onCall={callLeadById} onOpen={setSelectedLead} onResults={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))} autoFeed={workspaceProfile.minerAutoFeed} onAutoFeedChange={minerAutoFeed=>setWorkspaceProfile(profile=>({...profile,minerAutoFeed}))}/></details>}</>}
 
-      {(quoterMounted||view==="quoter")&&<div hidden={view!=="quoter"} className="page-view"><CarrierWorkspace contacts={activeWorkspaceLeads} key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} visible={view==="quoter"&&!assistantOpen&&!folderOpen&&!showNewLead&&!activeLead&&!incomingCall&&!postCallLeadId} request={quoterRequest}/></div>}
-      {view==="connected-mail"&&<div className="page-view connected-mail-page"><ConnectedMail key={JSON.stringify([workspaceId,memberId])} source={linkedMail} onSettings={openConnectedSettings}/></div>}
+      {(quoterMounted||view==="quoter")&&<div hidden={view!=="quoter"} className="page-view"><CarrierWorkspace dark={resolvedAppearance==="dark"} carriers={carrierList} contacts={activeWorkspaceLeads} key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} visible={view==="quoter"&&!assistantOpen&&!folderOpen&&!showNewLead&&!activeLead&&!incomingCall&&!postCallLeadId} request={quoterRequest}/></div>}
+      {view==="connected-mail"&&<div className="page-view connected-mail-page"><ConnectedMail key={JSON.stringify([workspaceId,memberId])} cacheScope={JSON.stringify([workspaceId,memberId])} source={linkedMail} onSettings={openConnectedSettings}/></div>}
       <div hidden={view!=="messages"} className="page-view messages-view">{(messagesVisited||view==="messages")&&<MessagesCenter owner={isOwner} onOpenMail={()=>{setLinkedMail("");openView("connected-mail")}} memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/>}</div>
 
 
-      <AssistantLauncher keepMounted={coveDesktop} launcherHidden={coveBubble} privateWorkspace={archonOwner} onIntent={()=>preloadView("ai")} name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} open={assistantOpen} activity={aiActivity} blocked={showNewLead||Boolean(activeLead)||Boolean(growthLead)||Boolean(incomingCall)||Boolean(postCallLeadId)||folderOpen} away={view==="dialer"||view==="messages"||view==="connected-mail"} onOpen={()=>setAssistantOpen(true)} onClose={closeAssistant}><AiCommandCenter remote={coveRemote} onRemoteReply={replyToCove} assistantName={visibleAssistantName} soundOwner={currentUserEmail} onQuoter={id=>{setQuoterRequest(current=>({id,serial:(current?.serial||0)+1}));openView("quoter")}} onSource={openAssistantSource} onScanFolder={openFolder} onAutopilot={isOwner?openAva:undefined} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={assistantOpen&&!showNewLead&&!activeLead&&!growthLead&&!incomingCall&&!postCallLeadId&&!folderOpen} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&assistantOpen&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></AssistantLauncher>
+      <AssistantLauncher keepMounted={coveDesktop} launcherHidden={coveBubble} privateWorkspace={archonOwner} onIntent={()=>preloadView("ai")} name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} open={assistantOpen} activity={aiActivity} blocked={showNewLead||Boolean(activeLead)||Boolean(growthLead)||Boolean(incomingCall)||Boolean(postCallLeadId)||folderOpen} away={view==="dialer"||view==="messages"||view==="connected-mail"} onOpen={()=>setAssistantOpen(true)} onClose={closeAssistant}><AiCommandCenter carriers={carrierList} carrierScope={JSON.stringify([workspaceId,memberId])} onSettings={isOwner?applyCoveSettings:undefined} remote={coveRemote} onRemoteReply={replyToCove} assistantName={visibleAssistantName} soundOwner={currentUserEmail} onQuoter={id=>{setQuoterRequest(current=>({id,serial:(current?.serial||0)+1}));openView("quoter")}} onSource={openAssistantSource} onScanFolder={openFolder} onAutopilot={isOwner?openAva:undefined} callBusy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onNavigate={next=>{if(next==="settings")setSettingsSection("integrations");openView(next)}} clerkEnabled={clerkEnabled} onQuoteRequests={()=>setQuoteReviewOpen(open=>!open)} visible={assistantOpen&&!showNewLead&&!activeLead&&!growthLead&&!incomingCall&&!postCallLeadId&&!folderOpen} onActivity={setAiActivity} key={workspaceId} workspaceId={workspaceId} activeLine={activeLine} profile={workspaceProfile} leads={allLeads} recentCalls={callLogs} onApply={applyAiAction} onCreateLead={createAiLead} onOpen={id=>setSelectedLead(id)} onCall={callLeadById}>{quoteReviewOpen&&assistantOpen&&<OpportunityDesk leads={leads} initialLeadId={quoteRequestLeadId} onOpen={setSelectedLead} onMessage={id=>{const item=leads.find(l=>l.id===id);if(item)openLeadMessage(item,"sms")}} onRefresh={async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});if(!response.ok)throw Error("Contact refresh failed. Your reviewed request remains saved.");const data=await response.json();setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(data.leads)));}}/>}</AiCommandCenter></AssistantLauncher>
 
 
       {view==="clients"&&<div className="page-view clients-view"><ClientPortfolio leads={leads} profile={workspaceProfile} onOpen={id=>setSelectedLead(id)} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile} onImportDocument={openDocumentPicker}/></div>}

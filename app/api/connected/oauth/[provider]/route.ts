@@ -5,6 +5,7 @@ import {completeOAuth, oauthOrigin, type Flow} from '../../../../lib/connected/o
 import {enroll, syncAccount} from '../../../../lib/connected/service';
 import {claimOauthState, sameOwner, unseal} from '../../../../lib/connected/store';
 import {ConnectedError} from '../../../../lib/connected/types';
+import {logError} from '../../../../lib/observability';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -36,6 +37,10 @@ export async function GET(request: Request, {params}: {params: Promise<{provider
     await syncAccount(owner, saved.id, true).catch(() => undefined);
     return redirect('connected');
   } catch (error) {
+    logError('connected_oauth_callback_failed', error, {
+      name: error instanceof Error ? error.name : typeof error,
+      status: error instanceof ConnectedError ? error.status : undefined,
+    });
     return redirect(error instanceof ConnectedError && error.status === 409 ? 'wrong-account' : 'failed');
   }
 }

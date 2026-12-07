@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {createCove,supportsAcrylic,panelBesideBubble,clampToArea,readCoveSettings,COVE_HOTKEYS} from '../../desktop/cove.mjs';
+import {createCove,supportsAcrylic,panelBesideBubble,clampToArea,readCoveSettings,settleTab,TAB,COVE_HOTKEYS} from '../../desktop/cove.mjs';
 
 class Contents extends EventEmitter{sent=[];send(...args){this.sent.push(args)}setWindowOpenHandler(){}isLoading(){return false}}
 class Win extends EventEmitter{
@@ -36,6 +36,10 @@ test('Cove geometry keeps the bubble on screen and opens the panel on the side w
  assert.deepEqual(clampToArea({x:5000,y:-50},{width:64,height:64},area),{x:1376,y:0});
  const corner=panelBesideBubble({x:1360,y:820,width:64,height:64},area,{width:400,height:560});
  assert.equal(corner.x,1024);assert.equal(corner.y,250);
+ // Within 48px of a side the tab pins flush to it; elsewhere it floats where it was dropped.
+ assert.deepEqual(settleTab({x:1400,y:500,width:132,height:56},area),{dock:'right',x:1384,y:500,width:56,height:64});
+ assert.deepEqual(settleTab({x:30,y:-20,width:132,height:56},area),{dock:'left',x:0,y:0,width:56,height:64});
+ assert.deepEqual(settleTab({x:600,y:880,width:132,height:56},area),{dock:'none',x:600,y:844,width:132,height:56});
  const top=panelBesideBubble({x:16,y:16,width:64,height:64},area,{width:400,height:560});
  assert.deepEqual(top,{x:16,y:90});
  assert.equal(supportsAcrylic('win32','10.0.22631'),true);assert.equal(supportsAcrylic('win32','10.0.19045'),false);assert.equal(supportsAcrylic('darwin','23.0.0'),false);
@@ -46,6 +50,8 @@ test('Cove settings default to always on and ignore invalid values',()=>{
  const dir=mkdtempSync(path.join(tmpdir(),'cove-settings-'));const file=path.join(dir,'s.json');
  writeFileSync(file,JSON.stringify({enabled:false,hotkey:'Control+Q',position:{x:'a'}}));
  const read=readCoveSettings(file);assert.equal(read.enabled,false);assert.equal(read.hotkey,COVE_HOTKEYS[0]);assert.equal(read.position,null);
+ assert.equal(missing.dock,'right','a new install starts as a tab pinned to the right side');
+ assert.equal(read.dock,'auto','an older saved bubble becomes a tab pinned to the side it sat on');
  rmSync(dir,{recursive:true,force:true});
 });
 
@@ -92,10 +98,28 @@ test('questions go to the signed-in Pacifica window only, and replies come back 
   // Navigation answers anything still waiting so the panel never spins forever.
   await h.handlers.get('cove:ask')(fromPanel,'Another');h.cove.mainNavigated();
   state=await h.handlers.get('cove:state')(fromPanel);assert.equal(state.connected,false);assert.equal(state.messages.at(-1).error,true);
-  // Dragging only moves the bubble when the bubble asks.
-  h.ipcMain.emit('cove:drag',fromPanel,{x:5,y:5});assert.notEqual(bubble.getPosition()[0],5);
-  h.ipcMain.emit('cove:drag',{sender:bubble.webContents},{x:300,y:400});assert.deepEqual(bubble.getPosition(),[300,400]);
-  h.ipcMain.emit('cove:drag-end',{sender:bubble.webContents});assert.equal(bubble.getPosition()[0],16);
+  // Dragging only moves the tab when the tab asks.
+  h.ipcMain.emit('cove:drag',fromPanel,{cx:5,cy:5,offX:0,offY:0});assert.notEqual(bubble.getPosition()[0],5);
+  const fromTab={sender:bubble.webContents};
+  // Pulled off the side, it becomes a floating pill centred under the pointer and stays where it is let go.
+  h.ipcMain.emit('cove:drag',fromTab,{cx:366,cy:428,offX:20,offY:30});
+  assert.deepEqual(bubble.getBounds(),{x:300,y:400,width:TAB.floating.width,height:TAB.floating.height});
+  h.ipcMain.emit('cove:drag',fromTab,{cx:700,cy:428,offX:66,offY:28});assert.deepEqual(bubble.getPosition(),[634,400]);
+  h.ipcMain.emit('cove:drag-end',fromTab);
+  assert.deepEqual(bubble.getBounds(),{x:634,y:400,width:TAB.floating.width,height:TAB.floating.height});
+  assert.equal((await h.handlers.get('cove:state')(fromPanel)).dock,'none');
+  // Let go near an edge, it pins flush to that side as a slim tab.
+  h.ipcMain.emit('cove:drag',fromTab,{cx:40,cy:300,offX:66,offY:28});h.ipcMain.emit('cove:drag-end',fromTab);
+  assert.deepEqual(bubble.getBounds(),{x:0,y:272,width:TAB.docked.width,height:TAB.docked.height});
+  assert.equal((await h.handlers.get('cove:state')(fromPanel)).dock,'left');
+  assert.equal(JSON.parse(readFileSync(path.join(h.storage,'cove-settings.json'),'utf8')).dock,'left');
+ }finally{h.cove.dispose();h.cleanup()}
+});
+
+test('an older saved bubble position turns into a tab pinned to that side',()=>{
+ const h=harness({enabled:true,bubble:true,position:{x:16,y:500}});
+ try{h.cove.start();const tab=Win.all.find(win=>win.surface==='bubble');
+  assert.deepEqual(tab.getBounds(),{x:0,y:500,width:TAB.docked.width,height:TAB.docked.height});
  }finally{h.cove.dispose();h.cleanup()}
 });
 

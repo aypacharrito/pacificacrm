@@ -26,14 +26,12 @@ export async function POST(request:Request){
    // Only owned, authenticated CRM media routes; never fetch a user-supplied external URL.
    const url=attachment.url;let response:Response;
    const media=url.match(/^\/api\/message-media\/([a-f0-9]{64})(?:\?.*)?$/i);
-   const email=url.match(/^\/api\/email\/media\/([a-f0-9]{64})(?:\?.*)?$/i);
    const twilio=url.match(/^\/api\/twilio\/messages\/(SM[a-f0-9]{32})\/media\/(ME[a-f0-9]{32})(?:\?.*)?$/i);
-   if(!media&&!email&&!twilio)return json({error:'Download this attachment and upload it here for AI review.'},400);
+   if(!media&&!twilio)return json({error:'Download this attachment and upload it here for AI review.'},400);
    identity=`${body.messageId}:${body.index}:${url}`;name=attachment.name||'Saved attachment';
    claimKey=`attachment:${lead.id}:${createHash('sha256').update(identity).digest('hex')}`;
    if(workspace?.noteReview?.checked[claimKey]==='done')return json({added:0,alreadyReviewed:true});
    if(media){const {GET}=await import('../../message-media/[token]/route');response=await GET(new Request(new URL(`/api/message-media/${media[1]}?history=1`,request.url)),{params:Promise.resolve({token:media[1]})});}
-   else if(email){const {GET}=await import('../../email/media/[token]/route');response=await GET(request,{params:Promise.resolve({token:email[1]})});}
    else{const {GET}=await import('../../twilio/messages/[sid]/media/[mediaSid]/route');response=await GET(request,{params:Promise.resolve({sid:twilio![1],mediaSid:twilio![2]})});}
    if(!response.ok||!response.body)return json({error:'Attachment unavailable. Retry or upload the file.'},502);
    const type=(response.headers.get('content-type')||'').split(';')[0];
