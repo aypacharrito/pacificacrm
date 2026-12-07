@@ -1,3 +1,4 @@
+import {logError} from '../observability';
 import {createHash, randomBytes, webcrypto} from 'node:crypto';
 import {ConnectedError, type Credentials, type Grant, type Identity, type Owner, type Provider, type Services} from './types';
 
@@ -72,8 +73,14 @@ function retryTime(response: Response) {
 
 export async function providerFetch(url: URL | string, init: RequestInit = {}) {
   let response: Response;
-  try { response = await fetch(url, {...init, redirect: 'error', cache: 'no-store', signal: init.signal ?? AbortSignal.timeout(12_000)}); }
-  catch { throw new ConnectedError(502, 'The provider could not be reached. Try again shortly.'); }
+  // Cloudflare Workers reject redirect: 'error' (only 'follow' and 'manual' exist), which made
+  // every provider call fail on production. 'manual' plus a 3xx check keeps redirects refused.
+  try { response = await fetch(url, {...init, redirect: 'manual', cache: 'no-store', signal: init.signal ?? AbortSignal.timeout(12_000)}); }
+  catch (error) {
+    logError('connected_provider_fetch_failed', error, {host: new URL(url).host});
+    throw new ConnectedError(502, 'The provider could not be reached. Try again shortly.');
+  }
+  if (response.status >= 300 && response.status < 400) throw new ConnectedError(502, 'The provider redirected unexpectedly.');
   return response;
 }
 
