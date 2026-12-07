@@ -48,3 +48,7 @@
 .calendar .appointment{background:light-dark(rgb(52 199 89 / .16),rgb(48 209 88 / .2));color:light-dark(#1f6b35,#a8efbb)}
 .calendar .payment{background:light-dark(rgb(255 159 10 / .16),rgb(255 159 10 / .2));color:light-dark(#7a4a00,#ffd28a)}
 .calendar .task{background:light-dark(rgb(175 82 222 / .14),rgb(191 90 242 / .2));color:light-dark(#5c2a7a,#e3c2f7)}
+
+/* Event details and dialogs are solid cards: the see-through surface made the details unreadable over the month grid. */
+.calendar .detail,.dialog{background:light-dark(#ffffff,#1c1c1e);border:1px solid light-dark(rgb(0 0 0 / .1),rgb(255 255 255 / .12));border-radius:16px;box-shadow:0 24px 60px rgb(0 0 0 / .45)}
+.calendar .detail{z-index:60;max-height:calc(100dvh - 90px);overflow:auto}
