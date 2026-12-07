@@ -27,7 +27,7 @@ const clock=(value:string)=>new Date(value).toLocaleTimeString(undefined,{hour:'
 const label=(kind:Entry['kind'])=>kind==='payment'?'Payment':kind==='task'?'Today task':'Appointment';
 const blank=(date=new Date())=>({allDayDate:'',id:'',leadId:'0',kind:'appointment',title:'',dueAt:dateKey(date)+'T09:00',amount:'',durationMinutes:30,staffReminderMinutes:15,reminder:false,reminderAt:''});
 
-export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday,cacheScope=''}:{cacheScope?:string;workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
+export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday,cacheScope='',visible=true}:{cacheScope?:string;visible?:boolean;workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
  const {t,language}=useLanguage();
  const weekdays=Array.from({length:7},(_,i)=>new Date(2026,0,4+i).toLocaleDateString(language,{weekday:"short"}));
  // Last calendar this person saw on this device: shown at once, replaced when the live copy arrives.
@@ -48,6 +48,9 @@ export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,works
  useDialogFocus(dialog,editor||settings,()=>{if(!busy){setEditor(false);setSettings(false)}});
  const load=useCallback(async()=>{if(mutating.current)return;const version=++revision.current;const response=await fetch('/api/crm/office',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Calendar could not load.');if(version===revision.current){setItems(data.items||[]);setLoaded(true);remember({items:data.items||[]})}},[remember]);
  useEffect(()=>{const requests=revision;const initial=setTimeout(()=>{void load().catch(e=>{setLoaded(true);setMessage(e.message)});try{setDeviceAlerts(localStorage.getItem(calendarAlertKey(workspaceId))==='on')}catch{}},0),timer=setInterval(()=>void load().catch(()=>undefined),30000);return()=>{clearTimeout(initial);clearInterval(timer);requests.current++}},[load,workspaceId]);
+ // Kept ready in the background: coming back to Calendar refreshes at once instead of waiting for the 30 s poll.
+ const shown=useRef(visible);
+ useEffect(()=>{if(visible&&!shown.current)void load().catch(()=>undefined);shown.current=visible},[visible,load]);
  useEffect(()=>{
   if(!canConnect)return;
   const controller=new AbortController();

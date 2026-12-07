@@ -241,7 +241,8 @@ export default function MessagesCenter({owner=false,workspaceId,memberId="",prof
     } finally {loadingMessages.current=false;}
   },[workspaceId,cacheScope]);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;deliveryTimers.current.forEach(window.clearTimeout);deliveryTimers.current=[]}},[]);
-  useEffect(()=>{if(!visible)return;const initial=window.setTimeout(()=>void load(),0);const timer=window.setInterval(()=>void load(),30000);return()=>{window.clearTimeout(initial);window.clearInterval(timer)}},[load,visible]);
+  // Visible: refresh every 30 s. Waiting in the background: load once, then every 2 minutes, so opening Messages shows current texts.
+  useEffect(()=>{const initial=window.setTimeout(()=>void load(),0);const timer=window.setInterval(()=>void load(),visible?30000:120000);return()=>{window.clearTimeout(initial);window.clearInterval(timer)}},[load,visible]);
   useEffect(()=>{if(!visible)return;const timer=window.setInterval(()=>setRankingNow(Date.now()),30000);return()=>window.clearInterval(timer)},[visible]);
 
   const thread=useMemo(()=>{

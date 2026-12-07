@@ -240,3 +240,20 @@ test('the CRM assistant uses a saved name after reload and can reset to Cove',as
   assert.ok(document.querySelector('[aria-label="Message Cove"]'));
  }finally{await h.cleanup()}
 });
+test('Calendar, Messages and Email start in the background after launch and stay ready while hidden',async()=>{
+ const h=await setup(false);
+ try {
+  assert.equal(document.querySelector('.calendar-page'),null,'nothing extra starts while the workspace is first painting');
+  await act(async()=>new Promise(resolve=>setTimeout(resolve,1800)));
+  await waitForText(/./);
+  const end=Date.now()+5000;
+  while(!(document.querySelector('.calendar-page section')&&document.querySelector('.messages-view .messages-center, .messages-view section'))&&Date.now()<end)await act(async()=>new Promise(resolve=>setTimeout(resolve,25)));
+  for(const selector of ['.calendar-page','.connected-mail-page','.messages-view'])assert.equal(document.querySelector(selector)?.hidden,true,selector+' is mounted and hidden');
+  assert.ok(h.requests.some(request=>request.url==='/api/crm/office'),'calendar data loads in the background');
+  assert.ok(h.requests.some(request=>request.url==='/api/twilio/messages'),'texts load in the background');
+  const calendar=[...document.querySelectorAll('.sidebar nav button')].find(button=>button.title==='Calendar');
+  await act(async()=>calendar.click());
+  assert.equal(document.querySelector('.calendar-page').hidden,false);
+  assert.ok(document.querySelector('.calendar-page section'),'Calendar is already rendered when opened');
+ } finally {await h.cleanup()}
+});

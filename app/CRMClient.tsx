@@ -202,6 +202,9 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [assistantOpen,setAssistantOpen]=useState(false);
   const [quoterRequest,setQuoterRequest]=useState<CarrierRequest|null>(null);
   const [quoterMounted,setQuoterMounted]=useState(false);
+  // A couple of seconds after the workspace is on screen, Calendar, Messages, Email and Quoter start in the
+  // background and stay mounted (hidden), so opening them shows ready data and only new items load.
+  const [backgroundTabs,setBackgroundTabs]=useState(false);
   const [assistantName,setAssistantName]=useState(defaultAssistantName);
   const assistantNameRevision=useRef(0);
   useEffect(()=>{
@@ -298,6 +301,13 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [leadFeedStatus,setLeadFeedStatus]=useState("Checking the secure inbound queue…");
   const [importReport,setImportReport]=useState("");
   const [workspaceHydrated,setWorkspaceHydrated]=useState(false);
+  useEffect(()=>{
+    if(!workspaceHydrated||backgroundTabs)return;
+    let idle=0;
+    const start=()=>{setBackgroundTabs(true);setMessagesVisited(true);setQuoterMounted(true)};
+    const timer=window.setTimeout(()=>{if(typeof window.requestIdleCallback==="function")idle=window.requestIdleCallback(start,{timeout:3000});else start()},1500);
+    return ()=>{window.clearTimeout(timer);if(idle&&typeof window.cancelIdleCallback==="function")window.cancelIdleCallback(idle)};
+  },[workspaceHydrated,backgroundTabs]);
   const [workspaceLoadError,setWorkspaceLoadError]=useState<WorkspaceLoadError|null>(null);
   const [workspaceLoadAttempt,setWorkspaceLoadAttempt]=useState(0);
   const [postCallLeadId,setPostCallLeadId]=useState<number|null>(null);
@@ -1548,7 +1558,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
       {view==="miner"&&isPlatformOwner&&enabledTools.miner&&<><MinerStudio onOpen={setSelectedLead} readOnly={userRole==="agent"} initialKind={workspaceProfile.industry==="real-estate"?"real-estate":"auto"} onProspects={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))}/>{workspaceProfile.mode==="insurance"&&<details className="miner-advanced"><summary>Phone queues & licensed feeds</summary><MinerPanel mode={minerMode} onMode={setMinerMode} prospects={minerLeads} dialing={dialing} activeScope={dialerScope} onStart={startMinerDialer} onCall={callLeadById} onOpen={setSelectedLead} onResults={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))} autoFeed={workspaceProfile.minerAutoFeed} onAutoFeedChange={minerAutoFeed=>setWorkspaceProfile(profile=>({...profile,minerAutoFeed}))}/></details>}</>}
 
       {(quoterMounted||view==="quoter")&&<div hidden={view!=="quoter"} className="page-view"><CarrierWorkspace dark={resolvedAppearance==="dark"} carriers={carrierList} contacts={activeWorkspaceLeads} key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} visible={view==="quoter"&&!assistantOpen&&!folderOpen&&!showNewLead&&!activeLead&&!incomingCall&&!postCallLeadId} request={quoterRequest}/></div>}
-      {view==="connected-mail"&&<div className="page-view connected-mail-page"><ConnectedMail key={JSON.stringify([workspaceId,memberId])} cacheScope={JSON.stringify([workspaceId,memberId])} source={linkedMail} onSettings={openConnectedSettings}/></div>}
+      {(backgroundTabs||view==="connected-mail")&&<div hidden={view!=="connected-mail"} className="page-view connected-mail-page"><ConnectedMail key={JSON.stringify([workspaceId,memberId])} cacheScope={JSON.stringify([workspaceId,memberId])} visible={view==="connected-mail"} source={linkedMail} onSettings={openConnectedSettings}/></div>}
       <div hidden={view!=="messages"} className="page-view messages-view">{(messagesVisited||view==="messages")&&<MessagesCenter owner={isOwner} onOpenMail={()=>{setLinkedMail("");openView("connected-mail")}} memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/>}</div>
 
 
@@ -1558,7 +1568,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
       {view==="clients"&&<div className="page-view clients-view"><ClientPortfolio leads={leads} profile={workspaceProfile} onOpen={id=>setSelectedLead(id)} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile} onImportDocument={openDocumentPicker}/></div>}
 
       {workspaceHydrated&&clerkEnabled&&<CalendarAlerts key={workspaceId} workspaceId={workspaceId} onOpen={()=>openView("office")}/>}
-      {view==="office"&&<div className="page-view calendar-page"><OfficeDesk key={linkedEvent.source||linkedEvent.item||"office"} cacheScope={JSON.stringify([workspaceId,memberId])} linked={linkedEvent.source} initialDay={linkedEvent.day} initialItem={linkedEvent.item} canConnect={clerkEnabled} onConnectedSettings={openConnectedSettings} onOpenToday={()=>openView("today")} workspaceId={workspaceId} leads={leads} profile={workspaceProfile} onProfile={setWorkspaceProfile} isOwner={isOwner} onOpen={setSelectedLead}/></div>}
+      {(backgroundTabs||view==="office")&&<div hidden={view!=="office"} className="page-view calendar-page"><OfficeDesk visible={view==="office"} key={linkedEvent.source||linkedEvent.item||"office"} cacheScope={JSON.stringify([workspaceId,memberId])} linked={linkedEvent.source} initialDay={linkedEvent.day} initialItem={linkedEvent.item} canConnect={clerkEnabled} onConnectedSettings={openConnectedSettings} onOpenToday={()=>openView("today")} workspaceId={workspaceId} leads={leads} profile={workspaceProfile} onProfile={setWorkspaceProfile} isOwner={isOwner} onOpen={setSelectedLead}/></div>}
       {view==="activity"&&<div className="page-view report-view"><header className="module-bar"><h1>{t("Reports")}</h1></header><CallLogReport logs={callLogs} leadSpend={leads.reduce((total,item)=>total+item.leadCost,0)} callerId={callerId} agentName={currentUserName} recordingEnabled={workspaceProfile.callRecordingEnabled} onOpenRecordingSettings={()=>{setSettingsSection("workspace");setView("settings")}}/></div>}
 
 

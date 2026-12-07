@@ -59,7 +59,7 @@ function SkeletonRows() {
   </div>;
 }
 
-export default function ConnectedMail({source, onSettings, cacheScope = ''}: {source?: string; onSettings: () => void; cacheScope?: string}) {
+export default function ConnectedMail({source, onSettings, cacheScope = '', visible = true}: {source?: string; onSettings: () => void; cacheScope?: string; visible?: boolean}) {
   const [mailboxesOpen, setMailboxesOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [overview, setOverview] = useState<AccountOverview | null>(null);
@@ -106,6 +106,9 @@ export default function ConnectedMail({source, onSettings, cacheScope = ''}: {so
     return () => {controller.abort(); window.removeEventListener(connectionChanged, load);};
   }, []);
   useEffect(() => { if (source) setActive(source); }, [source]);
+  // Kept ready in the background: opening Email again refreshes the list in place (only new mail changes it).
+  const shown = useRef(visible);
+  useEffect(() => { if (visible && !shown.current) setReload(value => value + 1); shown.current = visible; }, [visible]);
 
   function select(value: Preferences) {
     setActive(''); setDetail(null); setReading(false); setDetailError('');
@@ -155,7 +158,7 @@ export default function ConnectedMail({source, onSettings, cacheScope = ''}: {so
   }, [active]);
   useEffect(() => { if (detail) detailHeading.current?.focus({preventScroll: true}); }, [detail]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || !visible) return;
     const close = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || (event.target instanceof HTMLElement && event.target.closest('input,select,textarea'))) return;
       setActive(''); setDetail(null); setDetailError(''); setReading(false);
@@ -163,7 +166,7 @@ export default function ConnectedMail({source, onSettings, cacheScope = ''}: {so
     };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [active]);
+  }, [active, visible]);
 
   const accounts = (overview?.accounts || []).filter(account => account.enabled.mail);
   const chosen = choices.selected.length ? accounts.filter(account => choices.selected.includes(account.id)) : accounts;
