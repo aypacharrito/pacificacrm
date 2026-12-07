@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
   onSystemAppearance:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,value)=>callback(value);ipcRenderer.on('pacifica:system-appearance',handler);return ()=>ipcRenderer.removeListener('pacifica:system-appearance',handler)},
   carrierTabs:{
     select:(id,scope,portal)=>ipcRenderer.invoke('pacifica:carrier-select',id,scope,portal),
+    warm:(items,scope)=>ipcRenderer.invoke('pacifica:carrier-warm',items,scope),
     signIn:{
       status:(id,scope,portal)=>ipcRenderer.invoke('pacifica:carrier-signin',id,scope,portal),
       save:(id,scope,portal,login)=>ipcRenderer.invoke('pacifica:carrier-signin-save',id,scope,portal,login),

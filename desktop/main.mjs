@@ -132,6 +132,7 @@ ipcMain.handle("pacifica:proofread-local", async (event, draft) => {
 });
 for(const [channel,handler] of Object.entries({
  'pacifica:carrier-select':(_event,id,scope,portal)=>carrierTabs.select(id,scope,portal),
+ 'pacifica:carrier-warm':(_event,items,scope)=>carrierTabs.warm(items,scope),
  'pacifica:carrier-signin':(_event,id,scope,portal)=>carrierTabs.savedSignIn(id,scope,portal),
  'pacifica:carrier-signin-save':(_event,id,scope,portal,login)=>carrierTabs.saveSignIn(id,scope,portal,login),
  'pacifica:carrier-signin-remove':(_event,id,scope,portal)=>carrierTabs.removeSignIn(id,scope,portal),
