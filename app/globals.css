@@ -2673,3 +2673,13 @@ html[data-theme] .message-contacts>button{content-visibility:auto;contain-intrin
 @media(prefers-reduced-motion:reduce){.miner-signal.searching{animation:none}}
 
 .miner-run-status{display:flex;align-items:center;justify-content:space-between;gap:12px}.miner-run-status>button{flex:none;border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+/* Inbound API details read as a labeled table instead of stacked lines. */
+.settings-integrations .lead-api-details{display:grid;margin:14px 0;border:1px solid var(--ui-border,rgb(255 255 255/.08));border-radius:12px;overflow:hidden}
+.settings-integrations .lead-api-details>div{display:grid;grid-template-columns:minmax(110px,160px) minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 14px;border-bottom:1px solid var(--ui-border,rgb(255 255 255/.08))}
+.settings-integrations .lead-api-details>div:last-child{border-bottom:0}
+.settings-integrations .lead-api-details dt,.settings-integrations .lead-api-details dd{margin:0}
+.settings-integrations .lead-api-details dd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+@media(max-width:640px){.settings-integrations .lead-api-details>div{grid-template-columns:1fr;gap:2px}}
+.settings-integrations .email-workspace-setup>.integration-details{padding:0 20px!important;margin-inline:0!important}
+.settings-integrations .email-workspace-setup>.integration-details>summary{margin:12px 0}
+.settings-integrations .integration-detail-grid>section{display:grid;gap:4px}

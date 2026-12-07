@@ -132,9 +132,20 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
     finally {setBusy('');}
   }
 
+  useEffect(() => {
+    // The Add account list closes on Escape or a click elsewhere, like other menus.
+    const close = (event: Event) => {
+      document.querySelectorAll<HTMLDetailsElement>('details[data-add-account][open]').forEach(menu => {
+        if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.contains(event.target as Node)) menu.removeAttribute('open');
+      });
+    };
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', close);
+    return () => {document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close);};
+  }, []);
+
   return <section className={styles.accounts} aria-label="Connected accounts">
     <header className={styles.moduleHeader}><div><h2>Connected accounts</h2><p>Choose which mail and calendars to bring into this workspace. Your connections are private to you.</p></div>
-      {state && <details className={styles.menu}><summary>Add account</summary><div>{providers.map(provider => {
+      {state && <details className={styles.menu} data-add-account><summary>Add account</summary><div>{providers.map(provider => {
         const available = provider === 'icloud' ? configured?.icloud?.mail || configured?.icloud?.calendar : configured?.[provider];
         return <button key={provider} type="button" disabled={!available || Boolean(busy)} onClick={event => {event.currentTarget.closest('details')?.removeAttribute('open'); begin(provider);}}>
           <span className={styles.providerBadge} data-provider={provider}>{providerInitial[provider]}</span>{providerNames[provider]}{!available && <small>Setup required</small>}
@@ -190,7 +201,7 @@ export default function ConnectedAccounts({callback}: {callback?: string}) {
               <option value="">No mapping</option>{account.folders.filter(folder => !['drafts', 'junk', 'trash'].includes(folder.special || '')).map(folder =>
                 <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>)}
             </select></label>}
-          {account.provider === 'google' && account.enabled.mail && <p>Updates uses Gmail’s native category.</p>}
+          {account.provider === 'google' && account.enabled.mail && <p>The Updates mailbox shows Gmail’s own Updates tab.</p>}
         </details>
       </article>)}</div>
     {state && state.accounts.length > shown && <button type="button" onClick={() => setShown(value => value + 10)}>Show more accounts</button>}
