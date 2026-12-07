@@ -1,6 +1,7 @@
 import {cleanWarming,defaultWarming,type WarmingSettings} from "./lead-warming-policy";
 import {cleanDisplayScale, displayScaleLimits} from "./display-scale";
 import {cleanAccent,cleanColorPalette,type ColorPalette} from "./color-palettes";
+import {cleanCarrierOverrides,type CarrierOverride} from "./carrier-portals";
 // PACIFICA_VERTICAL_PLATFORM_V1
 export type WorkspaceMode="sales"|"insurance";
 export type WorkspaceIndustry="general"|"insurance"|"automotive"|"home-services"|"legal"|"real-estate"|"financial-services"|"health-beauty"|"custom";
@@ -89,6 +90,8 @@ export type WorkspaceProfile={
   liveCallSession:LiveCallSession|null;
   dialerRuns:{life:DialerRunState|null;"home-auto":DialerRunState|null};
   expoPushToken:string;
+  /** Carrier website addresses the owner changed, and carriers the owner added to the Quoter. */
+  carrierPortals:CarrierOverride[];
 };
 
 export const defaultWorkspaceProfile:WorkspaceProfile={
@@ -146,6 +149,7 @@ export const defaultWorkspaceProfile:WorkspaceProfile={
   liveCallSession:null,
   dialerRuns:{life:null,"home-auto":null},
   expoPushToken:"",
+  carrierPortals:[],
 };
 
 function cleanSequence(raw:unknown,index:number):AutomationSequence|null{
@@ -271,6 +275,7 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
     liveCallSession:rawLiveCall&&String(rawLiveCall.phone||"").trim()?{leadId:Number.isFinite(Number(rawLiveCall.leadId))?Number(rawLiveCall.leadId):null,name:String(rawLiveCall.name||"Active call").trim().slice(0,120),phone:String(rawLiveCall.phone||"").trim().slice(0,40),line:rawLiveCall.line==="life"?"life":"home-auto",status:rawLiveCall.status==="connected"?"connected":"dialing",startedAt:String(rawLiveCall.startedAt||new Date().toISOString()),updatedAt:String(rawLiveCall.updatedAt||new Date().toISOString())}:null,
     dialerRuns:{life:cleanDialerRun(rawDialerRuns.life),"home-auto":cleanDialerRun(rawDialerRuns["home-auto"])},
     expoPushToken:/^ExponentPushToken\[[^\]]+\]$/.test(String(profile.expoPushToken||""))?String(profile.expoPushToken):"",
+    carrierPortals:cleanCarrierOverrides(profile.carrierPortals),
   };
 }
 

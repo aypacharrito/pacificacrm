@@ -1,0 +1,168 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {cleanContactPatch, contactEditRequest, credentialIntent, planCoveChanges} from '../app/lib/cove-settings.ts';
+import {cleanCarrierOverrides, quoterIntent, workspaceCarriers} from '../app/lib/carrier-portals.ts';
+import {cleanWorkspaceProfile, defaultWorkspaceProfile} from '../app/lib/workspace-profile.ts';
+import {createCarrierTabs, resolveCarrier, signInKey} from '../desktop/carrier-tabs.mjs';
+import {createSignInVault} from '../desktop/carrier-sign-ins.mjs';
+
+const none = {setting:null, value:null, carrierAction:null, carrierId:null, carrierName:null, url:null, templateAction:null, templateId:null,
+  name:null, channel:null, subject:null, body:null, sequenceId:null, active:null, stopOnReply:null};
+const change = value => ({...none, ...value});
+const profile = (extra = {}) => cleanWorkspaceProfile({...defaultWorkspaceProfile, ...extra});
+
+test('Cove changes the National General address in the Quoter and can put it back', () => {
+  const start = profile();
+  const usual = planCoveChanges(start, [change({kind:'carrier', carrierAction:'set-url', carrierId:'national-general', url:'https://www.natgenagency.com/agent/login'})]);
+  assert.deepEqual(usual.errors, []);
+  assert.match(usual.ready[0].summary, /National General website: portal\.firstconnectinsurance\.com → www\.natgenagency\.com\/agent\/login/);
+  assert.equal(usual.ready[0].warning, '');
+  const saved = cleanWorkspaceProfile({...start, ...usual.patch});
+  const natgen = workspaceCarriers(saved.carrierPortals).find(item => item.id === 'national-general');
+  assert.equal(natgen.url, 'https://www.natgenagency.com/agent/login');
+  assert.equal(natgen.changed, true);
+  assert.deepEqual(natgen.domains, ['firstconnectinsurance.com', 'natgenagency.com', 'nationalgeneral.com']);
+
+  // An address on another website is allowed, with a warning, and only that site is added for this carrier.
+  const outside = planCoveChanges(start, [change({kind:'carrier', carrierAction:'set-url', carrierName:'NatGen', url:'agents.example-portal.com/ng'})]);
+  assert.match(outside.ready[0].warning, /won’t fill your saved National General password there/);
+  const moved = workspaceCarriers(cleanWorkspaceProfile({...start, ...outside.patch}).carrierPortals).find(item => item.id === 'national-general');
+  assert.equal(moved.url, 'https://agents.example-portal.com/ng');
+  assert.ok(moved.domains.includes('example-portal.com'));
+
+  const reset = planCoveChanges(saved, [change({kind:'carrier', carrierAction:'reset', carrierId:'national-general'})]);
+  assert.deepEqual(reset.patch.carrierPortals, []);
+  assert.match(planCoveChanges(start, [change({kind:'carrier', carrierAction:'reset', carrierId:'national-general'})]).errors[0], /already uses/);
+});
+
+test('carrier addresses must be plain https on a real host name', () => {
+  for (const url of ['http://www.natgenagency.com', 'https://user:pw@natgenagency.com', 'https://natgenagency.com:8443/', 'https://127.0.0.1/', 'https://localhost/', 'javascript:alert(1)', ''])
+    assert.match(planCoveChanges(profile(), [change({kind:'carrier', carrierAction:'set-url', carrierId:'national-general', url})]).errors[0] || 'accepted ' + url, /https/);
+  assert.deepEqual(cleanCarrierOverrides([{id:'mercury', url:'http://mercuryfirst.com'}, {id:'evil', name:'X', url:'https://x.com', custom:true}, {id:'custom-x', name:'', url:'https://x.com'}]), []);
+});
+
+test('the owner can add a carrier to the Quoter, open it by name, and remove it; built-ins can only be reset', () => {
+  const added = planCoveChanges(profile(), [change({kind:'carrier', carrierAction:'add', carrierName:'Progressive', url:'https://www.foragentsonly.com/login/'})]);
+  assert.deepEqual(added.errors, []);
+  const saved = cleanWorkspaceProfile({...profile(), ...added.patch});
+  const carriers = workspaceCarriers(saved.carrierPortals);
+  const progressive = carriers.at(-1);
+  assert.deepEqual([progressive.id, progressive.name, progressive.custom, progressive.domains], ['custom-progressive', 'Progressive', true, ['foragentsonly.com']]);
+  assert.equal(quoterIntent('open progressive', carriers), 'custom-progressive');
+  assert.match(planCoveChanges(saved, [change({kind:'carrier', carrierAction:'remove', carrierId:'mercury'})]).errors[0], /built in/);
+  assert.deepEqual(planCoveChanges(saved, [change({kind:'carrier', carrierAction:'remove', carrierName:'Progressive'})]).patch.carrierPortals, []);
+});
+
+test('settings are checked one by one; later changes see earlier ones', () => {
+  const plan = planCoveChanges(profile(), [
+    change({kind:'setting', setting:'callbackNumber', value:'(818) 555-0100'}),
+    change({kind:'setting', setting:'callRecordingEnabled', value:'on'}),
+    change({kind:'setting', setting:'dialerRingTimeoutSeconds', value:'30'}),
+    change({kind:'setting', setting:'automationTimezone', value:'Mars/Olympus'}),
+    change({kind:'setting', setting:'replyToEmail', value:'not-an-email'}),
+    change({kind:'setting', setting:'stripeSecret', value:'x'}),
+  ]);
+  assert.deepEqual(plan.patch, {callbackNumber:'(818) 555-0100', callRecordingEnabled:true, dialerRingTimeoutSeconds:30});
+  assert.match(plan.ready[1].warning, /California/);
+  assert.equal(plan.errors.length, 3);
+});
+
+test('templates and follow-up sequences', () => {
+  const start = profile();
+  const created = planCoveChanges(start, [change({kind:'template', templateAction:'create', name:'Renewal nudge', channel:'sms', body:'Hi! Your policy renews soon. Want me to re-shop it?'})]);
+  const withTemplate = {...start, ...created.patch};
+  const template = withTemplate.communicationTemplates.at(-1);
+  assert.equal(template.name, 'Renewal nudge');
+  const edited = planCoveChanges(withTemplate, [change({kind:'template', templateAction:'edit', name:'renewal nudge', body:'Shorter.'})]);
+  assert.equal(edited.patch.communicationTemplates.at(-1).body, 'Shorter.');
+  assert.match(planCoveChanges(start, [change({kind:'template', templateAction:'create', name:'E', channel:'email', body:'Hi'})]).errors[0], /subject/);
+  // A template an active sequence still sends can't be deleted out from under it.
+  const used = {...withTemplate, automationSequences:[{id:'s', name:'Fresh lead follow-up', trigger:'new-lead', active:true, stopOnReply:true, steps:[{id:'a', channel:'sms', delayMinutes:5, templateId:template.id, enabled:true}]}]};
+  assert.match(planCoveChanges(used, [change({kind:'template', templateAction:'delete', templateId:template.id})]).errors[0], /used by the Fresh lead follow-up/);
+  const paused = planCoveChanges(used, [change({kind:'sequence', sequenceId:'s', active:false})]);
+  assert.equal(paused.patch.automationSequences[0].active, false);
+  assert.match(paused.ready[0].summary, /turn off/);
+  assert.match(planCoveChanges(used, [change({kind:'sequence', sequenceId:'s', stopOnReply:false})]).ready[0].warning, /keep getting/);
+});
+
+test('a password typed into Cove is caught before it is sent; talking about logins is not', () => {
+  const carriers = workspaceCarriers();
+  assert.deepEqual(credentialIntent('Can you change the national general login in the quoter, the URL? We have a login username and password on the actual National General agent website.', carriers), {secret:false, carrierId:'national-general'});
+  assert.deepEqual(credentialIntent('my natgen password is Tr1cky!pass', carriers), {secret:true, carrierId:'national-general'});
+  assert.equal(credentialIntent('Mercury user: dcarranza pass: hunter22', carriers).secret, true);
+  assert.equal(credentialIntent('pw: Abc12345', carriers).secret, true);
+  assert.equal(credentialIntent('la contraseña es Secreto99 para mercury', carriers).secret, true);
+  assert.equal(credentialIntent('the mercury password is wrong, can you help?', carriers).secret, false);
+  assert.equal(credentialIntent('reset my password on Farmers', carriers).secret, false);
+});
+
+test('contact edits keep only well-formed fields and never touch consent', () => {
+  assert.deepEqual(cleanContactPatch({phone:'(818) 555-0199', stage:'quoted', followUp:'2026-12-09T10:00', email:'nope', smsConsent:true, outcome:'Bogus'}),
+    {stage:'Quoted', outcome:null, followUp:'2026-12-09T10:00', notesToAppend:null, name:null, phone:'(818) 555-0199', email:null, city:null, state:null, product:null});
+  assert.equal(cleanContactPatch({phone:'12', stage:'Married'}), null);
+  assert.ok(contactEditRequest.test('Change Ana Ruiz phone to 818 555 0199'));
+  assert.equal(contactEditRequest.test('Who should I call first?'), false);
+});
+
+const fakeCrypto = {available:() => true, encrypt:text => Buffer.from([...Buffer.from(text)].map(b => b ^ 0x5a)), decrypt:buffer => Buffer.from([...buffer].map(b => b ^ 0x5a)).toString()};
+function harness() {
+  const views = [];
+  class View {
+    constructor(options) {
+      this.options = options; views.push(this);
+      const wc = new EventEmitter(); wc.navigationHistory = {canGoBack:() => false}; wc.sent = [];
+      Object.assign(wc, {getURL:() => this.url, isLoading:() => false, isDestroyed:() => false, close:() => { this.closed = true; }, send:(c, v) => wc.sent.push([c, v]),
+        setWindowOpenHandler() {}, loadURL:async url => { this.url = url; }});
+      this.webContents = wc;
+    }
+    setVisible() {} setBounds() {}
+  }
+  const win = {isDestroyed:() => false, getContentSize:() => [800, 600], contentView:{addChildView() {}, removeChildView() {}}};
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pacifica-cove-')), 'vault.json');
+  const vault = createSignInVault({file, crypto:fakeCrypto});
+  const tabs = createCarrierTabs({getWindow:() => win, WebContentsView:View, vault, onState() {},
+    session:{fromPartition:() => ({setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, clearStorageData:async () => {}, clearAuthCache:async () => {}})}});
+  return {views, tabs, vault, file};
+}
+
+test('desktop: a new address reopens the tab, and saved passwords stay with the website they belong to', () => {
+  const {views, tabs, file} = harness();
+  const scope = JSON.stringify(['ws', 'member']);
+  tabs.select('national-general', scope);
+  assert.equal(views[0].url, 'https://portal.firstconnectinsurance.com/signin');
+  // The secure form in Cove saves straight into the encrypted vault.
+  const saved = tabs.saveSignIn('national-general', scope, {url:'https://portal.firstconnectinsurance.com/signin', name:'National General'}, {username:'dcarranza', password:'S3cret!pw'});
+  assert.equal(saved.saved, 'dcarranza');
+  assert.equal(fs.readFileSync(file, 'utf8').includes('S3cret'), false);
+  // Same carrier, another of its usual websites: same saved sign-in, tab reopened at the new address.
+  tabs.select('national-general', scope, {url:'https://www.natgenagency.com/login', name:'National General'});
+  assert.equal(views[0].closed, true);
+  assert.equal(views[1].url, 'https://www.natgenagency.com/login');
+  assert.equal(tabs.savedSignIn('national-general', scope, {url:'https://www.natgenagency.com/login'}).saved, 'dcarranza');
+  // A website outside National General's own never gets that password.
+  const outside = {url:'https://agents.example-portal.com/', name:'National General'};
+  assert.equal(tabs.savedSignIn('national-general', scope, outside).saved, '');
+  assert.notEqual(signInKey(scope, resolveCarrier('national-general', outside)), signInKey(scope, resolveCarrier('national-general')));
+  tabs.select('national-general', scope, outside);
+  const view = views[2];
+  view.webContents.sent.length = 0;
+  tabs.login({sender:view.webContents, senderFrame:{parent:null, url:view.url}}, {type:'form', user:true, password:true});
+  assert.deepEqual(view.webContents.sent, []);
+  assert.equal(tabs.removeSignIn('national-general', scope, {url:'https://portal.firstconnectinsurance.com/signin'}).saved, '');
+});
+
+test('desktop: carriers the owner added open only with a valid address', () => {
+  assert.equal(resolveCarrier('custom-progressive', {name:'Progressive', url:'http://foragentsonly.com'}), null);
+  assert.equal(resolveCarrier('custom-progressive', {url:'https://www.foragentsonly.com/'}), null);
+  assert.equal(resolveCarrier('../mercury', {name:'x', url:'https://x.com'}), null);
+  const progressive = resolveCarrier('custom-progressive', {name:'Progressive', url:'https://www.foragentsonly.com/login/'});
+  assert.deepEqual([progressive.domains, progressive.usual], [['foragentsonly.com'], false]);
+  const {views, tabs} = harness();
+  tabs.select('custom-progressive', 'scope', {name:'Progressive', url:'https://www.foragentsonly.com/login/'});
+  assert.equal(views[0].url, 'https://www.foragentsonly.com/login/');
+  assert.throws(() => tabs.select('custom-nothing', 'scope'), /Select a carrier/);
+});
