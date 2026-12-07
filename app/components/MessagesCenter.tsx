@@ -31,7 +31,7 @@ import {useScrollActivity} from "../hooks/use-scroll-activity";
 export type MessageLead={backupReplyDisabled?:boolean;nurture?:NurtureState;replyReviews?:ReplyReviews;workflowUpdatedAt?:string;automationUpdatedAt?:string;automationEnabled?:boolean;status?:string;id:number;name:string;phone:string;email:string;product:string;city:string;line:"life"|"home-auto";notes:string;stage:string;outcome:string;followUp:string;importedAt:string;lastContact:string;sourceDisposition:string;source?:string;received?:string;doNotCall:boolean;smsConsent?:boolean;smsOptOut?:boolean;lastSmsAt?:string;emailConsent?:boolean;emailOptOut?:boolean;lastEmailAt?:string;communications?:StoredCommunication[];attempts?:number;lastAttemptAt?:string;automationNextAt?:string;automationStatus?:string;priorityOverride?:"auto"|"high"|"low"};
 type SmsMessage={mediaCount?:number;attachments?:MessageAttachment[];id:string;direction:string;from:string;to:string;body:string;status:string;sentAt:string;errorCode?:number|null;failureReason?:string|null};
 type Channel="sms"|"email";
-type EmailStatus={configured:boolean;provider:"resend"|"webhook"|"none";from:string;message:string};
+type EmailStatus={configured:boolean;provider:"gmail"|"none";from:string;message:string};
 
 const digits=(value:string)=>value.replace(/\D/g,"").slice(-10);
 const firstName=(value:string)=>value.trim().split(/\s+/)[0]||"there";

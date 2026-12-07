@@ -20,7 +20,7 @@ export function isSessionApi(path:string,method="GET"){
  if(path==="/api/twilio/status"||path==="/api/integrations/leads")return method==="GET";
  if(path==="/api/calendar/feed")return method!=="GET";
  if(["/api/integrations/reconcile","/api/integrations/dispositions"].includes(path))return true;
- if(['/api/email/webhook','/api/twilio/messages/status','/api/twilio/recordings/status'].includes(path))return false;
+ if(['/api/twilio/messages/status','/api/twilio/recordings/status'].includes(path))return false;
  return /^\/api\/(admin|ai|miner|crm|team|automation|diagnostics|quotes|conversations|vin)(\/|$)/.test(path)||/^\/api\/(email\/messages|twilio\/(token|messages|recordings|status|diagnostics))(\/|$)/.test(path)||path==='/api/message-media'||/^\/api\/calendar\/(conversations|external|google|outlook)(\/|$)/.test(path);
 }
 

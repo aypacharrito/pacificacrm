@@ -33,7 +33,7 @@ async function fixture(t, {send, upload} = {}) {
       throw Error("Unexpected send");
     }
     return Response.json({messages: [], leads: [], phone: "+18185550199", sending: {configured: true},
-      configured: true, from: "team@example.test", provider: "resend"});
+      configured: true, from: "team@example.test", provider: "gmail"});
   };
   const {createRoot} = await import("react-dom/client");
   const root = createRoot(document.getElementById("root"));
