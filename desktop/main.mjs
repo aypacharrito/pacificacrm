@@ -125,7 +125,10 @@ ipcMain.handle("pacifica:proofread-local", async (event, draft) => {
   } finally { if (localWritingJob === job) localWritingJob = null; }
 });
 for(const [channel,handler] of Object.entries({
- 'pacifica:carrier-select':(_event,id,scope)=>carrierTabs.select(id,scope),
+ 'pacifica:carrier-select':(_event,id,scope,portal)=>carrierTabs.select(id,scope,portal),
+ 'pacifica:carrier-signin':(_event,id,scope,portal)=>carrierTabs.savedSignIn(id,scope,portal),
+ 'pacifica:carrier-signin-save':(_event,id,scope,portal,login)=>carrierTabs.saveSignIn(id,scope,portal,login),
+ 'pacifica:carrier-signin-remove':(_event,id,scope,portal)=>carrierTabs.removeSignIn(id,scope,portal),
  'pacifica:carrier-bounds':(_event,id,value)=>carrierTabs.bounds(id,value),
  'pacifica:carrier-action':(_event,id,name)=>carrierTabs.action(id,name),
  'pacifica:carrier-bedrock':async ()=>{

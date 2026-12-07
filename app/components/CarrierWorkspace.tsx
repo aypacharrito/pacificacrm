@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {carrierPortals} from '../lib/carrier-portals';
+import {carrierPortals as builtInCarriers, type CarrierPortal} from '../lib/carrier-portals';
 import Icon from './Icon';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
 import type {WorksheetContact} from '../lib/auto-worksheet';
@@ -12,7 +12,8 @@ type TabState = {id:string; host:string; error:string; loading:boolean; back:boo
 type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
-  select:(id:string, member:string)=>Promise<TabState>;
+  select:(id:string, member:string, portal?:{url:string; name:string})=>Promise<TabState>;
+  signIn?:unknown;
   bounds:(id:string, value:{visible:boolean; bounds?:Box})=>Promise<void>;
   action:(id:string, name:TabAction)=>Promise<TabState>;
   onState:(callback:(state:TabState)=>void)=>()=>void;
@@ -24,7 +25,7 @@ function desktop() {
 }
 export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
-export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[]}) {
+export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers}:{scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
   const bridge = desktop();
   const [tabs,setTabs] = useState<string[]>([]);
   const [active,setActive] = useState('');
@@ -62,7 +63,8 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
           bounds:box ? {x:box.x,y:top,width:box.width,height:Math.max(0,bottom-top)} : undefined}).catch(()=>{});
       });
     };
-    void bridge.select(active,scope).then(state=>{if(!cancelled){ready=true;setNativeState(state);sync();}})
+    // Older Windows apps ignore the address and open the built-in one (see the notice below).
+    void bridge.select(active,scope,{url:carrier.url,name:carrier.name}).then(state=>{if(!cancelled){ready=true;setNativeState(state);sync();}})
       .catch(()=>{if(!cancelled)setError('The carrier tab could not open. Continue in your browser.');});
     const size=new ResizeObserver(sync);
     if(frame.current)size.observe(frame.current);
@@ -74,6 +76,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
       window.removeEventListener('resize',sync);window.removeEventListener('scroll',sync,true);document.removeEventListener('visibilitychange',sync);
       void bridge.bounds(active,{visible:false}).catch(()=>{});};
   },[active,bridge,scope,visible,carrier]);
+  const outdated=Boolean(bridge&&!bridge.signIn&&(carrier?.changed||carrier?.custom));
   const owned=useRef(tabs);
   useEffect(()=>{owned.current=tabs;},[tabs]);
   useEffect(()=>()=>{for(const id of owned.current)void bridge?.action(id,'close').catch(()=>{});},[bridge]);
@@ -94,7 +97,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
       {tabs.map(id=><span key={id} className={styles.tab} data-active={active===id}><button type="button" aria-current={active===id?'page':undefined} onClick={()=>open(id)}>{carrierPortals.find(item=>item.id===id)?.name}</button>
         <button type="button" aria-label={'Close '+carrierPortals.find(item=>item.id===id)?.name+' tab'} onClick={()=>closeTab(id)}><Icon name="close"/></button></span>)}
     </nav>}
-    <div hidden={Boolean(active)}><AutoQuoteWorksheet contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open}/></div>
+    <div hidden={Boolean(active)}><AutoQuoteWorksheet carriers={carrierPortals} contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open}/></div>
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       <header><div><h2>{carrier.name}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>
@@ -103,6 +106,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[]}:{sc
           <button type="button" onClick={()=>closeTab(active,true)}>Forget sign-in</button>
           {state?.saved&&<><span className={styles.saved}>Saved sign-in · {state.saved}</span>
             <button type="button" onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}</div>
+        {outdated&&<p role="status">Update Pacifica for Windows (Settings → Updates) to open {carrier.name} at its new address here. Until then use Open in browser.</p>}
         {(state?.error||error||state?.loading||state?.notice)&&<p role="status">{state?.error||error||(state?.loading?'Loading carrier portal…':state?.notice)}</p>}
         <div className={styles.viewport} ref={frame}/>
       </> : <div className={styles.handoff}><Icon name="shield"/><h3>Continue to {carrier.service}</h3><p>Sign in on the carrier’s website and enter any phone code there. The updated Windows app opens this website inside Pacifica.</p>
