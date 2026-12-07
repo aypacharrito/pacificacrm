@@ -144,3 +144,19 @@
 .mail .mailGrid{border-radius:16px!important;overflow:hidden;background:var(--a-group,var(--desk-card))!important;border:0!important}
 .mailAccounts .addAccount{display:block;width:100%;margin-top:4px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--a-blue,#0a84ff);font:inherit;font-size:.8rem;font-weight:550;text-align:left;cursor:pointer}
 .mailAccounts .addAccount:hover{background:var(--a-fill,rgb(118 118 128/.16))}
+/* Gmail-style inbox: the list fills the page with one-line rows; opening a message shows it full width with a back button. */
+.mail .mailGrid{display:block!important;height:auto!important;min-height:clamp(420px,62dvh,820px)}
+.mail .mailGrid[data-reading=true] .messageList,.mail .mailGrid[data-reading=false] .reader{display:none}
+.mail .mailGrid .messageList{border-right:0;max-height:none;overflow:visible}
+.mail .mailGrid .back{display:inline-block}
+.mail .message{grid-template-columns:minmax(120px,200px) minmax(0,1fr) auto;align-items:center;gap:14px!important;padding:11px 16px!important;cursor:pointer}
+.mail .message:hover{background:var(--a-fill,rgb(118 118 128/.12))}
+.mail .message .sender,.mail .message .line{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.mail .message .sender{font-weight:550}
+.mail .message[data-unread=true] .sender,.mail .message[data-unread=true] strong{font-weight:750}
+.mail .message .line strong{font-weight:550}
+.mail .message .snippet{color:var(--connected-muted);font-weight:400}
+.mail .message .meta{display:flex;align-items:center;gap:6px;justify-self:end;font-size:.76rem;color:var(--connected-muted);white-space:nowrap}
+.mail .message[data-unread=true] .meta time{color:var(--a-label,inherit);font-weight:650}
+@media(max-width:720px){.mail .message{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sender meta" "line line";gap:4px 10px!important}.mail .message .sender{grid-area:sender}.mail .message .meta{grid-area:meta}.mail .message .line{grid-area:line;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+.srOnly{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
