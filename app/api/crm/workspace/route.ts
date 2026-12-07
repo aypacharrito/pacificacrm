@@ -4,7 +4,8 @@ import {WorkspaceLoadError} from "../../../lib/workspace-load";
 import {clientWorkspace} from "../../../lib/workspace-client-view";
 import { isClerkConfigured } from "../../../lib/clerk-config";
 import { getPacificaAccess } from "../../../lib/clerk-access";
-import type { WorkspaceProfile } from "../../../lib/workspace-profile";
+import { cleanWorkspaceProfile, type WorkspaceProfile } from "../../../lib/workspace-profile";
+import { rebaseProfile } from "../../../lib/profile-merge";
 import {
   cleanWorkspacePayload,
   mergeStoredWorkspace,
@@ -138,14 +139,18 @@ export async function PUT(request: Request) {
     const owner = await identity();
     if (!owner)
       return Response.json({ error: "Sign in required" }, { status: 401 });
-    const payload = cleanPayload(await request.json());
+    const body = await request.json();
+    const payload = cleanPayload(body);
+    // The settings this window last loaded or saved; untouched settings keep their newer stored value.
+    const base = body && typeof body === "object" && body.profileBase && typeof body.profileBase === "object"
+      ? cleanWorkspaceProfile(body.profileBase) : null;
     await updateStoredWorkspace(
       owner.userId,
       (current) => {
         const protectedPayload =
           owner.role === "agent"
             ? { ...payload, profile: current.profile }
-            : payload;
+            : current?.profile ? { ...payload, profile: rebaseProfile(current.profile, payload.profile, base) } : payload;
         return mergeStoredWorkspace(current, protectedPayload);
       },
       { create: true },
