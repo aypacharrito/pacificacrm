@@ -161,3 +161,10 @@
 @media(max-width:720px){.mail .message{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sender meta" "line line";gap:4px 10px!important}.mail .message .sender{grid-area:sender}.mail .message .meta{grid-area:meta}.mail .message .line{grid-area:line;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .srOnly{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mail .htmlBody{display:block;width:100%;height:max(480px,68dvh);margin-top:14px;border:0;border-radius:12px;background:#fff}
+/* Add account menu: sits above the account cards and keeps each provider on one line. */
+.menu>div{z-index:60!important;min-width:250px!important}
+.menu>div button,.menu>div label{min-width:0!important;width:100%!important;white-space:nowrap;justify-content:flex-start}
+.menu>div button small,.menu>div label small{margin-inline-start:auto;padding-inline-start:12px}
+.checks,.connectForm fieldset{gap:10px 20px!important}
+.checks label,.connectForm fieldset label{display:inline-flex!important;align-items:center;gap:7px!important;margin-inline-end:16px}
+.options>p{margin:10px 0 0;color:var(--connected-muted);font-size:.8rem}

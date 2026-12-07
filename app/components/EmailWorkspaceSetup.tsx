@@ -24,7 +24,7 @@ export default function EmailWorkspaceSetup(){
     <p role="status">{loading?"Checking your workspace’s email…":status.error||(status.configured?`Sending from ${status.from||"your Gmail"} through Gmail.`:status.message||"Connect Google in Connected accounts above to send email.")}</p>
     <details className="integration-details"><summary>Connection details</summary><div className="integration-detail-grid">
       <section><b>Outbound · Gmail</b><span>Pacifica sends from the workspace owner’s Google account in Connected accounts. Turn on “Allow explicit mailbox actions” when connecting.</span></section>
-      <section><b>Replies</b><span>Replies arrive in that Gmail inbox and appear under Messages → Connected mail.</span></section>
+      <section><b>Replies</b><span>Replies arrive in that Gmail inbox and show up in Pacifica under Email.</span></section>
     </div></details>
     <footer><span>Sent emails are saved on the contact’s history.</span><button type="button" disabled={loading} onClick={()=>void load()}>{loading?"Checking…":"Check connection"}</button></footer>
   </article>;
