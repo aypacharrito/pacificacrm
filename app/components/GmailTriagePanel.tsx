@@ -103,10 +103,12 @@ export default function GmailTriagePanel({ today = false }: { today?: boolean })
   }
 
   if (!snapshot && !notice) return null;
+  // Mail itself is connected under Connected accounts; this card is the optional auto-triage
+  // feature and stays hidden until its own server setup exists, instead of showing a dead end.
+  if (snapshot && !snapshot.configured && !snapshot.accounts.some(account => account.connected)) return null;
   return <article className="smart-connect" aria-label="Gmail triage">
     <header><h2>Gmail triage</h2></header>
     {notice && <p role="status">{notice}</p>}
-    {snapshot && !snapshot.configured && <p>Gmail server setup is required before connecting an account.</p>}
     {snapshot?.accounts.map(account => <section key={account.address}>
       <h3>{account.address}</h3>
       {!account.connected ? <button type="button" disabled={!snapshot.configured || busy} onClick={() => void change("connect", account.address)}>Connect Gmail</button> : <>
