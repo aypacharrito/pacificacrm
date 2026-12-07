@@ -160,3 +160,4 @@
 .mail .message[data-unread=true] .meta time{color:var(--a-label,inherit);font-weight:650}
 @media(max-width:720px){.mail .message{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sender meta" "line line";gap:4px 10px!important}.mail .message .sender{grid-area:sender}.mail .message .meta{grid-area:meta}.mail .message .line{grid-area:line;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .srOnly{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mail .htmlBody{display:block;width:100%;height:max(480px,68dvh);margin-top:14px;border:0;border-radius:12px;background:#fff}
