@@ -90,6 +90,9 @@ export default function ConnectedMail({source, onSettings, cacheScope = ''}: {so
     if (!cached) return;
     pageQuery.current = cached.query;
     setPage(current => current || cached.page);
+    // Highlight the mailbox that list belongs to until the saved preferences arrive.
+    const saved = cached.choices as Preferences | undefined;
+    if (saved && typeof saved.view === 'string' && Array.isArray(saved.selected)) setChoices(current => current === defaultPreferences ? saved : current);
   }, [cacheScope]);
 
   useEffect(() => {
@@ -129,7 +132,7 @@ export default function ConnectedMail({source, onSettings, cacheScope = ''}: {so
     try {
       const data = await connectedRequest<Page>('mail?' + key, {signal: controller.signal});
       if (controller.signal.aborted) return;
-      if (!cursor) writeMailCache(cacheScope, key, data);
+      if (!cursor) writeMailCache(cacheScope, key, data, choices);
       setPage(previous => cursor && previous ? {...data, rows: [...new Map([...previous.rows, ...data.rows].map(row => [rowKey(row), row])).values()]} : data);
     } catch (error) { if (!controller.signal.aborted) setListError(errorText(error)); }
     finally { if (!controller.signal.aborted) setLoading(false); }

@@ -4,7 +4,7 @@ const prefix = 'pacifica:mail-cache:';
 const maxRows = 50;
 const maxAge = 7 * 24 * 60 * 60 * 1000;
 
-export type CachedPage<P> = {query: string; page: P; at: number};
+export type CachedPage<P> = {query: string; page: P; at: number; choices?: unknown};
 
 function storage(): Storage | null {
   try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
@@ -20,10 +20,10 @@ export function readMailCache<P>(scope: string): CachedPage<P> | null {
   } catch { return null; }
 }
 
-export function writeMailCache<P extends {rows: unknown[]}>(scope: string, query: string, page: P) {
+export function writeMailCache<P extends {rows: unknown[]}>(scope: string, query: string, page: P, choices?: unknown) {
   const store = storage();
   if (!store || !scope) return;
-  const value: CachedPage<P> = {query, page: {...page, rows: page.rows.slice(0, maxRows)}, at: Date.now()};
+  const value: CachedPage<P> = {query, page: {...page, rows: page.rows.slice(0, maxRows)}, at: Date.now(), choices};
   try { store.setItem(prefix + scope, JSON.stringify(value)); }
   catch { try { store.removeItem(prefix + scope); } catch { /* storage full or blocked */ } }
 }
