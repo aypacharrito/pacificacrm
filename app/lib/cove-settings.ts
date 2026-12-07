@@ -1,4 +1,4 @@
-import type {WorkspaceProfile, CommunicationTemplate, AutomationSequence} from './workspace-profile';
+import {COVE_INSTRUCTIONS_MAX, type WorkspaceProfile, type CommunicationTemplate, type AutomationSequence} from './workspace-profile';
 import {carrierNamed, carrierPortals, cleanCarrierOverrides, cleanPortalUrl, customCarrierId, onDomains, siteOf, workspaceCarriers, type CarrierPortal} from './carrier-portals';
 
 /* Cove's settings tools. Cove only *proposes* these changes; the owner presses Save in Cove before anything
@@ -14,7 +14,7 @@ export const coveSettings = {
   emailSignature:{label:'Email signature', type:'text', max:500},
   businessAddress:{label:'Business address', type:'text', max:300},
   outreachTone:{label:'Outreach tone', type:'enum', values:['professional-friendly','casual','concise','consultative','luxury']},
-  customAiInstructions:{label:'Standing instructions for Cove', type:'text', max:2000},
+  customAiInstructions:{label:'Standing instructions for Cove', type:'text', max:COVE_INSTRUCTIONS_MAX},
   automationTimezone:{label:'Workspace time zone', type:'timezone'},
   appearance:{label:'Appearance', type:'enum', values:['light','dark','system']},
   displaySize:{label:'Text size', type:'enum', values:['comfortable','large','extra-large']},

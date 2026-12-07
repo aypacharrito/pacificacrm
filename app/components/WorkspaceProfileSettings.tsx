@@ -1,7 +1,7 @@
 "use client";
 
 import {useState} from "react";
-import type {WorkspaceProfile} from "../lib/workspace-profile";
+import {COVE_INSTRUCTIONS_MAX, type WorkspaceProfile} from "../lib/workspace-profile";
 import {industryLabels} from "../lib/business-context";
 
 function ListInput({values,onChange,placeholder}:{values:string[];onChange:(values:string[])=>void;placeholder:string}){
@@ -28,6 +28,7 @@ export default function WorkspaceProfileSettings({profile,onChange}:{profile:Wor
       <label className="wide-field">Business mailing address<input value={profile.businessAddress} onChange={event=>update({businessAddress:event.target.value})} placeholder="Required footer address for commercial email"/></label>
       <label>Sales team members<ListInput values={profile.teamMembers||[]} onChange={values=>update({teamMembers:values})} placeholder="Alejandro, David, Maria"/></label>
       <label>Automation timezone<select value={profile.automationTimezone} onChange={event=>update({automationTimezone:event.target.value})}><option value="America/Los_Angeles">Pacific</option><option value="America/Denver">Mountain</option><option value="America/Chicago">Central</option><option value="America/New_York">Eastern</option></select></label>
+      <label className="wide-field cove-instructions">Standing instructions for Cove<textarea rows={10} maxLength={COVE_INSTRUCTIONS_MAX} value={profile.customAiInstructions} onChange={event=>update({customAiInstructions:event.target.value})} placeholder="How Cove should work for you: tone, what to check before sending, what never to do."/><small>{profile.customAiInstructions.length.toLocaleString()} of {COVE_INSTRUCTIONS_MAX.toLocaleString()} characters</small></label>
       <label>Max automatic outreach / lead / day<input type="number" min="1" max="3" value={profile.maxAutomatedTouchesPerLeadPerDay} onChange={event=>update({maxAutomatedTouchesPerLeadPerDay:Math.min(3,Math.max(1,Number(event.target.value)||1))})}/></label>
     </div>
 
