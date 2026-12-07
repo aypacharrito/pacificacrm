@@ -168,3 +168,14 @@
 .checks,.connectForm fieldset{gap:10px 20px!important}
 .checks label,.connectForm fieldset label{display:inline-flex!important;align-items:center;gap:7px!important;margin-inline-end:16px}
 .options>p{margin:10px 0 0;color:var(--connected-muted);font-size:.8rem}
+
+/* Placeholder rows while the first inbox loads (Gmail-style), instead of an empty panel. */
+.skeleton{display:grid}
+.skeletonRow{display:grid;grid-template-columns:minmax(120px,200px) 1fr 56px;gap:16px;align-items:center;padding:13px 14px;border-bottom:1px solid var(--connected-border)}
+.skeletonRow i{display:block;height:10px;border-radius:5px;background:var(--connected-muted);opacity:.14;animation:mailPulse 1.4s ease-in-out infinite alternate}
+.skeletonRow:nth-child(2n) i:nth-child(2){width:78%}
+.skeletonRow:nth-child(3n) i:nth-child(2){width:62%}
+.skeletonRow i:nth-child(3){justify-self:end;width:40px}
+@keyframes mailPulse{from{opacity:.1}to{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.skeletonRow i{animation:none}}
+@media (max-width:700px){.skeletonRow{grid-template-columns:1fr 48px}.skeletonRow i:nth-child(2){grid-column:1/-1}}
