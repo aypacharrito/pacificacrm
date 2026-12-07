@@ -396,6 +396,7 @@ test('mail opens with the last inbox from this device, then refreshes it', async
     await ui.render(React.createElement(ConnectedMail, {onSettings() {}, cacheScope: scope}));
     assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Fresh mail/);
     assert.equal(document.querySelector('[aria-label="Loading mail"]'), null);
+    assert.equal(button('Inbox').getAttribute('aria-pressed'), 'true');
     await act(async () => {hold(); await pending; await idle();});
     assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Newest mail/);
 
