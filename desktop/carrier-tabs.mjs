@@ -11,6 +11,43 @@ export function carrierDestination(carrier, value) {
   } catch { return false; }
 }
 
+// The workspace can give a carrier a new address, or add a carrier (custom-…). Same rules as app/lib/carrier-portals.ts:
+// https only, a real host name, no sign-in details or port. A new address outside the carrier's usual websites adds
+// only that site for that carrier.
+function portalUrl(value) {
+  try {
+    const url = new URL(String(value || '').slice(0, 500));
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ||
+      /^[\d.]+$/.test(host) || /\.(?:local|localhost|internal)$/.test(host)) return '';
+    url.hash = '';
+    return url.href;
+  } catch { return ''; }
+}
+export function siteOf(host) {
+  const parts = host.toLowerCase().split('.');
+  const keep = parts.length > 2 && parts.at(-2).length <= 3 && parts.at(-1).length === 2 ? 3 : 2;
+  return parts.slice(-keep).join('.');
+}
+export function resolveCarrier(id, portal) {
+  const base = portals.find(item => item.id === id);
+  const url = portal && typeof portal === 'object' ? portalUrl(portal.url) : '';
+  if (base) {
+    if (!url || url === base.url) return {...base, usual:true};
+    const usual = carrierDestination(base, url);
+    return {...base, url, domains:usual ? base.domains : [...base.domains, siteOf(new URL(url).hostname)], usual};
+  }
+  const name = portal && typeof portal.name === 'string' ? portal.name.trim().slice(0, 60) : '';
+  if (!/^custom-[a-z0-9-]{1,40}$/.test(String(id)) || !url || !name) return null;
+  return {id, name, service:siteOf(new URL(url).hostname), url, domains:[siteOf(new URL(url).hostname)], aliases:[], usual:false};
+}
+// Saved passwords stay with the website they were typed on: a carrier's usual websites share one sign-in,
+// and an address outside them (or a carrier the owner added) gets its own.
+export function signInKey(scope, carrier) {
+  const parts = carrier.usual ? [scope, carrier.id] : [scope, carrier.id, new URL(carrier.url).hostname];
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+}
+
 // Carrier windows have no page capture or host bridge. Their only preload is
 // carrier-preload.cjs (isolated world): it reports submitted sign-ins and fills saved ones.
 const PENDING_USER_MS = 10 * 60 * 1000;
@@ -43,13 +80,15 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     member = '';
     publish();
   }
-  function select(id, scope) {
-    const carrier = portals.find(item => item.id === id);
+  function select(id, scope, portal) {
+    const carrier = resolveCarrier(id, portal);
     if (!carrier || typeof scope !== 'string' || !scope || scope.length > 400) throw Error('Select a carrier in your workspace.');
     const win = getWindow();
     if (!win || win.isDestroyed()) throw Error('Open your workspace first.');
     if (scope !== member) { reset(); member = scope; }
-    const hash = createHash('sha256').update(JSON.stringify([scope,id])).digest('hex');
+    // The owner changed this carrier's address: open the new one.
+    if (tabs.get(id) && tabs.get(id).carrier.url !== carrier.url) remove(id);
+    const hash = signInKey(scope, carrier);
     if (forgetting.has(hash)) throw Error('Finishing sign-out. Try again shortly.');
     current()?.view.setVisible(false);
     active = id;
@@ -148,5 +187,29 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     catch (error) { tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }
     if (current() === tab) publish();
   }
-  return {select, bounds, action, reset, state, login};
+  // The secure sign-in form in Cove: the password goes from that form straight into the encrypted vault.
+  function signInFor(id, scope, portal) {
+    const carrier = resolveCarrier(id, portal);
+    if (!carrier || typeof scope !== 'string' || !scope || scope.length > 400) throw Error('Select a carrier in your workspace.');
+    return {carrier, key:signInKey(scope, carrier)};
+  }
+  function savedSignIn(id, scope, portal) {
+    const {carrier, key} = signInFor(id, scope, portal);
+    return {id, name:carrier.name, host:new URL(carrier.url).hostname, saved:vault?.get(key)?.username || '', canSave:Boolean(vault?.available())};
+  }
+  function saveSignIn(id, scope, portal, login) {
+    const {key} = signInFor(id, scope, portal);
+    if (!vault) throw Error('Saved sign-ins aren’t available here.');
+    vault.set(key, login);
+    for (const tab of tabs.values()) if (tab.hash === key) tab.notice = 'Saved your ' + tab.carrier.name + ' sign-in on this computer.';
+    publish();
+    return savedSignIn(id, scope, portal);
+  }
+  function removeSignIn(id, scope, portal) {
+    const {key} = signInFor(id, scope, portal);
+    vault?.remove(key);
+    publish();
+    return savedSignIn(id, scope, portal);
+  }
+  return {select, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn};
 }

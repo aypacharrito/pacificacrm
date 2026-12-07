@@ -13,7 +13,10 @@ import type {ControlCommand} from "../lib/ai-control";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AiCamera from "./AiCamera";
 import VoiceDictation from "./VoiceDictation";
-import {quoterIntent} from "../lib/carrier-portals";
+import {carrierPortals as builtInCarriers,quoterIntent,type CarrierPortal} from "../lib/carrier-portals";
+import {credentialIntent,type ContactPatch,type CoveChange,type CovePlan} from "../lib/cove-settings";
+import CarrierSignInCard from "./CarrierSignInCard";
+import CoveSettingsChanges from "./CoveSettingsChanges";
 import ConnectedPages,{type PageContext} from "./ConnectedPages";
 import type {WorkspaceProfile} from "../lib/workspace-profile";
 import {hasContactPermission} from "../lib/contact-permission";
@@ -31,9 +34,11 @@ type Lead = {
 };
 type RecentCall={name:string;startedAt:string;duration:number;outcome:string;status:string;source:string};
 
-type AiAction={leadId:number;leadName:string;title:string;reason:string;patch:{stage:string|null;outcome:string|null;followUp:string|null;notesToAppend:string|null}};
+type AiAction={leadId:number;leadName:string;title:string;reason:string;patch:ContactPatch};
+const patchLabels:Record<keyof ContactPatch,string>={name:"Name",phone:"Phone",email:"Email",city:"City",state:"State",product:"Product",stage:"Stage",outcome:"Outcome",followUp:"Follow-up",notesToAppend:"Add note"};
+const patchLines=(patch:ContactPatch)=>(Object.keys(patchLabels) as Array<keyof ContactPatch>).filter(key=>patch[key]).map(key=>`${patchLabels[key]}: ${patch[key]}`);
 export type AiCreateLead=ContactIntakeDetails&{name:string;phone:string;email:string;city:string;state:string;product:string;line:"life"|"home-auto";source:string;notes:string;otherFields:Array<{label:string;value:string}>};
-type AiResult={controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[]};
+type AiResult={coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[]};
 type AiImage={id:string;name:string;dataUrl:string};
 const isPdf=(file:AiImage)=>file.dataUrl.startsWith("data:application/pdf;");
 async function attachmentForAi(file:File){
@@ -75,16 +80,17 @@ export type CoveRemoteAsk={id:string;text:string};
 export type CoveRemoteReply={id:string;text:string;review?:boolean;error?:boolean};
 // Plain text for the desktop Cove bubble: the summary plus the top contacts. Drafts,
 // suggested updates and new contacts stay in Pacifica for review.
-export function coveReplyText(result:{summary:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown}){
+export function coveReplyText(result:{summary:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown;covePlan?:unknown[];carrierLogin?:string|null}){
   const lines=[result.summary.trim()];
   const top=(result.priorities||[]).slice(0,3).map((item,index)=>`${index+1}. ${item.leadName}${item.nextStep?` · ${item.nextStep}`:""}`);
   if(top.length)lines.push(top.join("\n"));
   if(result.draft)lines.push("A draft is ready. Review the message and recipients in Pacifica before anything is sent.");
-  else if(result.actions?.length||result.createLead)lines.push("Suggested changes are waiting in Pacifica for your OK.");
+  else if(result.actions?.length||result.createLead||result.covePlan?.length)lines.push("Suggested changes are waiting in Pacifica for your OK.");
+  if(result.carrierLogin)lines.push("The secure sign-in form is open in Pacifica. Type the password there, not here.");
   return lines.filter(Boolean).join("\n\n");
 }
 
-export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{remote?:CoveRemoteAsk|null;onRemoteReply?:(reply:CoveRemoteReply)=>void;assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string)=>void;onNavigate?:(view:"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void}){
+export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="",onSettings,remote=null,onRemoteReply,clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{remote?:CoveRemoteAsk|null;onRemoteReply?:(reply:CoveRemoteReply)=>void;assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string)=>void;onNavigate?:(view:"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void;carriers?:CarrierPortal[];carrierScope?:string;onSettings?:(patch:Partial<WorkspaceProfile>)=>void}){
   const {t,writingLanguage}=useLanguage();
   const assistantTitle=assistantName||defaultAssistantName;
   const replyName=assistantTitle;
@@ -129,6 +135,7 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
   const [images,setImages]=useState<AiImage[]>([]);const [dragging,setDragging]=useState(false);const [created,setCreated]=useState(false);const imageInputRef=useRef<HTMLInputElement>(null);const [cameraOpen,setCameraOpen]=useState(false);
   const [sending,setSending]=useState(false);const [sendReport,setSendReport]=useState("");const submittedSms=useRef(new Set<string>());
   const [draftChannel,setDraftChannel]=useState<"sms"|"email">("sms");
+  const [signInFor,setSignInFor]=useState<string|null>(null);
   const composerRef=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{const field=composerRef.current;if(field){field.style.height="auto";field.style.height=`${Math.min(220,Math.max(48,field.scrollHeight))}px`}},[prompt,visible]);
   useEffect(()=>{
@@ -199,7 +206,15 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
   async function run(nextPrompt=prompt){
     const typed=nextPrompt.trim();const question=typed||images.length||pageContexts.length?typed||"Read the attached files and page context and summarize their contents. Do not create a contact unless I ask.":"";if(!question||loading||sending||dictating)return;
     setQuoteLink("");setToolsOpen(false);stopPlayback();
-    const carrierTarget = !images.length && !pageContexts.length ? quoterIntent(typed) : null;
+    // A password typed into Cove never leaves this computer: open the secure sign-in form instead of sending it.
+    const credential = credentialIntent(typed, carriers);
+    if (credential.secret) {
+      const summary = "I didn’t send that anywhere because it has a password in it. Enter the sign-in in the secure form below: it goes straight into this computer’s encrypted storage.";
+      remember();setPrompt("");setError("");setSubmittedPrompt("(sign-in details hidden)");setSubmittedImages([]);setResult({summary,priorities:[],actions:[],draft:""});setRequestId(crypto.randomUUID());
+      setSignInFor(credential.carrierId||carriers[0]?.id||"");
+      return;
+    }
+    const carrierTarget = !images.length && !pageContexts.length ? quoterIntent(typed, carriers) : null;
     if (onQuoter && carrierTarget) {setPrompt("");onQuoter(carrierTarget);return;}
     const todayQuestion = typed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f¿?¡!.]/g, "").trim();
     // "Start calling" in Cove opens the AI dialer on the Dialer page (it replaced the Ava Autopilot button).
@@ -224,7 +239,7 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
     try{
       if(quote){if('error' in quote)throw Error(quote.error);const response=await fetch('/api/crm/opportunities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create-link',leadId:quote.leadId,source:'Doxa quote request'})});const data=await response.json();if(!response.ok)throw Error(data.error||'Quote link could not be created.');if(typeof data.path!=='string'||!data.path.startsWith('/quote-request#'))throw Error('Quote link could not be created.');setQuoteLink(new URL(data.path,window.location.origin).href);remember();setSubmittedPrompt(question);setSubmittedImages([]);setResult({summary:'Your new quote link is ready. Copy it to share. It expires in 7 days; this screen clears it after copying or leaving Cove.',priorities:[],actions:[],draft:''});setPrompt('');return;}
       const response=await fetch("/api/ai/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question,includeNotes,language:writingLanguage,draftReview:previousReview,pageContexts,images:images.filter(image=>!isPdf(image)).map(image=>image.dataUrl),documents:images.filter(isPdf).map(({name,dataUrl})=>({name,dataUrl})),leads:eligible.slice(0,100),recentCalls:recentCalls.slice(0,100),history:history.slice(-6)})});
-      const data=await response.json().catch(()=>({})) as AiResult&{error?:string};if(!response.ok)throw new Error(data.error||"Cove could not complete that request");if(data.mode==="smart-fallback"&&previousReview){setError(`${data.notice||"AI is temporarily unavailable."} Your draft and recipients are preserved.`);return}remember();setDraftChannel(channel);setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult({...data,draft:channel==="sms"?cleanSmsDraft(data.draft||""):data.draft||""});setPrompt("");setImages([]);
+      const data=await response.json().catch(()=>({})) as AiResult&{error?:string};if(!response.ok)throw new Error(data.error||"Cove could not complete that request");if(data.mode==="smart-fallback"&&previousReview){setError(`${data.notice||"AI is temporarily unavailable."} Your draft and recipients are preserved.`);return}remember();if(data.carrierLogin)setSignInFor(data.carrierLogin);setDraftChannel(channel);setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult({...data,draft:channel==="sms"?cleanSmsDraft(data.draft||""):data.draft||""});setPrompt("");setImages([]);
       const review=resolveDraftReview(question,leads,profile,previousReview);
       const proposed=review.resolved?review.selected:review.available.filter(lead=>data.recipientIds?.includes(lead.id));
       setSelectedRecipients(proposed.map(lead=>lead.id));setAudienceMode(review.audience);setRequestLeadIds(review.scope.map(lead=>lead.id));
@@ -264,7 +279,7 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
     }finally{sendLock.current=false;setSending(false)}
   }
 
-  function reset(){stopPlayback();setEarlier([]);setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
+  function reset(){stopPlayback();setSignInFor(null);setEarlier([]);setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
   const seenResult=useRef<AiResult|null>(null);
   useEffect(()=>{
     if(visible)seenResult.current=result;
@@ -330,6 +345,8 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
       </details>
       {!result&&!eligible.length&&!images.length&&<p className="ai-error">Import contacts for contact analysis, or attach a photo or PDF to read.</p>}{error&&<div className="ai-error" role="alert"><p>{error}</p><button type="button" disabled={loading||sending||dictating} onClick={()=>void run(prompt||submittedPrompt)}>Try again</button>{onNavigate&&<button type="button" onClick={()=>onNavigate("messages")}>Open Messages</button>}</div>}
       {quoteLink&&<div className="ai-quote-link"><label>New quote link<input readOnly value={quoteLink} onFocus={e=>e.target.select()}/></label><button onClick={()=>void navigator.clipboard.writeText(quoteLink).then(()=>setQuoteLink('')).catch(()=>setError('Select and copy the link from the field.'))}>Copy link</button><button onClick={()=>setQuoteLink('')}>Done</button></div>}
+      {!loading&&result&&<CoveSettingsChanges key={"settings-"+requestId} plan={result.covePlan} changes={result.coveChanges} errors={result.coveErrors} profile={profile} onSave={onSettings}/>}
+      {signInFor!==null&&<CarrierSignInCard key={"signin-"+signInFor} carriers={carriers} carrierId={signInFor} scope={carrierScope} onClose={()=>setSignInFor(null)}/>}
       <AiControlPanel showRules={showRules} key={requestId} requestKey={requestId} commands={loading?[]:result?.controlCommands} revision={result?.controlRevision} changes={result?.controlChanges} error={result?.controlError}/>
       {children}
     </main>
@@ -337,7 +354,7 @@ export default function AiCommandCenter({remote=null,onRemoteReply,clerkEnabled=
     {hasDetails&&result&&<aside className="ai-results" aria-label="CRM suggestions">
       {result.createLead&&<section className={`ai-create-lead-card ${created?"created":""}`}><header><div><span>{created?"ADDED TO CONTACTS":"NEW CONTACT FROM ATTACHMENT"}</span><h2>{result.createLead.name||"New lead"}</h2></div><em>{result.createLead.line==="home-auto"?"HOME & AUTO":"LIFE / PRIORITY"}</em></header><div className="ai-contact-review">{(["name","phone","email","city","state",...contactIntakeFields,"product","notes"] as const).map(key=><label key={key}>{key.charAt(0).toUpperCase()+key.slice(1)}<input aria-label={`Contact ${key}`} disabled={created||loading} value={result.createLead![key]||""} onChange={event=>{const value=event.target.value;setResult(current=>current?.createLead?{...current,createLead:{...current.createLead,[key]:value}}:current)}}/></label>)}<label>Queue<select disabled={created||loading} value={result.createLead.line} onChange={event=>{const line=event.target.value==="home-auto"?"home-auto":"life";setResult(current=>current?.createLead?{...current,createLead:{...current.createLead,line}}:current)}}><option value="home-auto">Home &amp; Auto</option><option value="life">Life / Priority</option></select></label></div><p>{created?"Contact added to Pacifica.":"Check the extracted details before adding this contact."}</p>{!created&&<button type="button" disabled={loading||sending} onClick={()=>{const contact=result.createLead!;if(!contactIntakeCanSave(contact)){setError("Add contact details or a name with readable ID/address details.");return;}onCreateLead(contact);setCreated(true)}}>Add to Contacts</button>}</section>}
       {result.priorities.length>0&&<section className="ai-priority-panel"><header><div><h2>Priority contacts</h2></div><em>{result.priorities.length} leads</em></header>{result.priorities.map(item=><article key={`${item.leadId}-${item.score}`}><strong>{item.score}</strong><div><b>{item.leadName}</b><p>{item.reason}</p><small>{item.nextStep}</small></div><footer><button onClick={()=>onOpen(item.leadId)}>Open</button><button onClick={()=>onCall(item.leadId)}>Call now</button></footer></article>)}</section>}
-      {result.actions.length>0&&<section className="ai-actions-panel"><header><div><h2>Suggested updates</h2></div></header>{result.actions.map((action,index)=><article key={`${action.leadId}-${index}`}><div><b>{action.title}</b><span>{action.leadName}</span><p>{action.reason}</p></div><button disabled={applied.includes(index)} onClick={()=>{onApply(action);setApplied(items=>[...items,index])}}>{applied.includes(index)?"Applied":"Apply"}</button></article>)}</section>}
+      {result.actions.length>0&&<section className="ai-actions-panel"><header><div><h2>Suggested updates</h2></div></header>{result.actions.map((action,index)=><article key={`${action.leadId}-${index}`}><div><b>{action.title}</b><span>{action.leadName}</span><p>{action.reason}</p>{patchLines(action.patch).length>0&&<ul>{patchLines(action.patch).map(line=><li key={line}>{line}</li>)}</ul>}</div><button disabled={applied.includes(index)} onClick={()=>{onApply(action);setApplied(items=>[...items,index])}}>{applied.includes(index)?"Applied":"Apply"}</button></article>)}</section>}
       {result.draft&&<section className="ai-draft-card"><header><span>{draftChannel==="email"?"EMAIL":"TEXT MESSAGE"}</span><button onClick={()=>void navigator.clipboard.writeText(result.draft)}>Copy</button></header>
         <div className="ai-channel-choice" role="group" aria-label="Send channel">{(["sms","email"] as const).map(channel=><button key={channel} type="button" disabled={sending||loading} aria-pressed={draftChannel===channel} onClick={()=>{if(draftChannel===channel)return;const review=resolveDraftReview(channel==="email"?"Use email":"Use SMS",leads,profile,{channel:draftChannel,audience:audienceMode,recipientIds:selectedRecipients,text:result.draft,subject:result.subject});setDraftChannel(channel);setSelectedRecipients(review.selected.map(l=>l.id));setRequestLeadIds(review.scope.map(l=>l.id))}}>{channel==="sms"?"Text":"Email"}</button>)}</div>
         {draftChannel==="email"&&<label className="ai-subject">Subject<input aria-label="Email subject" disabled={sending||loading} value={result.subject||""} spellCheck autoCorrect="on" autoCapitalize="sentences" inputMode="text" onChange={event=>setResult(current=>current?{...current,subject:event.target.value}:current)}/></label>}
