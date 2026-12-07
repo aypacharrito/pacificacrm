@@ -56,7 +56,8 @@ const BACKGROUND = {dark:'#161618', light:'#ffffff'};
 
 // Carrier windows have no page capture or host bridge. Their only preload is
 // carrier-preload.cjs (isolated world): it reports submitted sign-ins and fills saved ones.
-const WARM_LIMIT = 4;
+const WARM_LIMIT = 6;
+export const KEEP_WARM_MS = 10 * 60 * 1000;
 const PENDING_USER_MS = 10 * 60 * 1000;
 // Automatic sign-in: one press of the portal's button per step (username page, password page, home page's
 // "Log in" link) in this window. A sign-in form that comes back after that means the saved password was refused,
@@ -66,7 +67,7 @@ const BLOCKED = {
   captcha:name => name + ' wants you to confirm you’re not a robot. Finish that and press Sign in.',
   code:name => name + ' sent a verification code. Enter it to finish signing in.',
 };
-export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true}) {
+export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null}) {
   const tabs = new Map();
   const forgetting = new Set();
   let member = '', active = '';
@@ -116,7 +117,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     partition.setPermissionCheckHandler(() => false);
     const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
-    const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, auto:{}, autoFailed:false, dark:false, darkCss:null, shown:false};
+    const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, auto:{}, autoFailed:false, dark:false, darkCss:null, shown:false, used:false, loadedAt:Date.now()};
     tabs.set(id, tab);
     win.contentView.addChildView(view);
     view.setVisible(false);
@@ -155,6 +156,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!vault || !Array.isArray(items) || !win || win.isDestroyed() || typeof scope !== 'string' || !scope || scope.length > 400) return [];
     if (member && scope !== member) return [];
     member = scope;
+    remember(items, scope);
     const opened = [];
     for (const item of items.slice(0, 12)) {
       if (opened.length >= WARM_LIMIT || !item || typeof item.id !== 'string') continue;
@@ -168,6 +170,35 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       opened.push(item.id);
     }
     return opened;
+  }
+  // The carrier list (ids, addresses, names: no sign-ins) is kept on this computer, so the next launch can
+  // open and sign in to carriers before the workspace page has even loaded.
+  let remembered = '';
+  function remember(items, scope) {
+    if (!memory) return;
+    const list = items.slice(0, 12).filter(item => item && typeof item.id === 'string' && resolveCarrier(item.id, item.portal))
+      .map(item => ({id:item.id, portal:item.portal && typeof item.portal === 'object' ? {url:String(item.portal.url || '').slice(0, 500), name:String(item.portal.name || '').slice(0, 60)} : undefined}));
+    const value = JSON.stringify({scope, items:list});
+    if (value === remembered) return;
+    remembered = value;
+    try { memory.save({scope, items:list}); } catch { /* warming next launch is only a speed-up */ }
+  }
+  function warmSaved() {
+    let saved = null;
+    try { saved = memory?.load(); } catch { saved = null; }
+    if (!saved || typeof saved.scope !== 'string' || !Array.isArray(saved.items)) return [];
+    return warm(saved.items, saved.scope);
+  }
+  // Portals sign out after a while without use. Carriers opened in the background and not looked at yet are
+  // reloaded now and then, so they stay signed in (and sign in again by themselves if they were signed out).
+  // A tab the owner has used is never reloaded: it may hold a quote he is working on.
+  function keepWarm(now = Date.now()) {
+    for (const tab of tabs.values()) {
+      const wc = tab.view.webContents;
+      if (tab.used || tab.shown || wc.isDestroyed() || wc.isLoading() || now - tab.loadedAt < KEEP_WARM_MS) continue;
+      tab.loadedAt = now;
+      wc.reload();
+    }
   }
   async function paintTheme(tab) {
     const wc = tab.view.webContents;
@@ -189,6 +220,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     // A view that was hidden can come back without repainting (an empty box): ask it to draw again.
     if (shown && !tab.shown && !tab.view.webContents.isDestroyed()) tab.view.webContents.invalidate?.();
     tab.shown = shown;
+    if (shown) tab.used = true;
   }
   async function action(id, name) {
     const tab = tabs.get(id);
@@ -297,5 +329,5 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     publish();
     return savedSignIn(id, scope, portal);
   }
-  return {select, warm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn};
+  return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn};
 }

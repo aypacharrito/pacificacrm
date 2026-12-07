@@ -64,7 +64,11 @@ function showMain(){
 const browserSignIn=createBrowserSignIn({appOrigin,shell,getWindow:()=>mainWindow,showMain:()=>showMain(),waitPage:path.join(__dirname,"signin.html")});
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
 const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
-const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
+// Which carriers to open at launch (ids, addresses, names; no sign-ins), so they sign in before the workspace loads.
+const carrierWarmFile=path.join(app.getPath("userData"),"carrier-warm.json");
+const carrierWarmMemory={load:()=>JSON.parse(fs.readFileSync(carrierWarmFile,"utf8")),save:value=>{fs.mkdirSync(path.dirname(carrierWarmFile),{recursive:true});fs.writeFileSync(carrierWarmFile+".tmp",JSON.stringify(value),{mode:0o600});fs.renameSync(carrierWarmFile+".tmp",carrierWarmFile)}};
+setInterval(()=>carrierTabs.keepWarm(),60*1000)?.unref?.();
+const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
   if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:carrier-state',state);
 }});
 ipcMain.on('pacifica:carrier-login',(event,payload)=>carrierTabs.login(event,payload));
@@ -308,6 +312,8 @@ function createWindow(){
   mainWindow.webContents.on("did-fail-load",(_event,code,_description,_url,isMainFrame)=>{if(isMainFrame&&code!==-3)showOffline()});
   const launchUrl=protocolUrlFrom(process.argv);
   void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);
+  // Carriers start signing in now, alongside the workspace, instead of when the Quoter is first opened.
+  try{carrierTabs.warmSaved()}catch{}
   if(launchUrl)setTimeout(()=>void browserSignIn.handleUrl(launchUrl),0);
   mainWindow.on("closed",()=>{localWritingJob?.abort();carrierTabs.reset();connectedPages.close();clearTimeout(unresponsiveTimer);clearTimeout(rendererRecoveryTimer);clearTimeout(splashTimeout);if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;messageWindow?.close();messageWindow=null;overlayWindow?.close();overlayWindow=null;mainWindow=null});
 }
