@@ -166,3 +166,45 @@ test('desktop: carriers the owner added open only with a valid address', () => {
   assert.equal(views[0].url, 'https://www.foragentsonly.com/login/');
   assert.throws(() => tabs.select('custom-nothing', 'scope'), /Select a carrier/);
 });
+
+test('the carrier site makes room for the floating Cove window instead of covering it', async () => {
+  const {avoidBox} = await import('../app/lib/native-view-bounds.ts');
+  const site = {x:330, y:420, width:1580, height:800};
+  assert.deepEqual(avoidBox(site, null), site);
+  assert.deepEqual(avoidBox(site, {x:0, y:0, width:100, height:100}), site);
+  // Cove in the bottom-right corner (like David's screenshot): the site keeps everything left of it.
+  assert.deepEqual(avoidBox(site, {x:1430, y:580, width:510, height:620}), {x:330, y:420, width:1100, height:800});
+  // Minimized Cove bar at the bottom: the site keeps everything above it.
+  assert.deepEqual(avoidBox(site, {x:330, y:1160, width:1580, height:60}), {x:330, y:420, width:1580, height:740});
+});
+
+test('desktop: carrier sites follow dark mode and repaint when shown again', async () => {
+  const {views, tabs} = harness();
+  tabs.select('mercury', 'scope');
+  const view = views[0], wc = view.webContents;
+  const inserted = [], removed = [];
+  let invalidated = 0, background = '';
+  Object.assign(wc, {insertCSS:async css => { inserted.push(css); return 'key-' + inserted.length; }, removeInsertedCSS:async key => { removed.push(key); }, invalidate:() => { invalidated++; }});
+  view.setBackgroundColor = color => { background = color; };
+  const box = {x:300, y:200, width:800, height:600};
+  tabs.bounds('mercury', {visible:true, bounds:box, dark:true});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(inserted[0], /invert/);
+  assert.equal(background, '#161618');
+  assert.equal(invalidated, 1);
+  tabs.bounds('mercury', {visible:true, bounds:box, dark:true});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([inserted.length, invalidated], [1, 1]);
+  tabs.bounds('mercury', {visible:false, bounds:box, dark:true});
+  tabs.bounds('mercury', {visible:true, bounds:box, dark:false});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(removed, ['key-1']);
+  assert.equal(background, '#ffffff');
+  assert.equal(invalidated, 2);
+  // A new page in dark mode gets the style again.
+  tabs.bounds('mercury', {visible:true, bounds:box, dark:true});
+  await new Promise(resolve => setImmediate(resolve));
+  wc.emit('did-navigate'); wc.emit('dom-ready');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(inserted.length, 3);
+});
