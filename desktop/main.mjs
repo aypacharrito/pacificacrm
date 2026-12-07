@@ -7,6 +7,7 @@ import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
 import {offerBedrock} from "./bedrock-setup.mjs";
+import {createLocalFiles} from "./local-files.mjs";
 import {createCove} from "./cove.mjs";
 import {createBrowserSignIn, protocol as appProtocol, protocolUrlFrom} from "./browser-sign-in.mjs";
 import {execFile} from "node:child_process";
@@ -419,6 +420,10 @@ ipcMain.on("pacifica:wrap-action",(event,action)=>{
 });
 
 function trustedMain(event){return mainWindow&&event.sender===mainWindow.webContents&&isAppUrl(event.senderFrame?.url||"")}
+// Cove's "find my license" search: read-only, on this PC, only for the signed-in Pacifica dashboard.
+const localFiles=createLocalFiles({home:app.getPath("home"),openPath:file=>shell.openPath(file),showItemInFolder:file=>shell.showItemInFolder(file)});
+ipcMain.handle("pacifica:files-find",(event,input)=>trustedPageControl(event)&&input&&typeof input==="object"?localFiles.find({query:String(input.query||"").slice(0,200),terms:Array.isArray(input.terms)?input.terms.slice(0,8).map(String):[]}):{ok:false,error:"Open Pacifica to search files.",results:[]});
+ipcMain.handle("pacifica:files-open",(event,id,reveal)=>trustedPageControl(event)?localFiles.open(String(id||""),reveal===true):{ok:false,error:"Open Pacifica to open files."});
 ipcMain.handle("pacifica:open-in-browser",(event,url)=>trustedMain(event)&&typeof url==="string"?browserSignIn.openInBrowser(url):false);
 
 ipcMain.handle("pacifica:enter-call-overlay",(event)=>{

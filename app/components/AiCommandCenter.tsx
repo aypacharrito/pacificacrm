@@ -25,6 +25,12 @@ import {smsRecipients,emailRecipients} from "../lib/ai-sms-recipients";
 import {resolveDraftReview,type DraftAudience} from "../lib/ai-draft-review";
 import { leadPriority, rankLeads } from "../lib/lead-priority";
 import {contactIntakeFields,contactIntakeCanSave,type ContactIntakeDetails} from '../lib/contact-intake';
+import CoveNet,{netMailHref,type NetHandlers} from "./CoveNet";
+import CoveMeeting from "./CoveMeeting";
+import CoveFiles from "./CoveFiles";
+import {netQuestion,type CoveFileSearch,type CoveSchedule} from "../lib/cove-actions";
+import type {NetItem} from "../lib/cove-net/types";
+import type {PublicNet} from "../lib/cove-net/public";
 
 type Lead = {
   id:number;name:string;phone?:string;email?:string;city:string;stage:string;outcome:string;notes:string;followUp:string;lastContact:string;
@@ -38,7 +44,7 @@ type AiAction={leadId:number;leadName:string;title:string;reason:string;patch:Co
 const patchLabels:Record<keyof ContactPatch,string>={name:"Name",phone:"Phone",email:"Email",city:"City",state:"State",product:"Product",stage:"Stage",outcome:"Outcome",followUp:"Follow-up",notesToAppend:"Add note"};
 const patchLines=(patch:ContactPatch)=>(Object.keys(patchLabels) as Array<keyof ContactPatch>).filter(key=>patch[key]).map(key=>`${patchLabels[key]}: ${patch[key]}`);
 export type AiCreateLead=ContactIntakeDetails&{name:string;phone:string;email:string;city:string;state:string;product:string;line:"life"|"home-auto";source:string;notes:string;otherFields:Array<{label:string;value:string}>};
-type AiResult={coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[]};
+type AiResult={net?:boolean;schedule?:CoveSchedule|null;fileSearch?:CoveFileSearch|null;coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[]};
 type AiImage={id:string;name:string;dataUrl:string};
 const isPdf=(file:AiImage)=>file.dataUrl.startsWith("data:application/pdf;");
 async function attachmentForAi(file:File){
@@ -80,13 +86,16 @@ export type CoveRemoteAsk={id:string;text:string};
 export type CoveRemoteReply={id:string;text:string;review?:boolean;error?:boolean};
 // Plain text for the desktop Cove bubble: the summary plus the top contacts. Drafts,
 // suggested updates and new contacts stay in Pacifica for review.
-export function coveReplyText(result:{summary:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown;covePlan?:unknown[];carrierLogin?:string|null}){
+export function coveReplyText(result:{summary:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown;covePlan?:unknown[];carrierLogin?:string|null;schedule?:unknown;fileSearch?:unknown;sources?:Array<{label:string;detail:string}>;net?:boolean}){
   const lines=[result.summary.trim()];
   const top=(result.priorities||[]).slice(0,3).map((item,index)=>`${index+1}. ${item.leadName}${item.nextStep?` · ${item.nextStep}`:""}`);
   if(top.length)lines.push(top.join("\n"));
   if(result.draft)lines.push("A draft is ready. Review the message and recipients in Pacifica before anything is sent.");
   else if(result.actions?.length||result.createLead||result.covePlan?.length)lines.push("Suggested changes are waiting in Pacifica for your OK.");
   if(result.carrierLogin)lines.push("The secure sign-in form is open in Pacifica. Type the password there, not here.");
+  if(result.schedule)lines.push("The meeting is ready in Pacifica. Press Save to add it to your calendar.");
+  if(result.fileSearch)lines.push("I’m searching this PC. The files show in Pacifica, with Open and Show in folder.");
+  if(result.net&&result.sources?.length)lines.push(result.sources.slice(0,6).map((item,index)=>`${index+1}. ${item.label}${item.detail?` · ${item.detail}`:""}`).join("\n"));
   return lines.filter(Boolean).join("\n\n");
 }
 
@@ -136,6 +145,8 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   const [sending,setSending]=useState(false);const [sendReport,setSendReport]=useState("");const submittedSms=useRef(new Set<string>());
   const [draftChannel,setDraftChannel]=useState<"sms"|"email">("sms");
   const [signInFor,setSignInFor]=useState<string|null>(null);
+  const [meeting,setMeeting]=useState<{key:string;proposal:CoveSchedule}|null>(null);
+  const [fileSearch,setFileSearch]=useState<CoveFileSearch|null>(null);
   const composerRef=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{const field=composerRef.current;if(field){field.style.height="auto";field.style.height=`${Math.min(220,Math.max(48,field.scrollHeight))}px`}},[prompt,visible]);
   useEffect(()=>{
@@ -200,9 +211,43 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   }
   function links(sources:ConnectedSource[]|undefined){
     return sources?.length?<ul className="ai-source-list">{sources.map(source=><li key={source.href}><a href={source.href} onClick={event=>{
+      const lead=Number(new URL(source.href,window.location.origin).searchParams.get("lead"));
+      if(lead&&event.button===0){event.preventDefault();onOpen(lead);return}
       if(onSource&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onSource(source.href)}
     }}>{source.label}</a><small>{source.detail}</small></li>)}</ul>:null;
   }
+  // "What needs me?" is answered from Cove's net: no AI call, and the answer links straight to each email or contact.
+  async function answerFromNet(question:string){
+    setLoading(true);setError("");setPrompt("");
+    try{
+      const response=await fetch("/api/ai/net",{cache:"no-store",credentials:"same-origin"});
+      const net=await response.json().catch(()=>({})) as PublicNet;
+      if(!response.ok)throw Error(net.error||"Cove’s net is unavailable right now.");
+      const items=net.items||[];
+      const summary=!net.enabled?"Turn on Cove’s net below and I’ll watch your email, texts and calls and tell you what needs you.":
+        items.length?`${items.length} thing${items.length===1?"":"s"} need${items.length===1?"s":""} you${net.counts.urgent?`, ${net.counts.urgent} urgent`:""}.`+(net.brief?`\n\n${net.brief.text.split("\n").filter(line=>line.startsWith("Calendar")).join("")}`:""):"Nothing needs you right now. I’m watching your email, texts and calls.";
+      const sources=items.slice(0,8).map(item=>({label:item.title,detail:[item.summary,item.from].filter(Boolean).join(" · ").slice(0,220),href:netMailHref(item)||(item.leadId!==undefined?`/dashboard?lead=${item.leadId}`:`/dashboard?net=${encodeURIComponent(item.id)}`)}));
+      remember();setSubmittedPrompt(question);setSubmittedImages([]);setRequestId(crypto.randomUUID());setResult({net:true,summary,sources,priorities:[],actions:[],draft:""});
+    }catch(reason){setError(reason instanceof Error?reason.message:"Cove’s net is unavailable right now.")}
+    finally{setLoading(false)}
+  }
+  function reviewReply(item:NetItem){
+    const lead=item.leadId===undefined?undefined:leads.find(row=>row.id===item.leadId);
+    const channel=item.source==="email"?"email" as const:"sms" as const;
+    if(!item.replyDraft){void run(`Draft a short ${channel==="email"?"email":"text"} reply to ${lead?.name||item.from} about this: ${item.summary||item.title}`);return}
+    stopPlayback();remember();setError("");setSendReport("");setRequestId(crypto.randomUUID());setSubmittedPrompt(item.title);setSubmittedImages([]);
+    setResult({summary:lead?`Here’s a reply to ${lead.name}. Edit it and check the recipient, then send.`:`${item.from} isn’t one of your contacts, so Pacifica can’t send this. Copy it into your reply in Email, or add them as a contact first.`,priorities:[],actions:[],draft:item.replyDraft,subject:item.replySubject,channel});
+    setDraftChannel(channel);setAudienceMode("custom");setRequestLeadIds(lead?[lead.id]:[]);setSelectedRecipients(lead?[lead.id]:[]);
+  }
+  function scheduleFrom(item:NetItem){
+    const start=item.meeting?.startAt||(()=>{const next=new Date();next.setDate(next.getDate()+1);next.setHours(10,0,0,0);return next.toISOString()})();
+    setMeeting({key:crypto.randomUUID(),proposal:{title:item.meeting?.title||item.title.replace(/^(Reply to|Call back|Follow up on)\s+/i,"Meeting with "),leadId:item.leadId??null,startAt:start,durationMinutes:item.meeting?.durationMinutes||30,meet:Boolean(item.meeting?.video)}});
+  }
+  const netHandlers:NetHandlers={
+    onOpenSource:href=>onSource?.(href),onOpenLead:id=>onOpen(id),onCall:id=>onCall(id),onReply:reviewReply,onSchedule:scheduleFrom,
+    onAddContact:item=>{remember();setRequestId(crypto.randomUUID());setSubmittedPrompt(item.title);setSubmittedImages([]);setCreated(false);
+      setResult({summary:"Check the details, then add the contact.",priorities:[],actions:[],draft:"",createLead:{name:item.contact?.name&&!/^\+?\d[\d\s()-]+$/.test(item.contact.name)?item.contact.name:"",phone:item.contact?.phone||"",email:item.contact?.email||"",city:"",state:"",product:"",line:"home-auto",source:item.source==="email"?"Email":item.source==="call"?"Phone call":"Text",notes:item.summary,otherFields:[]}})},
+  };
   async function run(nextPrompt=prompt){
     const typed=nextPrompt.trim();const question=typed||images.length||pageContexts.length?typed||"Read the attached files and page context and summarize their contents. Do not create a contact unless I ask.":"";if(!question||loading||sending||dictating)return;
     setQuoteLink("");setToolsOpen(false);stopPlayback();
@@ -223,7 +268,11 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       onAutopilot();
       return;
     }
-    if (onNavigate && !images.length && !pageContexts.length && /^(what needs me today|what needs my attention today|show my tasks today|que necesita mi atencion hoy|que tengo pendiente hoy)$/.test(todayQuestion)) {
+    if (!images.length && !pageContexts.length && netQuestion(typed)) {
+      await answerFromNet(question);
+      return;
+    }
+    if (onNavigate && !images.length && !pageContexts.length && /^(show my tasks today)$/.test(todayQuestion)) {
       setPrompt("");
       onNavigate("today");
       return;
@@ -239,7 +288,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     try{
       if(quote){if('error' in quote)throw Error(quote.error);const response=await fetch('/api/crm/opportunities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create-link',leadId:quote.leadId,source:'Doxa quote request'})});const data=await response.json();if(!response.ok)throw Error(data.error||'Quote link could not be created.');if(typeof data.path!=='string'||!data.path.startsWith('/quote-request#'))throw Error('Quote link could not be created.');setQuoteLink(new URL(data.path,window.location.origin).href);remember();setSubmittedPrompt(question);setSubmittedImages([]);setResult({summary:'Your new quote link is ready. Copy it to share. It expires in 7 days; this screen clears it after copying or leaving Cove.',priorities:[],actions:[],draft:''});setPrompt('');return;}
       const response=await fetch("/api/ai/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question,includeNotes,language:writingLanguage,draftReview:previousReview,pageContexts,images:images.filter(image=>!isPdf(image)).map(image=>image.dataUrl),documents:images.filter(isPdf).map(({name,dataUrl})=>({name,dataUrl})),leads:eligible.slice(0,100),recentCalls:recentCalls.slice(0,100),history:history.slice(-6)})});
-      const data=await response.json().catch(()=>({})) as AiResult&{error?:string};if(!response.ok)throw new Error(data.error||"Cove could not complete that request");if(data.mode==="smart-fallback"&&previousReview){setError(`${data.notice||"AI is temporarily unavailable."} Your draft and recipients are preserved.`);return}remember();if(data.carrierLogin)setSignInFor(data.carrierLogin);setDraftChannel(channel);setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult({...data,draft:channel==="sms"?cleanSmsDraft(data.draft||""):data.draft||""});setPrompt("");setImages([]);
+      const data=await response.json().catch(()=>({})) as AiResult&{error?:string};if(!response.ok)throw new Error(data.error||"Cove could not complete that request");if(data.mode==="smart-fallback"&&previousReview){setError(`${data.notice||"AI is temporarily unavailable."} Your draft and recipients are preserved.`);return}remember();if(data.carrierLogin)setSignInFor(data.carrierLogin);setMeeting(data.schedule?{key:crypto.randomUUID(),proposal:data.schedule}:null);setFileSearch(data.fileSearch?{...data.fileSearch}:null);setDraftChannel(channel);setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult({...data,draft:channel==="sms"?cleanSmsDraft(data.draft||""):data.draft||""});setPrompt("");setImages([]);
       const review=resolveDraftReview(question,leads,profile,previousReview);
       const proposed=review.resolved?review.selected:review.available.filter(lead=>data.recipientIds?.includes(lead.id));
       setSelectedRecipients(proposed.map(lead=>lead.id));setAudienceMode(review.audience);setRequestLeadIds(review.scope.map(lead=>lead.id));
@@ -279,7 +328,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     }finally{sendLock.current=false;setSending(false)}
   }
 
-  function reset(){stopPlayback();setSignInFor(null);setEarlier([]);setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
+  function reset(){stopPlayback();setSignInFor(null);setMeeting(null);setFileSearch(null);setEarlier([]);setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
   const seenResult=useRef<AiResult|null>(null);
   useEffect(()=>{
     if(visible)seenResult.current=result;
@@ -346,6 +395,10 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       {!result&&!eligible.length&&!images.length&&<p className="ai-error">Import contacts for contact analysis, or attach a photo or PDF to read.</p>}{error&&<div className="ai-error" role="alert"><p>{error}</p><button type="button" disabled={loading||sending||dictating} onClick={()=>void run(prompt||submittedPrompt)}>Try again</button>{onNavigate&&<button type="button" onClick={()=>onNavigate("messages")}>Open Messages</button>}</div>}
       {quoteLink&&<div className="ai-quote-link"><label>New quote link<input readOnly value={quoteLink} onFocus={e=>e.target.select()}/></label><button onClick={()=>void navigator.clipboard.writeText(quoteLink).then(()=>setQuoteLink('')).catch(()=>setError('Select and copy the link from the field.'))}>Copy link</button><button onClick={()=>setQuoteLink('')}>Done</button></div>}
       {!loading&&result&&<CoveSettingsChanges key={"settings-"+requestId} plan={result.covePlan} changes={result.coveChanges} errors={result.coveErrors} profile={profile} onSave={onSettings}/>}
+      {meeting&&<CoveMeeting key={meeting.key} proposal={meeting.proposal} contacts={leads.filter(lead=>!lead.deletedAt).map(lead=>({id:lead.id,name:lead.name}))} onClose={()=>setMeeting(null)}
+        onInvite={(leadId,text)=>{setMeeting(null);remember();setRequestId(crypto.randomUUID());setSubmittedPrompt("Meeting invite");setResult({summary:"Here’s the invite. Edit it and check the recipient, then send.",priorities:[],actions:[],draft:text,channel:"sms"});setDraftChannel("sms");setAudienceMode("custom");setRequestLeadIds([leadId]);setSelectedRecipients([leadId])}}/>}
+      {fileSearch&&!loading&&<CoveFiles search={fileSearch}/>}
+      {(!result||result.net)&&!loading&&<CoveNet visible={visible} handlers={netHandlers}/>}
       {signInFor!==null&&<CarrierSignInCard key={"signin-"+signInFor} carriers={carriers} carrierId={signInFor} scope={carrierScope} onClose={()=>setSignInFor(null)}/>}
       <AiControlPanel showRules={showRules} key={requestId} requestKey={requestId} commands={loading?[]:result?.controlCommands} revision={result?.controlRevision} changes={result?.controlChanges} error={result?.controlError}/>
       {children}

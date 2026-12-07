@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     close:()=>ipcRenderer.invoke('pacifica:page-close'),
     onState:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,state)=>callback(state);ipcRenderer.on('pacifica:page-state',handler);return ()=>ipcRenderer.removeListener('pacifica:page-state',handler)},
   },
+  localFiles:{find:input=>ipcRenderer.invoke("pacifica:files-find",input),open:id=>ipcRenderer.invoke("pacifica:files-open",id,false),reveal:id=>ipcRenderer.invoke("pacifica:files-open",id,true)},
   openInBrowser:url=>ipcRenderer.invoke("pacifica:open-in-browser",String(url||"")),
   openCalendarBrowser:()=>ipcRenderer.invoke("pacifica:open-calendar-browser"),
   supportsDesktopWrapUp:true,
