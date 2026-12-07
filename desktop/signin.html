@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-Lmajk3ULvgmM3XfU489dht/ZDG+jqCQkrScv+HMdj3M='">
+<title>Sign in to Pacifica</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-content:center;background:#10141b;color:#eff4ff;font:16px/1.5 system-ui,sans-serif;-webkit-app-region:drag}
+main{max-width:520px;padding:36px;-webkit-app-region:no-drag}img{width:52px;height:52px}h1{font-size:32px;line-height:1.15;letter-spacing:-.04em;margin:18px 0 8px}p{color:#bac5d5}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+a{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:24px;font-weight:600;text-decoration:none}
+a.primary{background:#d8e7ff;color:#13243b}a.secondary{color:#d8e7ff;border:1px solid #3a4a62}
+a:focus-visible{outline:3px solid #a9cbff;outline-offset:5px}#note{color:#ffcf99}@media(forced-colors:active){a{border:1px solid ButtonText}}
+</style></head><body><main>
+<img src="assets/pacifica-mark.png" alt="Pacifica"><h1 id="title">Sign in with your browser</h1>
+<p id="intro">Pacifica opens sign-in in your default browser, where you're already signed in to Google. When you finish, your browser sends you back here.</p>
+<p id="note" role="status"></p>
+<div class="actions" id="actions"><a class="primary" id="browser" href="#">Sign in with my browser</a><a class="secondary" id="here" href="#">Sign in here instead</a></div>
+</main>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search),origin=q.get("origin")||"https://pacificacrm.com",state=q.get("state")||"ready";
+  if(!/^https:\/\/[a-z0-9.-]+$|^http:\/\/localhost(:\d+)?$/i.test(origin))origin="https://pacificacrm.com";
+  document.getElementById("browser").href=origin+"/login?desktop=browser";
+  document.getElementById("here").href=origin+"/login?desktop=inapp";
+  var title=document.getElementById("title"),intro=document.getElementById("intro");
+  if(state==="browser"){title.textContent="Finish signing in in your browser";intro.textContent="We opened Pacifica in your default browser. Sign in there (or just confirm if you already are) and choose Open Pacifica when your browser asks.";document.getElementById("browser").textContent="Open my browser again"}
+  if(state==="finishing"){title.textContent="Signing you in";intro.textContent="One moment while Pacifica opens your workspace.";document.getElementById("actions").hidden=true}
+  if(state==="error")title.textContent="Your browser didn't open";
+  document.getElementById("note").textContent=(q.get("message")||"").slice(0,200);
+})();
+</script>
+</body></html>

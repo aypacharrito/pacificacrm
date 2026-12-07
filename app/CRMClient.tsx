@@ -441,7 +441,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         if(canceled)return;
         setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);
         const query=new URLSearchParams(window.location.search);
-        if(query.has("connections")||query.has("gmail")&&isOwner){
+        if(query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")||"");setSettingsSection("integrations");setView("settings");
         }else if(query.has("quoter")){
           setQuoterMounted(true);setView("quoter");
