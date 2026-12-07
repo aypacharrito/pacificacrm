@@ -48,6 +48,12 @@ export function signInKey(scope, carrier) {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 
+// Carrier sites follow Pacifica's dark mode. Most carrier portals have no dark style of their own, so the page is
+// inverted and pictures are inverted back (their colors stay right). Added per page, removed in light mode.
+export const DARK_CSS = 'html{filter:invert(.92) hue-rotate(180deg)!important;background:#fff!important}' +
+  'img,video,picture,canvas,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+const BACKGROUND = {dark:'#161618', light:'#ffffff'};
+
 // Carrier windows have no page capture or host bridge. Their only preload is
 // carrier-preload.cjs (isolated world): it reports submitted sign-ins and fills saved ones.
 const PENDING_USER_MS = 10 * 60 * 1000;
@@ -97,7 +103,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
       partition.setPermissionCheckHandler(() => false);
       const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
-      const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null};
+      const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, dark:false, darkCss:null, shown:false};
       tabs.set(id, tab);
       win.contentView.addChildView(view);
       view.setVisible(false);
@@ -119,6 +125,10 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
         return {action:'deny'};
       });
       for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
+      // Each new page needs the dark style again, and a repaint so it never shows as an empty box.
+      wc.on('did-navigate', () => { tab.darkCss = null; });
+      wc.on('dom-ready', () => void paintTheme(tab));
+      wc.on('did-stop-loading', () => { if (tab.shown && !wc.isDestroyed()) wc.invalidate?.(); });
       wc.on('did-fail-load', (_event, code, _message, _url, main) => {
         if (main && code !== -3) { tab.error = 'Portal unavailable. Retry or open it in your browser.'; notify(); }
       });
@@ -128,12 +138,26 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     publish();
     return state();
   }
+  async function paintTheme(tab) {
+    const wc = tab.view.webContents;
+    if (wc.isDestroyed()) return;
+    tab.view.setBackgroundColor?.(tab.dark ? BACKGROUND.dark : BACKGROUND.light);
+    try {
+      if (tab.dark && !tab.darkCss) tab.darkCss = await wc.insertCSS(DARK_CSS, {cssOrigin:'user'});
+      else if (!tab.dark && tab.darkCss) { const key = tab.darkCss; tab.darkCss = null; await wc.removeInsertedCSS(key); }
+    } catch { /* page navigated away meanwhile; dom-ready on the next page applies it */ }
+  }
   function bounds(id, value) {
     const tab = tabs.get(id);
     if (!tab || active !== id) return;
     const box = pageBounds(value?.bounds, getWindow()?.getContentSize() || [0,0]);
     if (box) tab.view.setBounds(box);
-    tab.view.setVisible(Boolean(value?.visible && box && box.width > 20 && box.height > 20));
+    if (typeof value?.dark === 'boolean' && value.dark !== tab.dark) { tab.dark = value.dark; void paintTheme(tab); }
+    const shown = Boolean(value?.visible && box && box.width > 20 && box.height > 20);
+    tab.view.setVisible(shown);
+    // A view that was hidden can come back without repainting (an empty box): ask it to draw again.
+    if (shown && !tab.shown && !tab.view.webContents.isDestroyed()) tab.view.webContents.invalidate?.();
+    tab.shown = shown;
   }
   async function action(id, name) {
     const tab = tabs.get(id);
