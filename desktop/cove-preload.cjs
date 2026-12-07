@@ -10,7 +10,8 @@ contextBridge.exposeInMainWorld("cove", {
   clear: () => ipcRenderer.send("cove:clear"),
   openMain: tool => ipcRenderer.send("cove:open-main", tool === "dictate" || tool === "attach" ? tool : ""),
   hideBubble: () => ipcRenderer.send("cove:hide-bubble"),
-  drag: point => ipcRenderer.send("cove:drag", {x: Number(point?.x), y: Number(point?.y)}),
+  drag: point => ipcRenderer.send("cove:drag", {cx: Number(point?.cx), cy: Number(point?.cy), offX: Number(point?.offX), offY: Number(point?.offY)}),
+  tabMenu: () => ipcRenderer.send("cove:tab-menu"),
   dragEnd: () => ipcRenderer.send("cove:drag-end"),
   onState: callback => {
     if (typeof callback !== "function") return () => {};
