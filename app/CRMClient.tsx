@@ -360,6 +360,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   })}),[workspaceId]);
   useEffect(()=>()=>workspaceSaveQueue.queue.cancelPending(),[workspaceSaveQueue]);
   const workspaceSaveTimerRef=useRef<number|undefined>(undefined);
+  // Settings as last loaded or saved: sent with each save so settings this window didn't touch can't undo newer ones.
+  const profileBaseRef=useRef<WorkspaceProfile|null>(null);
   const flushLocalSaveRef=useRef<(()=>void)|null>(null);
   useEffect(()=>()=>flushLocalSaveRef.current?.(),[]);
   const resumeAfterWrapRef=useRef(false);
@@ -439,7 +441,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
           }catch{}
         }
         if(canceled)return;
-        setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);
+        setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);profileBaseRef.current=localProfile;
         const query=new URLSearchParams(window.location.search);
         if(query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")||"");setSettingsSection("integrations");setView("settings");
@@ -481,7 +483,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
       return()=>{window.clearTimeout(timer);window.removeEventListener("pagehide",persistLocal)};
     }
     queueMicrotask(()=>setWorkspaceSyncStatus("Saving changes…"));
-    workspaceSaveTimerRef.current=window.setTimeout(()=>{workspaceSaveTimerRef.current=undefined;void workspaceSaveQueue.queue.save(JSON.stringify({leads:allLeads,callLogs:callLogs.slice(0,500),profile:workspaceProfile})).then(latest=>{if(latest)setWorkspaceSyncStatus(`Saved ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`)}).catch(()=>setWorkspaceSyncStatus("Offline · automatic retry pending"))},600);
+    workspaceSaveTimerRef.current=window.setTimeout(()=>{workspaceSaveTimerRef.current=undefined;const sentProfile=workspaceProfile;void workspaceSaveQueue.queue.save(JSON.stringify({leads:allLeads,callLogs:callLogs.slice(0,500),profile:sentProfile,profileBase:profileBaseRef.current})).then(latest=>{if(latest)profileBaseRef.current=sentProfile;if(latest)setWorkspaceSyncStatus(`Saved ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`)}).catch(()=>setWorkspaceSyncStatus("Offline · automatic retry pending"))},600);
     return()=>{if(workspaceSaveTimerRef.current){window.clearTimeout(workspaceSaveTimerRef.current);workspaceSaveTimerRef.current=undefined}};
   },[allLeads,callLogs,workspaceProfile,workspaceHydrated,clerkEnabled,workspaceId,workspaceSavePulse,workspaceSaveQueue]);
   useEffect(()=>{if(!workspaceHydrated||!workspaceSyncStatus.startsWith("Offline"))return;const retry=window.setTimeout(()=>setWorkspaceSavePulse(value=>value+1),5000);return()=>window.clearTimeout(retry)},[workspaceSyncStatus,workspaceHydrated]);
