@@ -42,7 +42,9 @@
       "message.js",
       "overlay.js",
       "splash.html",
-      "offline.html"
+      "offline.html",
+      "browser-sign-in.mjs",
+      "signin.html"
     ],
     "extraResources": [
       {"from":"local-writing.py","to":"local-writing.py"},
@@ -75,6 +77,9 @@
       "category": "public.app-category.business",
       "artifactName": "Pacifica-${version}.${ext}"
     },
+    "protocols": [
+      {"name": "Pacifica", "schemes": ["pacifica"]}
+    ],
     "publish": [
       {
         "provider": "github",

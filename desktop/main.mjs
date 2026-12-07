@@ -8,6 +8,7 @@ import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
 import {offerBedrock} from "./bedrock-setup.mjs";
 import {createCove} from "./cove.mjs";
+import {createBrowserSignIn, protocol as appProtocol, protocolUrlFrom} from "./browser-sign-in.mjs";
 import {execFile} from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
@@ -50,12 +51,17 @@ const startInBackground=process.argv.includes("--background");
 let cove=null;
 const primaryInstance=app.requestSingleInstanceLock();
 if(!primaryInstance)app.quit();
-else app.on("second-instance",()=>showMain());
+else app.on("second-instance",(_event,argv)=>{const url=protocolUrlFrom(argv||[]);if(url)void browserSignIn.handleUrl(url);else showMain()});
+// pacifica:// brings browser sign-ins back to this app.
+if(process.defaultApp&&process.argv.length>=2)app.setAsDefaultProtocolClient(appProtocol,process.execPath,[path.resolve(process.argv[1])]);
+else app.setAsDefaultProtocolClient(appProtocol);
+app.on("open-url",(event,url)=>{event.preventDefault();void app.whenReady().then(()=>browserSignIn.handleUrl(url))});
 function showMain(){
   if(!mainWindow||mainWindow.isDestroyed()){createWindow();return}
   if(mainWindow.isMinimized())mainWindow.restore();
   mainWindow.show();mainWindow.focus();
 }
+const browserSignIn=createBrowserSignIn({appOrigin,shell,getWindow:()=>mainWindow,showMain:()=>showMain(),waitPage:path.join(__dirname,"signin.html")});
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
 const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
@@ -279,8 +285,9 @@ function createWindow(){
     // Keep the CRM signed in behind Cove instead of quitting.
     event.preventDefault();mainWindow.hide();cove.firstHide();
   });
-  mainWindow.webContents.on("did-navigate",(_event,url)=>{if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){localWritingJob?.abort();messageQueue=[];seenMessages.clear();messageWindow?.hide();carrierTabs.reset();connectedPages.close()}});
-  mainWindow.webContents.on("will-navigate",(event,url)=>{if(showingOffline&&url==="https://pacificacrm.com/dashboard?desktop=1"){event.preventDefault();showingOffline=false;void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);return}if(!isTrustedNavigation(url)){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url)}});
+  mainWindow.webContents.on("will-redirect",(event,url)=>{if(event.isMainFrame!==false&&browserSignIn.intercept(url))event.preventDefault()});
+  mainWindow.webContents.on("did-navigate",(_event,url)=>{browserSignIn.loaded(url);if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){localWritingJob?.abort();messageQueue=[];seenMessages.clear();messageWindow?.hide();carrierTabs.reset();connectedPages.close()}});
+  mainWindow.webContents.on("will-navigate",(event,url)=>{if(browserSignIn.intercept(url)){event.preventDefault();return}if(showingOffline&&url==="https://pacificacrm.com/dashboard?desktop=1"){event.preventDefault();showingOffline=false;void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);return}if(!isTrustedNavigation(url)){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url)}});
   mainWindow.webContents.on("render-process-gone",(_event,details)=>{carrierTabs.reset();if(details.reason!=="clean-exit")recoverMainRenderer(`renderer process gone: ${details.reason}`)});
   mainWindow.webContents.on("unresponsive",()=>{
     clearTimeout(unresponsiveTimer);
@@ -298,7 +305,9 @@ function createWindow(){
     void Promise.resolve(mainWindow.loadFile(offlineFile)).then(finishSplash).catch(finishSplash);
   }
   mainWindow.webContents.on("did-fail-load",(_event,code,_description,_url,isMainFrame)=>{if(isMainFrame&&code!==-3)showOffline()});
+  const launchUrl=protocolUrlFrom(process.argv);
   void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);
+  if(launchUrl)setTimeout(()=>void browserSignIn.handleUrl(launchUrl),0);
   mainWindow.on("closed",()=>{localWritingJob?.abort();carrierTabs.reset();connectedPages.close();clearTimeout(unresponsiveTimer);clearTimeout(rendererRecoveryTimer);clearTimeout(splashTimeout);if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;messageWindow?.close();messageWindow=null;overlayWindow?.close();overlayWindow=null;mainWindow=null});
 }
 
@@ -410,6 +419,7 @@ ipcMain.on("pacifica:wrap-action",(event,action)=>{
 });
 
 function trustedMain(event){return mainWindow&&event.sender===mainWindow.webContents&&isAppUrl(event.senderFrame?.url||"")}
+ipcMain.handle("pacifica:open-in-browser",(event,url)=>trustedMain(event)&&typeof url==="string"?browserSignIn.openInBrowser(url):false);
 
 ipcMain.handle("pacifica:enter-call-overlay",(event)=>{
   if(!trustedMain(event)||(!lastCallState.active&&!lastCallState.wrapUp&&!lastCallState.incoming))return false;
