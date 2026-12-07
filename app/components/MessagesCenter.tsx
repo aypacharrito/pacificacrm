@@ -5,6 +5,7 @@ import {RecipientPicker, WallpaperPicker, useConversationPreferences} from "./Co
 import {useThreadReading} from "../hooks/use-thread-reading";
 import {useLanguage} from "./LanguageProvider";
 import {memo,useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from "react";
+import {readViewCache,writeViewCache} from "../lib/view-cache";
 import {aiTextLockReason,blocksAiText} from "../lib/ai-sms-recipients";
 import {smsSegments,type NurtureState} from "../lib/lead-warming-policy";
 import {conversationInboxStatus,matchesConversationFilter,stoppedSmsPhones} from "../lib/message-inbox";
@@ -29,6 +30,8 @@ import MessageTemplateVault from "./MessageTemplateVault";
 import {useScrollActivity} from "../hooks/use-scroll-activity";
 
 export type MessageLead={backupReplyDisabled?:boolean;nurture?:NurtureState;replyReviews?:ReplyReviews;workflowUpdatedAt?:string;automationUpdatedAt?:string;automationEnabled?:boolean;status?:string;id:number;name:string;phone:string;email:string;product:string;city:string;line:"life"|"home-auto";notes:string;stage:string;outcome:string;followUp:string;importedAt:string;lastContact:string;sourceDisposition:string;source?:string;received?:string;doNotCall:boolean;smsConsent?:boolean;smsOptOut?:boolean;lastSmsAt?:string;emailConsent?:boolean;emailOptOut?:boolean;lastEmailAt?:string;communications?:StoredCommunication[];attempts?:number;lastAttemptAt?:string;automationNextAt?:string;automationStatus?:string;priorityOverride?:"auto"|"high"|"low"};
+const cachedSmsLimit=300;
+type MessagesCache={sms?:SmsMessage[];phone?:string;smsReady?:boolean;smsMessage?:string;email?:EmailStatus};
 type SmsMessage={mediaCount?:number;attachments?:MessageAttachment[];id:string;direction:string;from:string;to:string;body:string;status:string;sentAt:string;errorCode?:number|null;failureReason?:string|null};
 type Channel="sms"|"email";
 type EmailStatus={configured:boolean;provider:"gmail"|"none";from:string;message:string};
@@ -105,13 +108,16 @@ export default function MessagesCenter({owner=false,workspaceId,memberId="",prof
     window.addEventListener("popstate", navigate);
     return () => window.removeEventListener("popstate", navigate);
   }, [visible, workspaceId, memberId]);
-  const [smsMessages,setSmsMessages]=useState<SmsMessage[]>([]);
-  const [twilioNumber,setTwilioNumber]=useState("");
-  const [emailStatus,setEmailStatus]=useState<EmailStatus>({configured:false,provider:"none",from:"",message:"Checking email provider…"});
+  // Last texts this person saw on this device, so the inbox opens with conversations while the live list loads.
+  const cacheScope=memberId?JSON.stringify([workspaceId,memberId]):"";
+  const [cached]=useState(()=>readViewCache<MessagesCache>("messages",cacheScope));
+  const [smsMessages,setSmsMessages]=useState<SmsMessage[]>(()=>cached?.sms||[]);
+  const [twilioNumber,setTwilioNumber]=useState(()=>cached?.phone||"");
+  const [emailStatus,setEmailStatus]=useState<EmailStatus>(()=>cached?.email||{configured:false,provider:"none",from:"",message:"Checking email provider…"});
   const [selectedId,setSelectedId]=useState<number|null>(initialLeadId??null);
   const [channel,setChannel]=useState<Channel>(initialChannel||"sms");
-  const [smsConnection,setSmsConnection]=useState<"checking"|"ready"|"error">("checking");
-  const [smsSetupMessage,setSmsSetupMessage]=useState("Checking SMS sending setup…");
+  const [smsConnection,setSmsConnection]=useState<"checking"|"ready"|"error">(()=>cached?.smsReady?"ready":"checking");
+  const [smsSetupMessage,setSmsSetupMessage]=useState(()=>cached?.smsReady&&cached.smsMessage||"Checking SMS sending setup…");
   const [rankingNow,setRankingNow]=useState(()=>Date.now());
   const [contactSearch,setContactSearch]=useState("");
   const [inboxFilter,setInboxFilter]=useState(()=>{const lead=leads.find(item=>item.id===initialLeadId);return lead&&(lead.stage==="Closed"||lead.doNotCall||(initialChannel==="email"?lead.emailOptOut:lead.smsOptOut))?"closed":"all"});
@@ -224,10 +230,16 @@ export default function MessagesCenter({owner=false,workspaceId,memberId="",prof
         if(JSON.stringify(communications)!==JSON.stringify(cleanCommunications(local.communications)))patchLead.current(local.id,{communications});
       }
     }
+    if(cacheScope&&smsResult.status==="fulfilled"&&smsResult.value.response.ok){
+      const data=smsResult.value.data;
+      const sms=[...(data.messages||[])].sort((a,b)=>Date.parse(b.sentAt)-Date.parse(a.sentAt)).slice(0,cachedSmsLimit);
+      const email=emailResult.status==="fulfilled"&&emailResult.value.response.ok?{configured:emailResult.value.data.configured,provider:emailResult.value.data.provider,from:emailResult.value.data.from,message:emailResult.value.data.message}:undefined;
+      writeViewCache<MessagesCache>("messages",cacheScope,{sms,phone:data.phone||"",smsReady:Boolean(data.sending?.configured),smsMessage:data.sending?.message||"",email});
+    }
     if(emailResult.status==="fulfilled"&&emailResult.value.response.ok)setEmailStatus(emailResult.value.data);
     else setEmailStatus({configured:false,provider:"none",from:"",message:emailResult.status==="rejected"?"Email provider check failed":emailResult.value.data.error||"Email provider not configured"});
     } finally {loadingMessages.current=false;}
-  },[workspaceId]);
+  },[workspaceId,cacheScope]);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;deliveryTimers.current.forEach(window.clearTimeout);deliveryTimers.current=[]}},[]);
   useEffect(()=>{if(!visible)return;const initial=window.setTimeout(()=>void load(),0);const timer=window.setInterval(()=>void load(),30000);return()=>{window.clearTimeout(initial);window.clearInterval(timer)}},[load,visible]);
   useEffect(()=>{if(!visible)return;const timer=window.setInterval(()=>setRankingNow(Date.now()),30000);return()=>window.clearInterval(timer)},[visible]);
