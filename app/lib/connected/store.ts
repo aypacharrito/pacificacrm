@@ -27,7 +27,7 @@ export function seal(value: unknown, context: string) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
   cipher.setAAD(Buffer.from(prefix + context));
-  const encrypted = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()]);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
 }
 export function unseal<T>(value: string, context: string): T {
