@@ -45,6 +45,13 @@ function rowDate(at: number) {
   return date.toLocaleDateString(undefined, date.getFullYear() === now.getFullYear() ? {month: 'short', day: 'numeric'} : {year: 'numeric', month: 'short', day: 'numeric'});
 }
 
+// Shown like Gmail: the sender's HTML in a frame with no scripts, forms or same-origin access.
+// Its own policy blocks everything but inline styles and https/data images; links open outside the app.
+const emailFrame = "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src https: data:\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\"><style>html,body{margin:0;background:#fff;color:#202124;font:14px/1.5 Arial,Helvetica,sans-serif;word-wrap:break-word}body{padding:18px}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>";
+function emailDocument(html: string) {
+  return emailFrame + html + '</body></html>';
+}
+
 export default function ConnectedMail({source, onSettings}: {source?: string; onSettings: () => void}) {
   const [mailboxesOpen, setMailboxesOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -249,7 +256,9 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
               <option value="">Move to…</option>{moves.map(folder => <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>)}</select>
               <button type="button" disabled={!target || busy} onClick={() => void write('move')}>Move</button></>}
           </div> : null}
-          <div className={styles.body}>{detail.text || 'No text available.'}</div>
+          {detail.html ? <iframe className={styles.htmlBody} title={'Message: ' + (detail.subject || '(No subject)')}
+            sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={emailDocument(detail.html)}/>
+            : <div className={styles.body}>{detail.text || 'No text available.'}</div>}
           {detail.attachments.length > 0 && <section><h3>Attachments</h3><ul className={styles.attachments}>{detail.attachments.map(item =>
             <li key={item.id}><a href={item.download}>{item.name}</a></li>)}</ul></section>}
           {detail.related.length > 0 && <section><h3>Other messages in this thread</h3><ul className={styles.attachments}>{detail.related.map(row =>

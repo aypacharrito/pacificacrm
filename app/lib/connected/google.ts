@@ -165,12 +165,13 @@ export function googleClient(grant: Grant, token: string): Client {
       const branches = parts(raw.payload);
       const plain = branches.find(child => !child.filename && child.mimeType === 'text/plain');
       const html = branches.find(child => !child.filename && child.mimeType === 'text/html');
-      const text = plain ? await loadPart(id, plain) : html ? htmlText(await loadPart(id, html)) : '';
+      const markup = html ? await loadPart(id, html) : '';
+      const text = plain ? await loadPart(id, plain) : markup ? htmlText(markup) : '';
       const attachments: Attachment[] = branches.flatMap((child, index) => child.filename ?
         [{id: String(index), name: child.filename, size: child.body?.size}] : []);
       const thread = await get<{messages?: GmailMessage[]}>('threads/' + pathPart(row.thread) + '?format=metadata&fields=' +
         pathPart('messages(id,threadId,labelIds,internalDate,snippet,payload/headers)')).catch(() => ({} as {messages?: GmailMessage[]}));
-      return {...row, text, attachments, related: (thread.messages || []).filter(message => message.id !== id).slice(-30).map(message => gmailMessage(message, grant.email))};
+      return {...row, text, html: markup || undefined, attachments, related: (thread.messages || []).filter(message => message.id !== id).slice(-30).map(message => gmailMessage(message, grant.email))};
     },
     async attachment(id, index) {
       const raw = await get<GmailMessage>('messages/' + pathPart(id) + '?format=full');

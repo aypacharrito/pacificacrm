@@ -204,6 +204,7 @@ export function microsoftClient(grant: Grant, token: string): Client {
         '$top': '25', '$select': mailFields, '$filter': "conversationId eq '" + raw.conversationId.replace(/'/g, "''") + "'",
       })).catch(() => ({} as Collection<GraphMail>)) : {};
       return {...row, text: raw.body?.contentType === 'html' ? htmlText(raw.body.content || '') : raw.body?.content || '',
+        html: raw.body?.contentType === 'html' && raw.body.content ? raw.body.content : undefined,
         attachments: attachments.filter(item => !item.isInline).map(item => ({id: item.id, name: item.name || 'Attachment', size: item.size})),
         related: (related.value || []).filter(item => item.id !== id).map(item => graphMessage(item, folders))};
     },
