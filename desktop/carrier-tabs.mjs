@@ -56,8 +56,17 @@ const BACKGROUND = {dark:'#161618', light:'#ffffff'};
 
 // Carrier windows have no page capture or host bridge. Their only preload is
 // carrier-preload.cjs (isolated world): it reports submitted sign-ins and fills saved ones.
+const WARM_LIMIT = 4;
 const PENDING_USER_MS = 10 * 60 * 1000;
-export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined}) {
+// Automatic sign-in: one press of the portal's button per step (username page, password page, home page's
+// "Log in" link) in this window. A sign-in form that comes back after that means the saved password was refused,
+// so Pacifica fills it and stops instead of trying again (repeated tries can lock a carrier account).
+export const AUTO_RETRY_MS = 5 * 60 * 1000;
+const BLOCKED = {
+  captcha:name => name + ' wants you to confirm you’re not a robot. Finish that and press Sign in.',
+  code:name => name + ' sent a verification code. Enter it to finish signing in.',
+};
+export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true}) {
   const tabs = new Map();
   const forgetting = new Set();
   let member = '', active = '';
@@ -98,45 +107,67 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (forgetting.has(hash)) throw Error('Finishing sign-out. Try again shortly.');
     current()?.view.setVisible(false);
     active = id;
-    if (!tabs.has(id)) {
-      const partition = session.fromPartition('persist:pacifica-carrier-' + hash);
-      partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
-      partition.setPermissionCheckHandler(() => false);
-      const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
-      const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, dark:false, darkCss:null, shown:false};
-      tabs.set(id, tab);
-      win.contentView.addChildView(view);
-      view.setVisible(false);
-      const wc = view.webContents;
-      const notify = () => { if (current() === tab) publish(); };
-      function block(event, url) {
-        const destination = typeof url === 'string' ? url : (url?.url ?? event.url);
-        if (!carrierDestination(carrier, destination)) {
-          event.preventDefault();
-          tab.error = 'This sign-in needs another website. Continue in your browser.';
-          notify();
-        }
-      }
-      wc.on('will-navigate', block);
-      wc.on('will-redirect', block);
-      wc.setWindowOpenHandler(() => {
-        tab.error = 'This portal needs another window. Continue in your browser.';
-        notify();
-        return {action:'deny'};
-      });
-      for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
-      // Each new page needs the dark style again, and a repaint so it never shows as an empty box.
-      wc.on('did-navigate', () => { tab.darkCss = null; });
-      wc.on('dom-ready', () => void paintTheme(tab));
-      wc.on('did-stop-loading', () => { if (tab.shown && !wc.isDestroyed()) wc.invalidate?.(); });
-      wc.on('did-fail-load', (_event, code, _message, _url, main) => {
-        if (main && code !== -3) { tab.error = 'Portal unavailable. Retry or open it in your browser.'; notify(); }
-      });
-      wc.on('render-process-gone', () => {tab.error='Portal stopped responding. Reload to continue.'; notify();});
-      void wc.loadURL(carrier.url).catch(() => {tab.error='Could not load the portal. Continue in your browser.';notify();});
-    }
+    if (!tabs.has(id)) open(id, carrier, hash, win);
     publish();
     return state();
+  }
+  function open(id, carrier, hash, win) {
+    const partition = session.fromPartition('persist:pacifica-carrier-' + hash);
+    partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
+    partition.setPermissionCheckHandler(() => false);
+    const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
+    const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, auto:{}, autoFailed:false, dark:false, darkCss:null, shown:false};
+    tabs.set(id, tab);
+    win.contentView.addChildView(view);
+    view.setVisible(false);
+    const wc = view.webContents;
+    const notify = () => { if (current() === tab) publish(); };
+    function block(event, url) {
+      const destination = typeof url === 'string' ? url : (url?.url ?? event.url);
+      if (!carrierDestination(carrier, destination)) {
+        event.preventDefault();
+        tab.error = 'This sign-in needs another website. Continue in your browser.';
+        notify();
+      }
+    }
+    wc.on('will-navigate', block);
+    wc.on('will-redirect', block);
+    wc.setWindowOpenHandler(() => {
+      tab.error = 'This portal needs another window. Continue in your browser.';
+      notify();
+      return {action:'deny'};
+    });
+    for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
+    // Each new page needs the dark style again, and a repaint so it never shows as an empty box.
+    wc.on('did-navigate', () => { tab.darkCss = null; });
+    wc.on('dom-ready', () => void paintTheme(tab));
+    wc.on('did-stop-loading', () => { if (tab.shown && !wc.isDestroyed()) wc.invalidate?.(); });
+    wc.on('did-fail-load', (_event, code, _message, _url, main) => {
+      if (main && code !== -3) { tab.error = 'Portal unavailable. Retry or open it in your browser.'; notify(); }
+    });
+    wc.on('render-process-gone', () => {tab.error='Portal stopped responding. Reload to continue.'; notify();});
+    void wc.loadURL(carrier.url).catch(() => {tab.error='Could not load the portal. Continue in your browser.';notify();});
+  }
+  // Open carriers with a saved sign-in in the background (hidden), so they're already signed in when the
+  // owner clicks their tab. Never switches the shown tab and never opens another member's carriers.
+  function warm(items, scope) {
+    const win = getWindow();
+    if (!vault || !Array.isArray(items) || !win || win.isDestroyed() || typeof scope !== 'string' || !scope || scope.length > 400) return [];
+    if (member && scope !== member) return [];
+    member = scope;
+    const opened = [];
+    for (const item of items.slice(0, 12)) {
+      if (opened.length >= WARM_LIMIT || !item || typeof item.id !== 'string') continue;
+      const carrier = resolveCarrier(item.id, item.portal);
+      if (!carrier) continue;
+      const hash = signInKey(scope, carrier);
+      if (forgetting.has(hash) || !vault.get(hash)) continue;
+      if (tabs.has(item.id) && tabs.get(item.id).carrier.url === carrier.url) { opened.push(item.id); continue; }
+      if (tabs.has(item.id)) continue;
+      open(item.id, carrier, hash, win);
+      opened.push(item.id);
+    }
+    return opened;
   }
   async function paintTheme(tab) {
     const wc = tab.view.webContents;
@@ -190,9 +221,39 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const frame = event.senderFrame;
     // WebFrameMain wrappers aren't guaranteed to be the same object, so check for the top frame itself.
     if (!frame || frame.parent || !carrierDestination(tab.carrier, frame.url) || !carrierDestination(tab.carrier, wc.getURL())) return;
+    const now = Date.now();
+    const recent = step => now - (tab.auto[step] || 0) < AUTO_RETRY_MS;
     if (payload.type === 'form') {
       const saved = vault.get(tab.hash);
-      if (saved) wc.send('pacifica:carrier-fill', {username:payload.user ? saved.username : '', password:payload.password ? saved.password : ''});
+      if (!saved) return;
+      const step = payload.password ? 'password' : 'user';
+      const submit = autoSignIn && !tab.autoFailed && !recent(step);
+      if (!submit && step === 'password' && recent('password') && !tab.autoFailed) {
+        tab.autoFailed = true;
+        tab.notice = 'The saved ' + tab.carrier.name + ' password didn’t work. Sign in once yourself and Pacifica will save the new one.';
+        if (current() === tab) publish();
+      }
+      wc.send('pacifica:carrier-fill', {username:payload.user ? saved.username : '', password:payload.password ? saved.password : '', submit});
+      return;
+    }
+    if (payload.type === 'page') {
+      // Past the sign-in pages: the next sign-out or time-out may sign in again.
+      if (recent('password') || recent('user')) { tab.autoFailed = false; if (tab.notice.startsWith('Signing in')) { tab.notice = ''; if (current() === tab) publish(); } }
+      // A home page without a sign-in form: press its "Log in" link once, so the portal opens on the sign-in page.
+      if (autoSignIn && !tab.autoFailed && vault.get(tab.hash) && !recent('open')) wc.send('pacifica:carrier-open-login');
+      return;
+    }
+    if (payload.type === 'auto') {
+      if (!['user','password','open'].includes(payload.step)) return;
+      tab.auto[payload.step] = now;
+      if (payload.step === 'password') { tab.error = ''; tab.notice = 'Signing in to ' + tab.carrier.name + ' with your saved sign-in…'; if (current() === tab) publish(); }
+      return;
+    }
+    if (payload.type === 'blocked') {
+      const text = BLOCKED[payload.reason];
+      if (!text) return;
+      tab.notice = text(tab.carrier.name);
+      if (current() === tab) publish();
       return;
     }
     if (payload.type !== 'submit') return;
@@ -207,7 +268,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const saved = vault.get(tab.hash);
     if (saved && saved.username === username && saved.password === typed.password) return;
     // Saved without asking: signing in once inside Pacifica is the owner's whole step.
-    try { vault.set(tab.hash, {username, password:typed.password}); tab.error = ''; tab.notice = (saved ? 'Updated' : 'Saved') + ' your ' + tab.carrier.name + ' sign-in on this computer.'; }
+    try { vault.set(tab.hash, {username, password:typed.password}); tab.error = ''; tab.autoFailed = false; tab.auto = {}; tab.notice = (saved ? 'Updated' : 'Saved') + ' your ' + tab.carrier.name + ' sign-in on this computer.'; }
     catch (error) { tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }
     if (current() === tab) publish();
   }
@@ -225,6 +286,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const {key} = signInFor(id, scope, portal);
     if (!vault) throw Error('Saved sign-ins aren’t available here.');
     vault.set(key, login);
+    for (const tab of tabs.values()) if (tab.hash === key) { tab.autoFailed = false; tab.auto = {}; }
     for (const tab of tabs.values()) if (tab.hash === key) tab.notice = 'Saved your ' + tab.carrier.name + ' sign-in on this computer.';
     publish();
     return savedSignIn(id, scope, portal);
@@ -235,5 +297,5 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     publish();
     return savedSignIn(id, scope, portal);
   }
-  return {select, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn};
+  return {select, warm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn};
 }

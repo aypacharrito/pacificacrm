@@ -64,12 +64,12 @@ test('signing in once inside a carrier tab saves it with no other step, then fil
   assert.match(tabs.state().notice, /Saved your Mercury sign-in/);
   assert.equal(JSON.stringify(tabs.state()).includes('hunter22'), false, 'the password never goes to the CRM page');
   tabs.login(from(mercury), {type:'form', user:true, password:true});
-  assert.deepEqual(mercury.webContents.sent.at(-1), ['pacifica:carrier-fill', {username:'dcarranza', password:'hunter22'}]);
+  assert.deepEqual(mercury.webContents.sent.at(-1), ['pacifica:carrier-fill', {username:'dcarranza', password:'hunter22', submit:true}]);
   // A changed password replaces the saved one.
   tabs.login(from(mercury), {type:'submit', username:'dcarranza', password:'newer33'});
   assert.match(tabs.state().notice, /Updated/);
   tabs.login(from(mercury), {type:'form', user:false, password:true});
-  assert.deepEqual(mercury.webContents.sent.at(-1)[1], {username:'', password:'newer33'});
+  assert.deepEqual(mercury.webContents.sent.at(-1)[1], {username:'', password:'newer33', submit:true});
   await tabs.action('mercury', 'remove-login');
   assert.equal(tabs.state().saved, '');
   // Another member never sees this member's sign-in.
@@ -95,4 +95,80 @@ test('sign-ins are ignored from other sites, subframes and unknown senders', () 
   mercury.webContents.sent.length = 0;
   tabs.login(from(mercury), {type:'form', user:true, password:true});
   assert.equal(mercury.webContents.sent.length, 0, 'a saved password is never handed to another website');
+});
+
+test('a saved sign-in is pressed once per step; a sign-in form that comes back means the password was refused', () => {
+  const {views, tabs, vault} = harness();
+  tabs.select('mercury', 'agency/member-a');
+  const mercury = views[0];
+  const sent = () => mercury.webContents.sent.at(-1);
+  // Nothing saved: nothing filled or pressed.
+  tabs.login(from(mercury), {type:'form', user:true, password:true});
+  assert.equal(mercury.webContents.sent.length, 0);
+  tabs.login(from(mercury), {type:'submit', username:'dcarranza', password:'hunter22'});
+  // A home page with only a "Log in" link: Pacifica asks the page to open it, once.
+  tabs.login(from(mercury), {type:'page'});
+  assert.deepEqual(sent(), ['pacifica:carrier-open-login', undefined]);
+  tabs.login(from(mercury), {type:'auto', step:'open'});
+  mercury.webContents.sent.length = 0;
+  tabs.login(from(mercury), {type:'page'});
+  assert.equal(mercury.webContents.sent.length, 0, 'the Log in link is pressed once');
+  // Username page, then password page: each pressed once.
+  tabs.login(from(mercury), {type:'form', user:true, password:false});
+  assert.deepEqual(sent()[1], {username:'dcarranza', password:'', submit:true});
+  tabs.login(from(mercury), {type:'auto', step:'user'});
+  tabs.login(from(mercury), {type:'form', user:false, password:true});
+  assert.equal(sent()[1].submit, true);
+  tabs.login(from(mercury), {type:'auto', step:'password'});
+  assert.match(tabs.state().notice, /Signing in to Mercury/);
+  assert.equal(JSON.stringify(tabs.state()).includes('hunter22'), false);
+  // The password form again: the saved password was refused. Fill it, don't press, say so.
+  tabs.login(from(mercury), {type:'form', user:true, password:true});
+  assert.equal(sent()[1].submit, false);
+  assert.match(tabs.state().notice, /didn’t work/);
+  tabs.login(from(mercury), {type:'form', user:true, password:true});
+  assert.equal(sent()[1].submit, false, 'never a second try');
+  // The owner signs in with the new password: saved, and automatic sign-in works again.
+  tabs.login(from(mercury), {type:'submit', username:'dcarranza', password:'newer33'});
+  assert.match(tabs.state().notice, /Updated/);
+  tabs.login(from(mercury), {type:'form', user:true, password:true});
+  assert.deepEqual(sent()[1], {username:'dcarranza', password:'newer33', submit:true});
+  assert.ok(vault.available());
+});
+
+test('a CAPTCHA or verification code is handed back to the owner', () => {
+  const {views, tabs} = harness();
+  tabs.select('mercury', 'agency/member-a');
+  const mercury = views[0];
+  tabs.login(from(mercury), {type:'blocked', reason:'captcha'});
+  assert.match(tabs.state().notice, /not a robot/);
+  tabs.login(from(mercury), {type:'blocked', reason:'code'});
+  assert.match(tabs.state().notice, /verification code/);
+  tabs.login(from(mercury), {type:'blocked', reason:'<b>other</b>'});
+  assert.match(tabs.state().notice, /verification code/, 'unknown reasons are ignored');
+  // From another site nothing is shown.
+  mercury.url = 'https://evil.example.test/';
+  tabs.login(from(mercury), {type:'blocked', reason:'captcha'});
+  assert.match(tabs.state().notice, /verification code/);
+});
+
+test('carriers with a saved sign-in open hidden in the background, only for the same member', () => {
+  const {views, tabs, vault} = harness();
+  assert.deepEqual(tabs.warm([{id:'mercury'}], 'agency/member-a'), [], 'nothing saved, nothing opened');
+  tabs.select('mercury', 'agency/member-a');
+  tabs.login(from(views[0]), {type:'submit', username:'a', password:'one'});
+  tabs.select('farmers', 'agency/member-a');
+  tabs.login(from(views[1]), {type:'submit', username:'b', password:'two'});
+  void tabs.action('mercury', 'close');
+  void tabs.action('farmers', 'close');
+  const before = views.length;
+  assert.deepEqual(tabs.warm([{id:'mercury'}, {id:'farmers'}, {id:'hagerty'}, {id:'nope'}, null], 'agency/member-a'), ['mercury', 'farmers']);
+  assert.equal(views.length, before + 2);
+  assert.equal(tabs.state().id, '', 'warming never switches the shown tab');
+  assert.deepEqual(tabs.warm([{id:'mercury'}], 'agency/member-b'), [], 'never another member');
+  assert.deepEqual(tabs.warm('x', 'agency/member-a'), []);
+  // Selecting a warmed carrier reuses its page.
+  tabs.select('mercury', 'agency/member-a');
+  assert.equal(views.length, before + 2);
+  assert.ok(vault);
 });
