@@ -326,7 +326,7 @@ test('Quoter opens contact details, accepts customer limits and reopens the same
   }finally{await ui.close();}
 });
 
-test('on a computer Cove is a movable, resizable window that leaves Pacifica usable and minimizes to a corner',async()=>{
+test('on a computer Cove docks on the left (resizable), opens as a full page, and pops out to a movable window that minimizes to a corner',async()=>{
   const ui=await setup();
   function Fixture(){
     const [open,setOpen]=useState(false);
@@ -346,7 +346,26 @@ test('on a computer Cove is a movable, resizable window that leaves Pacifica usa
     assert.equal(document.querySelector('[class*="scrim"]'),null);
     assert.notEqual(document.body.style.overflow,'hidden');
     assert.equal(document.activeElement.getAttribute('aria-label'),'Message Cove');
-    // Opens docked on the right as a full-height sidebar, then follows a drag of its top bar.
+    // Opens docked on the left, full height, and pushes the page over by its width.
+    assert.equal(panel.dataset.mode,'dock');
+    assert.equal(document.documentElement.dataset.cove,'dock');
+    assert.deepEqual([panel.style.left,panel.style.top,panel.style.bottom,panel.style.width],['12px','12px','12px','480px']);
+    assert.equal(document.documentElement.style.getPropertyValue('--cove-push'),'490px');
+    // Drag the right edge to resize; the width is remembered.
+    const edge=panel.querySelector('[role="separator"][data-cove-grip]');
+    await act(async()=>{pointer(edge,'pointerdown',492,400);pointer(edge,'pointermove',692,400);pointer(edge,'pointerup',692,400);});
+    assert.equal(panel.style.width,'680px');
+    assert.equal(ui.window.localStorage.getItem('pacifica.cove.dock.width'),'680');
+    assert.equal(document.documentElement.style.getPropertyValue('--cove-push'),'690px');
+    // Full page fills the work area.
+    await act(async()=>button('Open Cove as a full page').click());
+    assert.equal(panel.dataset.mode,'page');
+    assert.deepEqual([panel.style.left,panel.style.right,panel.style.width],['12px','12px','auto']);
+    assert.equal(panel.querySelector('[role="separator"]'),null);
+    // Pop out: the old movable window, docked on the right, follows a drag of its top bar.
+    await act(async()=>button('Pop out Cove').click());
+    assert.equal(panel.dataset.mode,'float');
+    assert.equal(document.documentElement.dataset.cove,undefined,'a floating window does not push the page');
     assert.deepEqual([panel.style.left,panel.style.top,panel.style.width,panel.style.height],['766px','12px','662px','876px']);
     const bar=panel.querySelector('h2').closest('div').parentElement;
     await act(async()=>{pointer(bar,'pointerdown',1100,210);pointer(bar,'pointermove',700,110);pointer(bar,'pointerup',700,110);});
@@ -365,6 +384,7 @@ test('on a computer Cove is a movable, resizable window that leaves Pacifica usa
     assert.ok(panel.querySelector('textarea'));
     await act(async()=>{pointer(bar,'pointerdown',1300,860);pointer(bar,'pointerup',1300,860);});
     assert.equal(panel.dataset.minimized,'false');assert.equal(panel.style.left,'366px');
+    assert.equal(ui.window.localStorage.getItem('pacifica.cove.mode'),'float','the last mode is remembered');
   }finally{await ui.close();}
 });
 
