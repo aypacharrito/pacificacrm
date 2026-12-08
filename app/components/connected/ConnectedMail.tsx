@@ -4,6 +4,7 @@ import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {defaultPreferences, providerNames, type MailAction, type MailDetail, type MailRow, type MailView, type Preferences} from '../../lib/connected/types';
 import {connectedOverview, connectedPost, connectedRequest, connectionChanged, errorText, type AccountOverview} from './client';
 import {clearMailCache, readMailCache, writeMailCache} from './mail-cache';
+import Linkified from '../Linkified';
 import styles from './Connected.module.css';
 
 type Page = {rows: MailRow[]; next?: string; coverage: Array<{connection: string; account: string; status: string; reason?: string}>};
@@ -307,7 +308,7 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
           </div> : null}
           {detail.html ? <iframe className={styles.htmlBody} title={'Message: ' + (detail.subject || '(No subject)')}
             sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={emailDocument(detail.html)}/>
-            : <div className={styles.body}>{detail.text || 'No text available.'}</div>}
+            : <div className={styles.body}>{detail.text ? <Linkified text={detail.text}/> : 'No text available.'}</div>}
           {detail.attachments.length > 0 && <section><h3>Attachments</h3><ul className={styles.attachments}>{detail.attachments.map(item =>
             <li key={item.id}><a href={item.download}>{item.name}</a></li>)}</ul></section>}
           {detail.related.length > 0 && <section><h3>Other messages in this thread</h3><ul className={styles.attachments}>{detail.related.map(row =>

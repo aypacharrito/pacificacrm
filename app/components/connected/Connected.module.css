@@ -179,3 +179,4 @@
 @keyframes mailPulse{from{opacity:.1}to{opacity:.2}}
 @media (prefers-reduced-motion:reduce){.skeletonRow i{animation:none}}
 @media (max-width:700px){.skeletonRow{grid-template-columns:1fr 48px}.skeletonRow i:nth-child(2){grid-column:1/-1}}
+.body a{color:var(--connected-blue);text-decoration:underline;overflow-wrap:anywhere}

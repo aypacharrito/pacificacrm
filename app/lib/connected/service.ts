@@ -455,13 +455,15 @@ export async function readMail(owner: Owner, source: string): Promise<MailDetail
 // HTML bodies are shown like Gmail, but only inside a sandboxed frame with no scripts, forms or plugins
 // (see ConnectedMail). Active content is still stripped here so it never leaves the server.
 const htmlLimit = 600_000;
-function mailHtml(html?: string) {
+export function mailHtml(html?: string) {
   if (!html || html.length > htmlLimit) return undefined;
   return html
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     .replace(/<(script|iframe|object|embed|applet|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
     .replace(/<\/?(script|iframe|frame|frameset|object|embed|applet|form|base|meta|link|template|noscript)\b[^>]*>/gi, '')
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    // Every link opens in the browser: drop the sender's own targets (_self/_top would try to load inside the frame).
+    .replace(/\starget\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(href|src|action|formaction|xlink:href)\s*=\s*("|')?\s*(javascript|vbscript|data:text\/html)[^"'\s>]*\2?/gi, '$1="#"');
 }
 function mailDetail(grant: Grant, detail: Detail): MailDetail {

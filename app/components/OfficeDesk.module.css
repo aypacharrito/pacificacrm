@@ -153,3 +153,4 @@
 /* Narrow day cells (about 110px or less) drop the time so the title stays readable, as Google Calendar does. */
 .monthGrid{container-type:inline-size}
 @container (max-width:780px){.calendar .line.dotLine>time{display:none}.calendar .line{gap:4px;padding:0 4px}}
+.location{overflow-wrap:anywhere}.location a,.detail p a{color:var(--ps-accent,#5aa9ff);text-decoration:underline}
