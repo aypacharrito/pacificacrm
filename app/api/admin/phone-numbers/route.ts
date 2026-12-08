@@ -127,7 +127,7 @@ export async function POST(request:Request){
       const assignment=(await listPhoneAssignments()).find(item=>item.phoneSid===number.sid);if(!assignment)return Response.json({error:"Assign this number to a workspace first."},{status:400});
       const messagingServiceSid=String(body.messagingServiceSid||"").trim();if(messagingServiceSid&&!/^MG[a-f0-9]{32}$/i.test(messagingServiceSid))return Response.json({error:"Messaging Service SID must start with MG and contain 34 characters."},{status:400});
       const saved=await savePhoneAssignment({...assignment,smsStatus:"registered",messagingServiceSid:messagingServiceSid||assignment.messagingServiceSid,assignedAt:new Date().toISOString(),assignedBy:owner.email});
-      return Response.json({ok:true,assignment:saved,message:`SMS marked registered for ${saved.phoneNumber}. ${process.env.TWILIO_A2P_APPROVED==="true"?"SMS sending is enabled.":"Sending is still paused. Set TWILIO_A2P_APPROVED=true in Vercel for Production, then redeploy."}`});
+      return Response.json({ok:true,assignment:saved,message:`SMS marked registered for ${saved.phoneNumber}. ${process.env.TWILIO_A2P_APPROVED==="true"?"SMS sending is enabled.":"Sending is still paused. Set TWILIO_A2P_APPROVED=true in Cloudflare for production, then redeploy."}`});
     }
     if(body.action==="purchase"){
       if(body.confirmed!==true)return Response.json({error:"Confirm the recurring Twilio charge before purchasing."},{status:400});

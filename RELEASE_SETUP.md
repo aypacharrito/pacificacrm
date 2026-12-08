@@ -1,13 +1,13 @@
 # Pacifica production release setup
 
-## Required Vercel environment variables
+## Required Cloudflare Worker variables
 
 - `CRON_SECRET`: long random secret used to authenticate the scheduled automation worker.
 - `TWILIO_A2P_APPROVED`: keep `false` until the messaging campaign is approved; then change to `true` and redeploy.
 - Email: no email provider variables. Pacifica sends from the workspace owner's Google account connected in **Settings → Integrations → Connected accounts** (with "Allow explicit mailbox actions"). See `docs/connected-accounts.md` for the `PACIFICA_CONNECTED_*` settings.
 - `OPENAI_API_KEY`: AI drafting, CRM analysis, transcription, and call summaries.
 
-Existing Clerk, Upstash Redis, Twilio, Stripe, and lead webhook variables remain required. The production Vercel Pro project runs saved automation every five minutes, including while all browsers are closed. CRON_SECRET is required. The existing browser check remains a supplementary trigger; the server lease and per-action claims prevent duplicate delivery. The miner feed retains its daily schedule. After changing environment variables, redeploy Production.
+Existing Clerk, Upstash Redis, Twilio, Stripe, and lead webhook variables remain required. The Cloudflare Worker's five-minute scheduled trigger (`worker/index.ts`) keeps connected accounts in sync while all browsers are closed; saved follow-up automation joins it when `PACIFICA_SCHEDULE_FOLLOW_UPS` is `true`. CRON_SECRET is required. The existing browser check remains a supplementary trigger; the server lease and per-action claims prevent duplicate delivery. After changing environment variables, redeploy Production.
 
 ## Provider callbacks
 
@@ -28,7 +28,7 @@ Existing Clerk, Upstash Redis, Twilio, Stripe, and lead webhook variables remain
 
 ## Production behavior
 
-- The automation worker runs every five minutes on Vercel Pro. Only enabled workspace rules and eligible, permission-confirmed contacts are processed. It uses deterministic idempotency keys, retries transient failures, and moves repeatedly failing actions to needs-attention status.
+- The automation worker runs every five minutes on the Cloudflare Worker's scheduled trigger. Only enabled workspace rules and eligible, permission-confirmed contacts are processed. It uses deterministic idempotency keys, retries transient failures, and moves repeatedly failing actions to needs-attention status.
 - If the preferred provider is unavailable, Pacifica can use another consented and configured channel.
 - Incoming text/email replies stop active sequences while Pacifica is closed.
 - Email bounce, complaint, and suppression events block additional email.

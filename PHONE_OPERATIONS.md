@@ -10,7 +10,7 @@
 6. Confirm that the number shows **VOICE READY**.
 7. Have the customer reload Pacifica, choose **Go available**, and place a test call.
 
-The assignment is saved in the shared telephony control plane. Do not add a new Vercel environment variable for each customer.
+The assignment is saved in the shared telephony control plane. Do not add a new Cloudflare environment variable for each customer.
 
 ## Repair “An application error has occurred”
 

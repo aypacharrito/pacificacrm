@@ -29,7 +29,7 @@ async function resolveMonthlyPrice(plan:StripePlan,configuredPriceId:string){
 }
 
 function checkoutErrorMessage(error:{message?:string;code?:string;type?:string;param?:string}){
-  if(error.message==="STRIPE_SERVER_KEY_MISSING")return "Stripe needs a server key in Vercel before checkout can open.";
+  if(error.message==="STRIPE_SERVER_KEY_MISSING")return "Stripe needs a server key in Cloudflare before checkout can open.";
   if(error.message==="STRIPE_SERVER_KEY_INVALID")return "The Stripe server key must begin with sk_live_ or rk_live_. A pk_live_ key cannot create Checkout sessions.";
   if(error.type==="StripeAuthenticationError"||error.code==="api_key_expired")return "Stripe rejected the server key. Replace it with an active sk_live_ or properly permitted rk_live_ key from this Stripe account.";
   if(error.type==="StripePermissionError")return "The restricted Stripe key does not have permission to create Checkout sessions. Add Checkout write access or use the account's server secret key.";

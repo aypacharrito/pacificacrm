@@ -2,7 +2,7 @@
 
 ## Getting started
 
-1. Install this update and deploy your normal Vercel build.
+1. Install this update and deploy your normal Cloudflare build.
 2. Open **Miner**. Choose **Home**, **Auto**, **Commercial**, or **Real estate**.
 3. Under **Request forms**, create a form and share its link on your website, social profiles, or through referral partners. New requests can automatically become new leads, or wait for your review.
 4. Under **Discover**, choose a source and ZIP. Research selected records with AI or add prospects. You can also preview and import your own CSV files.
@@ -51,7 +51,7 @@ Restricted accounts open a separate Miner workspace. Server checks block prohibi
 
 Existing Clerk authentication, cloud workspace storage and the configured OpenAI key are reused. No additional package is needed. Encrypted form links use `QUOTE_INTAKE_SECRET` (32+ characters) or the existing Clerk secret. Changing that secret invalidates existing form links.
 
-The existing Vercel job `/api/cron/miner-feed` now processes saved searches as well as the existing licensed feed. `vercel.json` schedules it daily at 15:17 UTC. Configure `CRON_SECRET` and ensure this job is enabled in the hosting project's cron settings. These secrets and live deployment settings are not changed by the update ZIP. Up to twelve searches can be saved per workspace. The worker processes due searches with three concurrent requests within its run budget; deferred searches are retried on the next invocation. For larger workloads, use a supported more frequent schedule. Public services may throttle or temporarily fail; the cursor is preserved on failure. Each search has a **Run now** control.
+The job `/api/cron/miner-feed` processes saved searches as well as the existing licensed feed. It runs when called with `Authorization: Bearer CRON_SECRET`; it is not yet in the Cloudflare Worker's scheduled jobs (`worker/index.ts`), so add it there to run it daily. These secrets and live deployment settings are not changed by the update ZIP. Up to twelve searches can be saved per workspace. The worker processes due searches with three concurrent requests within its run budget; deferred searches are retried on the next invocation. For larger workloads, use a supported more frequent schedule. Public services may throttle or temporarily fail; the cursor is preserved on failure. Each search has a **Run now** control.
 
 ## Verification
 

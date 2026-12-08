@@ -16,6 +16,6 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run verify:vercel
+      - run: npm run verify
       - name: Source must not be rewritten by verification
         run: git diff --exit-code

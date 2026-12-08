@@ -1,4 +1,4 @@
-/** Matches the follow-up cron in vercel.json, including room for a delayed run. */
+/** Matches the Cloudflare Worker's five-minute scheduled trigger (worker/index.ts), including room for a delayed run. */
 export const cloudCheckIntervalMinutes=5;
 export function cloudAutomationHealth(value:unknown,now=Date.now()){
   const heartbeat=value&&typeof value==="object"?value as Record<string,unknown>:{};
