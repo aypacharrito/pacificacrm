@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {carrierPortals as builtInCarriers, carriersForLine, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import CarrierLogo from './CarrierLogo';
-import {coverageChoices,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
+import {coverageChoices,lifeDefaults,type LifeFields,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
 import {contactMatches} from '../lib/contact-sync';
 import Icon from './Icon';
 import styles from './CarrierWorkspace.module.css';
@@ -23,7 +23,6 @@ type CoverageControl=(typeof covers)[number]|(typeof additionalCovers)[number];
 type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'saved';id:string};
 type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
 type ScanFields={name:string;zip:string};
-const blank=(contact?:WorksheetContact):AutoWorksheet=>({id:crypto.randomUUID(),revision:0,updatedAt:'',fields:newWorksheet(contact)});
 const clock=(value:string)=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 
 async function quoteRequest<T,>(url:string,init?:RequestInit):Promise<T>{
@@ -34,6 +33,13 @@ async function quoteRequest<T,>(url:string,init?:RequestInit):Promise<T>{
 }
 
 export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft,line}:Props){
+  const isLife=line==='life';
+  const readEndpoint=endpoint+'?line='+(isLife?'life':'home-auto');
+  const blank=(contact?:WorksheetContact):AutoWorksheet=>{
+    const fields=newWorksheet(contact);
+    if(isLife){fields.vehicle='';fields.vin='';fields.zip='';fields.life={...lifeDefaults,state:contact?.state?.match(/^[A-Za-z]{2}$/)?.[0]?.toUpperCase()||'',birthDate:contact?.dateOfBirth?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0]||''};}
+    return {id:crypto.randomUUID(),revision:0,updatedAt:'',fields};
+  };
   const shownCarriers=useMemo(()=>carriersForLine(carrierPortals,line),[carrierPortals,line]);
   const [draft,setDraft]=useState(()=>blank());
   const [rows,setRows]=useState<WorksheetSummary[]>([]);
@@ -50,7 +56,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
   useEffect(()=>{onDraft?.(fields);},[fields,onDraft]);
   useEffect(()=>{
     const controller=new AbortController();
-    quoteRequest<{rows:WorksheetSummary[]}>(endpoint,{signal:controller.signal}).then(({rows:loaded})=>{
+    quoteRequest<{rows:WorksheetSummary[]}>(readEndpoint,{signal:controller.signal}).then(({rows:loaded})=>{
       if(controller.signal.aborted)return;
       setRows(current=>{
         const combined=new Map((Array.isArray(loaded)?loaded:[]).map(row=>[row.id,row]));
@@ -59,7 +65,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
       });setListError('');
     }).catch(()=>{if(!controller.signal.aborted)setListError('Saved quotes could not load.');});
     return ()=>{controller.abort();};
-  },[reload]);
+  },[reload,readEndpoint]);
   function edit<K extends keyof WorksheetFields>(key:K,value:WorksheetFields[K]){
     setDraft(previous=>({...previous,fields:{...previous.fields,[key]:value}}));setDirty(true);setNotice('');setError('');
   }
@@ -72,7 +78,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
     if(to.kind==='new'){show(blank());return;}
     if(to.kind==='contact'){show(blank(to.contact),true);return;}
     running.current=true;setBusy(true);setError('');
-    try{show(await quoteRequest<AutoWorksheet>(endpoint+'?id='+encodeURIComponent(to.id)));}
+    try{show(await quoteRequest<AutoWorksheet>(readEndpoint+'&id='+encodeURIComponent(to.id)));}
     catch(e){setError(e instanceof Error?e.message:'Could not open the saved quote.');}
     finally{running.current=false;setBusy(false);}
   }
@@ -118,12 +124,16 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
       {coverageChoices[key].map(option=><option key={option}>{option}</option>)}
     </select><small>{detail}</small></label>;
   }
+  const life=fields.life;
+  const lifeEdit=(key:keyof LifeFields,value:string)=>edit('life',{...lifeDefaults,...life,[key]:value});
+  const lifeSelect=(key:keyof LifeFields,label:string,choices:string[])=><label>{label}<select aria-label={label} value={life?.[key]||''} onChange={e=>lifeEdit(key,e.target.value)}><option value="">Choose an option</option>{choices.map(choice=><option key={choice}>{choice}</option>)}</select></label>;
   const hasQuote=[...covers,...additionalCovers].some(([key])=>Boolean(fields[key]));
   const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)).slice(0,8):[];
   return <div className={styles.quoteDesk} data-auto-worksheet>
     <div className={styles.quoteSide}>
     <section className={styles.carrierPanel} aria-label="Carrier portals">
-      <h2>Carrier portals</h2>
+      <h2>{isLife?'Life quoting tools':'Carrier portals'}</h2>
+      {isLife&&<p><a className={styles.primary} href="https://app.insurancetoolkits.com/" target="_blank" rel="noopener noreferrer">Open Insurance Toolkits ↗</a></p>}
       <div className={styles.carrierTiles}>{shownCarriers.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)} title={`Open ${c.name} to price these details`}>
         <CarrierLogo id={c.id} name={c.name}/><b>{c.name}</b><small>{c.service}</small></button>)}</div>
     </section>
@@ -142,19 +152,27 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
     {pending&&<div className={styles.unsaved} role="group" aria-label="Unsaved quote changes"><b>Discard the current edits?</b><button type="button" onClick={()=>setPending(null)}>Keep editing</button><button type="button" onClick={()=>void switchTo(pending)}>Discard edits</button></div>}
     {/* The summary only appears once there's a quote to summarize (David: no redundant "Not selected" list). */}
     <div className={styles.quoteColumns} data-summary={hasQuote?'shown':'hidden'}><form className={styles.quoteForm} onSubmit={save}>
-      <fieldset disabled={busy}><legend>Customer</legend>
+      <fieldset disabled={busy}><legend>{isLife?'Insured person':'Customer'}</legend>
         <div className={styles.customerActions}><label className={styles.contactFind}><span>Find a CRM contact</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a CRM contact"/></label>
-          <label className={styles.scanButton}>Scan license<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scanLicense(file);}}/></label>
+          {!isLife&&<label className={styles.scanButton}>Scan license<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scanLicense(file);}}/></label>}
           {search.trim()&&<ul className={styles.contactResults}>{matches.map(c=><li key={c.id}><button type="button" onClick={()=>{choose({kind:'contact',contact:c});setSearch('');}}><b>{c.name}</b><small>{c.phone||c.email}</small></button></li>)}{!matches.length&&<li>No matching contacts.</li>}</ul>}</div>
         {scan&&<div className={styles.scanReview}><b>Review scan</b><p>{[scan.name,scan.zip].filter(Boolean).join(' · ')}</p><button type="button" onClick={()=>{setDraft(d=>({...d,fields:{...d.fields,name:scan.name||d.fields.name,zip:scan.zip||d.fields.zip}}));setDirty(true);setScan(null);}}>Use scanned details</button><button type="button" onClick={()=>setScan(null)}>Cancel</button></div>}
         <div className={styles.fieldPairs}>
           <label>Full name<input required autoComplete="off" maxLength={180} value={fields.name} onChange={e=>edit('name',e.target.value)} placeholder="Customer name"/></label>
           <label>Phone number<input type="tel" autoComplete="off" maxLength={32} value={fields.phone} onChange={e=>edit('phone',e.target.value)} placeholder="(555) 010-0123"/></label>
           <label>Email<input type="email" maxLength={180} value={fields.email} onChange={e=>edit('email',e.target.value)} placeholder="name@example.com"/></label>
-          <label>Garaging ZIP<input inputMode="numeric" maxLength={10} value={fields.zip} onChange={e=>edit('zip',e.target.value)} placeholder="ZIP code"/></label>
+          {!isLife&&<label>Garaging ZIP<input inputMode="numeric" maxLength={10} value={fields.zip} onChange={e=>edit('zip',e.target.value)} placeholder="ZIP code"/></label>}
         </div>
       </fieldset>
-      <fieldset disabled={busy}><legend>Coverage</legend><div className={styles.fieldPairs}>
+      {isLife&&life?<fieldset disabled={busy}><legend>Life coverage</legend><div className={styles.fieldPairs}>
+        {lifeSelect('product','Product',['Final expense','Term life'])}
+        {lifeSelect('amountBasis','Quote by',['Face amount','Premium budget'])}
+        {life.amountBasis==='Premium budget'?<label>Premium budget ($)<input inputMode="decimal" maxLength={11} value={life.premium} onChange={e=>lifeEdit('premium',e.target.value)}/></label>:<label>Face amount ($)<input inputMode="numeric" maxLength={10} value={life.faceAmount} onChange={e=>lifeEdit('faceAmount',e.target.value)}/></label>}
+        <label>State of residence<input maxLength={2} placeholder="CA" value={life.state} onChange={e=>lifeEdit('state',e.target.value.toUpperCase())}/></label>
+        <label>Date of birth<input type="date" value={life.birthDate} onChange={e=>lifeEdit('birthDate',e.target.value)}/></label>
+        {lifeSelect('sex','Sex',['Male','Female'])}{lifeSelect('nicotine','Nicotine use',['Yes','No'])}
+        {life.product==='Term life'&&<>{lifeSelect('termLength','Requested term (years)',['10','15','20','25','30'])}{lifeSelect('returnOfPremium','Return of premium',['Yes','No'])}</>}
+      </div><p>Save the requested coverage here. Sign in to Insurance Toolkits to compare carrier premiums. Opening the tool does not send these details.</p></fieldset>:<><fieldset disabled={busy}><legend>Coverage</legend><div className={styles.fieldPairs}>
         {covers.map(coverageField)}
       </div><h3 className={styles.subhead}>Additional coverages</h3>
         <div className={styles.fieldPairs}>{additionalCovers.map(coverageField)}</div>
@@ -164,7 +182,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
         <label>VIN<input maxLength={17} autoCapitalize="characters" value={fields.vin} onChange={e=>edit('vin',e.target.value.toUpperCase())} placeholder="17 characters"/></label>
         <label>Annual miles<input inputMode="numeric" maxLength={6} value={fields.annualMiles} onChange={e=>edit('annualMiles',e.target.value)}/></label>
         <label>Effective date<input type="date" value={fields.effectiveDate} onChange={e=>edit('effectiveDate',e.target.value)}/></label>
-      </div></fieldset>
+      </div></fieldset></>}
       <div className={styles.saveRow}><button className={styles.saveQuote} disabled={busy||(!dirty&&!!draft.revision)} type="submit">Save quote draft</button>
         <span role="status">{notice||(dirty?'Unsaved changes':draft.updatedAt?'Saved '+clock(draft.updatedAt):'')}</span></div>
       {error&&<p role="alert" className={styles.quoteError}>{error}</p>}

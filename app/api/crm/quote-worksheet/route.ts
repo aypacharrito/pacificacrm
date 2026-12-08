@@ -15,9 +15,9 @@ function failure(error:unknown){
 }
 export async function GET(request:Request){
   try{
-    const id=new URL(request.url).searchParams.get('id');
+    const params=new URL(request.url).searchParams,id=params.get('id');
     const current=await readStoredWorkspace(await workspace('GET'));
-    const rows=current?.autoWorksheets||[];
+    const rows=(current?.autoWorksheets||[]).filter(row=>Boolean(row.fields.life)===(params.get('line')==='life'));
     if(id===null)return json({rows:rows.map(worksheetSummary)});
     const row=rows.find(entry=>entry.id===id);
     return row?json(row):json({error:'This quote draft is unavailable.'},404);

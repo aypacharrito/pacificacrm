@@ -19,7 +19,7 @@ function shellColor(theme){
 }
 function luminance(hex){if(hex.length===4)hex='#'+hex.slice(1).split('').map(x=>x+x).join('');const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722}
 function contrast(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
-test('native caption backgrounds exactly match the final light and dark web-shell colors',()=>{
+test('native window backgrounds match the final light and dark web-shell colors',()=>{
  for(const theme of ['dark','light'])assert.equal(desktopChrome(theme).background,shellColor(theme));
  assert.ok(contrast(desktopChrome('light').symbols,desktopChrome('light').background)>7);
  assert.ok(contrast(desktopChrome('dark').symbols,desktopChrome('dark').background)>7);
@@ -30,8 +30,8 @@ test('theme IPC updates native controls only for the trusted CRM and a valid the
  const colors=[],overlays=[];const contents={};const window={webContents:contents,setBackgroundColor:c=>colors.push(c),setTitleBarOverlay:c=>overlays.push(c)};
  const context={mainWindow:window,desktopAppearance:'dark',saveOverlayLayout(){},nativeTheme:{},desktopChrome,lastCallState:{},overlayWindow:null,messageWindow:null,isAppUrl:url=>url==='https://pacificacrm.com/dashboard',overlayState:()=>({}),showMessagePopup(){},cove:null};
  const apply=vm.runInNewContext('('+handler+'\n})',context),event={sender:contents,senderFrame:{url:'https://pacificacrm.com/dashboard'}};
- apply(event,'light');assert.equal(colors.at(-1),shellColor('light'));assert.equal(overlays.at(-1).symbolColor,desktopChrome('light').symbols);assert.equal(overlays.at(-1).height,60);
- apply(event,'dark');assert.equal(colors.at(-1),shellColor('dark'));
+ apply(event,'light');assert.equal(overlays.at(-1).color,'#00000000');assert.equal(colors.at(-1),shellColor('light'));assert.equal(overlays.at(-1).symbolColor,desktopChrome('light').symbols);assert.equal(overlays.at(-1).height,60);
+ apply(event,'dark');assert.equal(overlays.at(-1).color,'#00000000');assert.equal(colors.at(-1),shellColor('dark'));
  apply({...event,sender:{}},'light');apply({...event,senderFrame:{url:'https://evil.test'}},'light');apply(event,'invalid');assert.equal(colors.length,2);
 });
 test('drawer offset handles wrapped headers, fractional pixels and short windows',()=>{

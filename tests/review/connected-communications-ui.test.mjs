@@ -475,3 +475,21 @@ test('the mail list query turns since into an after-date with a minute of overla
   assert.equal(makeQuery(new URLSearchParams({view: 'inbox', since: '1'})).after, undefined, 'ancient values are ignored');
   assert.equal(makeQuery(new URLSearchParams({view: 'inbox'})).after, undefined);
 });
+
+test('Life and Home & Auto show distinct questions and retain edits across line changes',async()=>{
+ const ui=await setup();
+ const render=line=>ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/lines',line,visible:true,request:null}));
+ const desk=()=>[...document.querySelectorAll('[data-auto-worksheet]')].find(el=>!el.closest('[hidden]'));
+ const select=async(label,value)=>{const el=desk().querySelector('select[aria-label="'+label+'"]');await act(async()=>{el.value=value;el.dispatchEvent(new ui.window.Event('change',{bubbles:true}));});};
+ try{
+  globalThis.fetch=async()=>Response.json({rows:[]});
+  await render('life');assert.match(desk().textContent,/Life coverage/);assert.doesNotMatch(desk().textContent,/Garaging ZIP|Bodily injury|Vehicle & term/);
+  assert.ok(desk().querySelector('a[href="https://app.insurancetoolkits.com/"]'));
+  await select('Product','Term life');await select('Quote by','Premium budget');
+  assert.match(desk().textContent,/Premium budget \(\$\)/);assert.match(desk().textContent,/Return of premium/);
+  await render('home-auto');assert.match(desk().textContent,/Garaging ZIP/);assert.doesNotMatch(desk().textContent,/Life coverage/);
+  await select('Collision','$500');
+  await render('life');assert.equal(desk().querySelector('[aria-label="Product"]').value,'Term life');
+  await render('home-auto');assert.equal(desk().querySelector('[aria-label="Collision"]').value,'$500');
+ }finally{await ui.close();}
+});

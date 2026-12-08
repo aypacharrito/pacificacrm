@@ -33,9 +33,14 @@ function desktop() {
 export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
 export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true,line}:{line?:QuoteLine;dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
+  const [seen,setSeen]=useState({life:line==='life',auto:line!=='life'});
+  if(line==='life'&&!seen.life)setSeen({...seen,life:true});
+  if(line!=='life'&&!seen.auto)setSeen({...seen,auto:true});
   const bridge = desktop();
   const [tabs,setTabs] = useState<string[]>([]);
   const [active,setActive] = useState('');
+  const [previousLine,setPreviousLine]=useState(line);
+  if(previousLine!==line){setPreviousLine(line);setActive('');}
   const [nativeState,setNativeState] = useState<TabState|null>(null);
   const [error,setError] = useState('');
   const [handledRequest,setHandledRequest] = useState<CarrierRequest|null>(null);
@@ -142,7 +147,8 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
       {tabs.map(id=><span key={id} className={styles.tab} data-active={active===id}><button type="button" aria-current={active===id?'page':undefined} onClick={()=>open(id)}>{carrierPortals.find(item=>item.id===id)?.name}</button>
         <button type="button" aria-label={'Close '+carrierPortals.find(item=>item.id===id)?.name+' tab'} onClick={()=>closeTab(id)}><Icon name="close"/></button></span>)}
     </nav>}
-    <div hidden={Boolean(active)}><AutoQuoteWorksheet line={line} carriers={carrierPortals} contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={onDraft}/></div>
+    {seen.life&&<div hidden={Boolean(active)||line!=='life'}><AutoQuoteWorksheet line="life" carriers={carrierPortals} contacts={contacts} requestedContact={line==='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={line==='life'?onDraft:undefined}/></div>}
+    {seen.auto&&<div hidden={Boolean(active)||line==='life'}><AutoQuoteWorksheet line={line===undefined?undefined:'home-auto'} carriers={carrierPortals} contacts={contacts} requestedContact={line!=='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={line!=='life'?onDraft:undefined}/></div>}
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       <header><div><h2>{carrier.name}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>

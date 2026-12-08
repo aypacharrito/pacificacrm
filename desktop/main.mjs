@@ -291,7 +291,7 @@ function createWindow(){
     backgroundColor:desktopChrome(desktopAppearance).background,title:"Pacifica",icon:path.join(__dirname,"assets/pacifica.ico"),
     autoHideMenuBar:true,
     titleBarStyle:"hidden",
-    titleBarOverlay:{color:desktopChrome(desktopAppearance).background,symbolColor:desktopChrome(desktopAppearance).symbols,height:60},
+    titleBarOverlay:{color:"#00000000",symbolColor:desktopChrome(desktopAppearance).symbols,height:60},
     webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:true,backgroundThrottling:false}
   });
   mainWindow.once("ready-to-show",()=>{clearTimeout(splashTimeout);finishSplash()});
@@ -468,7 +468,7 @@ ipcMain.on("pacifica:theme",(event,theme)=>{
   nativeTheme.themeSource="system";
   const chrome=desktopChrome(theme);
   mainWindow.setBackgroundColor(chrome.background);
-  mainWindow.setTitleBarOverlay({color:chrome.background,symbolColor:chrome.symbols,height:60});
+  mainWindow.setTitleBarOverlay({color:"#00000000",symbolColor:chrome.symbols,height:60});
   lastCallState={...lastCallState,theme:theme==="dark"?"dark":"light"};
   overlayWindow?.setBackgroundColor(chrome.background);
   overlayWindow?.webContents.send("pacifica:call-state",overlayState());

@@ -80,8 +80,9 @@ window.fetch=async(input,init)=>{
    catch(error){return Response.json({error:error instanceof Error?error.message:'Invalid quote'},{status:error instanceof WorksheetError?error.status:400});}
   }
   const id=url.searchParams.get('id');
-  const row=rows.find(item=>item.id===id);
-  return !id?Response.json({rows:rows.map(worksheetSummary)}):row?Response.json(row):Response.json({error:'Draft unavailable'},{status:404});
+  const filtered=rows.filter(item=>Boolean(item.fields.life)===(url.searchParams.get('line')==='life'));
+  const row=filtered.find(item=>item.id===id);
+  return !id?Response.json({rows:filtered.map(worksheetSummary)}):row?Response.json(row):Response.json({error:'Draft unavailable'},{status:404});
  }
  if(url.pathname==='/api/admin/features'){
   if(init?.method==='POST')features=JSON.parse(String(init.body)).features;

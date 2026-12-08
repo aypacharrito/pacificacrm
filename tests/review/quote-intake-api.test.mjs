@@ -118,3 +118,18 @@ test('customer worksheets preserve chosen limits across edits, retries and ordin
  assert.equal((await read()).status,403);assert.equal((await write(1,fields)).status,403);
  globalThis.intakeTestAccess={allowed:false,userId:''};assert.equal((await read()).status,403);
 });
+
+test('Life drafts stay separate from existing auto worksheets and validate provider intake',async()=>{
+ setup();
+ const id='ea94e076-7679-4c2a-8f5a-42a646ca66dc', url='https://example.test/api/crm/quote-worksheet';
+ const fields={...newWorksheet(),name:'Fixture',life:{product:'Term life',amountBasis:'Premium budget',premium:'75.50',termLength:'20',returnOfPremium:'No',birthDate:'1980-09-01',state:'ca',sex:'Male',nicotine:'No'}};
+ const put=(value,revision=0)=>writeWorksheet(request({id,revision,fields:value},'','PUT'));
+ assert.equal((await put(fields)).status,200);
+ assert.equal((await (await readWorksheet(new Request(url))).json()).rows.length,0);
+ assert.equal((await (await readWorksheet(new Request(url+'?line=life'))).json()).rows.length,1);
+ const saved=await (await readWorksheet(new Request(url+'?line=life&id='+id))).json();
+ assert.equal(saved.fields.life.state,'CA');assert.equal(saved.fields.life.premium,'75.50');
+ assert.equal((await readWorksheet(new Request(url+'?id='+id))).status,404);
+ assert.equal((await put({...fields,life:undefined},1)).status,409);
+ assert.equal((await put({...fields,life:{...fields.life,birthDate:'2099-01-01'}},1)).status,400);
+});

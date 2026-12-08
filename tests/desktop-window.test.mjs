@@ -59,7 +59,7 @@ test('untrusted frames cannot create native call windows',()=>{
  const {windows,handlers,event}=desktop();handlers.get('pacifica:call-state')({...event,senderFrame:{url:'https://example.com'}},{active:true});assert.equal(windows.length,1);
 });
 test('theme changes update native chrome outside a call',()=>{
- const {windows,handlers,event}=desktop();handlers.get('pacifica:theme')(event,'dark');assert.equal(windows[0].theme.color,'#000000');assert.equal(windows[0].theme.height,60);
+ const {windows,handlers,event}=desktop();handlers.get('pacifica:theme')(event,'dark');assert.equal(windows[0].theme.color,'#00000000');assert.equal(windows[0].theme.height,60);
 });
 
 test('layout changes preserve position, clamp to screen and persist across launches',()=>{
@@ -144,7 +144,7 @@ test('native startup defaults to dark and restores the selected appearance on re
  assert.equal(first.windows[0].options.backgroundColor,'#000000');
  first.handlers.get('pacifica:theme')(first.event,'light');
  assert.equal(first.windows[0].background,'#f5f5f7');assert.equal(JSON.parse(settings.value).appearance,'light');
- const second=desktop(settings);assert.equal(second.windows[0].options.backgroundColor,'#f5f5f7');assert.equal(second.windows[0].options.titleBarOverlay.color,'#f5f5f7');assert.equal(second.windows[0].options.titleBarOverlay.height,60);
+ const second=desktop(settings);assert.equal(second.windows[0].options.backgroundColor,'#f5f5f7');assert.equal(second.windows[0].options.titleBarOverlay.color,'#00000000');assert.equal(second.windows[0].options.titleBarOverlay.height,60);
  second.handlers.get('pacifica:theme')(second.event,'dark');
  assert.equal(desktop(settings).windows[0].options.backgroundColor,'#000000');
 });

@@ -13,10 +13,12 @@ export const emptyWorksheet = {
   name:'', phone:'', email:'', zip:'', effectiveDate:'', vehicle:'', vin:'', annualMiles:'',
   bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:'', medicalPayments:'', towing:'',
 };
-export type WorksheetFields = typeof emptyWorksheet & {contactId:number|null};
+export const lifeDefaults={product:'Final expense',state:'',birthDate:'',sex:'',nicotine:'',faceAmount:'',amountBasis:'Face amount',premium:'',termLength:'',returnOfPremium:''};
+export type LifeFields=typeof lifeDefaults;
+export type WorksheetFields = typeof emptyWorksheet & {contactId:number|null;life?:LifeFields};
 export type AutoWorksheet = {id:string; revision:number; updatedAt:string; fields:WorksheetFields};
 export type WorksheetSummary = Pick<AutoWorksheet,'id'|'revision'|'updatedAt'> & {name:string};
-export type WorksheetContact = {id:number; name:string; phone?:string; email?:string; zip?:string; vehicle?:string; vin?:string};
+export type WorksheetContact = {id:number; name:string; phone?:string; email?:string; zip?:string; vehicle?:string; vin?:string; state?:string; dateOfBirth?:string};
 export const newWorksheet = (contact?:WorksheetContact):WorksheetFields=>({...emptyWorksheet,
   contactId:contact?.id??null, name:contact?.name||'', phone:contact?.phone||'', email:contact?.email||'',
   zip:contact?.zip||'', vehicle:contact?.vehicle||'', vin:contact?.vin||''});
@@ -54,11 +56,35 @@ export function worksheetFields(raw:unknown):WorksheetFields {
     if(!Number.isSafeInteger(input.contactId))throw new WorksheetError('Select an existing contact.');
     fields.contactId=input.contactId as number;
   }
+  if(input.life!==undefined){
+    if(!input.life||typeof input.life!=='object')throw new WorksheetError('Invalid life quote.');
+    const data=input.life as Record<string,unknown>, life={...lifeDefaults};
+    for(const key of Object.keys(life) as (keyof LifeFields)[]){
+      const value=data[key]??'';
+      if(typeof value!=='string'||value.length>80)throw new WorksheetError('Invalid life quote details.');
+      life[key]=value.trim();
+    }
+    life.state=life.state.toUpperCase();
+    if(life.state&&!/^[A-Z]{2}$/.test(life.state))throw new WorksheetError('Enter a two-letter state.');
+    if(!['Term life','Final expense'].includes(life.product)||!['','Male','Female'].includes(life.sex)||!['','Yes','No'].includes(life.nicotine))throw new WorksheetError('Choose a listed life quote option.');
+    if(!['Face amount','Premium budget'].includes(life.amountBasis))throw new WorksheetError('Choose a quote basis.');
+    if(life.amountBasis==='Face amount')life.premium='';else life.faceAmount='';
+    if(life.premium&&(!/^\d{1,8}(?:\.\d{1,2})?$/.test(life.premium)||Number(life.premium)<=0))throw new WorksheetError('Enter a positive premium budget.');
+    if(life.faceAmount&&(!/^\d{1,10}$/.test(life.faceAmount)||Number(life.faceAmount)<1))throw new WorksheetError('Enter a positive whole-dollar face amount.');
+    if(life.birthDate){
+      const date=new Date(life.birthDate+'T00:00:00Z');
+      if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==life.birthDate||+date>Date.now())throw new WorksheetError('Check the date of birth.');
+    }
+    if(life.product==='Final expense'){life.termLength='';life.returnOfPremium='';}
+    if(!['','10','15','20','25','30'].includes(life.termLength)||!['','Yes','No'].includes(life.returnOfPremium))throw new WorksheetError('Choose a listed term option.');
+    fields.life=life;
+  }
   return fields;
 }
 
 export function saveWorksheet(rows:AutoWorksheet[],id:string,revision:number,fields:WorksheetFields,now:string) {
   const previous=rows.find(row=>row.id===id);
+  if(previous&&Boolean(previous.fields.life)!==Boolean(fields.life))throw new WorksheetError('Open the draft in its original quote line.',409);
   if(previous&&JSON.stringify(previous.fields)===JSON.stringify(fields))return rows;
   if((previous?.revision??0)!==revision)throw new WorksheetError('A newer version is saved. Reopen the saved quote to review it before editing.',409);
   return [{id,revision:revision+1,updatedAt:now,fields},...rows.filter(row=>row.id!==id)];

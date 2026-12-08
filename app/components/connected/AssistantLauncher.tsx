@@ -208,9 +208,9 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
 
   return <>
     <div className={styles.launcher} data-away={away} hidden={open || blocked || launcherHidden}>
-      <button ref={button} type="button" className={styles.orb} data-state={activity} aria-label={'Open ' + name + '. ' + states[activity]}
+      <button ref={button} type="button" className={styles.orb} title={name} data-state={activity} aria-label={'Open ' + name + '. ' + states[activity]}
         aria-haspopup="dialog" aria-controls="pacifica-assistant" onPointerEnter={onIntent} onFocus={onIntent} onPointerDown={onIntent} onClick={show}>
-        <CoveMark className={styles.core}/><span>{name}</span>
+        <CoveMark className={styles.core} size={48}/>
       </button>
     </div>
     {!floating && <div className={styles.scrim} data-blocked={blocked} aria-hidden="true" hidden={!open || blocked} onClick={close}/>}
