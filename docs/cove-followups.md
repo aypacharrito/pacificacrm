@@ -1,0 +1,30 @@
+# Cove like Dot: its own sidebar and a follow-ups board
+
+Cove opens as a full-height window docked on the right (double-click its top bar to dock it again after moving it).
+There is no chat history and there are no suggestion buttons. Everything David hands Cove becomes a follow-up.
+
+- **Sidebar:** Follow-ups, Tasks, Email, Meetings, Texts & calls, Activity, plus "What Cove watches" (Cove's net
+  setup and sources) and Tools (Scan folder, Start AI calling, Pages & connections, quoter, quote requests, outreach
+  rules, Use CRM context). Under 600 px wide it shows icons only; on phones it becomes a row on top.
+- **Follow-ups board** (same tabs as Today: Today · Later · Done · Removed). Rows come from:
+  - tasks David gives Cove ("remind me to…", "add a task…", "todo:", "follow up with Dan Tuesday", "recuérdame…"),
+    parsed locally with the day and time (`app/lib/cove-tasks.ts` `taskIntent`, no AI call);
+  - every other request: kept with Cove's answer (and draft text). "Needs you" (open) while a draft, contact change,
+    settings change, sign-in or meeting waits for his OK; otherwise Done;
+  - follow-ups Cove finds in its answer (`followUps` in the `/api/ai/crm` schema, max five, cleaned by
+    `cleanFollowUps`; known contacts only, dates only if said);
+  - Cove's net items (email, texts, missed calls, leads, renewals, quotes) from `/api/ai/net`;
+  - meetings for the next three days from `/api/connected/calendars` (Join link when there is one).
+  Clicking a card opens its details and next steps (Draft reply, Add Meet, Call, Open email, Ask Cove to do it,
+  Tomorrow, Done, Remove). Nothing sends or books from the board.
+- **Activity:** In progress (what Cove is working on now) and Scheduled (reminders ahead).
+- **Storage:** `/api/ai/tasks` keeps the list in one encrypted record per member (same secure storage as Cove's net,
+  `app/lib/cove-tasks-store.ts`), with a lock so the PC and phone don't overwrite each other. Until that storage is
+  set up the list lives on the device, and moves to the server the first time it's available. Finished items are
+  kept 30 days; at most 400 items.
+- **Prompt:** `assistantInstructions` (Dot-style: act on what he means, fix misheard names, answer first, say what
+  did and didn't happen, use the follow-ups tool, never send/sign/pay) is added to Cove's system prompt, and his open
+  follow-ups are passed in as data so "what's on my plate?" answers from the list.
+
+Tests: `tests/cove-tasks.test.mjs`, and the Cove UI tests in `tests/review/workspace-ui.test.mjs`,
+`connected-communications-ui.test.mjs`, `readiness-ui.test.mjs`, `folder-ai-ui.test.mjs`, `video-v10-ui.test.mjs`.

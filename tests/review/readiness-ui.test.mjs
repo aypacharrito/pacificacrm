@@ -102,7 +102,9 @@ test('AI ready notification clears when its result is opened and stays cleared w
  const props={leads:[lead],recentCalls:[],profile:defaultWorkspaceProfile,workspaceId:'test',activeLine:'home-auto',onActivity:s=>{activity=s},onApply(){},onCreateLead(){},onOpen(){},onCall(){}};
  try{
   await h.render(React.createElement(AiCommandCenter,{...props,visible:false}));
-  await click(document.querySelector('.ai-starters button'));assert.equal(activity,'ready');
+  const field=document.querySelector('textarea[aria-label="Message Cove"]');
+  await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(field,'Which leads should I call first?');field.dispatchEvent(new window.Event('input',{bubbles:true}))});
+  await click(document.querySelector('button[aria-label="Send to Cove"]'));assert.equal(activity,'ready');
   await h.render(React.createElement(AiCommandCenter,{...props,visible:true}));assert.equal(activity,'idle');
   await h.render(React.createElement(AiCommandCenter,{...props,visible:false}));assert.equal(activity,'idle');
  }finally{await h.cleanup()}

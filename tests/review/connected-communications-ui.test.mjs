@@ -257,19 +257,26 @@ for (const {browser, supportedType, blobType, filename} of [
   });
 }
 
-test('Cove opens the real Today queue without a model call', async () => {
+test('Cove keeps what it is told as follow-ups without a model call', async () => {
   const ui = await setup();
   const visits = [];
   const requests = [];
   globalThis.fetch = async (url, options = {}) => {if (options.method === "POST") requests.push(String(url));return Response.json({});};
+  Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: ui.window.localStorage});
   try {
     await ui.render(React.createElement(AiCommandCenter, {workspaceId:'test-workspace',activeLine:'life',leads:[],recentCalls:[],profile:defaultWorkspaceProfile,visible:true,
       onNavigate:view=>visits.push(view),onQuoter:id=>visits.push(id),onActivity(){},onApply(){},onCreateLead(){},onCall(){},onOpen(){}}));
-    await act(async()=>button('What needs me today?').click());
-    assert.deepEqual(visits,['today']);
+    assert.ok(document.querySelector('.cove-list'), 'opens on the follow-ups board, not a chat');
+    const field = document.querySelector('textarea[aria-label="Message Cove"]');
+    await act(async()=>{Object.getOwnPropertyDescriptor(ui.window.HTMLTextAreaElement.prototype,'value').set.call(field,'Remind me to send Dan the Hartford PDF tomorrow at 2');field.dispatchEvent(new ui.window.Event('input',{bubbles:true}));});
+    await act(async()=>button('Send to Cove').click());
+    assert.match(document.querySelector('.cove-notice').textContent, /Added to your follow-ups: Send Dan the Hartford PDF · tomorrow at 2:00/);
+    await act(async()=>[...document.querySelectorAll('.cove-tabs button')].find(node=>node.textContent==='Later').click());
+    assert.ok([...document.querySelectorAll('.cove-card strong')].some(node=>node.textContent==='Send Dan the Hartford PDF'));
+    assert.equal(JSON.parse(ui.window.localStorage.getItem('pacifica:cove-tasks:test-workspace'))[0].due.endsWith('T14:00'), true, 'kept on this device until secure storage is set up');
     await act(async()=>button('Open AI tools').click());
     await act(async()=>button('Open quoter').click());
-    assert.deepEqual(visits,['today','quoter']);
+    assert.deepEqual(visits,['quoter']);
     assert.equal(requests.filter(path=>path==='/api/ai/crm').length,0);
   } finally {await ui.close();}
 });
@@ -339,16 +346,16 @@ test('on a computer Cove is a movable, resizable window that leaves Pacifica usa
     assert.equal(document.querySelector('[class*="scrim"]'),null);
     assert.notEqual(document.body.style.overflow,'hidden');
     assert.equal(document.activeElement.getAttribute('aria-label'),'Message Cove');
-    // Opens docked bottom-right, then follows a drag of its top bar.
-    assert.deepEqual([panel.style.left,panel.style.top,panel.style.width,panel.style.height],['956px','196px','460px','680px']);
+    // Opens docked on the right as a full-height sidebar, then follows a drag of its top bar.
+    assert.deepEqual([panel.style.left,panel.style.top,panel.style.width,panel.style.height],['766px','12px','662px','876px']);
     const bar=panel.querySelector('h2').closest('div').parentElement;
     await act(async()=>{pointer(bar,'pointerdown',1100,210);pointer(bar,'pointermove',700,110);pointer(bar,'pointerup',700,110);});
-    assert.deepEqual([panel.style.left,panel.style.top],['556px','96px']);
-    assert.deepEqual(JSON.parse(ui.window.localStorage.getItem('pacifica.cove.frame')),{x:556,y:96,w:460,h:680});
+    assert.deepEqual([panel.style.left,panel.style.top],['366px','12px']);
+    assert.deepEqual(JSON.parse(ui.window.localStorage.getItem('pacifica.cove.frame.v2')),{x:366,y:12,w:662,h:876});
     // Resize from the corner grip, never smaller than the minimum.
     const grip=panel.querySelector('[data-cove-grip]');
     await act(async()=>{pointer(grip,'pointerdown',1000,770);pointer(grip,'pointermove',600,500);pointer(grip,'pointerup',600,500);});
-    assert.deepEqual([panel.style.width,panel.style.height],['340px','410px']);
+    assert.deepEqual([panel.style.width,panel.style.height],['340px','606px']);
     // Clicking the page leaves Cove open.
     await act(async()=>button('Page button').click());
     assert.equal(panel.hidden,false);
@@ -357,7 +364,7 @@ test('on a computer Cove is a movable, resizable window that leaves Pacifica usa
     assert.equal(panel.dataset.minimized,'true');assert.equal(panel.style.right,'24px');
     assert.ok(panel.querySelector('textarea'));
     await act(async()=>{pointer(bar,'pointerdown',1300,860);pointer(bar,'pointerup',1300,860);});
-    assert.equal(panel.dataset.minimized,'false');assert.equal(panel.style.left,'556px');
+    assert.equal(panel.dataset.minimized,'false');assert.equal(panel.style.left,'366px');
   }finally{await ui.close();}
 });
 
