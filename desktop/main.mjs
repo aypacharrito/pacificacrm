@@ -7,6 +7,7 @@ import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
 import {offerBedrock} from "./bedrock-setup.mjs";
+import {createBedrockTools} from "./bedrock-tools.mjs";
 import {createCove} from "./cove.mjs";
 import {createBrowserSignIn, protocol as appProtocol, protocolUrlFrom} from "./browser-sign-in.mjs";
 import {execFile} from "node:child_process";
@@ -63,6 +64,9 @@ function showMain(){
 }
 const browserSignIn=createBrowserSignIn({appOrigin,shell,getWindow:()=>mainWindow,showMain:()=>showMain(),waitPage:path.join(__dirname,"signin.html")});
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
+// Bedrock's skill tools, reached over MCP on this PC with the owner's Bedrock grant (encrypted with DPAPI).
+const bedrockTools=createBedrockTools({file:path.join(app.getPath("userData"),"bedrock-grant.bin"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
+app.on("will-quit",()=>bedrockTools.stop("Pacifica closed."));
 const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 // Which carriers to open at launch (ids, addresses, names; no sign-ins), so they sign in before the workspace loads.
 const carrierWarmFile=path.join(app.getPath("userData"),"carrier-warm.json");
@@ -149,6 +153,11 @@ for(const [channel,handler] of Object.entries({
    const problem=await shell.openPath(launcher);
    if(problem)throw Error('Could not open Bedrock.');
  },
+ 'pacifica:bedrock-status':()=>bedrockTools.status(),
+ 'pacifica:bedrock-connect':(_event,token)=>bedrockTools.connect(token),
+ 'pacifica:bedrock-disconnect':()=>bedrockTools.disconnect(),
+ 'pacifica:bedrock-tools':()=>bedrockTools.list(),
+ 'pacifica:bedrock-call':(_event,name,args)=>bedrockTools.call(name,args),
  'pacifica:page-open':(_event,url,workspaceId)=>connectedPages.open(url,workspaceId),
  'pacifica:page-bounds':(_event,value)=>connectedPages.bound(value),
  'pacifica:page-action':(_event,name)=>connectedPages.action(name),

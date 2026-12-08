@@ -16,6 +16,9 @@ import VoiceDictation from "./VoiceDictation";
 import {carrierPortals as builtInCarriers,quoterIntent,type CarrierPortal} from "../lib/carrier-portals";
 import {credentialIntent,type ContactPatch,type CoveChange,type CovePlan} from "../lib/cove-settings";
 import CarrierSignInCard from "./CarrierSignInCard";
+import {BedrockApproval,BedrockConnect,BedrockFiles,bedrockDesktop} from "./CoveBedrock";
+import {wantsBedrock} from "../lib/bedrock-tools";
+import {runBedrockLoop,type StepReply} from "../lib/bedrock-loop";
 import CoveSettingsChanges from "./CoveSettingsChanges";
 import ConnectedPages,{type PageContext} from "./ConnectedPages";
 import type {WorkspaceProfile} from "../lib/workspace-profile";
@@ -97,6 +100,10 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   const [pagesOpen,setPagesOpen]=useState(false),[pageContexts,setPageContexts]=useState<PageContext[]>([]);
   const closePages=useCallback(()=>{setPagesOpen(false);document.getElementById("ai-pages-toggle")?.focus()},[]);
   const [toolsOpen,setToolsOpen]=useState(false),[showRules,setShowRules]=useState(false),[quoteLink,setQuoteLink]=useState("");
+  // Bedrock tools on this PC (Windows app): pending approval, connect card and produced files for the current answer.
+  const [bedrockAsk,setBedrockAsk]=useState<{label:string;answer:(allow:boolean)=>void}|null>(null);
+  const [bedrockConnect,setBedrockConnect]=useState<string|null>(null);
+  const [bedrockFiles,setBedrockFiles]=useState<Array<{name:string;dataUrl:string}>>([]);
   const toolsRef=useRef<HTMLDivElement>(null);
   const [dictating,setDictating]=useState(false);
   const [voice,setVoice]=useState<"idle"|"listening"|"error">("idle");
@@ -233,6 +240,11 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       remember();setSubmittedPrompt(question);setSubmittedImages([]);setPrompt('');setError('');setResult({summary,priorities:[],actions:[],draft:''});setRequestId(crypto.randomUUID());
       setHistory(items=>[...items,{role:'user' as const,content:question},{role:'assistant' as const,content:summary}].slice(-6));onScanFolder(question);return;
     }
+    const bedrock=bedrockDesktop();
+    if(bedrock&&!pageContexts.length&&wantsBedrock(question,images.some(isPdf))){
+      const state=await bedrock.status().catch(()=>null);
+      if(state?.installed){await askBedrock(question,bedrock,state.connected);return}
+    }
     const previousReview=result?.draft?{channel:draftChannel,audience:audienceMode,recipientIds:selectedRecipients,text:result.draft,subject:result.subject}:undefined;
     const requestImages=[...images];setPrompt(typed);setLoading(true);setError("");setApplied([]);setCreated(false);setSendReport("");submittedSms.current.clear();setRequestId(crypto.randomUUID());const channel=messageChannel(question,result?draftChannel:"sms");
     const quote=images.length?null:quoteLinkIntent(question,leads);
@@ -250,6 +262,25 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     finally{setLoading(false)}
   }
 
+  async function askBedrock(question:string,bedrock:NonNullable<ReturnType<typeof bedrockDesktop>>,connected:boolean){
+    const files=images.map((image,index)=>({id:`a${index+1}`,name:image.name,dataUrl:image.dataUrl}));
+    remember();setSubmittedPrompt(question);setSubmittedImages([...images]);setPrompt("");setError("");setBedrockFiles([]);setRequestId(crypto.randomUUID());
+    // Not connected yet: keep the attachments so the same request runs right after connecting.
+    if(!connected){setBedrockConnect(question);setResult({summary:"Connect Bedrock once and I can use its tools on this PC.",priorities:[],actions:[],draft:""});return}
+    setImages([]);
+    setBedrockConnect(null);setLoading(true);setResult({summary:"Asking Bedrock…",priorities:[],actions:[],draft:""});
+    try{
+      const outcome=await runBedrockLoop({prompt:question,attachments:files,history:history.slice(-6),
+        bridge:{tools:()=>bedrock.tools(),call:(name,args)=>bedrock.call(name,args)},
+        step:async payload=>{const response=await fetch("/api/ai/bedrock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({})) as StepReply&{error?:string};return response.ok?data:{error:data.error||"Cove could not finish that with Bedrock."}},
+        approve:label=>new Promise<boolean>(resolve=>setBedrockAsk({label,answer:allow=>{setBedrockAsk(null);resolve(allow)}})),
+        onStatus:text=>setResult(current=>current?{...current,summary:text}:current)});
+      const declined=outcome.declined.length?` Not changed (you declined): ${outcome.declined.join("; ")}.`:"";
+      setResult({summary:outcome.text+declined,priorities:[],actions:[],draft:""});setBedrockFiles(outcome.files);
+      setHistory(items=>[...items,{role:"user" as const,content:question},{role:"assistant" as const,content:outcome.text}].slice(-6));
+    }catch(err){setResult({summary:"Bedrock couldn’t finish that.",priorities:[],actions:[],draft:""});setError(err instanceof Error?err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/,""):"Bedrock couldn’t finish that.")}
+    finally{setLoading(false);setBedrockAsk(null)}
+  }
   async function sendDraft(){
     if(sendLock.current||loading||dictating||!result?.draft.trim()||!targets.length)return;
     const body=draftChannel==="sms"?cleanSmsDraft(result.draft):result.draft.trim();
@@ -279,7 +310,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     }finally{sendLock.current=false;setSending(false)}
   }
 
-  function reset(){stopPlayback();setSignInFor(null);setEarlier([]);setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
+  function reset(){setBedrockAsk(null);setBedrockConnect(null);setBedrockFiles([]);stopPlayback();setSignInFor(null);setEarlier([]);setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
   const seenResult=useRef<AiResult|null>(null);
   useEffect(()=>{
     if(visible)seenResult.current=result;
@@ -346,6 +377,9 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       {!result&&!eligible.length&&!images.length&&<p className="ai-error">Import contacts for contact analysis, or attach a photo or PDF to read.</p>}{error&&<div className="ai-error" role="alert"><p>{error}</p><button type="button" disabled={loading||sending||dictating} onClick={()=>void run(prompt||submittedPrompt)}>Try again</button>{onNavigate&&<button type="button" onClick={()=>onNavigate("messages")}>Open Messages</button>}</div>}
       {quoteLink&&<div className="ai-quote-link"><label>New quote link<input readOnly value={quoteLink} onFocus={e=>e.target.select()}/></label><button onClick={()=>void navigator.clipboard.writeText(quoteLink).then(()=>setQuoteLink('')).catch(()=>setError('Select and copy the link from the field.'))}>Copy link</button><button onClick={()=>setQuoteLink('')}>Done</button></div>}
       {!loading&&result&&<CoveSettingsChanges key={"settings-"+requestId} plan={result.covePlan} changes={result.coveChanges} errors={result.coveErrors} profile={profile} onSave={onSettings}/>}
+      {bedrockAsk&&<BedrockApproval label={bedrockAsk.label} onAnswer={bedrockAsk.answer}/>}
+      {bedrockConnect!==null&&bedrockDesktop()&&<BedrockConnect bridge={bedrockDesktop()!} onConnected={()=>{const question=bedrockConnect;setBedrockConnect(null);void run(question)}}/>}
+      <BedrockFiles files={bedrockFiles}/>
       {signInFor!==null&&<CarrierSignInCard key={"signin-"+signInFor} carriers={carriers} carrierId={signInFor} scope={carrierScope} onClose={()=>setSignInFor(null)}/>}
       <AiControlPanel showRules={showRules} key={requestId} requestKey={requestId} commands={loading?[]:result?.controlCommands} revision={result?.controlRevision} changes={result?.controlChanges} error={result?.controlError}/>
       {children}
