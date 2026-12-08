@@ -2,6 +2,9 @@ import {cleanWarming,defaultWarming,type WarmingSettings} from "./lead-warming-p
 import {cleanDisplayScale, displayScaleLimits} from "./display-scale";
 import {cleanAccent,cleanColorPalette,type ColorPalette} from "./color-palettes";
 import {cleanCarrierOverrides,type CarrierOverride} from "./carrier-portals";
+/** Longest "Standing instructions for Cove" kept (about 3,000 tokens per Cove request). */
+export const COVE_INSTRUCTIONS_MAX=12000;
+
 // PACIFICA_VERTICAL_PLATFORM_V1
 export type WorkspaceMode="sales"|"insurance";
 export type WorkspaceIndustry="general"|"insurance"|"automotive"|"home-services"|"legal"|"real-estate"|"financial-services"|"health-beauty"|"custom";
@@ -209,7 +212,7 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
     learnWritingStyle:profile.learnWritingStyle!==false,
     writingStyleSince:typeof profile.writingStyleSince==="string"&&Number.isFinite(Date.parse(profile.writingStyleSince))?profile.writingStyleSince:"",
     outreachTone:profile.outreachTone==="casual"||profile.outreachTone==="concise"||profile.outreachTone==="consultative"||profile.outreachTone==="luxury"?profile.outreachTone:"professional-friendly",
-    customAiInstructions:String(profile.customAiInstructions||"").trim().slice(0,2000),
+    customAiInstructions:String(profile.customAiInstructions||"").trim().slice(0,COVE_INSTRUCTIONS_MAX),
     aiPersonalizationEnabled:profile.aiPersonalizationEnabled!==false,
     ...(assistantName?{assistantName}:{}),
     leadWarming:cleanWarming(profile.leadWarming),

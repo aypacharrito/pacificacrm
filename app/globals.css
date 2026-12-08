@@ -2683,3 +2683,6 @@ html[data-theme] .message-contacts>button{content-visibility:auto;contain-intrin
 .settings-integrations .email-workspace-setup>.integration-details{padding:0 20px!important;margin-inline:0!important}
 .settings-integrations .email-workspace-setup>.integration-details>summary{margin:12px 0}
 .settings-integrations .integration-detail-grid>section{display:grid;gap:4px}
+.workspace-profile-fields .cove-instructions{grid-column:1/-1}
+.workspace-profile-fields .cove-instructions textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;min-height:180px;padding:10px 12px;border:1px solid var(--ui-border-strong,#3b4448);border-radius:9px;background:var(--ui-surface,#111719);color:var(--ui-text,#dce4e6);font:inherit;font-size:14px;line-height:1.45;resize:vertical}
+.workspace-profile-fields .cove-instructions small{display:block;margin-top:5px;opacity:.7}
