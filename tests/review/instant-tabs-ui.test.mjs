@@ -94,3 +94,31 @@ test('a Calendar waiting in the background ignores its keyboard shortcuts',async
     assert.equal(pressed(),'Week');
   }finally{await h.close()}
 });
+
+test('Today shows the last saved follow-ups before the network answers, then saves the live list',async()=>{
+  const {default:NoteReminders}=await import('../../app/components/NoteReminders.tsx');
+  const h=await setup();
+  const reminder=(id,title)=>({id,leadId:1,title,evidence:'Call notes',dueAt:new Date(Date.now()-60e3).toISOString(),status:'open',snoozedUntil:'',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+  writeViewCache('followups',scope,{items:[reminder('a','Send the saved quote')],reviewedAt:Date.now()});
+  let answer;globalThis.fetch=()=>new Promise(resolve=>{answer=resolve});
+  try{
+    await h.render(React.createElement(NoteReminders,{leads:[{id:1,name:'Ana Ruiz'}],onOpen(){},cacheScope:scope}));
+    assert.match(document.body.textContent,/Send the saved quote/,'cached follow-up on screen before the fetch returns');
+    await act(async()=>new Promise(r=>setTimeout(r,5)));
+    await act(async()=>{answer(Response.json({items:[reminder('b','Call back about renewal')],configured:true,review:{lastRunAt:Date.now()}}));await new Promise(r=>setTimeout(r,5))});
+    assert.match(document.body.textContent,/Call back about renewal/);
+    assert.equal(readViewCache('followups',scope).items[0].title,'Call back about renewal');
+  }finally{await h.close()}
+});
+
+test('Today, Clients and Reports stay mounted behind Activity and scrollbars are thin',()=>{
+  const client=readFileSync('app/CRMClient.tsx','utf8');
+  assert.match(client,/<Activity mode=\{view==="today"\?"visible":"hidden"\}><TodayWorkspace/);
+  assert.match(client,/\(backgroundTabs\|\|view==="clients"\)&&<Activity mode=\{view==="clients"/);
+  assert.match(client,/\(backgroundTabs\|\|view==="activity"\)&&<Activity mode=\{view==="activity"/);
+  const css=readFileSync('app/detail-polish.css','utf8');
+  assert.match(css,/::-webkit-scrollbar \{ width:6px; height:6px;/);
+  assert.match(css,/content-visibility:auto/);
+  const layout=readFileSync('app/layout.tsx','utf8');
+  assert.ok(layout.indexOf('detail-polish.css')>layout.indexOf('liquid-glass.css'),'detail layer loads after liquid glass');
+});

@@ -4,6 +4,9 @@ import {visibleNoteReminders,type NoteReminder} from '../lib/note-reminders';
 import {createPortal} from 'react-dom';
 import Icon from "./Icon";
 import {useLanguage} from './LanguageProvider';
+import {readViewCache,writeViewCache} from '../lib/view-cache';
+type FollowupCache={items:NoteReminder[];reviewedAt?:number};
+const reviewedLabel=(at?:number)=>at?new Date(at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 export type ReminderInspector = {selectedLeadId?:number|null; inspectorHost?:HTMLDivElement|null};
 /** Shows a person's name the way Contacts does: "EMILY PINAL" and "charlotte roa" both read as "Emily Pinal" / "Charlotte Roa". */
 export function displayName(name:string){
@@ -19,18 +22,20 @@ function followupMeta(task:NoteReminder,now:number,translate:(text:string)=>stri
  const when=due<=now?translate('Due now'):new Date(due).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
  return `${when} · ${source}`;
 }
-export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost}:ReminderInspector & {leads:Array<{id:number;name:string}>;onOpen:(id:number)=>void}){
+export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost,cacheScope=''}:ReminderInspector & {leads:Array<{id:number;name:string}>;onOpen:(id:number)=>void;cacheScope?:string}){
  const {t:translate}=useLanguage();
- const [items,setItems]=useState<NoteReminder[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(''),[reviewing,setReviewing]=useState(false),[view,setView]=useState('due'),[now,setNow]=useState(Date.now),[pending,setPending]=useState(0),[reviewed,setReviewed]=useState('');
+ // Last follow-ups this person saw on this device: on screen at once, replaced when the live list arrives.
+ const [cached]=useState(()=>readViewCache<FollowupCache>('followups',cacheScope));
+ const [items,setItems]=useState<NoteReminder[]>(()=>Array.isArray(cached?.items)?cached.items:[]),[error,setError]=useState(''),[busy,setBusy]=useState(''),[reviewing,setReviewing]=useState(false),[view,setView]=useState('due'),[now,setNow]=useState(Date.now),[pending,setPending]=useState(0),[reviewed,setReviewed]=useState(()=>reviewedLabel(cached?.reviewedAt));
  const running=useRef(false),mutating=useRef(false),generation=useRef(0),alive=useRef(true);
  const load=useCallback(async(action='',id?:string,hours?:number)=>{
   const mutation=Boolean(action&&!action.startsWith('review'));
   if(mutation?mutating.current:running.current)return;
   if(mutation){mutating.current=true;generation.current++;setBusy(id||action)}else{running.current=true;if(action)setReviewing(true)}
   const version=generation.current;
-  try{const response=await fetch('/api/crm/note-reminders',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hours})}:{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Today could not load.');if(alive.current&&version===generation.current){setItems(old=>JSON.stringify(old)===JSON.stringify(data.items)?old:data.items||[]);setError(data.error||data.review?.error||(!data.configured?'Connect OpenAI in Settings to review activity.':''));setNow(Date.now());setPending(data.pending||0);setReviewed(data.review?.lastRunAt?new Date(data.review.lastRunAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'')}}
+  try{const response=await fetch('/api/crm/note-reminders',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hours})}:{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Today could not load.');if(alive.current&&version===generation.current){setItems(old=>JSON.stringify(old)===JSON.stringify(data.items)?old:data.items||[]);setError(data.error||data.review?.error||(!data.configured?'Connect OpenAI in Settings to review activity.':''));setNow(Date.now());setPending(data.pending||0);setReviewed(reviewedLabel(data.review?.lastRunAt));writeViewCache<FollowupCache>('followups',cacheScope,{items:Array.isArray(data.items)?data.items:[],reviewedAt:data.review?.lastRunAt||0})}}
   catch(e){if(alive.current)setError(e instanceof Error?e.message:'Today could not load.')}finally{if(mutation){mutating.current=false;if(alive.current)setBusy('')}else{running.current=false;if(alive.current)setReviewing(false)}}
- },[]);
+ },[cacheScope]);
  useEffect(()=>{alive.current=true;const initial=window.setTimeout(()=>{void load().then(()=>{if(alive.current)void load('review')})},0);const timer=window.setInterval(()=>{if(document.visibilityState!=='hidden')void load('review')},20000);return()=>{alive.current=false;window.clearTimeout(initial);window.clearInterval(timer)}},[load]);
  useEffect(()=>{const refresh=()=>void load();window.addEventListener('pacifica:ai-review',refresh);return()=>window.removeEventListener('pacifica:ai-review',refresh)},[load]);
  const names=useMemo(()=>new Map(leads.map(l=>[l.id,l.name])),[leads]);
