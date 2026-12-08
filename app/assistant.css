@@ -92,3 +92,56 @@ html[data-theme] .app-shell .ai-chat-composer:has(textarea:focus-visible){outlin
 .ai-composer-row>.ai-tools{grid-column:1;grid-row:2}
 html[data-theme] .app-shell .ai-composer-row>button:last-child{grid-column:3;grid-row:2;border-radius:50%}
 html[data-theme] .app-shell .ai-composer-row .ai-attach-button{background:transparent}
+
+/* Cove: settings changes and the secure carrier sign-in form */
+.cove-settings-changes button+button,.cove-signin form div button+button{margin-left:8px;background:transparent;border:1px solid var(--ui-border)}
+.cove-settings-changes li small{display:block}
+.cove-signin form{display:grid;gap:10px;margin-top:8px}
+.cove-signin label{display:grid;gap:4px;font-weight:600}
+.cove-signin input,.cove-signin select{padding:9px 11px;border:1px solid var(--ui-border);border-radius:9px;background:transparent;color:inherit;font:inherit}
+.cove-signin select option{color:#111}
+
+/* Cove's net, meetings and files on this PC */
+.cove-net{margin:16px 0;padding:16px 18px;border:1px solid var(--ui-border);border-radius:14px;background:var(--ui-surface);font-size:13px;line-height:1.55}
+.cove-net header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cove-net h3{margin:0;font-size:15px}
+.cove-net h4{margin:14px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ui-muted)}
+.cove-net ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cove-net-item{padding:10px 12px;border-radius:10px;background:var(--ui-surface-soft);border-left:3px solid transparent}
+.cove-net-item.level-urgent{border-left-color:#e5484d}
+.cove-net-item.level-action{border-left-color:var(--ui-accent)}
+.cove-net-item p{margin:4px 0}
+.cove-net-item small{color:var(--ui-muted)}
+.cove-net-item blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--ui-border-strong);color:var(--ui-muted);font-style:italic}
+.cove-net-line{display:flex;gap:8px;align-items:baseline}
+.cove-net-source{flex:none;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ui-muted)}
+.cove-net-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cove-net-actions button,.cove-net-off>button,.cove-meeting button,.cove-files button{padding:6px 12px;border:1px solid var(--ui-border);border-radius:8px;background:transparent;color:inherit;font-weight:600;cursor:pointer}
+.cove-net-off>button,.cove-meeting>button:first-of-type{background:var(--ui-accent);border-color:transparent}
+.cove-net button:disabled{opacity:.55;cursor:default}
+.cove-net .cove-net-link{border:0;background:none;padding:0 4px;color:var(--ui-accent);font-weight:600;cursor:pointer}
+.cove-net-muted,.cove-net footer{color:var(--ui-muted)}
+.cove-net footer{margin-top:12px;font-size:12px}
+.cove-net-brief{white-space:pre-line;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--ui-accent-soft)}
+.cove-net-settings{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0;padding:10px 0;border-block:1px solid var(--ui-border)}
+.cove-net-settings label{display:flex;gap:6px;align-items:center}
+.cove-meeting-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0 12px}
+.cove-meeting-fields label{display:grid;gap:4px;font-weight:600}
+.cove-meeting-fields .cove-meeting-check{display:flex;align-items:center;gap:8px}
+.cove-meeting button+button,.cove-files li button+button{margin-left:8px}
+.cove-meeting-link a{word-break:break-all}
+.cove-files-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.cove-files-list li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--ui-surface-soft)}
+.cove-files-list li>div:first-child{display:grid;gap:2px;min-width:0}
+.cove-files-list small{color:var(--ui-muted)}
+.cove-files-folder{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cove-files-list q{font-size:12px;color:var(--ui-muted)}
+.cove-files-list li>div:last-child{flex:none;display:flex;align-items:center}
+/* Bedrock tools: approval, connect and download cards */
+.ai-bedrock-card{margin:12px 0;padding:14px 16px;border-radius:14px;background:var(--ai-surface);border:1px solid color-mix(in srgb,var(--ai-muted) 22%,transparent);display:grid;gap:10px}
+.ai-bedrock-card header span{font-size:11px;letter-spacing:.06em;color:var(--ai-muted)}
+.ai-bedrock-card p{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ai-bedrock-card small{color:var(--ai-muted);font-size:12px}
+.ai-bedrock-card input{font:inherit;padding:9px 11px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ai-muted) 30%,transparent);background:transparent;color:var(--ai-text)}
+.ai-bedrock-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ai-bedrock-actions .secondary{background:transparent;color:var(--ai-text);border:1px solid color-mix(in srgb,var(--ai-muted) 30%,transparent)}

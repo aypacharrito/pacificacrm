@@ -21,7 +21,19 @@
       "main.mjs",
       "chrome.mjs",
       "updater.mjs",
+      "local-writing.mjs",
       "connected-browser.mjs",
+      "carrier-tabs.mjs",
+      "carrier-sign-ins.mjs",
+      "bedrock-setup.mjs",
+      "local-files.mjs",
+      "bedrock-tools.mjs",
+      "cove.mjs",
+      "cove.html",
+      "cove.js",
+      "cove-preload.cjs",
+      "carrier-preload.cjs",
+      "carrier-portals.json",
       "preload.cjs",
       "overlay-preload.cjs",
       "package.json",
@@ -31,7 +43,15 @@
       "message.html",
       "message.js",
       "overlay.js",
-      "splash.html"
+      "splash.html",
+      "offline.html",
+      "browser-sign-in.mjs",
+      "signin.html"
+    ],
+    "extraResources": [
+      {"from":"local-writing.py","to":"local-writing.py"},
+      {"from":"../public/downloads/pacifica-cove.py","to":"pacifica-cove.py"},
+      {"from":"vendor/Get-Bedrock.exe","to":"Get-Bedrock.exe"}
     ],
     "directories": {
       "output": "dist"
@@ -59,6 +79,9 @@
       "category": "public.app-category.business",
       "artifactName": "Pacifica-${version}.${ext}"
     },
+    "protocols": [
+      {"name": "Pacifica", "schemes": ["pacifica"]}
+    ],
     "publish": [
       {
         "provider": "github",

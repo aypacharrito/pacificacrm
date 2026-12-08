@@ -12,7 +12,7 @@ import {hasContactPermission} from './contact-permission';
 import {appendCommunication} from './communications';
 import {automatedSmsBody,emailWithComplianceFooter} from './message-footer';
 import {outboundSmsStatus,sendOutboundSms} from './outbound-sms';
-import {outboundEmailStatus,sendOutboundEmail,inboundReplyAddress} from './outbound-email';
+import {outboundEmailStatus,sendOutboundEmail} from './outbound-email';
 import {classifyWarmingReply,draftWarmingReply,requestedFollowUp,type ReplyIntent} from './lead-warming-ai';
 import {cleanWarming,latestInbound,outboundHistory,phoneKey,renewalReady,smsSegments,warmingWindow,localDay,type WarmingLead,type NurtureState} from './lead-warming-policy';
 const day=86400000;
@@ -102,7 +102,7 @@ export async function runLeadWarming(options:{workspaceId?:string;workspaceLimit
     if(Math.min(settings.dailyBudgetCents-usage.dayCents,settings.weeklyBudgetCents-usage.weekCents,settings.monthlyBudgetCents-usage.monthCents)<settings.reserveCentsPerSegment)continue;
     if(recovery&&ledger.claims.filter(c=>c.state!=='rejected'&&c.day===day&&c.key?.startsWith('recovery:')).length>=3)continue;
    }
-   if(channel==='sms'&&!(await outboundSmsStatus(record.workspaceId)).configured||channel==='email'&&(!outboundEmailStatus().configured||!w.profile.businessAddress))continue;
+   if(channel==='sms'&&!(await outboundSmsStatus(record.workspaceId)).configured||channel==='email'&&(!(await outboundEmailStatus(record.workspaceId)).configured||!w.profile.businessAddress))continue;
    const key=recovery||`warming:${identity}:${channel}:${renewal?lead.nurture?.resumeAt:channel==='sms'?messages.length:email.length}`,token=await claimAction(record.workspaceId,lead,key);if(!token)continue;attempts++;
    try{
     if(channel==='sms'){
@@ -117,7 +117,7 @@ export async function runLeadWarming(options:{workspaceId?:string;workspaceLimit
      const body=language==='es'?`Hola ${String(lead.name||'').split(' ')[0]},\n\nAl comparar opciones, revisa el precio y también los deducibles y límites de cobertura. ¿Qué te importa más en tu comparación?\n\n${w.profile.agentName}\n${w.profile.businessName}`:`Hi ${String(lead.name||'').split(' ')[0]},\n\nWhen comparing options, consider the price alongside deductibles and coverage limits. What matters most in your comparison?\n\n${w.profile.agentName}\n${w.profile.businessName}`;
      await assertAutomatedContact(record.workspaceId,String(lead.email||''),'email',true);
      const finalBody=email.length?(language==='es'?`Hola ${String(lead.name||'').split(' ')[0]},\n\nSi ahora no es buen momento, ¿en qué mes renueva tu seguro? Con tu permiso, podemos retomar la comparación antes de esa fecha.\n\n${w.profile.agentName}\n${w.profile.businessName}`:`Hi ${String(lead.name||'').split(' ')[0]},\n\nIf now is not the right time, what month does your policy renew? With your permission, we can revisit a comparison before then.\n\n${w.profile.agentName}\n${w.profile.businessName}`):body;
-     const receipt=await sendOutboundEmail({to:String(lead.email||''),subject,text:emailWithComplianceFooter(finalBody,w.profile),fromName:w.profile.businessName,replyTo:inboundReplyAddress(record.workspaceId)||w.profile.replyToEmail,idempotencyKey:createHash('sha256').update(`${record.workspaceId}:${key}`).digest('hex')});
+     const receipt=await sendOutboundEmail({workspaceId:record.workspaceId,to:String(lead.email||''),subject,text:emailWithComplianceFooter(finalBody,w.profile),fromName:w.profile.businessName,replyTo:w.profile.replyToEmail,idempotencyKey:createHash('sha256').update(`${record.workspaceId}:${key}`).digest('hex')});
      await updateStoredWorkspace(record.workspaceId,current=>({...current,leads:(current.leads as WarmingLead[]).map(l=>same(l,lead)?{...l,lastEmailAt:new Date().toISOString(),communications:appendCommunication(l.communications,{id:receipt.id,providerId:receipt.id,channel:'email',direction:'outbound',body:emailWithComplianceFooter(finalBody,w!.profile),subject,status:'sent',sentAt:new Date().toISOString(),provider:receipt.provider})}:l)}));result.emailSent++;
     }
     await finishAction(record.workspaceId,lead,key,token);

@@ -2,8 +2,29 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("pacificaDesktop",{
   isDesktop:true,
+  pairArchon:code=>ipcRenderer.invoke("pacifica:archon-pair",code),
+  researchArchon:text=>ipcRenderer.invoke("pacifica:archon-research",text),
+  localWriting:{device:()=>ipcRenderer.invoke("pacifica:writing-device"),proofread:draft=>ipcRenderer.invoke("pacifica:proofread-local",draft)},
   getSystemAppearance:()=>ipcRenderer.invoke('pacifica:system-appearance'),
   onSystemAppearance:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,value)=>callback(value);ipcRenderer.on('pacifica:system-appearance',handler);return ()=>ipcRenderer.removeListener('pacifica:system-appearance',handler)},
+  carrierTabs:{
+    select:(id,scope,portal)=>ipcRenderer.invoke('pacifica:carrier-select',id,scope,portal),
+    warm:(items,scope)=>ipcRenderer.invoke('pacifica:carrier-warm',items,scope),
+    signIn:{
+      status:(id,scope,portal)=>ipcRenderer.invoke('pacifica:carrier-signin',id,scope,portal),
+      save:(id,scope,portal,login)=>ipcRenderer.invoke('pacifica:carrier-signin-save',id,scope,portal,login),
+      remove:(id,scope,portal)=>ipcRenderer.invoke('pacifica:carrier-signin-remove',id,scope,portal),
+    },
+    bounds:(id,value)=>ipcRenderer.invoke('pacifica:carrier-bounds',id,value),
+    action:(id,name)=>ipcRenderer.invoke('pacifica:carrier-action',id,name),
+    openBedrock:()=>ipcRenderer.invoke('pacifica:carrier-bedrock'),
+    onState:callback=>{
+      if(typeof callback!=='function')return ()=>{};
+      const receive=(_event,state)=>callback(state);
+      ipcRenderer.on('pacifica:carrier-state',receive);
+      return ()=>ipcRenderer.removeListener('pacifica:carrier-state',receive);
+    }
+  },
   connectedBrowser:{
     open:(url,workspaceId)=>ipcRenderer.invoke('pacifica:page-open',url,workspaceId),
     bounds:value=>ipcRenderer.invoke('pacifica:page-bounds',value),
@@ -12,6 +33,16 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     close:()=>ipcRenderer.invoke('pacifica:page-close'),
     onState:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,state)=>callback(state);ipcRenderer.on('pacifica:page-state',handler);return ()=>ipcRenderer.removeListener('pacifica:page-state',handler)},
   },
+  localFiles:{find:input=>ipcRenderer.invoke("pacifica:files-find",input),open:id=>ipcRenderer.invoke("pacifica:files-open",id,false),reveal:id=>ipcRenderer.invoke("pacifica:files-open",id,true)},
+  // Bedrock skill tools on this PC. The token goes to the main process once and is never readable from the page.
+  bedrock:{
+    status:()=>ipcRenderer.invoke("pacifica:bedrock-status"),
+    connect:token=>ipcRenderer.invoke("pacifica:bedrock-connect",String(token||"")),
+    disconnect:()=>ipcRenderer.invoke("pacifica:bedrock-disconnect"),
+    tools:()=>ipcRenderer.invoke("pacifica:bedrock-tools"),
+    call:(name,args)=>ipcRenderer.invoke("pacifica:bedrock-call",String(name||""),args&&typeof args==="object"?args:{}),
+  },
+  openInBrowser:url=>ipcRenderer.invoke("pacifica:open-in-browser",String(url||"")),
   openCalendarBrowser:()=>ipcRenderer.invoke("pacifica:open-calendar-browser"),
   supportsDesktopWrapUp:true,
   supportsAtomicCallState:true,
@@ -42,6 +73,15 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
   enterCallOverlay:()=>ipcRenderer.invoke("pacifica:enter-call-overlay"),
   exitCallOverlay:()=>ipcRenderer.invoke("pacifica:exit-call-overlay"),
   showMainWindow:()=>ipcRenderer.invoke("pacifica:show-main-window"),
+  // Always-on Cove: the floating bubble asks this signed-in page, which answers with its own Cove.
+  cove:{
+    ready:(value=true)=>ipcRenderer.send("pacifica:cove-ready",value!==false),
+    activity:state=>ipcRenderer.send("pacifica:cove-activity",String(state||"idle")),
+    reply:value=>ipcRenderer.send("pacifica:cove-reply",{id:String(value?.id||""),text:String(value?.text||"").slice(0,6000),review:value?.review===true,error:value?.error===true}),
+    onAsk:callback=>{if(typeof callback!=="function")return ()=>{};const handler=(_event,value)=>callback({id:String(value?.id||""),text:String(value?.text||"")});ipcRenderer.on("pacifica:cove-ask",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-ask",handler)},
+    onBubble:callback=>{if(typeof callback!=="function")return ()=>{};const handler=(_event,value)=>callback(value===true);ipcRenderer.on("pacifica:cove-bubble",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-bubble",handler)},
+    onOpen:callback=>{if(typeof callback!=="function")return ()=>{};const handler=()=>callback();ipcRenderer.on("pacifica:cove-open",handler);return ()=>ipcRenderer.removeListener("pacifica:cove-open",handler)},
+  },
 });
 
 // Native window controls share the CRM header. Auth screens get a quiet drag strip.
@@ -57,7 +97,8 @@ window.addEventListener("DOMContentLoaded",()=>{
     html[data-desktop-chrome="fallback"]{padding-top:60px!important}
     html[data-desktop-chrome="integrated"]{padding-top:0!important}
     #pacifica-window-bar{position:fixed;inset:0 0 auto;height:60px;z-index:2147483647;background:var(--ps-bg,#f3f5f1);color:var(--ps-text,#32423b);-webkit-app-region:drag;display:flex;align-items:center;gap:8px;padding:0 150px 0 16px;font:500 12px system-ui}
-    html[data-desktop-chrome="integrated"] .app-shell .workspace>.topbar{min-height:60px!important;height:60px!important;padding-right:154px!important;-webkit-app-region:drag}
+    html[data-desktop-chrome="integrated"][data-theme] .app-shell[data-pacifica-workspace] .workspace>.topbar{min-height:60px!important;height:60px!important;padding-right:var(--pacifica-caption-inset,154px)!important;background:var(--desk-bg)!important;-webkit-app-region:drag}
+    #pacifica-window-bar{background:#f5f5f7}html[data-theme="dark"] #pacifica-window-bar{background:#000}
     html[data-desktop-chrome] .topbar :is(button,a,input,select,textarea,label,summary,[role="button"]),#pacifica-desktop-update{-webkit-app-region:no-drag}
     html[data-desktop-chrome="integrated"] .topbar .lead-line-switch{margin-inline:auto!important}
     html[data-desktop-chrome="integrated"] .topbar .top-actions{justify-content:flex-end}
@@ -65,6 +106,15 @@ window.addEventListener("DOMContentLoaded",()=>{
   document.head.appendChild(style);
   const bar=document.createElement("div");bar.id="pacifica-window-bar";document.body.appendChild(bar);
   const update=document.createElement('button');update.id='pacifica-desktop-update';update.hidden=true;update.textContent='Update available';update.style.cssText='-webkit-app-region:no-drag;border:0;border-radius:8px;padding:8px 10px;background:rgba(148,174,158,.16);color:inherit;cursor:pointer;font:inherit';bar.appendChild(update);
+  document.documentElement.dataset.captionSurface='workspace';
+  const caption=window.navigator.windowControlsOverlay;
+  const measureCaption=()=>{
+    const area=caption?.getTitlebarAreaRect?.();
+    const right=area&&area.width>0?Math.ceil(window.innerWidth-area.x-area.width):0;
+    document.documentElement.style.setProperty('--pacifica-caption-inset',right>0?`${right+12}px`:'154px');
+  };
+  measureCaption();caption?.addEventListener('geometrychange',measureCaption);
+  window.addEventListener('resize',measureCaption);
   let header=null;
   const syncChrome=()=>{
     if(document.querySelector('[data-quiet-update]'))update.hidden=true;

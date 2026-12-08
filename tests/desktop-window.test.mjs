@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {createCarrierTabs} from '../desktop/carrier-tabs.mjs';
+import {createSignInVault} from '../desktop/carrier-sign-ins.mjs';
 import {createConnectedBrowser} from '../desktop/connected-browser.mjs';
+import {createBrowserSignIn, protocolUrlFrom} from '../desktop/browser-sign-in.mjs';
+import {createBedrockTools} from '../desktop/bedrock-tools.mjs';
 
 function desktop(settings={}){
  const windows=[],handlers=new Map(),external=[],timers=new Map();let timerId=0;
@@ -15,7 +19,7 @@ function desktop(settings={}){
   setBackgroundColor(value){this.background=value} setMinimumSize(width,height){this.minimum=[width,height]} setAlwaysOnTop(){} setVisibleOnAllWorkspaces(){} setTitleBarOverlay(value){this.theme=value} getBounds(){return this.bounds} getPosition(){return [this.bounds.x,this.bounds.y]} getSize(){return [this.bounds.width,this.bounds.height]} setSize(width,height){this.bounds={...this.bounds,width,height}} setPosition(x,y){this.positions++;this.bounds={...this.bounds,x,y}} focus(){} flashFrame(value){this.flashing=value}
  }
  const source=fs.readFileSync(new URL('../desktop/chrome.mjs',import.meta.url),'utf8').replace('export ','')+'\n'+fs.readFileSync(new URL('../desktop/main.mjs',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace('const __dirname=path.dirname(fileURLToPath(import.meta.url));','const __dirname="/desktop";');
- vm.runInNewContext(source,{createConnectedBrowser,WebContentsView:class {},app:{whenReady:()=>({then:callback=>callback()}),on(){},setAppUserModelId(){},getPath:()=>'/user-data',getVersion:()=> '0.2.11',isPackaged:false},BrowserWindow:Window,ipcMain:{on:(name,fn)=>handlers.set(name,name==='pacifica:call-state'?(...args)=>{fn(...args);const overlay=windows[1];if(overlay&&!overlay.rendered){overlay.rendered=true;overlay.events.get('ready-to-show')?.();handlers.get('pacifica:overlay-rendered')?.({sender:overlay.webContents})}}:fn),handle:(name,fn)=>handlers.set(name,fn)},session:{defaultSession:{setPermissionRequestHandler(){},on(){}}},shell:{openExternal(url){external.push(url)}},screen:{getDisplayMatching:()=>({workArea:{x:0,y:0,width:1400,height:1000}})},nativeTheme:{shouldUseDarkColors:false,on(){}},systemPreferences:{getAccentColor:()=>'',on(){}},fs:{readFileSync:()=>settings.value||'{}',mkdirSync(){},writeFileSync:(_path,value)=>settings.value=value,renameSync(){}},electronUpdater:{autoUpdater:{}},path:{join:(...parts)=>parts.join('/')},process:{env:{},platform:'win32'},URL,setTimeout(fn,delay){timers.set(++timerId,{fn,delay});return timerId},clearTimeout(id){timers.delete(id)},setInterval(){},clearInterval(){},console});
+ vm.runInNewContext(source,{createLocalFiles:()=>({find:async()=>({ok:true,results:[]}),open:async()=>({ok:true})}),createCove:()=>({start(){},keepRunning:()=>false,firstHide(){},mainNavigated(){},theme(){},dispose(){}}),globalShortcut:{},Tray:class{},Menu:{},nativeImage:{},createCarrierTabs,createSignInVault,createBedrockTools,safeStorage:{isEncryptionAvailable:()=>false},createConnectedBrowser,createBrowserSignIn,protocolUrlFrom,appProtocol:'pacifica',WebContentsView:class {},app:{whenReady:()=>({then:callback=>callback()}),on(){},requestSingleInstanceLock:()=>true,setAsDefaultProtocolClient(){},setAppUserModelId(){},getPath:()=>'/user-data',getVersion:()=> '0.2.11',isPackaged:false},BrowserWindow:Window,ipcMain:{on:(name,fn)=>handlers.set(name,name==='pacifica:call-state'?(...args)=>{fn(...args);const overlay=windows[1];if(overlay&&!overlay.rendered){overlay.rendered=true;overlay.events.get('ready-to-show')?.();handlers.get('pacifica:overlay-rendered')?.({sender:overlay.webContents})}}:fn),handle:(name,fn)=>handlers.set(name,fn)},session:{defaultSession:{setPermissionRequestHandler(){},on(){}}},shell:{openExternal(url){external.push(url)}},screen:{getDisplayMatching:()=>({workArea:{x:0,y:0,width:1400,height:1000}})},nativeTheme:{shouldUseDarkColors:false,on(){}},systemPreferences:{getAccentColor:()=>'',on(){}},fs:{readFileSync:()=>settings.value||'{}',mkdirSync(){},writeFileSync:(_path,value)=>settings.value=value,renameSync(){}},electronUpdater:{autoUpdater:{}},path:{join:(...parts)=>parts.join('/'),resolve:value=>value},process:{env:{},platform:'win32',argv:[]},URL,setTimeout(fn,delay){timers.set(++timerId,{fn,delay});return timerId},clearTimeout(id){timers.delete(id)},setInterval(){},clearInterval(){},console});
  windows[0].webContents.mainFrame={url:'https://pacificacrm.com/dashboard'};
  return {windows,handlers,external,flushLayout,event:{sender:windows[0].webContents,senderFrame:windows[0].webContents.mainFrame}};
 }
@@ -54,7 +58,7 @@ test('untrusted frames cannot create native call windows',()=>{
  const {windows,handlers,event}=desktop();handlers.get('pacifica:call-state')({...event,senderFrame:{url:'https://example.com'}},{active:true});assert.equal(windows.length,1);
 });
 test('theme changes update native chrome outside a call',()=>{
- const {windows,handlers,event}=desktop();handlers.get('pacifica:theme')(event,'dark');assert.equal(windows[0].theme.color,'#101216');assert.equal(windows[0].theme.height,60);
+ const {windows,handlers,event}=desktop();handlers.get('pacifica:theme')(event,'dark');assert.equal(windows[0].theme.color,'#000000');assert.equal(windows[0].theme.height,60);
 });
 
 test('layout changes preserve position, clamp to screen and persist across launches',()=>{
@@ -88,14 +92,21 @@ test('installed desktop version is available only to trusted app frames',()=>{
 function downloadRoute({configured='',allowed=true,releases=[],ok=true}={}){
  const source=fs.readFileSync(new URL('../app/api/desktop/download/route.ts',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replace(/^import .*;$/gm,'').replace(/^export /gm,'');
- const context=vm.createContext({Response,URL,console,getPacificaAccess:async()=>({allowed}),process:{env:{PACIFICA_DESKTOP_WINDOWS_URL:configured}},fetch:async()=>({ok,json:async()=>releases})});vm.runInContext(compiled,context);return ()=>context.GET(new Request('https://pacificacrm.com/api/desktop/download'));
+ const context=vm.createContext({Response,URL,console,getPacificaAccess:async()=>({allowed}),process:{env:{PACIFICA_DESKTOP_WINDOWS_URL:configured}},fetch:async()=>({ok,json:async()=>releases})});vm.runInContext(compiled,context);return (platform='windows')=>context.GET(new Request('https://pacificacrm.com/api/desktop/download?platform='+platform));
 }
-test('an older pinned GitHub installer redirects to the latest release without caching',async()=>{
- const url='https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-11/Pacifica-Setup-0.2.11.exe';
- const response=await downloadRoute({configured:'https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-2/old.exe',releases:[{tag_name:'pacifica-desktop-11',assets:[{name:'Pacifica-Setup-0.2.11.exe',browser_download_url:url}]}]})();assert.equal(response.status,302);assert.equal(response.headers.get('location'),url);assert.equal(response.headers.get('cache-control'),'no-store');
+test('the website points to the current Windows installer even when the release API is unavailable',async()=>{
+ const legacy='https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-2/old.exe';
+ for(const configured of ['',legacy]){
+  const response=await downloadRoute({configured,ok:false})();
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('location'),'https://github.com/aypacharrito/pacificacrm/releases/latest/download/Pacifica-Setup.exe');
+  assert.equal(response.headers.get('cache-control'),'no-store');
+ }
 });
-test('failed latest release lookup does not silently hand out an obsolete installer',async()=>{
- const response=await downloadRoute({configured:'https://github.com/aypacharrito/Dialer/releases/download/pacifica-desktop-2/old.exe',ok:false})();assert.equal(response.status,503);
+test('unpublished macOS releases display their availability correctly',async()=>{
+ const response=await downloadRoute({ok:false})('mac');
+ assert.equal(response.status,503);
+ assert.match((await response.json()).error,/macOS/);
 });
 test('custom external installers and subscription checks remain supported',async()=>{
  assert.equal((await downloadRoute({configured:'https://downloads.example.com/Pacifica.exe'})()).headers.get('location'),'https://downloads.example.com/Pacifica.exe');assert.equal((await downloadRoute({allowed:false})()).status,403);
@@ -129,16 +140,16 @@ test('connected page controls require the CRM main frame, including same-origin 
 
 test('native startup defaults to dark and restores the selected appearance on relaunch',()=>{
  const settings={},first=desktop(settings);
- assert.equal(first.windows[0].options.backgroundColor,'#101216');
+ assert.equal(first.windows[0].options.backgroundColor,'#000000');
  first.handlers.get('pacifica:theme')(first.event,'light');
- assert.equal(first.windows[0].background,'#f2f3f5');assert.equal(JSON.parse(settings.value).appearance,'light');
- const second=desktop(settings);assert.equal(second.windows[0].options.backgroundColor,'#f2f3f5');assert.equal(second.windows[0].options.titleBarOverlay.color,'#f2f3f5');assert.equal(second.windows[0].options.titleBarOverlay.height,60);
+ assert.equal(first.windows[0].background,'#f5f5f7');assert.equal(JSON.parse(settings.value).appearance,'light');
+ const second=desktop(settings);assert.equal(second.windows[0].options.backgroundColor,'#f5f5f7');assert.equal(second.windows[0].options.titleBarOverlay.color,'#f5f5f7');assert.equal(second.windows[0].options.titleBarOverlay.height,60);
  second.handlers.get('pacifica:theme')(second.event,'dark');
- assert.equal(desktop(settings).windows[0].options.backgroundColor,'#101216');
+ assert.equal(desktop(settings).windows[0].options.backgroundColor,'#000000');
 });
 test('untrusted or invalid themes cannot replace the saved native appearance',()=>{
  const settings={},h=desktop(settings);
  h.handlers.get('pacifica:theme')({...h.event,senderFrame:{url:'https://example.com'}},'light');
  h.handlers.get('pacifica:theme')(h.event,'unknown');
- assert.equal(settings.value,undefined);assert.equal(h.windows[0].options.backgroundColor,'#101216');
+ assert.equal(settings.value,undefined);assert.equal(h.windows[0].options.backgroundColor,'#000000');
 });

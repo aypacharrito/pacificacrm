@@ -108,7 +108,7 @@ The mobile client sends the Clerk session token as a Bearer token to the existin
 
 Offline edits are cached locally and retried against the existing workspace endpoint. The server's workspace merge logic remains authoritative.
 
-## Pacifica AI photo capture
+## Doxa photo capture
 
 Signing in opens the AI tab. Take a photo or choose an existing image, tap
 Read photo, review the extracted name/phone/email and queue, then Save contact.
@@ -125,8 +125,29 @@ Camera permissions require a new native build:
 Use the existing EAS project and EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY configuration.
 iOS requires the corresponding EAS build/signing/distribution setup.
 
-The responsive web CRM also has Take photo / Choose photo in Pacifica AI.
+The responsive web CRM also has Take photo / Choose photo in Doxa.
 That version updates through Vercel and does not require an Expo build.
 
 Verification: mobile TypeScript and Expo web export pass. Physical camera
 permissions, signed-in AI extraction and saving still require a device check.
+
+## Install without the App Store (1.2.0)
+
+- **Android:** `eas build --platform android --profile preview` makes an APK. Open the build link on the phone and install it.
+- **iPhone:** needs a paid Apple Developer account. Register the phone once with `eas device:create` (scan the QR code on the iPhone), then `eas build --platform ios --profile preview`. The build link installs only on registered iPhones (up to 100 a year). Expo Go cannot run Pacifica because it has native Twilio calling and Clerk sign-in.
+
+## Over-the-air updates
+
+The app checks for updates on launch (`expo-updates`, runtime = app version). After one install, JavaScript and design changes ship with:
+
+```bash
+eas update --channel preview --message "What changed"
+```
+
+A new install is needed only when native code changes (new native modules, permissions, or the app version in `app.json`). 1.2.0 adds `expo-glass-effect`, `expo-symbols`, `expo-blur` and `expo-updates`, so it needs one fresh install.
+
+## iPhone design (1.2.0)
+
+- System tab bar (`expo-router/unstable-native-tabs`): Liquid Glass on iOS 26, SF Symbols, shrinks while scrolling. Material 3 on Android.
+- Cove rides above the tab bar as a glass bar (iOS bottom accessory; a floating glass capsule on Android).
+- `src/components/Primitives.tsx`: `Glass` (Liquid Glass → blur → frosted fill), `Icon` (SF Symbols / Material), `ListRow`, `Avatar`, `Segmented`, `SearchField`, spring `PressableScale`, `FadeIn`.

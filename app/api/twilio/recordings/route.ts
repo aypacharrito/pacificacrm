@@ -1,3 +1,4 @@
+import { isHostedRuntime } from "../../../lib/hosted-runtime";
 import {recordingPlaybackPath} from "../../../lib/recording-playback";
 import {getPacificaAccess} from "../../../lib/clerk-access";
 import {isClerkConfigured} from "../../../lib/clerk-config";
@@ -11,7 +12,7 @@ export const runtime="nodejs";
 type TwilioCall=TwilioApiError&{sid?:string;from?:string;to?:string;status?:string};
 type TwilioRecording=TwilioApiError&{sid?:string;status?:string};
 
-async function access(){const result=isClerkConfigured()?await getPacificaAccess():{allowed:!process.env.VERCEL,userId:"local",email:"local"};return result.allowed?result:null}
+async function access(){const result=isClerkConfigured()?await getPacificaAccess():{allowed:!isHostedRuntime(),userId:"local",email:"local"};return result.allowed?result:null}
 function callSid(value:string){return /^CA[a-f0-9]{32}$/i.test(value)?value:""}
 function recordingSid(value:string){return /^RE[a-f0-9]{32}$/i.test(value)?value:""}
 function callbackUrl(workspaceId:string,leadId:number){const base=(process.env.TWILIO_WEBHOOK_BASE_URL||"https://pacificacrm.com").trim().replace(/\/$/,"");return `${base}/api/twilio/recordings/status?workspace=${encodeURIComponent(workspaceId)}&lead=${leadId}`}
@@ -58,6 +59,7 @@ export async function GET(request:Request){
   try{
     const sid=recordingSid(new URL(request.url).searchParams.get("sid")||"");if(!sid)return Response.json({error:"Recording SID is invalid"},{status:400});
     const stored=await readStoredWorkspace(workspace.userId);const allowed=stored?.callLogs.some(raw=>recordingPlaybackPath((raw as {recordingSid?:string}).recordingSid,(raw as {recordingUrl?:string}).recordingUrl)===`/api/twilio/recordings?sid=${sid}`);if(!allowed)return Response.json({error:"Recording not found in this workspace"},{status:404});
+    if(stored?.callLogs.some(raw=>(raw as {recordingSid?:string;recordingDeletedAt?:string}).recordingSid===sid&&(raw as {recordingDeletedAt?:string}).recordingDeletedAt))return Response.json({error:"This recording was deleted after 7 days. The transcript is still on the contact."},{status:410});
     const {accountSid,credentials}=twilioAccountConfig();let response:Response|null=null;for(const credential of credentials){response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Recordings/${sid}.mp3`,{headers:{Authorization:credential.authorization},cache:"no-store"});if(response.ok)break;if(response.status!==401&&response.status!==403)break}
     if(!response?.ok)return Response.json({error:"Twilio recording audio is unavailable"},{status:502});return new Response(response.body,{headers:{"Content-Type":"audio/mpeg","Cache-Control":"private, max-age=300","Content-Disposition":`inline; filename="${sid}.mp3"`}});
   }catch(error){return Response.json({error:error instanceof Error?error.message:"Recording unavailable"},{status:500})}

@@ -24,9 +24,9 @@ export default function DialerKeypad(props: Props) {
       event.preventDefault();
       if (!event.repeat) props.onDigits(event.key);
     }}>
-    <header><span><i/> {props.connected ? "CALL KEYPAD" : "KEYPAD"}</span><span className="pad-tools">{props.connected&&props.onMute&&<button type="button" aria-pressed={Boolean(props.muted)} onClick={props.onMute}>{props.muted?"Unmute":"Mute"}</button>}<small>{props.connected ? "LIVE" : props.dialing ? "CONNECTING" : props.phoneReady ? "READY" : "SETUP"}</small></span></header>
+    <header><span><i/> {props.connected ? "Call keypad" : "Keypad"}</span><span className="pad-tools">{props.connected&&props.onMute&&<button type="button" aria-pressed={Boolean(props.muted)} onClick={props.onMute}>{props.muted?"Unmute":"Mute"}</button>}<small>{props.connected ? "LIVE" : props.dialing ? "CONNECTING" : props.phoneReady ? "READY" : "SETUP"}</small></span></header>
     <div className="number-display">
-      <label htmlFor="manual-dial-number">{props.dialing ? "TOUCH TONES" : "NUMBER TO CALL"}</label>
+      <label htmlFor="manual-dial-number">{props.dialing ? "Touch tones" : "Number to call"}</label>
       <div className="number-input-shell"><input id="manual-dial-number" type="tel" inputMode="tel" autoComplete="off"
         aria-label={props.dialing ? "Touch tones: type numbers, star or pound" : "Phone number to call"}
         aria-describedby="keypad-feedback" value={props.dialing ? props.sentDigits : props.number} readOnly={props.dialing}

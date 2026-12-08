@@ -1,0 +1,408 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import React,{act,useCallback,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import AssistantLauncher from '../../app/components/connected/AssistantLauncher.tsx';
+import VoiceDictation from '../../app/components/VoiceDictation.tsx';
+import AiCommandCenter from '../../app/components/AiCommandCenter.tsx';
+import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
+import ConnectedMail from '../../app/components/connected/ConnectedMail.tsx';
+import CarrierWorkspace from '../../app/components/CarrierWorkspace.tsx';
+import {saveWorksheet,worksheetFields,worksheetSummary} from '../../app/lib/auto-worksheet.ts';
+import PrivateWorkspace from '../../app/dashboard/archon/PrivateWorkspace.tsx';
+
+async function setup(){
+  const dom=new JSDOM('<div id="root"></div>',{url:'https://preview.example.test/dashboard',pretendToBeVisual:true});
+  const {window}=dom;
+  const original=Object.fromEntries(['window','document','HTMLElement','Event','KeyboardEvent','requestAnimationFrame','fetch','MediaRecorder','SpeechSynthesisUtterance','speechSynthesis','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,globalThis[key]]));
+  const navigatorDescriptor=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+  Object.assign(globalThis,{window,document:window.document,HTMLElement:window.HTMLElement,Event:window.Event,
+    KeyboardEvent:window.KeyboardEvent,requestAnimationFrame:window.requestAnimationFrame.bind(window),IS_REACT_ACT_ENVIRONMENT:true});
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:window.navigator});
+  const root=createRoot(document.getElementById('root'));
+  return {
+    window,
+    async render(Component){await act(async()=>root.render(Component));},
+    async close(){await act(async()=>root.unmount());dom.window.close();Object.assign(globalThis,original);Object.defineProperty(globalThis,'navigator',navigatorDescriptor);},
+  };
+}
+const button=(name)=>[...document.querySelectorAll('button')].find(item=>item.textContent.trim()===name||item.getAttribute('aria-label')===name);
+const idle=()=>new Promise(resolve=>setTimeout(resolve,28));
+
+test('Archon retains a verified timestamp on refresh failure and removes activity after access is lost',async()=>{
+  const ui=await setup();
+  try{
+    let status=200;
+    globalThis.fetch=async()=>status===200?Response.json({paired:true,receivedAt:Date.now(),
+      report:{sources:{events:true,jobs:true},events:[],jobs:[{id:'j1',title:'Review sample source',at:Date.now(),detail:'',state:'running'}]}}):
+      Response.json({error:status===503?'Try again.':'Workspace unavailable.'},{status});
+    await ui.render(React.createElement(PrivateWorkspace,{workspaceUrl:null}));
+    // The feed's first load is scheduled with setTimeout(0); let it settle before asserting.
+    await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))});
+    assert.match(document.body.textContent,/Review sample source/);
+    const refresh=button('Refresh'); refresh.focus(); status=503;
+    await act(async()=>refresh.click());
+    assert.match(document.body.textContent,/Last received/);
+    assert.match(document.body.textContent,/Review sample source/);
+    assert.equal(document.activeElement,refresh);
+    status=404; await act(async()=>refresh.click());
+    assert.doesNotMatch(document.body.textContent,/Review sample source|Last received/);
+  }finally{await ui.close();}
+});
+
+test('Cove captures a comparison once, preserves the dated question and opens its saved Dot answer',async()=>{
+  const ui=await setup();
+  try{
+    let runs=0;
+    const trial={id:'d27f8dea-959d-4924-bdd7-e4c8d144da8b',kind:'mail',at:Date.now(),elapsedMs:620,
+      prompt:'Read starred mail for example@test.invalid, 1–7 December. Make no changes.',rows:[],warnings:['One account needs reconnection.'],dot:'',accounts:['example@test.invalid']};
+    globalThis.fetch=async(path,init)=>{
+      if(init?.body){assert.equal(JSON.parse(init.body).action,'compare');runs++;return Response.json(trial);}
+      if(String(path).includes('?run='))return Response.json({...trial,dot:'One message missing from the comparison.'});
+      return Response.json({paired:false,receivedAt:0,report:null});
+    };
+    await ui.render(React.createElement(PrivateWorkspace,{workspaceUrl:null}));
+    await act(async()=>button('Compare with Dot').click());
+    const compare=button('Check starred mail');
+    await act(async()=>{compare.click();compare.click();});
+    assert.equal(runs,1);assert.equal(new URL(ui.window.location.href).searchParams.get('run'),trial.id);
+    assert.equal(document.querySelector('textarea[readonly]').value,trial.prompt);
+    assert.match(document.body.textContent,/needs reconnection/);
+    await ui.render(React.createElement(PrivateWorkspace,{key:'fresh',workspaceUrl:null,initialRun:trial.id}));
+    assert.equal([...document.querySelectorAll('textarea')].at(-1).value,'One message missing from the comparison.');
+  }finally{await ui.close();}
+});
+
+test('Quoter opens carrier portals from the quote and closes carrier tabs',async()=>{
+  const ui=await setup();
+  try{
+    await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:null,visible:true}));
+    assert.ok(document.querySelector('input[placeholder="Customer name"]'));
+    assert.equal(document.body.textContent.includes('Rate references'),false);
+    assert.ok(document.querySelector('[aria-label="Carrier portals"] button[type=button]'),'carrier portals sit above the saved quotes');
+    assert.equal(document.querySelector('[aria-label="Requested coverage"]'),null,'no summary before any coverage is chosen');
+    await ui.render(React.createElement(CarrierWorkspace,{scope:'fixture/member',request:{id:'mercury',serial:1},visible:true}));
+    assert.equal(document.querySelector('section[aria-label="Mercury portal"] a[target="_blank"]').href,'https://www.mercuryfirst.com/');
+    assert.equal(document.querySelector('iframe'),null);
+    assert.ok(button('Close Mercury tab'));
+    await act(async()=>button('Close Mercury tab').click());
+    assert.equal(document.querySelector('section[aria-label="Mercury portal"]'),null);
+    assert.ok(document.querySelector('input[placeholder="Customer name"]'));
+  }finally{await ui.close();}
+});
+
+test('connected mail starts Starred, saves the chosen view and opens an unread message without writing',async()=>{
+  const ui=await setup();
+  const requests=[];
+  const now=Date.now();
+  const row={id:'id',thread:'thread',sender:'You',recipients:['me@example.test'],subject:'Calendar follow-up',
+    at:now,preview:'Example',unread:true,starred:true,folders:[],inbox:true,sent:false,hasAttachments:false,connection:'google-account',
+    source:'private-signed-source',account:'me@example.test',provider:'google'};
+  globalThis.fetch=async(path,options)=>{
+    requests.push({path, method:options?.method||'GET'});
+    if(path==='/api/connected/accounts')return Response.json(options?.method==='POST'?JSON.parse(options.body):{
+      accounts:[{id:'google-account',provider:'google',email:'me@example.test',enabled:{mail:true},actions:[],folders:[]}],
+      preferences:{view:'starred',selected:[]},providers:{storage:true,google:true,microsoft:false,icloud:{mail:false,calendar:false}},
+    });
+    if(path.includes('?source='))return Response.json({...row,text:'Private message text',attachments:[],related:[]});
+    return Response.json({rows:[row],coverage:[{connection:'google-account',account:'me@example.test',status:'searched'}]});
+  };
+  try{
+    await ui.render(React.createElement(ConnectedMail,{onSettings(){}}));
+    assert.ok(document.querySelector('aside[aria-label="Mailboxes"] nav[aria-label="Mail folders"]'));
+    assert.ok(button('Inbox'));assert.ok(button('Sent'));assert.ok(button('Drafts'));
+    assert.equal(button('Starred').getAttribute('aria-pressed'),'true');
+    await act(async()=>button('All Mail').click());
+    assert.equal(button('All Mail').getAttribute('aria-pressed'),'true');
+    assert.equal(requests.filter(request=>request.method==='POST').length,1);
+    const message=document.querySelector('[aria-label="Messages"] button');
+    await act(async()=>message.click());
+    assert.match(document.querySelector('[aria-label="Reading pane"]').textContent,/Private message text/);
+    assert.match(message.textContent,/Unread/);
+    assert.equal(requests.filter(request=>request.method==='POST').length,1);
+  }finally{await ui.close();}
+});
+
+test('the floating assistant keeps its session and releases the microphone on Escape',async()=>{
+  const ui=await setup();
+  let considered=0,stops=0;
+  const track={addEventListener(){},stop(){stops++;}};
+  Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{considered++;return {getTracks:()=>[track]};}}});
+  globalThis.MediaRecorder=class{
+    static isTypeSupported(){return true;}
+    state='inactive';mimeType='audio/webm';
+    start(){this.state='recording';}
+    stop(){this.state='inactive';this.onstop?.();}
+  };
+  function Fixture(){
+    const [open,setOpen]=useState(false),[notes,setNotes]=useState(0),[activity,setActivity]=useState('idle');
+    const close=useCallback(()=>setOpen(false),[]);
+    return React.createElement(AssistantLauncher,{open,activity,onOpen:()=>setOpen(true),onClose:close,away:false,blocked:false},
+      React.createElement(React.Fragment,null,
+        React.createElement('button',{onClick:()=>setNotes(value=>value+1)},'Session '+notes),
+        open&&React.createElement(VoiceDictation,{disabled:false,onText(){},onStatus:state=>setActivity(state==='listening'?'listening':'idle')})));
+  }
+  try{
+    await ui.render(React.createElement(Fixture));
+    const launcher=button('Open Cove. Ready');
+    launcher.focus();
+    assert.equal(document.activeElement,launcher);
+    await act(async()=>launcher.click());
+    assert.equal(considered,0);
+    await act(async()=>button('Session 0').click());
+    await act(async()=>button('Voice input').click());
+    assert.equal(considered,1);
+    assert.match(document.getElementById('pacifica-assistant').textContent,/Listening/);
+    await act(async()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));});
+    await act(async()=>idle());
+    assert.equal(stops,1);
+    assert.equal(document.getElementById('pacifica-assistant').hidden,true);
+    assert.equal(document.activeElement,launcher);
+    await act(async()=>launcher.click());
+    assert.ok(button('Session 1'));
+    assert.equal(considered,1);
+  }finally{await ui.close();}
+});
+
+for (const {browser, supportedType, blobType, filename} of [
+  {browser: 'Android Chrome', supportedType: 'audio/webm;codecs=opus', blobType: 'audio/webm;codecs=opus', filename: 'dictation.webm'},
+  {browser: 'iOS Safari', supportedType: 'audio/mp4', blobType: 'audio/mp4;codecs=mp4a.40.2', filename: 'dictation.mp4'},
+]) {
+  test(browser + ' microphone adds an editable transcript and submits only after review', async () => {
+    const ui = await setup();
+    const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: ui.window.localStorage});
+    let stops = 0;
+    Object.defineProperty(navigator, 'mediaDevices', {value: {getUserMedia: async ({audio}) => {
+      assert.equal(audio, true);
+      return {getTracks: () => [{stop() { stops++; }}]};
+    }}});
+    globalThis.MediaRecorder = class {
+      static isTypeSupported(type) { return type === supportedType; }
+      state = 'inactive';
+      mimeType = '';
+      constructor(_stream, {mimeType}) { assert.equal(mimeType, supportedType); }
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({data: new Blob(['synthetic audio'], {type: blobType})});
+        void this.onstop?.();
+      }
+    };
+    const spoken = [];
+    let playbackStops = 0;
+    globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    globalThis.speechSynthesis = {speak: audio => spoken.push(audio.text), cancel: () => playbackStops++};
+    const requests = [];
+    globalThis.fetch = async (path, options) => {
+      if (options?.method === 'POST') requests.push({path, body: options.body});
+      if (path === '/api/ai/transcribe') return Response.json({text: 'Prepare a follow-up for Taylor'});
+      if (path === '/api/ai/crm') return Response.json({summary: 'Draft ready', priorities: [], actions: [],
+        draft: 'Hi Taylor, are you free for a quick call?', channel: 'sms', recipientIds: [5]});
+      return Response.json({providerConfigured: true, configured: true, rules: []});
+    };
+    const props = {assistantName: 'Cove', visible: true, workspaceId: 'test', profile: defaultWorkspaceProfile,
+      leads: [{id: 5, name: 'Taylor', phone: '8185550105', smsConsent: true}], recentCalls: [],
+      onActivity(){}, onApply(){}, onCreateLead(){}, onOpen(){}, onCall(){}};
+    try {
+      const assistant = callBusy => React.createElement(AssistantLauncher, {
+        open: true, activity: 'idle', onOpen(){}, onClose(){}, away: false, blocked: false,
+      }, React.createElement(AiCommandCenter, {...props, callBusy}));
+      await ui.render(assistant(false));
+      assert.equal(document.getElementById('assistant-label').textContent, 'Cove');
+      await act(async () => button('Voice input').click());
+      assert.equal(button('Send to Cove').disabled, true);
+      await act(async () => button('Finish recording').click());
+      assert.equal(stops, 1);
+      assert.deepEqual(requests.map(request => request.path), ['/api/ai/transcribe']);
+      const audio = requests[0].body.get('audio');
+      assert.equal(audio.type, blobType.split(';')[0]);
+      assert.equal(audio.name, filename);
+      const input = document.querySelector('[aria-label="Message Cove"]');
+      assert.equal(input.value, 'Prepare a follow-up for Taylor');
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(ui.window.HTMLTextAreaElement.prototype, 'value').set.call(input, 'Draft a text for Taylor');
+        input.dispatchEvent(new ui.window.Event('input', {bubbles: true}));
+      });
+      await act(async () => button('Send to Cove').click());
+      assert.deepEqual(requests.map(request => request.path), ['/api/ai/transcribe', '/api/ai/crm']);
+      assert.match(requests[1].body, /Draft a text for Taylor/);
+      assert.equal(document.querySelector('.ai-assistant-message header b').textContent, 'Cove');
+      assert.match(document.querySelector('[aria-label="Review message before sending"]').value, /Hi Taylor/);
+      assert.deepEqual(spoken, []);
+      await act(async () => button('Read aloud').click());
+      assert.deepEqual(spoken, [document.querySelector('.ai-assistant-message p').textContent]);
+      assert.ok(button('Stop playback'));
+      await act(async () => button('Voice input').click());
+      assert.equal(playbackStops, 1);
+      assert.ok(button('Finish recording'));
+      await ui.render(assistant(true));
+      assert.equal(stops, 2);
+      assert.equal(button('Voice input').disabled, true);
+      assert.equal(button('Read aloud').disabled, true);
+      assert.equal(requests.length, 2);
+      await ui.render(assistant(false));
+      navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); };
+      await act(async () => button('Voice input').click());
+      assert.equal(playbackStops, 1);
+      assert.ok(button('Read aloud'));
+      assert.match(document.querySelector('[role="alert"]').textContent, /Allow microphone access/);
+      assert.equal(requests.length, 2);
+    } finally {
+      await ui.close();
+      if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+      else delete globalThis.localStorage;
+    }
+  });
+}
+
+test('Cove opens the real Today queue without a model call', async () => {
+  const ui = await setup();
+  const visits = [];
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {if (options.method === "POST") requests.push(String(url));return Response.json({});};
+  try {
+    await ui.render(React.createElement(AiCommandCenter, {workspaceId:'test-workspace',activeLine:'life',leads:[],recentCalls:[],profile:defaultWorkspaceProfile,visible:true,
+      onNavigate:view=>visits.push(view),onQuoter:id=>visits.push(id),onActivity(){},onApply(){},onCreateLead(){},onCall(){},onOpen(){}}));
+    await act(async()=>button('What needs me today?').click());
+    assert.deepEqual(visits,['today']);
+    await act(async()=>button('Open AI tools').click());
+    await act(async()=>button('Open quoter').click());
+    assert.deepEqual(visits,['today','quoter']);
+    assert.equal(requests.filter(path=>path==='/api/ai/crm').length,0);
+  } finally {await ui.close();}
+});
+
+test('the floating assistant keeps an explicit display name', async () => {
+  const ui = await setup();
+  try {
+    await ui.render(React.createElement(AssistantLauncher, {
+      name: 'Custom Assistant', open: true, activity: 'idle', onOpen(){}, onClose(){}, away: false, blocked: false,
+    }));
+    assert.equal(document.getElementById('assistant-label').textContent, 'Custom Assistant');
+    assert.ok(button('Close Custom Assistant'));
+  } finally {
+    await ui.close();
+  }
+});
+test('Quoter opens contact details, accepts customer limits and reopens the same saved draft',async()=>{
+  const ui=await setup();let rows=[];
+  const render=(request,key='stable')=>ui.render(React.createElement(CarrierWorkspace,{key,scope:'test/agent',visible:true,
+    contacts:[{id:4,name:'Sample Person',phone:'2025550104'}],request}));
+  const select=async(element,value)=>{await act(async()=>{element.value=value;element.dispatchEvent(new ui.window.Event('change',{bubbles:true}));});};
+  const control=label=>document.querySelector(`select[aria-label="${label}"]`);
+  try{
+    globalThis.fetch=async(url,options)=>{
+      const id=new URL(url,'https://example.test').searchParams.get('id');
+      if(options?.method==='PUT'){
+        const item=JSON.parse(options.body);
+        rows=saveWorksheet(rows,item.id,item.revision,worksheetFields(item.fields),new Date().toISOString());
+        return Response.json(rows.find(row=>row.id===item.id));
+      }
+      return Response.json(id?rows.find(row=>row.id===id):{rows:rows.map(worksheetSummary)});
+    };
+    await render({id:'quoter',serial:1,leadId:4});
+    assert.equal(document.querySelector('input[type=tel]').value,'2025550104');
+    for(const [label,value] of [['Bodily injury','$100,000 / $300,000'],['Property damage','$50,000'],['Comprehensive','$250'],['Collision','$500'],['Towing and labor','$50'],['Medical payments','$5,000']])await select(control(label),value);
+    assert.match(document.querySelector('[aria-label="Requested coverage"]').textContent,/100,000 \/ \$300,000/);
+    await act(async()=>button('Save quote draft').click());
+    assert.equal(rows.length,1);assert.equal(rows[0].fields.contactId,4);assert.equal(rows[0].revision,1);
+    await render(null,'reloaded');
+    await act(async()=>[...document.querySelectorAll('aside[aria-label="Saved quotes"] nav button')].find(item=>item.textContent.includes('Sample Person')).click());
+    assert.equal(control('Property damage').value,'$50,000');assert.equal(control('Towing and labor').value,'$50');
+    assert.equal(document.querySelector('input[placeholder="Customer name"]').value,'Sample Person');
+    await select(control('Bodily injury'),'$250,000 / $500,000');
+    await act(async()=>button('New quote').click());await act(async()=>button('Keep editing').click());
+    assert.equal(control('Bodily injury').value,'$250,000 / $500,000');
+    await act(async()=>button('Save quote draft').click());assert.equal(rows[0].revision,2);
+  }finally{await ui.close();}
+});
+
+test('on a computer Cove is a movable, resizable window that leaves Pacifica usable and minimizes to a corner',async()=>{
+  const ui=await setup();
+  function Fixture(){
+    const [open,setOpen]=useState(false);
+    return React.createElement(React.Fragment,null,
+      React.createElement('button',{type:'button'},'Page button'),
+      React.createElement(AssistantLauncher,{open,activity:'idle',onOpen:()=>setOpen(true),onClose:useCallback(()=>setOpen(false),[]),away:false,blocked:false},
+        React.createElement('textarea',{'aria-label':'Message Cove'})));
+  }
+  const pointer=(target,type,x,y)=>target.dispatchEvent(new ui.window.MouseEvent(type,{bubbles:true,clientX:x,clientY:y,button:0}));
+  try{
+    ui.window.innerWidth=1440;ui.window.innerHeight=900;
+    await ui.render(React.createElement(Fixture));
+    await act(async()=>button('Open Cove. Ready').click());
+    const panel=document.getElementById('pacifica-assistant');
+    assert.equal(panel.hidden,false);
+    assert.equal(panel.getAttribute('aria-modal'),'false','not a modal: the page behind stays usable');
+    assert.equal(document.querySelector('[class*="scrim"]'),null);
+    assert.notEqual(document.body.style.overflow,'hidden');
+    assert.equal(document.activeElement.getAttribute('aria-label'),'Message Cove');
+    // Opens docked bottom-right, then follows a drag of its top bar.
+    assert.deepEqual([panel.style.left,panel.style.top,panel.style.width,panel.style.height],['956px','196px','460px','680px']);
+    const bar=panel.querySelector('h2').closest('div').parentElement;
+    await act(async()=>{pointer(bar,'pointerdown',1100,210);pointer(bar,'pointermove',700,110);pointer(bar,'pointerup',700,110);});
+    assert.deepEqual([panel.style.left,panel.style.top],['556px','96px']);
+    assert.deepEqual(JSON.parse(ui.window.localStorage.getItem('pacifica.cove.frame')),{x:556,y:96,w:460,h:680});
+    // Resize from the corner grip, never smaller than the minimum.
+    const grip=panel.querySelector('[data-cove-grip]');
+    await act(async()=>{pointer(grip,'pointerdown',1000,770);pointer(grip,'pointermove',600,500);pointer(grip,'pointerup',600,500);});
+    assert.deepEqual([panel.style.width,panel.style.height],['340px','410px']);
+    // Clicking the page leaves Cove open.
+    await act(async()=>button('Page button').click());
+    assert.equal(panel.hidden,false);
+    // Minimize keeps the chat (still mounted) as a small bar in the corner; clicking the bar restores it.
+    await act(async()=>button('Minimize Cove').click());
+    assert.equal(panel.dataset.minimized,'true');assert.equal(panel.style.right,'24px');
+    assert.ok(panel.querySelector('textarea'));
+    await act(async()=>{pointer(bar,'pointerdown',1300,860);pointer(bar,'pointerup',1300,860);});
+    assert.equal(panel.dataset.minimized,'false');assert.equal(panel.style.left,'556px');
+  }finally{await ui.close();}
+});
+
+test('mail opens with the last inbox from this device, then refreshes it', async () => {
+  const ui = await setup();
+  const {readMailCache, clearMailCache} = await import('../../app/components/connected/mail-cache.ts');
+  const now = Date.now();
+  const row = (id, subject) => ({id, subject, sender: 'Ana <ana@example.test>', at: now, preview: '', unread: false, starred: false, folders: [], inbox: true, sent: false,
+    hasAttachments: false, connection: 'google-account', source: 'src-' + id, account: 'me@example.test', provider: 'google'});
+  let release;
+  const gate = new Promise(resolve => {release = resolve;});
+  globalThis.fetch = async (path) => {
+    if (path === '/api/connected/accounts') return Response.json({
+      accounts: [{id: 'google-account', provider: 'google', email: 'me@example.test', enabled: {mail: true}, actions: [], folders: []}],
+      preferences: {view: 'inbox', selected: []}, providers: {storage: true, google: true, microsoft: false, icloud: {mail: false, calendar: false}},
+    });
+    await gate;
+    return Response.json({rows: [row('2', 'Fresh mail')], coverage: []});
+  };
+  const scope = '["ws","member"]';
+  try {
+    // First visit: placeholders, not an empty panel.
+    await ui.render(React.createElement(ConnectedMail, {onSettings() {}, cacheScope: scope}));
+    assert.ok(document.querySelector('[aria-label="Loading mail"]'));
+    assert.doesNotMatch(document.body.textContent, /Loading mail…/);
+    await act(async () => {release(); await gate; await idle();});
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Fresh mail/);
+    assert.equal(readMailCache(scope).page.rows[0].subject, 'Fresh mail');
+    await ui.render(React.createElement('div'));
+
+    // Next visit: the saved inbox shows at once while the network is still pending.
+    let hold;
+    const pending = new Promise(resolve => {hold = resolve;});
+    const before = globalThis.fetch;
+    globalThis.fetch = async (path, options) => path === '/api/connected/accounts' ? before(path, options) : (await pending, Response.json({rows: [row('3', 'Newest mail')], coverage: []}));
+    await ui.render(React.createElement(ConnectedMail, {onSettings() {}, cacheScope: scope}));
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Fresh mail/);
+    assert.equal(document.querySelector('[aria-label="Loading mail"]'), null);
+    assert.equal(button('Inbox').getAttribute('aria-pressed'), 'true');
+    await act(async () => {hold(); await pending; await idle();});
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Newest mail/);
+
+    // Another person's scope never sees it, and log out wipes it.
+    assert.equal(readMailCache('["ws","other"]'), null);
+    clearMailCache();
+    assert.equal(readMailCache(scope), null);
+  } finally {await ui.close();}
+});

@@ -8,7 +8,7 @@ import {hasContactPermission} from "./contact-permission";
 import {appendCommunication,cleanCommunications,type StoredCommunication} from "./communications";
 import {personalizeAutomationMessage} from "./ai-outreach"; // PACIFICA_DYNAMIC_OUTREACH_V1
 import {logError,logEvent} from "./observability";
-import {inboundReplyAddress,outboundEmailStatus,sendOutboundEmail} from "./outbound-email";
+import {outboundEmailStatus,sendOutboundEmail} from "./outbound-email";
 import {outboundSmsStatus,sendOutboundSms} from "./outbound-sms";
 import {renderCommunicationTemplate,starterCommunicationTemplates} from "./message-templates";
 import {deduplicateCsvLeads,type CsvManagedLead} from "./csv-lead-merge";
@@ -77,12 +77,12 @@ async function deliver(workspaceId:string,lead:FollowUpLead,profile:WorkspacePro
   if(!profile.businessAddress)throw new Error("Business mailing address is required for automated email");
   const text=emailWithComplianceFooter(rendered.body,profile);
   await assertAutomatedContact(workspaceId,lead.email||"","email",true);
-  const result=await sendOutboundEmail({to:lead.email||"",subject:rendered.subject||`Following up about your ${lead.product||"request"}`,text,fromName:profile.businessName||profile.agentName,replyTo:inboundReplyAddress(workspaceId)||profile.replyToEmail,idempotencyKey:`auto:${workspaceId}:${lead.id}:${lead.automationSequenceId}:${lead.automationStep}`});
+  const result=await sendOutboundEmail({workspaceId,to:lead.email||"",subject:rendered.subject||`Following up about your ${lead.product||"request"}`,text,fromName:profile.businessName||profile.agentName,replyTo:profile.replyToEmail,idempotencyKey:`auto:${workspaceId}:${lead.id}:${lead.automationSequenceId}:${lead.automationStep}`});
   return {channel,communication:communication({channel,direction:"outbound",subject:rendered.subject,body:text,status:"sent",sentAt,provider:result.provider,providerId:result.id})};
 }
 
 async function availableChannels(workspaceId:string,lead:FollowUpLead,profile:WorkspaceProfile,preferred:AutomationChannel){
-  const emailReady=outboundEmailStatus().configured&&Boolean(profile.businessAddress);
+  const emailReady=(await outboundEmailStatus(workspaceId)).configured&&Boolean(profile.businessAddress);
   const smsReady=(await outboundSmsStatus(workspaceId)).configured;
   const allowed=(channel:"sms"|"email")=>compliant(lead,channel,profile)&&(channel==="sms"?smsReady:emailReady);
   const candidates:Array<"sms"|"email">=[];

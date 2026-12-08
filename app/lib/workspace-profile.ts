@@ -1,6 +1,10 @@
 import {cleanWarming,defaultWarming,type WarmingSettings} from "./lead-warming-policy";
 import {cleanDisplayScale, displayScaleLimits} from "./display-scale";
-import {cleanColorPalette,type ColorPalette} from "./color-palettes";
+import {cleanAccent,cleanColorPalette,type ColorPalette} from "./color-palettes";
+import {cleanCarrierOverrides,type CarrierOverride} from "./carrier-portals";
+/** Longest "Standing instructions for Cove" kept (about 3,000 tokens per Cove request). */
+export const COVE_INSTRUCTIONS_MAX=12000;
+
 // PACIFICA_VERTICAL_PLATFORM_V1
 export type WorkspaceMode="sales"|"insurance";
 export type WorkspaceIndustry="general"|"insurance"|"automotive"|"home-services"|"legal"|"real-estate"|"financial-services"|"health-beauty"|"custom";
@@ -49,9 +53,12 @@ export type WorkspaceProfile={
   outreachTone:OutreachTone;
   customAiInstructions:string;
   aiPersonalizationEnabled:boolean;
+  assistantName?:string;
   maxAutomatedTouchesPerLeadPerDay:number;
   appearance:WorkspaceAppearance;
   colorPalette:ColorPalette;
+  /** Hex color used when colorPalette is "custom". */
+  accentColor:string;
   dialerLightBackdropUrl:string;
   dialerDarkBackdropUrl:string;
   dialerBackdropMotion:boolean;
@@ -86,6 +93,8 @@ export type WorkspaceProfile={
   liveCallSession:LiveCallSession|null;
   dialerRuns:{life:DialerRunState|null;"home-auto":DialerRunState|null};
   expoPushToken:string;
+  /** Carrier website addresses the owner changed, and carriers the owner added to the Quoter. */
+  carrierPortals:CarrierOverride[];
 };
 
 export const defaultWorkspaceProfile:WorkspaceProfile={
@@ -106,8 +115,9 @@ export const defaultWorkspaceProfile:WorkspaceProfile={
   customAiInstructions:"",
   aiPersonalizationEnabled:true,
   maxAutomatedTouchesPerLeadPerDay:1,
-  appearance:"system",
+  appearance:"dark",
   colorPalette:"system",
+  accentColor:"",
   dialerLightBackdropUrl:"",
   dialerDarkBackdropUrl:"",
   dialerBackdropMotion:true,
@@ -142,6 +152,7 @@ export const defaultWorkspaceProfile:WorkspaceProfile={
   liveCallSession:null,
   dialerRuns:{life:null,"home-auto":null},
   expoPushToken:"",
+  carrierPortals:[],
 };
 
 function cleanSequence(raw:unknown,index:number):AutomationSequence|null{
@@ -173,8 +184,17 @@ function cleanDialerBackdropUrl(value:unknown){
   try{const parsed=new URL(raw);return parsed.protocol==="https:"?raw:""}catch{return ""}
 }
 
+function cleanLegacyAssistantName(value:unknown){
+  if(typeof value!=="string")return "";
+  const name=value.replace(/[\s\p{Cc}\p{Cf}]+/gu," ").trim();
+  const cleaned=Array.from(name).slice(0,32).join("").trimEnd();
+  return cleaned==="Jarvis"?"":cleaned;
+}
+
 export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
   const profile=value&&typeof value==="object"?value as Partial<WorkspaceProfile>:{};
+  const assistantName=cleanLegacyAssistantName(profile.assistantName);
+
   const rawLiveCall=profile.liveCallSession&&typeof profile.liveCallSession==="object"?profile.liveCallSession:null;
   const rawDialerRuns=profile.dialerRuns&&typeof profile.dialerRuns==="object"?profile.dialerRuns as Partial<Record<"life"|"home-auto",DialerRunState>>:{};
   const rawMiner=profile.minerAutoFeed&&typeof profile.minerAutoFeed==="object"?profile.minerAutoFeed as Partial<MinerAutoFeedSettings>:{};
@@ -192,12 +212,14 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
     learnWritingStyle:profile.learnWritingStyle!==false,
     writingStyleSince:typeof profile.writingStyleSince==="string"&&Number.isFinite(Date.parse(profile.writingStyleSince))?profile.writingStyleSince:"",
     outreachTone:profile.outreachTone==="casual"||profile.outreachTone==="concise"||profile.outreachTone==="consultative"||profile.outreachTone==="luxury"?profile.outreachTone:"professional-friendly",
-    customAiInstructions:String(profile.customAiInstructions||"").trim().slice(0,2000),
+    customAiInstructions:String(profile.customAiInstructions||"").trim().slice(0,COVE_INSTRUCTIONS_MAX),
     aiPersonalizationEnabled:profile.aiPersonalizationEnabled!==false,
+    ...(assistantName?{assistantName}:{}),
     leadWarming:cleanWarming(profile.leadWarming),
     maxAutomatedTouchesPerLeadPerDay:Math.min(3,Math.max(1,Math.round(Number(profile.maxAutomatedTouchesPerLeadPerDay)||1))),
-    appearance:profile.appearance==="light"?"light":profile.appearance==="dark"?"dark":"system",
+    appearance:profile.appearance==="light"?"light":profile.appearance==="system"?"system":"dark",
     colorPalette:cleanColorPalette(profile.colorPalette),
+    accentColor:cleanAccent(profile.accentColor)||"",
     dialerLightBackdropUrl:cleanDialerBackdropUrl(profile.dialerLightBackdropUrl),
     dialerDarkBackdropUrl:cleanDialerBackdropUrl(profile.dialerDarkBackdropUrl),
     dialerBackdropMotion:profile.dialerBackdropMotion!==false,
@@ -256,6 +278,7 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
     liveCallSession:rawLiveCall&&String(rawLiveCall.phone||"").trim()?{leadId:Number.isFinite(Number(rawLiveCall.leadId))?Number(rawLiveCall.leadId):null,name:String(rawLiveCall.name||"Active call").trim().slice(0,120),phone:String(rawLiveCall.phone||"").trim().slice(0,40),line:rawLiveCall.line==="life"?"life":"home-auto",status:rawLiveCall.status==="connected"?"connected":"dialing",startedAt:String(rawLiveCall.startedAt||new Date().toISOString()),updatedAt:String(rawLiveCall.updatedAt||new Date().toISOString())}:null,
     dialerRuns:{life:cleanDialerRun(rawDialerRuns.life),"home-auto":cleanDialerRun(rawDialerRuns["home-auto"])},
     expoPushToken:/^ExponentPushToken\[[^\]]+\]$/.test(String(profile.expoPushToken||""))?String(profile.expoPushToken):"",
+    carrierPortals:cleanCarrierOverrides(profile.carrierPortals),
   };
 }
 

@@ -20,7 +20,7 @@ async function latestDesktopReleaseUrl(platform:"windows"|"mac"){
   const repository=releaseRepository();
   const token=(process.env.PACIFICA_DESKTOP_GITHUB_TOKEN||"").trim();
   const response=await fetch(`https://api.github.com/repos/${repository}/releases?per_page=20`,{
-    headers:{Accept:"application/vnd.github+json",...(token?{Authorization:`Bearer ${token}`}:{})},
+    headers:{Accept:"application/vnd.github+json","User-Agent":"Pacifica-Desktop-Downloads",...(token?{Authorization:`Bearer ${token}`}:{})},
     cache:"no-store",
   });
   if(!response.ok)return "";
@@ -43,12 +43,16 @@ export async function GET(request:Request){
   const repositories=[releaseRepository(),defaultRepo,"aypacharrito/Dialer"];
   const legacyGitHubPin=repositories.some(repo=>configured.startsWith(`https://github.com/${repo}/releases/download/`));
   let target=legacyGitHubPin?"":configured;
+  if(!target && platform==="windows" && releaseRepository()===defaultRepo){
+    // Every stable Windows release carries the same browser-download filename.
+    target=`https://github.com/${defaultRepo}/releases/latest/download/Pacifica-Setup.exe`;
+  }
   if(!target){
     try{target=await latestDesktopReleaseUrl(platform)}catch(error){console.error("[desktop/download] release lookup failed",error instanceof Error?error.message:"unknown error")}
   }
   if(!target){
     return Response.json({
-      error:platform==="windows"?"The Windows installer build is still publishing. The desktop release workflow runs automatically after the upgrade is pushed to main.":"The macOS desktop installer has not been published yet.",
+      error:platform==="windows"?"The Windows installer is temporarily unavailable. Try again shortly or open Pacifica in your browser.":"The macOS desktop installer has not been published yet.",
       releaseStatus:"publishing",
     },{status:503,headers:{"Cache-Control":"no-store"}});
   }

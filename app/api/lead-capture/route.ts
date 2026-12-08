@@ -3,8 +3,13 @@ import {mergeNewProspects} from '../../lib/miner-auto-feed';
 import {randomUUID} from 'node:crypto';
 import {readQuoteToken} from '../../lib/quote-intake-token';
 import {readStoredWorkspace,updateStoredWorkspace} from '../../lib/workspace-storage';
+import {after} from 'next/server';
 import {workspaceAutomationAccess} from '../../lib/clerk-access';
 import {captureConsent,cleanInquiry,cleanMinerState} from '../../lib/miner-leads';
+
+// Loaded only when a ping is due, so the webhook itself stays light.
+const pingWorkspace=async(workspaceId:string,reason:'sms'|'call'|'lead')=>(await import('../../lib/cove-net/ping')).pingWorkspace(workspaceId,reason);
+
 export const runtime='nodejs';
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 async function context(request:Request){const credentials=readQuoteToken(request.headers.get('authorization')?.replace(/^Bearer /,'')||'');if(!await workspaceAutomationAccess(credentials.workspaceId,"crm"))throw Error('This form is unavailable.');const workspace=await readStoredWorkspace(credentials.workspaceId);const campaign=cleanMinerState(workspace?.minerState).campaigns.find(c=>c.id===credentials.linkId&&!c.revoked&&Date.parse(c.expiresAt)>Date.now());if(!workspace||!campaign)throw Error('This form is unavailable.');return {...credentials,workspace,campaign};}
@@ -25,6 +30,6 @@ export async function POST(request:Request){
    const active=state.campaigns.find(c=>c.id===campaign.id)!;
    const merged=active.autoImport===false?{workspace:current,accepted:[]}:mergeNewProspects(current,[inquiryLead(inquiry)]);
    return {...merged.workspace,minerState:{...state,inquiries:[...retain,{...inquiry,status:merged.accepted.length?'imported':'pending'}]}};
-  });return json({ok:true});
+  });try{after(()=>pingWorkspace(workspaceId,'lead'))}catch{/* outside a request (tests): the hourly pass catches it */}return json({ok:true});
  }catch(error){const message=error instanceof Error?error.message:'';return json({error:/^(Enter |Confirm |This form)/.test(message)?message:'Could not submit. Please try again.'},400);}
 }

@@ -116,13 +116,11 @@ export function leadPriority(lead:LeadPriorityInput,now=Date.now()):LeadPriority
 
 export function rankLeads<T extends LeadPriorityInput>(leads:T[],now=Date.now()){
   const scores=new Map(leads.map(lead=>[lead.id,leadPriority(lead,now).score]));
-  return leads.toSorted((left,right)=>{
-    const untouchedDifference=Number(untouchedDialerLead(right))-Number(untouchedDialerLead(left));
-    if(untouchedDifference)return untouchedDifference;
-    const scoreDifference=scores.get(right.id)!-scores.get(left.id)!;
-    if(scoreDifference)return scoreDifference;
-    return leadCreatedAt(right)-leadCreatedAt(left)||right.id-left.id;
-  });
+  return leads.map(lead=>({
+    lead, untouched:Number(untouchedDialerLead(lead)), score:scores.get(lead.id)!, created:leadCreatedAt(lead),
+  })).sort((left,right)=>
+    right.untouched-left.untouched || right.score-left.score || right.created-left.created || right.lead.id-left.lead.id
+  ).map(row=>row.lead);
 }
 
 export function suggestedRetryAt(now=new Date()){
@@ -169,7 +167,13 @@ export function sourceDispositionForOutcome(source:string,outcome:string,current
 
 export function untouchedDialerLead(lead:LeadPriorityInput){return lead.outcome.toLowerCase()==="not contacted"&&!lead.attempts&&!lead.lastAttemptAt;}
 export function rankDialerLeads<T extends LeadPriorityInput>(leads:T[],now=Date.now()){
-  return [...leads].sort((a,b)=>Number(untouchedDialerLead(b))-Number(untouchedDialerLead(a)) || (untouchedDialerLead(a)&&untouchedDialerLead(b)?leadCreatedAt(b)-leadCreatedAt(a):leadPriority(b,now).score-leadPriority(a,now).score) || a.id-b.id);
+  return leads.map(lead=>{
+    const untouched=untouchedDialerLead(lead);
+    const priority=untouched?leadCreatedAt(lead):leadPriority(lead,now).score;
+    return {lead,untouched:Number(untouched),priority};
+  }).sort((left,right)=>
+    right.untouched-left.untouched || right.priority-left.priority || left.lead.id-right.lead.id
+  ).map(row=>row.lead);
 }
 export function refreshDialerRun<T extends LeadPriorityInput>(ids:number[],eligible:T[],now=Date.now()){
   const saved=new Set(ids);

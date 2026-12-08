@@ -14,3 +14,11 @@ test('verified native update uses silent installation without an installer popup
  updater.emit('update-downloaded',{version:'0.2.99'});assert.equal(api.install(),true);
  assert.deepEqual(argumentsUsed,[true,true]);
 });
+test('a check the owner asks for is not swallowed by the automatic check that just ran',async()=>{
+ const updater=new EventEmitter();let checks=0;updater.checkForUpdates=async()=>{checks++;updater.emit('update-not-available')};updater.quitAndInstall=()=>{};
+ const api=createDesktopUpdater({updater,supported:true,onState(){},isBusy:()=>false,current:'0.2.43'});
+ await api.check();await api.check();assert.equal(checks,1);
+ const realNow=Date.now;Date.now=()=>realNow()+6000;
+ try{await api.check({manual:true});}finally{Date.now=realNow;}
+ assert.equal(checks,2);assert.equal(api.status().current,'0.2.43');assert.ok(api.status().checkedAt>0);assert.equal(api.status().message,'You are up to date.');
+});

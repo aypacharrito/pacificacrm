@@ -1,3 +1,4 @@
+import { isHostedRuntime } from "./hosted-runtime";
 import {accessScope,managedAccessState,type ManagedAccess} from "./account-access-policy";
 import { auth, currentUser, clerkClient } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
@@ -18,11 +19,11 @@ export const PACIFICA_PLATFORM_OWNER_EMAILS=new Set([
 const paidStatuses=new Set(["active","trialing"]);
 const clerkUser=(userId:string)=>cachedClerkUser(userId,async()=>(await clerkClient()).users.getUser(userId));
 
-async function getClerkIdentity(){
+async function getClerkIdentity(forMember?:string){
   try{
-    const {userId}=await auth();
+    const userId=forMember||(await auth()).userId;
     if(!userId)return null;
-    const user=await cachedClerkUser(userId,()=>currentUser());
+    const user=forMember?await clerkUser(forMember):await cachedClerkUser(userId,()=>currentUser());
     if(!user)return null;
     const email=(user.primaryEmailAddress?.emailAddress||user.emailAddresses[0]?.emailAddress||"").toLowerCase();
     const metadata=user.privateMetadata as {pacificaWorkspaceId?:unknown;pacificaRole?:unknown}&ManagedAccess;
@@ -69,25 +70,49 @@ export async function getPacificaAccess(){
     return {allowed:false,role:"trial-expired" as const,...identity};
   }
   if(PACIFICA_ADMIN_EMAILS.has(identity.email))return {allowed:true,role:"owner" as const,...identity};
-  if(identity.teamRole)return {allowed:true,role:identity.teamRole,...identity};
+  if(identity.teamRole&&identity.userId!==identity.accountUserId){
+    // A team seat is only as good as the workspace it belongs to: the workspace owner must hold a
+    // paid plan (or be a Pacifica admin). Otherwise anyone once added to a team kept the CRM for free.
+    if(await workspaceOwnerPays(identity.userId))return {allowed:true,role:identity.teamRole,...identity};
+    return {allowed:false,role:"subscription-required" as const,...identity};
+  }
   if(await hasPaidSubscription(identity.email))return {allowed:true,role:"owner" as const,...identity};
   return {allowed:false,role:"subscription-required" as const,...identity};
 }
 
-export async function requirePacificaWorkspacePage(){
+async function workspaceOwnerPays(workspaceId:string){
+  try{
+    const owner=await clerkUser(workspaceId);
+    const email=(owner.primaryEmailAddress?.emailAddress||owner.emailAddresses[0]?.emailAddress||"").toLowerCase();
+    if(!email)return false;
+    if(isPacificaPlatformOwnerEmail(email)||PACIFICA_ADMIN_EMAILS.has(email))return true;
+    return await hasPaidSubscription(email);
+  }catch{return false}
+}
+
+export async function connectedAutomationAccess(workspaceId:string,memberId:string){
+  if(!isClerkConfigured())return false;
+  const identity=await getClerkIdentity(memberId);
+  if(!identity||identity.userId!==workspaceId||(memberId!==workspaceId&&!identity.teamRole))return false;
+  if(accessScope(identity.memberMetadata)!=="full"||accessScope(identity.accessMetadata)!=="full"||
+    [identity.memberMetadata,identity.accessMetadata].some(meta=>managedAccessState(meta)==="paused"))return false;
+  return workspaceAutomationAccess(workspaceId);
+}
+
+export async function requirePacificaWorkspacePage(returnTo?: "/desktop"){
   const access=await getPacificaAccess();
-  if(access.role==="signed-out")redirect("/login");
+  if(access.role==="signed-out")redirect(returnTo === "/desktop" ? "/login?next=%2Fdesktop" : "/login");
   if(!access.allowed)redirect("/access-required");
   return access;
 }
 
 export async function hasPacificaWorkspaceApiAccess(){
-  if(!isClerkConfigured())return !process.env.VERCEL;
+  if(!isClerkConfigured())return !isHostedRuntime();
   return (await getPacificaAccess()).allowed;
 }
 
 export async function isPacificaOwnerApi(){
-  if(!isClerkConfigured())return !process.env.VERCEL;
+  if(!isClerkConfigured())return !isHostedRuntime();
   const access=await getPacificaAccess();
   return access.allowed&&(access.role==="owner"||access.role==="manager");
 }
@@ -95,7 +120,7 @@ export async function isPacificaOwnerApi(){
 export function isPacificaPlatformOwnerEmail(email:string){return PACIFICA_PLATFORM_OWNER_EMAILS.has(email.trim().toLowerCase())}
 
 export async function isPacificaPlatformOwnerApi(){
-  if(!isClerkConfigured())return !process.env.VERCEL;
+  if(!isClerkConfigured())return !isHostedRuntime();
   const access=await getPacificaAccess();
   return access.allowed&&isPacificaPlatformOwnerEmail(access.email);
 }
@@ -110,7 +135,7 @@ export async function getPacificaMinerOwnerAccess(){
 /** Cron jobs have no signed-in session; check the workspace owner before dispatch. */
 export async function workspaceAutomationAccess(workspaceId:string,feature:"crm"|"miner"="crm"){
  if(feature==="miner"&&!(await getPlatformFeatures()).miner)return false;
- if(!isClerkConfigured())return !process.env.VERCEL;
+ if(!isClerkConfigured())return !isHostedRuntime();
  try{const owner=await clerkUser(workspaceId);const email=owner.primaryEmailAddress?.emailAddress||owner.emailAddresses[0]?.emailAddress||"";
   if(isPacificaPlatformOwnerEmail(email))return true;
   if(feature==="miner")return false;

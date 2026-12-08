@@ -20,13 +20,12 @@ export default function EmailWorkspaceSetup(){
   }
   useEffect(()=>{const timer=window.setTimeout(()=>void load(),0);return()=>window.clearTimeout(timer)},[]);
   return <article className="email-workspace-setup" aria-busy={loading}>
-    <header><div><span>EMAIL</span><h2>{loading?"Checking connection":status.configured?"Email connected":"Connect your email"}</h2></div><strong className={status.configured?"ready":"attention"}>{loading?"CHECKING":status.error?"UNAVAILABLE":status.configured?"CONNECTED":"SETUP NEEDED"}</strong></header>
-    <p role="status">{loading?"Checking your workspace’s email service…":status.error||(status.configured?`Sending from ${status.from||"your configured address"}${status.provider?` through ${status.provider}`:""}.`:status.message||"Add an email provider to send messages from your workspace.")}</p>
+    <header><div><span>Email</span><h2>{loading?"Checking connection":status.configured?"Email connected":"Connect your email"}</h2></div><strong className={status.configured?"ready":"attention"}>{loading?"CHECKING":status.error?"UNAVAILABLE":status.configured?"CONNECTED":"SETUP NEEDED"}</strong></header>
+    <p role="status">{loading?"Checking your workspace’s email…":status.error||(status.configured?`Sending from ${status.from||"your Gmail"} through Gmail.`:status.message||"Connect Google in Connected accounts above to send email.")}</p>
     <details className="integration-details"><summary>Connection details</summary><div className="integration-detail-grid">
-      <section><b>Outbound · Resend</b><code>RESEND_API_KEY</code><code>PACIFICA_EMAIL_FROM</code></section>
-      <section><b>Replies &amp; delivery events</b><code>RESEND_WEBHOOK_SECRET</code><code>PACIFICA_INBOUND_EMAIL_DOMAIN</code><code>https://pacificacrm.com/api/email/webhook</code></section>
-      <section><b>Other outbound providers</b><code>PACIFICA_EMAIL_WEBHOOK_URL</code><code>PACIFICA_EMAIL_WEBHOOK_SECRET</code></section>
+      <section><b>Outbound · Gmail</b><span>Pacifica sends from the workspace owner’s Google account in Connected accounts. Turn on “Allow explicit mailbox actions” when connecting.</span></section>
+      <section><b>Replies</b><span>Replies arrive in that Gmail inbox and show up in Pacifica under Email.</span></section>
     </div></details>
-    <footer><span>Delivery status and replies appear in Messages.</span><button type="button" disabled={loading} onClick={()=>void load()}>{loading?"Checking…":"Check connection"}</button></footer>
+    <footer><span>Sent emails are saved on the contact’s history.</span><button type="button" disabled={loading} onClick={()=>void load()}>{loading?"Checking…":"Check connection"}</button></footer>
   </article>;
 }

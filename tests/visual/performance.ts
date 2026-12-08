@@ -14,6 +14,19 @@ for(const name of ['pointerdown','keydown']){
   }));
  },{capture:true,passive:true});
 }
+document.addEventListener('click', event => {
+  if (!(event.target instanceof Element) || !event.target.closest('[aria-controls="pacifica-assistant"]')) return;
+  const start = performance.now();
+  const checkComposer = () => {
+    const field = document.querySelector<HTMLTextAreaElement>('#pacifica-assistant:not([hidden]) textarea[aria-label^="Message "]');
+    if (field && !field.disabled && field.getClientRects().length) {
+      samples.push({kind:'doxa-composer', milliseconds:Math.round((performance.now() - start) * 10) / 10});
+      if (samples.length > 100) samples.shift();
+      publish();
+    } else if (performance.now() - start < 5000) requestAnimationFrame(checkComposer);
+  };
+  requestAnimationFrame(checkComposer);
+}, {capture:true,passive:true});
 if(typeof PerformanceObserver!=='undefined'){
  try{new PerformanceObserver(list=>{for(const entry of list.getEntries()){longTasks++;longTaskMilliseconds+=entry.duration;}publish();}).observe({type:'longtask',buffered:true});}catch{}
 }

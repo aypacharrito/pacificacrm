@@ -1,0 +1,111 @@
+.workspace{color:var(--desk-text);padding:clamp(12px,2.8vw,40px);min-width:0;max-width:1500px;margin:auto}
+.workspace h1,.workspace h2,.workspace h3,.workspace p{margin:0}
+.workspace [hidden]{display:none!important}
+.sample{display:grid;gap:10px;background:var(--desk-card);border-radius:18px;padding:clamp(16px,2.2vw,32px);margin-top:14px}
+.sample>small{font-size:.77rem}.workspace button.run{justify-self:start;background:var(--desk-accent);color:var(--desk-bg,#06080c);padding:9px 15px;border-radius:9px;font-weight:650}
+.sample table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.84rem;font-variant-numeric:tabular-nums}.sample td,.sample th{padding:6px 0;border-bottom:1px solid var(--desk-line);text-align:right}.sample th:first-child{text-align:left;font-weight:500}.sample>div>strong{font-size:1.4rem}
+.header h1{font-size:clamp(34px,4vw,52px);font-weight:650;letter-spacing:-.055em}
+.workspace h2{font-size:1.27rem;letter-spacing:-.03em}.workspace h3{font-size:1.05rem;letter-spacing:-.02em}
+.workspace button,.workspace input{font:inherit;color:inherit}.workspace button{cursor:pointer;border:0;background:transparent}.workspace button:disabled{opacity:.4;cursor:default}
+.workspace a{color:var(--desk-accent);text-underline-offset:3px}.workspace :is(a,button,summary):focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
+.workspace p,.workspace small,.sectionTitle span,.portal header span{color:var(--desk-muted);line-height:1.55}
+.tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--desk-line);margin:14px 0 28px;padding-bottom:8px}
+.tabs button,.tools button,.limits button{padding:8px 12px;border-radius:9px;min-height:36px}.tabs button[aria-current],.tab[data-active=true],.limits button[aria-pressed=true]{background:var(--desk-card);color:var(--desk-accent);font-weight:650}
+.tab{display:inline-flex;align-items:center;border-radius:9px}.tab button+button{padding-inline:5px}.tab svg,.carriers svg{width:15px;height:15px}
+.columns{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(200px,.75fr);gap:clamp(24px,4vw,72px);align-items:start}
+.sectionTitle,.portal header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.rateSection,.carriers{min-width:0}.sectionTitle span{font-size:.84rem}.testCard{background:var(--desk-card);padding:clamp(16px,2.2vw,32px);border-radius:18px;display:flex;justify-content:space-between;align-items:center;gap:16px;margin:16px 0 12px}
+.testCard p,.caption,.workspace details p,.filings span{font-size:.86rem}.limits{display:flex;gap:3px;margin-top:12px}.limits button[aria-pressed=true]{background:color-mix(in srgb,var(--desk-accent) 18%,transparent)}
+.result{display:grid;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.result strong{font-size:clamp(24px,2.6vw,38px);font-weight:580;letter-spacing:-.045em}.result span{font-size:.79rem;color:var(--desk-muted)}
+.rateSection details{padding:14px 0;border-bottom:1px solid var(--desk-line)}.rateSection details p,.rateSection details label{display:block;margin:8px 0}.rateSection details input{max-width:100%}.rateSection summary{font-size:.9rem;cursor:pointer}.rateSection details a{font-size:.85rem}
+.carriers>button,.filings li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 2px;border-bottom:1px solid var(--desk-line);width:100%;text-align:left}.carriers b,.carriers small,.filings span{display:block}.carriers b{font-size:.95rem}.carriers small{font-size:.8rem}.carriers button:hover,.tabs button:hover,.tools button:hover{color:var(--desk-accent)}.filings{list-style:none;padding:0}.filings li{display:block;font-size:.88rem}
+.tools,.handoff{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.portal header>div{display:grid;gap:4px}.tools{margin-block:12px}.tools button{background:var(--desk-card)}.viewport{width:100%;height:clamp(320px,64dvh,850px);background:var(--desk-card);margin:10px 0}
+.handoff{align-items:flex-start;flex-direction:column;padding:clamp(20px,4vw,50px);margin-top:18px;background:var(--desk-card);border-radius:18px}.handoff svg{width:32px;height:32px;color:var(--desk-accent)}.handoff p{max-width:55ch}.workspace .primary{padding:9px 14px;margin:8px 0 0;background:var(--desk-accent);color:var(--desk-bg,#07090d);border-radius:10px;text-decoration:none;font-weight:650}
+@media(max-width:930px){.columns{grid-template-columns:minmax(0,1fr)}.carriers{max-width:640px}}@media(max-width:480px){.testCard{align-items:flex-start;flex-direction:column}.result{text-align:left}.tabs{margin-bottom:18px}.tools{gap:2px}.workspace{padding:12px}}
+.quoteDesk {min-width:0}
+.quoteToolbar {display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 26px}
+.quoteToolbar label,.quoteSummary label,.quoteForm label {display:grid;gap:6px;min-width:0;font-size:.86rem;font-weight:560;color:var(--desk-text)}
+.quoteToolbar>label{min-width:min(100%,210px);max-width:100%}
+.quoteDesk .quoteToolbar>button,.quoteDesk .openCarrier,.quoteDesk .saveQuote {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 14px!important;border:0!important;border-radius:10px!important;color:var(--desk-accent)!important;background:var(--desk-tint)!important;font:inherit;font-weight:590}
+.quoteDesk svg {width:17px;height:17px}
+.quoteColumns {display:grid;grid-template-columns:minmax(0,1.75fr) minmax(230px,.85fr);gap:clamp(26px,4vw,64px);align-items:start}
+.quoteForm {display:grid;gap:22px;min-width:0}
+.quoteForm fieldset {min-width:0;margin:0;border:0;padding:0 0 20px;border-bottom:1px solid var(--desk-line);display:grid;gap:12px}
+.quoteForm legend,.quoteSummary h2 {font-size:clamp(19px,1.7vw,23px);line-height:1.2;font-weight:640;letter-spacing:-.035em;padding:0 0 10px}
+.fieldPairs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.quoteDesk :is(input:not([type=file]),select) {box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:42px;border:0!important;border-radius:8px!important;box-shadow:none!important;background:var(--desk-card)!important;color:var(--desk-text)!important;padding:9px 11px!important;font:inherit}
+.quoteDesk :is(input:not([type=file]),select):focus {outline:none!important;box-shadow:none!important}
+.quoteDesk :is(button,summary,.scanButton):focus-visible,.scanButton:focus-within {outline:2px solid var(--desk-accent)!important;outline-offset:2px}
+.fieldPairs small,.quoteSummary dt,.saveRow span {font-size:.77rem;color:var(--desk-muted);font-weight:440}
+.customerActions {display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 18px}
+.customerActions summary,.quoteForm .scanButton {font-size:.85rem;color:var(--desk-accent);cursor:pointer;min-height:32px;align-content:center;position:relative}
+.scanButton input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.customerActions details[open]{flex-basis:100%}
+.customerActions details>label {max-width:32rem}
+.customerActions ul {margin:6px 0;padding:0;list-style:none}
+.customerActions li button {display:flex;gap:10px;align-items:baseline;min-height:38px;width:100%;text-align:start}
+.scanReview,.unsaved {background:var(--desk-card);padding:13px;border-radius:10px;margin:6px 0}
+.scanReview button,.unsaved button {color:var(--desk-accent);min-height:40px;padding:6px 12px}
+.saveRow {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.quoteDesk .saveQuote {color:var(--desk-bg)!important;background:var(--desk-accent)!important}
+.quoteSummary {border-inline-start:1px solid var(--desk-line);padding-inline-start:clamp(16px,2vw,30px);min-width:0}
+.quoteSummary p {font-size:.85rem;overflow-wrap:anywhere}
+.quoteSummary h3 {margin:22px 0 5px}
+.quoteSummary dl {margin:12px 0 20px}.quoteSummary dl>div{padding:9px 0;border-bottom:1px solid var(--desk-line)}.quoteSummary dd{margin:3px 0 0;font-size:.93rem}
+.quoteSummary label{margin:12px 0}.quoteError{color:var(--desk-text)!important}
+@media(max-width:940px){.quoteColumns{grid-template-columns:minmax(0,1fr)}.quoteSummary{border-inline-start:0;border-top:1px solid var(--desk-line);padding:18px 0}.quoteSummary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}}
+@media(max-width:540px){.fieldPairs{grid-template-columns:minmax(0,1fr)}.quoteToolbar{margin-bottom:18px}.quoteToolbar>label{min-width:0;flex:1}.quoteForm{gap:18px}}
+@media(forced-colors:active){.quoteDesk :is(input,select,button){border:1px solid ButtonText!important}}
+.additionalCovers summary {width:fit-content;cursor:pointer;color:var(--desk-accent);font-size:.85rem;min-height:38px;align-content:center}
+.additionalCovers[open]>div{margin-block:4px 8px}
+.saved{font-size:.85rem;color:var(--desk-muted);padding-inline:4px}
+
+/* Quoter (2026-12-04): quotes list on the left like Mail, the quote in the middle, summary + carrier portals on the right. */
+.quoteDesk {display:grid;grid-template-columns:minmax(200px,240px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.quoteMain {min-width:0;display:grid;gap:16px}
+.savedList {position:sticky;top:12px;display:grid;gap:8px;max-height:calc(100dvh - 140px);overflow:auto;padding:12px;border-radius:18px;background:var(--a-group,var(--desk-card))}
+.savedList header {display:flex;align-items:center;justify-content:space-between;padding:2px 4px 6px}
+.savedList h2 {margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.quoteDesk .savedList header button {display:grid;place-items:center;width:30px;height:30px;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:var(--a-fill,rgb(118 118 128/.24))!important;color:var(--a-blue,var(--desk-accent))!important}
+.savedList nav {display:grid;gap:2px}
+.quoteDesk .savedList nav button {display:grid;gap:2px;justify-items:start;width:100%;min-height:0!important;padding:9px 12px!important;border:0!important;border-radius:10px!important;background:transparent!important;text-align:left;color:var(--a-label,var(--desk-text))!important;box-shadow:none!important}
+.quoteDesk .savedList nav button:hover {background:var(--a-fill,rgb(118 118 128/.2))!important}
+.quoteDesk .savedList nav button[aria-pressed=true] {background:var(--a-blue,var(--desk-accent))!important;color:var(--a-on-blue,#fff)!important}
+.savedList nav button b {font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.savedList nav button small {font-size:12px;opacity:.85}
+.savedList nav p {margin:6px 12px;font-size:13px;color:var(--a-label-2,var(--desk-muted))}
+.customerActions {align-items:center!important;gap:10px!important}
+.contactFind {flex:1 1 260px;display:block!important}
+.contactFind>span {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.quoteForm .scanButton {display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;background:var(--a-fill,rgb(118 118 128/.24));color:var(--a-blue,var(--desk-accent))!important;font-weight:600;font-size:14px!important}
+.contactResults {flex-basis:100%;display:grid;gap:2px;margin:0!important;padding:6px!important;border-radius:14px;background:var(--a-group,var(--desk-card))}
+.contactResults li button {padding:8px 10px!important;border:0!important;border-radius:9px!important;background:transparent!important;min-height:0!important}
+.contactResults li button:hover {background:var(--a-fill,rgb(118 118 128/.2))!important}
+.subhead {margin:22px 0 10px;font-size:15px;font-weight:600;color:var(--a-label-2,var(--desk-muted))}
+.carrierTiles {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+.quoteDesk .carrierTiles button {display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;justify-items:start;min-height:0!important;padding:10px!important;border:0!important;border-radius:14px!important;background:var(--a-group,var(--desk-card))!important;color:var(--a-label,var(--desk-text))!important;text-align:left;box-shadow:none!important;transition:transform 200ms cubic-bezier(.3,1.4,.5,1),background-color 150ms}
+.quoteDesk .carrierTiles button:hover {background:var(--a-group-hover,var(--desk-card))!important}
+.quoteDesk .carrierTiles button:active {transform:scale(.97)}
+.carrierTiles span {grid-row:1/3;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--a-blue,var(--desk-accent));color:var(--a-on-blue,#fff);font-weight:700;font-size:15px}
+.carrierTiles b {font-size:13.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carrierTiles small {font-size:11.5px;color:var(--a-label-2,var(--desk-muted));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){.quoteDesk{grid-template-columns:minmax(0,1fr)}.savedList{position:static;max-height:none}.savedList nav{grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);overflow-x:auto}}
+
+/* Round 5: carrier portals sit on top of the left column, above the saved quotes. */
+.quoteSide {position:sticky;top:12px;display:grid;gap:14px;align-content:start;min-width:0;max-height:calc(100dvh - 120px);overflow:auto}
+.quoteSide .savedList {position:static;max-height:none;overflow:visible}
+.carrierPanel {display:grid;gap:4px;padding:12px;border-radius:18px;background:var(--a-group,var(--desk-card))}
+.carrierPanel h2 {margin:0;padding:2px 4px 4px;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.carrierPanel .carrierTiles {margin-top:0;gap:2px}
+.quoteDesk .carrierPanel .carrierTiles button {background:transparent!important;padding:8px!important;border-radius:12px!important}
+.quoteDesk .carrierPanel .carrierTiles button:hover {background:var(--a-fill,rgb(118 118 128/.18))!important}
+.carrierPanel .carrierTiles span {width:30px;height:30px;font-size:14px}
+/* No summary yet: the form uses the whole width (capped so lines stay readable). */
+.quoteColumns[data-summary=hidden] {grid-template-columns:minmax(0,880px)}
+.quoteSummary {animation:summary-in 320ms cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes summary-in {from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.quoteSummary{animation:none}}
+/* Real carrier logos: white rounded tile, logo inset, like an app icon. */
+.carrierTiles :global(.carrier-logo) {grid-row:1/3;display:grid;place-items:center;overflow:hidden;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .12)}
+.carrierTiles :global(.carrier-logo) img {width:82%;height:82%;object-fit:contain;image-rendering:auto}
+.carrierTiles :global(.carrier-logo-letter) {background:var(--a-blue,var(--desk-accent));color:var(--a-on-blue,#fff);font-weight:700;font-size:15px;box-shadow:none}

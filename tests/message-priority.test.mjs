@@ -36,7 +36,7 @@ test("blocked contacts stay at the bottom even when they replied",()=>{
 });
 
 test("email replies use the same priority engine",()=>{
-  const replied=lead({id:1,email:"reply@example.com",communications:[{id:"mail-1",channel:"email",direction:"inbound",body:"Yes, call me",status:"received",sentAt:"2026-08-27T17:50:00Z",provider:"resend"}]});
+  const replied=lead({id:1,email:"reply@example.com",communications:[{id:"mail-1",channel:"email",direction:"inbound",body:"Yes, call me",status:"received",sentAt:"2026-08-27T17:50:00Z",provider:"gmail"}]});
   assert.equal(messagePriority(replied,[],"email",now).label,"REPLY NOW");
 });
 

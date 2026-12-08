@@ -23,7 +23,7 @@ test("explicit interested outcomes and dead letters stay blocked",()=>{
 });
 
 test("server replies and automation progress survive a stale browser save",()=>{
-  const serverLead=lead({lastInboundAt:"2026-08-27T18:10:00Z",automationUpdatedAt:"2026-08-27T18:10:00Z",automationStep:2,automationStatus:"replied",automationNextAt:"",communications:[{id:"reply-1",channel:"email",direction:"inbound",body:"Call tomorrow",status:"received",sentAt:"2026-08-27T18:10:00Z",provider:"resend"}]});
+  const serverLead=lead({lastInboundAt:"2026-08-27T18:10:00Z",automationUpdatedAt:"2026-08-27T18:10:00Z",automationStep:2,automationStatus:"replied",automationNextAt:"",communications:[{id:"reply-1",channel:"email",direction:"inbound",body:"Call tomorrow",status:"received",sentAt:"2026-08-27T18:10:00Z",provider:"gmail"}]});
   const clientLead=lead({automationUpdatedAt:"2026-08-27T18:00:00Z",automationStep:0,automationStatus:"scheduled",automationNextAt:"2026-08-27T18:05:00Z",communications:[]});
   const merged=mergeStoredWorkspace({leads:[serverLead],callLogs:[],profile},{leads:[clientLead],callLogs:[],profile});
   const result=merged.leads[0];

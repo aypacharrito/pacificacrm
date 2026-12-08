@@ -22,9 +22,10 @@ test("first paint restores both saved themes, text scale and collapsed sidebar w
     } finally {dom.window.close();}
   }
 });
-test("new workspaces follow the device, while an explicitly saved light preference survives", () => {
-  assert.equal(defaultWorkspaceProfile.appearance,"system");
-  assert.equal(cleanWorkspaceProfile({}).appearance,"system");
+test("new workspaces default to black and explicit system or light choices survive", () => {
+  assert.equal(defaultWorkspaceProfile.appearance,"dark");
+  assert.equal(cleanWorkspaceProfile({}).appearance,"dark");
+  assert.equal(cleanWorkspaceProfile({appearance:"system"}).appearance,"system");
   assert.equal(cleanWorkspaceProfile({appearance:"light"}).appearance,"light");
   const dom = boot(null);
   try {assert.equal(dom.window.document.documentElement.dataset.theme,"dark");} finally {dom.window.close();}
