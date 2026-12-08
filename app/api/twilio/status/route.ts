@@ -7,11 +7,17 @@ import {
 } from "../../../lib/workspace-storage";
 import { getPacificaAccess } from "../../../lib/clerk-access";
 import { isClerkConfigured } from "../../../lib/clerk-config";
-import { phoneAssignmentForWorkspace } from "../../../lib/phone-assignments";
+import { phoneAssignmentForClient, phoneAssignmentForWorkspace } from "../../../lib/phone-assignments";
+import { twilioPhoneForClient, twilioWorkspaceForNumber } from "../../../lib/twilio-workspaces";
+import { after } from "next/server";
 import {
   rejectedTwilioWebhook,
   validateTwilioWebhook,
 } from "../../../lib/twilio-webhook";
+
+// Loaded only when a ping is due, so the webhook itself stays light.
+const pingWorkspace=async(workspaceId:string,reason:'sms'|'call'|'lead')=>(await import("../../../lib/cove-net/ping")).pingWorkspace(workspaceId,reason);
+
 
 export const runtime = "nodejs";
 
@@ -87,6 +93,12 @@ export async function POST(request: Request) {
   if (!(await validateTwilioWebhook(request, form)))
     return rejectedTwilioWebhook();
   const params = new URL(request.url).searchParams;
+  // The ringing leg of an incoming call ended: Cove's net checks right away whether it was missed.
+  const ringTo = String(form.get("To") || "");
+  if (/^client:/i.test(ringTo) && ["completed", "no-answer", "busy", "failed", "canceled"].includes(String(form.get("CallStatus") || ""))) {
+    const ringing = (await phoneAssignmentForClient(ringTo).catch(() => null))?.workspaceId || twilioWorkspaceForNumber(twilioPhoneForClient(ringTo));
+    if (ringing) after(async () => { await new Promise(resolve => setTimeout(resolve, 6000)); await pingWorkspace(ringing, "call"); });
+  }
   const workspaceId = params.get("workspaceId") || "";
   const callSid = String(form.get("CallSid") || "");
   const parentCallSid = String(

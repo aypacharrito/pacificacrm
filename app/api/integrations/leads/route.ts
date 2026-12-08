@@ -2,6 +2,11 @@ import {extraFields} from "../../../lib/provider-quote-fields";
 import { getPacificaAccess, isPacificaOwnerApi } from "../../../lib/clerk-access";
 import { crmFieldsForDisposition, leadLineForProduct } from "../../../lib/lead-priority";
 import { readStoredWorkspace, saveWorkspaceChanges } from "../../../lib/workspace-storage";
+import { after } from "next/server";
+
+// Loaded only when a ping is due, so the webhook itself stays light.
+const pingWorkspace=async(workspaceId:string,reason:'sms'|'call'|'lead')=>(await import("../../../lib/cove-net/ping")).pingWorkspace(workspaceId,reason);
+
 
 type IncomingRecord = Record<string, unknown>;
 
@@ -296,6 +301,8 @@ export async function POST(request:Request) {
     // NEW: immediately write/update the real CRM workspace.
     // This no longer depends on the CRM browser being open and polling every 20 seconds.
     const workspaceSynced=await syncLeadDirectlyToWorkspace(workspaceId,lead);
+    // Speed to lead: Cove's net flags the new lead the moment it lands.
+    if(result==="created")try{after(()=>pingWorkspace(workspaceId,"lead"))}catch{/* outside a request: the hourly pass catches it */}
 
     return Response.json({
       ok:true,

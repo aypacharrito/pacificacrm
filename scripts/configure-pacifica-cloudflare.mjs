@@ -35,7 +35,8 @@ config.name = deployment.name;
 config.workers_dev = deployment.workers_dev;
 config.preview_urls = false;
 config.keep_vars = true;
-config.triggers = { crons: [] };
+// Every five minutes: follow-ups, connected mail/calendar sync and Cove's net (see worker/index.ts scheduled()).
+config.triggers = { crons: ["*/5 * * * *"] };
 config.vars = {
   ...config.vars,
   ONYX_ENV: environment,
@@ -47,6 +48,7 @@ if (environment === "production") {
   config.vars.NEXT_PUBLIC_APP_URL = deployment.origin;
   config.vars.PACIFICA_HOSTING = "cloudflare";
   config.vars.PACIFICA_SMS_SENDING_ENABLED = "false";
+  config.vars.PACIFICA_CONNECTED_SYNC_ENABLED = "true";
 }
 
 await writeFile(output, `${JSON.stringify(config, null, 2)}\n`);

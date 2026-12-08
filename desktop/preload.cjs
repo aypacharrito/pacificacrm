@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     close:()=>ipcRenderer.invoke('pacifica:page-close'),
     onState:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,state)=>callback(state);ipcRenderer.on('pacifica:page-state',handler);return ()=>ipcRenderer.removeListener('pacifica:page-state',handler)},
   },
+  localFiles:{find:input=>ipcRenderer.invoke("pacifica:files-find",input),open:id=>ipcRenderer.invoke("pacifica:files-open",id,false),reveal:id=>ipcRenderer.invoke("pacifica:files-open",id,true)},
   // Bedrock skill tools on this PC. The token goes to the main process once and is never readable from the page.
   bedrock:{
     status:()=>ipcRenderer.invoke("pacifica:bedrock-status"),
