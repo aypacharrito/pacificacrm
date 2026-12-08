@@ -39,7 +39,7 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
  await act(async()=>new Promise(resolve=>setTimeout(resolve,750)));
  return {dom,root,requests,cleanup:async()=>{await act(async()=>root.unmount());dom.window.close()}};
 }
-test('Today opens the Cove composer before suggestions and avoids an inbox request',async()=>{
+test('Cove opens like Dot: its own sidebar, a follow-ups board, no suggestion buttons and no inbox request',async()=>{
  const h=await setup(false,defaultWorkspaceProfile.mode,{local:true});
  try {
   const trigger=document.querySelector('.day-ask');
@@ -47,13 +47,13 @@ test('Today opens the Cove composer before suggestions and avoids an inbox reque
   assert.equal(document.querySelector('.messages-center'),null);
   trigger.focus();
   await act(async()=>trigger.click());
-  await waitForText(/How can I help/);
+  await waitForText(/What Cove watches/);
   const dialog=document.getElementById('pacifica-assistant');
-  const field=dialog.querySelector('textarea[aria-label="Message Cove"]');
-  const suggestions=dialog.querySelector('.ai-starters');
-  assert.ok(field.compareDocumentPosition(suggestions)&h.dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.equal(suggestions.querySelectorAll(':scope>button').length,2);
-  assert.equal(dialog.querySelector('.doxa-context').open,false);
+  assert.ok(dialog.querySelector('textarea[aria-label="Message Cove"]'));
+  assert.deepEqual([...dialog.querySelectorAll('.cove-side button span')].map(node=>node.textContent),['Follow-ups','Tasks','Email','Meetings','Texts & calls','Activity','What Cove watches','Tools']);
+  assert.deepEqual([...dialog.querySelectorAll('.cove-tabs button')].map(node=>node.firstChild.textContent),['Today','Later','Done','Removed']);
+  assert.equal(dialog.querySelector('.ai-starters'),null,'no "Plan my calls" / "Write a follow-up" buttons');
+  assert.equal(dialog.querySelector('.ai-compact-transcript'),null,'no saved chat transcript');
   assert.equal(h.requests.some(request=>request.url==='/api/email/messages'),false);
   await act(async()=>document.dispatchEvent(new h.dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
   assert.equal(dialog.hidden,true);
@@ -232,7 +232,7 @@ test('the CRM assistant uses a saved name after reload and can reset to Cove',as
  h=await setup(false,defaultWorkspaceProfile.mode,{assistant:preference});
  try{
   await click('Open Aster.');
-  await waitForText(/How can I help/);
+  await waitForText(/What Aster watches/);
   assert.ok(document.querySelector('[aria-label="Message Aster"]'));
   await click('Rename assistant');
   await click('Reset to Cove');

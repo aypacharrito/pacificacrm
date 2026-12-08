@@ -12,12 +12,14 @@ export const defaultAssistantName = 'Cove';
 // On a computer Cove opens as a floating window: drag it by its top bar, resize it from the corner, minimize it to a
 // small bar in the corner, and keep working in Pacifica behind it. Phones keep the bottom sheet.
 type Frame = {x: number; y: number; w: number; h: number};
-const FRAME_KEY = 'pacifica.cove.frame';
+// v2: Cove opens as a full-height window docked on the right (its own sidebar + follow-ups), like Dot. Double-click
+// the top bar to dock it there again after moving it.
+const FRAME_KEY = 'pacifica.cove.frame.v2';
 const MIN = {w: 340, h: 360}, EDGE = 12;
 function viewport() { return {w: window.innerWidth || 1280, h: window.innerHeight || 800}; }
 function defaultFrame(): Frame {
-  const view = viewport(), w = Math.min(460, view.w - 2 * EDGE), h = Math.min(680, view.h - 2 * EDGE);
-  return {x: view.w - w - 24, y: view.h - h - 24, w, h};
+  const view = viewport(), w = Math.min(Math.max(560, Math.round(view.w * .46)), 880, view.w - 2 * EDGE), h = view.h - 2 * EDGE;
+  return {x: view.w - w - EDGE, y: EDGE, w, h};
 }
 export function fitFrame(frame: Frame, view = viewport()): Frame {
   const w = Math.round(Math.min(Math.max(frame.w, MIN.w), view.w - 2 * EDGE));

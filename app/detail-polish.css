@@ -1,0 +1,124 @@
+/* ---------- Detail pass (Dec 2026): quieter scrollbars, aligned tables, tidy cards, cheaper long lists ---------- */
+/* Loaded last among the workspace layers, so these win over older rules with the same selector. */
+
+/* Scrollbars: a 6 px lane with a 4 px rounded thumb that only shows while the pointer is over the area, widening a
+   little while you hold or hover it. No track, no arrows, no corner square. */
+@supports selector(::-webkit-scrollbar) {
+  html[data-theme] ::-webkit-scrollbar { width:6px; height:6px; background:transparent; }
+  html[data-theme] ::-webkit-scrollbar-thumb { min-height:32px; min-width:32px; border-radius:6px; border:1px solid transparent; background-clip:padding-box; background-color:rgb(128 128 128 / .38); }
+  html[data-theme] ::-webkit-scrollbar-thumb:hover,html[data-theme] ::-webkit-scrollbar-thumb:active { border-width:0; background-color:rgb(128 128 128 / .62); }
+  html[data-theme] body :not(:hover)::-webkit-scrollbar-thumb { background-color:transparent; }
+  /* The sidebar and the window itself scroll rarely: keep their bars out of sight until the pointer is right there. */
+  html[data-theme] .app-shell>.sidebar ::-webkit-scrollbar,html[data-theme] .app-shell>.sidebar::-webkit-scrollbar { width:4px; height:4px; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  html[data-theme] * { scrollbar-width:thin; scrollbar-color:rgb(128 128 128 / .38) transparent; }
+}
+
+/* Long lists: rows below the fold skip style and layout until they are scrolled near, so Clients and Reports
+   paint at once even with hundreds of rows. */
+html[data-theme] .app-shell .call-log-body>.call-log-row { content-visibility:auto; contain-intrinsic-size:auto 68px; }
+html[data-theme] .app-shell .client-table>.client-record { content-visibility:auto; contain-intrinsic-size:auto 66px; }
+
+/* ---------- Today ---------- */
+/* Follow-up tiles: the task reads in at most two lines and the source line ends with an ellipsis, so text never
+   runs under the footer or gets cut mid-word at narrower widths. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-card { overflow:hidden; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-actions {
+  display:-webkit-box!important; -webkit-box-orient:vertical; -webkit-line-clamp:2!important; overflow:hidden!important; min-height:0; line-height:1.35!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-card>small {
+  display:block; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:none;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-card>small::before { display:inline-block; width:7px; height:7px; margin-right:6px; vertical-align:1px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-person strong { overflow:hidden; text-overflow:ellipsis; }
+/* Lead sources: bars sit closer to their numbers and the spend line, with even space between sources. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-sources>article { display:grid; gap:7px; padding:12px 0!important; border:0!important; box-shadow:inset 0 -.5px 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-sources>article:last-of-type { box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-sources>article meter { margin:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-sources>article small { margin:0!important; color:var(--a-label-2)!important; font-size:12px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-sources>article>div span { color:var(--a-label-2)!important; font-size:12px!important; font-variant-numeric:tabular-nums; }
+
+/* ---------- Tables (Clients, Reports, Contacts): one hairline between rows, never two ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-table>.client-record { border:0!important; box-shadow:inset 0 -.5px 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-table>.client-record>.client-table-row,
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-log-body>.call-log-row { border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-log-body>.call-log-row+.call-log-row { box-shadow:inset 0 .5px 0 var(--a-sep)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-table>.client-record:last-of-type { box-shadow:none!important; }
+
+/* ---------- Clients ---------- */
+/* Header columns line up with the row columns: same grid, same cell padding, the same Edit column. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-table-head {
+  grid-template-columns:minmax(220px,1.35fr) repeat(4,minmax(130px,1fr)) 76px!important; padding:12px 0!important; align-items:center;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-table-head>span { padding:0 14px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-table-row { grid-template-columns:minmax(0,1fr) 76px!important; align-items:center!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-row-main>span { padding:12px 14px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-row-main { border-radius:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-person>i { width:34px!important; height:34px!important; flex:0 0 34px; font-size:12px!important; font-style:normal; font-weight:600!important; letter-spacing:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-row-main b { font-size:14px!important; font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-row-main small { font-size:12px!important; margin-top:3px!important; }
+/* Edit is a small quiet pill centred in its column, not a large circle against the card edge. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-edit-button {
+  justify-self:center; align-self:center; margin:0!important; height:28px; min-height:28px!important; padding:0 12px!important; border-radius:999px!important; font-size:12px!important;
+}
+/* The action row sits closer to the figures, like the other tabs. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-portfolio { gap:16px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-module-bar { margin:0!important; min-height:0!important; padding:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-portfolio>.client-summary { margin:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-list-toolbar { margin:4px 0 0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-list-toolbar>span { color:var(--a-label-2)!important; font-size:13px!important; }
+
+/* ---------- Reports ---------- */
+/* Recording becomes one tidy row: label, state, Settings. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .recording-readiness {
+  display:flex!important; align-items:center!important; justify-content:space-between; gap:12px; margin:0 0 16px!important; padding:12px 16px 12px 20px!important;
+  border-radius:16px!important; background:var(--a-fill)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .recording-readiness>div { display:flex; align-items:baseline; gap:10px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .recording-readiness>div>b { font-size:14px!important; font-weight:600!important; color:var(--a-label,inherit)!important; }
+/* "Call log" is the section title and the count is quiet, not the other way round. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-report>header { align-items:center!important; padding-bottom:4px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-report>header>div { display:flex; flex-direction:column; gap:2px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-report>header>div>span:first-child { font-size:22px!important; font-weight:700!important; letter-spacing:-.02em!important; color:inherit!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-report>header>div>b { font-size:13px!important; font-weight:500!important; color:var(--a-label-2)!important; }
+/* Readable row text: 13-14 px instead of 11-12 px. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-log-row { font-size:13px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-log-row>span>b { font-size:14px!important; font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-log-row>span>small { font-size:12px!important; margin-top:3px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .call-log-row>span:is(:nth-child(2),:nth-child(5),:nth-child(6)) { font-variant-numeric:tabular-nums; }
+
+/* ---------- One top edge for every tab ---------- */
+/* The status pill on the right was 48 px tall on every tab but Today (42 px), so the bar jumped 6 px when you
+   switched tabs. Same pill everywhere now. */
+@media(min-width:761px){
+  html[data-theme] body .app-shell[data-pacifica-workspace] .workspace>.topbar .top-actions { padding-block:0!important; min-height:42px; box-sizing:border-box; }
+}
+/* Each tab's content starts the same distance below the bar (the page's own 24 px), not 32-64 px lower on some tabs. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(
+  .connected-mail-page>section,.calendar-page>section,.crm-view>.module-bar,.messages-view>.messages-center,
+  .page-view>section[class*="CarrierWorkspace_workspace__"]
+) { padding-top:0!important; margin-top:0!important; }
+
+/* ---------- One avatar look everywhere ---------- */
+/* Contacts and Today already use the grey contact-card circle; Messages and Clients drew small blue-on-navy initials
+   (10-11 px). Same circle, same white initials in all four. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.message-contacts>button>i,.client-person>i) {
+  display:grid!important; place-items:center; border:0!important; border-radius:50%!important;
+  background:linear-gradient(#a1a1a6,#7c7c80)!important; color:#fff!important; box-shadow:inset 0 1px 0 rgb(255 255 255 / .22)!important;
+  font-style:normal; font-weight:600!important; letter-spacing:0!important; text-transform:uppercase;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .message-contacts>button>i { font-size:14px!important; }
+/* On the selected (blue) conversation the circle turns into a soft white disc so the initials stay readable. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .message-contacts>button.active>i { background:rgb(255 255 255 / .24)!important; box-shadow:none!important; }
+
+/* ---------- Email: account and mailbox selection look the same ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace aside[class*="Connected_mailboxes"] :is(nav>button,[class*="Connected_mailAccounts"]>button) {
+  font-size:14px!important; min-height:34px!important; padding:6px 10px!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace aside[class*="Connected_mailboxes"] [class*="Connected_mailAccounts"]>button[aria-pressed=true] {
+  background:color(srgb .227 .584 1 / .22)!important; color:var(--a-label,inherit)!important;
+}
+
+/* Contacts: the action row sits 16 px above the figures, like Clients (it was 52 px). */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view>.module-bar { padding-bottom:0!important; margin-bottom:16px!important; min-height:0!important; }

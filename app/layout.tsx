@@ -39,6 +39,7 @@ import "./workspace-shell.css";
 import "./workspace-content.css";
 import "./apple-finish.css";
 import "./liquid-glass.css";
+import "./detail-polish.css";
 import "./view-skeleton.css";
 import "./public-site.css";
 

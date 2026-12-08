@@ -33,6 +33,16 @@ function MailboxIcon({view}: {view: MailView}) {
 const primary: MailView[] = ['all', 'starred', 'updates'];
 const folders: MailView[] = ['inbox', 'unread', 'sent', 'archive', 'drafts', 'junk', 'trash'];
 const rowKey = (row: MailRow) => JSON.stringify([row.connection, row.id]);
+const newMailWindow = 10 * 60 * 1000;
+const newestAt = (rows: MailRow[]) => rows.reduce((newest, row) => Math.max(newest, Number(row.at) || 0), 0);
+/** New mail goes on top of the list already on screen; rows already shown are kept, the "load more" cursor too. */
+export function mergeNewMail(previous: Page | null, fresh: Page): Page | null {
+  if (!previous) return fresh;
+  const known = new Set(previous.rows.map(rowKey));
+  const added = fresh.rows.filter(row => !known.has(rowKey(row)));
+  if (!added.length) return previous;
+  return {...previous, rows: [...added, ...previous.rows].sort((a, b) => b.at - a.at)};
+}
 const coverageLabel: Record<string, string> = {pending: 'More mail is available', unavailable: 'Incomplete', 'no-updates': 'No Updates mapping', searched: 'Searched'};
 
 // Gmail-style list labels: "Google <no-reply@…>" shows as "Google"; today shows the time, older mail the date.
@@ -67,6 +77,9 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
   const [draft, setDraft] = useState<Search>(emptySearch);
   const [search, setSearch] = useState<Search>(emptySearch);
   const [page, setPage] = useState<Page | null>(null);
+  const pageRef = useRef<Page | null>(null);
+  useEffect(() => { pageRef.current = page; }, [page]);
+  const fullAt = useRef(0);
   const [active, setActive] = useState(source || '');
   const [detail, setDetail] = useState<MailDetail | null>(null);
   const [target, setTarget] = useState('');
@@ -107,8 +120,11 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
   }, []);
   useEffect(() => { if (source) setActive(source); }, [source]);
   // Kept ready in the background: opening Email again refreshes the list in place (only new mail changes it).
+  // Coming back to Email only asks for mail newer than the newest row on screen and adds it on top; a full re-read
+  // happens at launch, after a mailbox action, on Retry, and at most every 10 minutes.
   const shown = useRef(visible);
-  useEffect(() => { if (visible && !shown.current) setReload(value => value + 1); shown.current = visible; }, [visible]);
+  const quick = useRef(false);
+  useEffect(() => { if (visible && !shown.current) {quick.current = true; setReload(value => value + 1);} shown.current = visible; }, [visible]);
 
   function select(value: Preferences) {
     setActive(''); setDetail(null); setReading(false); setDetailError('');
@@ -131,11 +147,19 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
     if (!cursor) choices.selected.forEach(id => query.append('account', id));
     const key = query.toString();
     // Same mailbox as what's on screen: keep it up while refreshing. Different one: placeholders.
-    if (!cursor && pageQuery.current !== key) { setPage(null); pageQuery.current = key; }
+    if (!cursor && pageQuery.current !== key) { setPage(null); pageQuery.current = key; fullAt.current = 0; }
+    const shownRows = pageRef.current?.rows || [];
+    const since = !cursor && quick.current && shownRows.length && Date.now() - fullAt.current < newMailWindow ? newestAt(shownRows) : 0;
+    quick.current = false;
     try {
-      const data = await connectedRequest<Page>('mail?' + key, {signal: controller.signal});
+      const data = await connectedRequest<Page>('mail?' + key + (since ? '&since=' + since : ''), {signal: controller.signal});
       if (controller.signal.aborted) return;
-      if (!cursor) writeMailCache(cacheScope, key, data, choices);
+      if (since) {
+        const merged = mergeNewMail(pageRef.current, data);
+        if (merged && merged !== pageRef.current) { setPage(merged); writeMailCache(cacheScope, key, merged, choices); }
+        return;
+      }
+      if (!cursor) { fullAt.current = Date.now(); writeMailCache(cacheScope, key, data, choices); }
       setPage(previous => cursor && previous ? {...data, rows: [...new Map([...previous.rows, ...data.rows].map(row => [rowKey(row), row])).values()]} : data);
     } catch (error) { if (!controller.signal.aborted) setListError(errorText(error)); }
     finally { if (!controller.signal.aborted) setLoading(false); }
