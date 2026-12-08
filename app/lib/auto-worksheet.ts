@@ -13,9 +13,11 @@ export const emptyWorksheet = {
   name:'', phone:'', email:'', zip:'', effectiveDate:'', vehicle:'', vin:'', annualMiles:'',
   bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:'', medicalPayments:'', towing:'',
 };
-export const lifeDefaults={product:'Final expense',state:'',birthDate:'',sex:'',nicotine:'',faceAmount:'',amountBasis:'Face amount',premium:'',termLength:'',returnOfPremium:''};
+export const lifeDefaults={product:'Final expense',tier:'',benefit:'',state:'',birthDate:'',age:'',sex:'',nicotine:'',faceAmount:'',amountBasis:'Face amount',premium:'',termLength:'',returnOfPremium:''};
 export type LifeFields=typeof lifeDefaults;
-export type WorksheetFields = typeof emptyWorksheet & {contactId:number|null;life?:LifeFields};
+export const emptyOffer={carrier:'',plan:'',coverage:'',premium:'',frequency:'Monthly',quotedOn:'',reference:''};
+export type LifeOffer=typeof emptyOffer;
+export type WorksheetFields = typeof emptyWorksheet & {contactId:number|null;life?:LifeFields;lifeOffers?:LifeOffer[]};
 export type AutoWorksheet = {id:string; revision:number; updatedAt:string; fields:WorksheetFields};
 export type WorksheetSummary = Pick<AutoWorksheet,'id'|'revision'|'updatedAt'> & {name:string};
 export type WorksheetContact = {id:number; name:string; phone?:string; email?:string; zip?:string; vehicle?:string; vin?:string; state?:string; dateOfBirth?:string};
@@ -71,13 +73,33 @@ export function worksheetFields(raw:unknown):WorksheetFields {
     if(life.amountBasis==='Face amount')life.premium='';else life.faceAmount='';
     if(life.premium&&(!/^\d{1,8}(?:\.\d{1,2})?$/.test(life.premium)||Number(life.premium)<=0))throw new WorksheetError('Enter a positive premium budget.');
     if(life.faceAmount&&(!/^\d{1,10}$/.test(life.faceAmount)||Number(life.faceAmount)<1))throw new WorksheetError('Enter a positive whole-dollar face amount.');
+    if(life.birthDate)life.age='';
+    if(life.age&&(!/^\d{1,3}$/.test(life.age)||Number(life.age)>120))throw new WorksheetError('Enter an age from 0 to 120.');
     if(life.birthDate){
       const date=new Date(life.birthDate+'T00:00:00Z');
       if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==life.birthDate||+date>Date.now())throw new WorksheetError('Check the date of birth.');
     }
+    if(life.product==='Term life')life.benefit='';
+    if(!['','Level','Graded','Modified'].includes(life.benefit))throw new WorksheetError('Choose a listed benefit type.');
     if(life.product==='Final expense'){life.termLength='';life.returnOfPremium='';}
     if(!['','10','15','20','25','30'].includes(life.termLength)||!['','Yes','No'].includes(life.returnOfPremium))throw new WorksheetError('Choose a listed term option.');
     fields.life=life;
+    if(input.lifeOffers!==undefined){
+      if(!Array.isArray(input.lifeOffers)||input.lifeOffers.length>8)throw new WorksheetError('Use up to eight carrier offers per worksheet.');
+      fields.lifeOffers=input.lifeOffers.map(raw=>{
+        if(!raw||typeof raw!=='object')throw new WorksheetError('Check the carrier offer.');
+        const offer={...emptyOffer};
+        for(const key of Object.keys(offer) as (keyof LifeOffer)[]){
+          const value=raw[key];if(typeof value!=='string'||!value.trim()||value.length>150)throw new WorksheetError('Complete each carrier offer or remove the unfinished row.');
+          offer[key]=value.trim();
+        }
+        const date=new Date(offer.quotedOn+'T00:00Z');
+        if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==offer.quotedOn||+date>Date.now()
+          ||!['Monthly','Quarterly','Semiannual','Annual'].includes(offer.frequency)||!/^\d{1,8}(?:\.\d{1,2})?$/.test(offer.premium)||Number(offer.premium)<=0
+          ||!/^\d{1,10}$/.test(offer.coverage)||Number(offer.coverage)<=0)throw new WorksheetError('Check the carrier premium, coverage, frequency and quote date.');
+        return offer;
+      });
+    }
   }
   return fields;
 }

@@ -15,7 +15,7 @@ for(const name of ['pointerdown','keydown']){
  },{capture:true,passive:true});
 }
 document.addEventListener('click', event => {
-  if (!(event.target instanceof Element) || !event.target.closest('[aria-controls="pacifica-assistant"]')) return;
+  if (!(event.target instanceof Element) || !event.target.closest('.cove-nav-link')) return;
   const start = performance.now();
   const checkComposer = () => {
     const field = document.querySelector<HTMLTextAreaElement>('#pacifica-assistant:not([hidden]) textarea[aria-label^="Message "]');

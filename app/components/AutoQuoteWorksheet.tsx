@@ -2,6 +2,8 @@
 import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {carrierPortals as builtInCarriers, carriersForLine, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import CarrierLogo from './CarrierLogo';
+import LifeHealthReview from './LifeHealthReview';
+import LifeComparison from './LifeComparison';
 import {coverageChoices,lifeDefaults,type LifeFields,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
 import {contactMatches} from '../lib/contact-sync';
 import Icon from './Icon';
@@ -132,8 +134,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
   return <div className={styles.quoteDesk} data-auto-worksheet>
     <div className={styles.quoteSide}>
     <section className={styles.carrierPanel} aria-label="Carrier portals">
-      <h2>{isLife?'Life quoting tools':'Carrier portals'}</h2>
-      {isLife&&<p><a className={styles.primary} href="https://app.insurancetoolkits.com/" target="_blank" rel="noopener noreferrer">Open Insurance Toolkits ↗</a></p>}
+      <h2>{isLife?'Life carrier portals':'Carrier portals'}</h2>
       <div className={styles.carrierTiles}>{shownCarriers.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)} title={`Open ${c.name} to price these details`}>
         <CarrierLogo id={c.id} name={c.name}/><b>{c.name}</b><small>{c.service}</small></button>)}</div>
     </section>
@@ -164,15 +165,18 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
           {!isLife&&<label>Garaging ZIP<input inputMode="numeric" maxLength={10} value={fields.zip} onChange={e=>edit('zip',e.target.value)} placeholder="ZIP code"/></label>}
         </div>
       </fieldset>
-      {isLife&&life?<fieldset disabled={busy}><legend>Life coverage</legend><div className={styles.fieldPairs}>
+      {isLife&&life?<><fieldset disabled={busy}><legend>Life coverage</legend><div className={styles.fieldPairs}>
         {lifeSelect('product','Product',['Final expense','Term life'])}
         {lifeSelect('amountBasis','Quote by',['Face amount','Premium budget'])}
-        {life.amountBasis==='Premium budget'?<label>Premium budget ($)<input inputMode="decimal" maxLength={11} value={life.premium} onChange={e=>lifeEdit('premium',e.target.value)}/></label>:<label>Face amount ($)<input inputMode="numeric" maxLength={10} value={life.faceAmount} onChange={e=>lifeEdit('faceAmount',e.target.value)}/></label>}
+        {life.amountBasis==='Premium budget'?<label>Monthly premium budget ($)<input inputMode="decimal" maxLength={11} value={life.premium} onChange={e=>lifeEdit('premium',e.target.value)}/></label>:<label>Face amount ($)<input inputMode="numeric" maxLength={10} value={life.faceAmount} onChange={e=>lifeEdit('faceAmount',e.target.value)}/></label>}
         <label>State of residence<input maxLength={2} placeholder="CA" value={life.state} onChange={e=>lifeEdit('state',e.target.value.toUpperCase())}/></label>
         <label>Date of birth<input type="date" value={life.birthDate} onChange={e=>lifeEdit('birthDate',e.target.value)}/></label>
+        {!life.birthDate&&<label>Estimated age (if birth date is unknown)<input inputMode="numeric" maxLength={3} value={life.age||''} onChange={e=>lifeEdit('age',e.target.value)}/><small>A date of birth is needed to compare approved rates.</small></label>}
+        {life.product==='Final expense'&&lifeSelect('benefit','Death benefit type',['Level','Graded','Modified'])}
+        {lifeSelect('tier','Underwriting class',['Standard','Preferred','Preferred plus','Guaranteed issue'])}
         {lifeSelect('sex','Sex',['Male','Female'])}{lifeSelect('nicotine','Nicotine use',['Yes','No'])}
         {life.product==='Term life'&&<>{lifeSelect('termLength','Requested term (years)',['10','15','20','25','30'])}{lifeSelect('returnOfPremium','Return of premium',['Yes','No'])}</>}
-      </div><p>Save the requested coverage here. Sign in to Insurance Toolkits to compare carrier premiums. Opening the tool does not send these details.</p></fieldset>:<><fieldset disabled={busy}><legend>Coverage</legend><div className={styles.fieldPairs}>
+      </div></fieldset><LifeHealthReview key={'health-'+draft.id} disabled={busy}/><LifeComparison key={draft.id} life={life} offers={fields.lifeOffers||[]} onOffers={rows=>edit('lifeOffers',rows)} busy={busy}/></>:<><fieldset disabled={busy}><legend>Coverage</legend><div className={styles.fieldPairs}>
         {covers.map(coverageField)}
       </div><h3 className={styles.subhead}>Additional coverages</h3>
         <div className={styles.fieldPairs}>{additionalCovers.map(coverageField)}</div>

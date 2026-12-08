@@ -129,6 +129,10 @@ test('Life drafts stay separate from existing auto worksheets and validate provi
  assert.equal((await (await readWorksheet(new Request(url+'?line=life'))).json()).rows.length,1);
  const saved=await (await readWorksheet(new Request(url+'?line=life&id='+id))).json();
  assert.equal(saved.fields.life.state,'CA');assert.equal(saved.fields.life.premium,'75.50');
+ const estimate={...fields,life:{...fields.life,birthDate:'',age:'51'}};
+ assert.equal((await put(estimate,1)).status,200);
+ assert.equal((await (await readWorksheet(new Request(url+'?line=life&id='+id))).json()).fields.life.age,'51');
+ assert.equal((await put({...estimate,life:{...estimate.life,age:'121'}},2)).status,400);
  assert.equal((await readWorksheet(new Request(url+'?id='+id))).status,404);
  assert.equal((await put({...fields,life:undefined},1)).status,409);
  assert.equal((await put({...fields,life:{...fields.life,birthDate:'2099-01-01'}},1)).status,400);

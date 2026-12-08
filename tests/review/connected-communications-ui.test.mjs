@@ -482,11 +482,20 @@ test('Life and Home & Auto show distinct questions and retain edits across line 
  const desk=()=>[...document.querySelectorAll('[data-auto-worksheet]')].find(el=>!el.closest('[hidden]'));
  const select=async(label,value)=>{const el=desk().querySelector('select[aria-label="'+label+'"]');await act(async()=>{el.value=value;el.dispatchEvent(new ui.window.Event('change',{bubbles:true}));});};
  try{
-  globalThis.fetch=async()=>Response.json({rows:[]});
+  const calls=[];
+  globalThis.fetch=async(url,init)=>{if(init?.method==='POST'){calls.push(JSON.parse(init.body));return Response.json({status:'no-match',results:[]});}return Response.json({rows:[]});};
   await render('life');assert.match(desk().textContent,/Life coverage/);assert.doesNotMatch(desk().textContent,/Garaging ZIP|Bodily injury|Vehicle & term/);
-  assert.ok(desk().querySelector('a[href="https://app.insurancetoolkits.com/"]'));
+  assert.doesNotMatch(desk().textContent,/Insurance Toolkits/);assert.match(desk().textContent,/Compare life rates/);
   await select('Product','Term life');await select('Quote by','Premium budget');
-  assert.match(desk().textContent,/Premium budget \(\$\)/);assert.match(desk().textContent,/Return of premium/);
+  assert.match(desk().textContent,/premium budget \(\$\)/i);assert.match(desk().textContent,/Return of premium/);
+  await act(async()=>button('Open review notes').click());
+  const notes=desk().querySelector('[data-private-review] textarea');notes.value='Synthetic private review text';
+  assert.equal(notes.getAttribute('spellcheck'),'false');assert.equal(notes.name,'');
+  await act(async()=>button('Check rates').click());assert.equal(calls.length,1);assert.doesNotMatch(JSON.stringify(calls),/Synthetic private review text/);
+  await act(async()=>button('Clear and close review').click());await act(async()=>button('Open review notes').click());
+  assert.equal(desk().querySelector('[data-private-review] textarea').value,'');assert.equal(calls[0].life.product,'Term life');
+  assert.match(desk().textContent,/No approved rate matches/);assert.doesNotMatch(desk().textContent,/\$[0-9]/);
+  await act(async()=>button('Add carrier quote').click());assert.ok(desk().querySelector('input[aria-label="Rate sheet or illustration reference"]'));
   await render('home-auto');assert.match(desk().textContent,/Garaging ZIP/);assert.doesNotMatch(desk().textContent,/Life coverage/);
   await select('Collision','$500');
   await render('life');assert.equal(desk().querySelector('[aria-label="Product"]').value,'Term life');

@@ -60,7 +60,7 @@ function navEdge() {
 }
 
 export type AssistantActivity = 'idle' | 'working' | 'sending' | 'ready' | 'listening' | 'speaking' | 'error';
-const states: Record<AssistantActivity, string> = {
+export const states: Record<AssistantActivity, string> = {
   idle: 'Ready', working: 'Thinking', sending: 'Sending', ready: 'Reply ready',
   listening: 'Listening', speaking: 'Speaking', error: 'Needs attention',
 };

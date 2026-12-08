@@ -31,6 +31,7 @@ import CoveNet,{netMailHref,type NetHandlers} from "./CoveNet";
 import {CoveFollowupList,CoveSidebar,countsFor,useCoveFollowups,type CoveView} from "./CoveFollowups";
 import {describeDue,taskIntent,type CoveTask} from "../lib/cove-tasks";
 import CoveMeeting from "./CoveMeeting";
+import CoveCode from "./CoveCode";
 import CoveFiles from "./CoveFiles";
 import {netQuestion,type CoveFileSearch,type CoveSchedule} from "../lib/cove-actions";
 import type {NetItem} from "../lib/cove-net/types";
@@ -48,7 +49,7 @@ type AiAction={leadId:number;leadName:string;title:string;reason:string;patch:Co
 const patchLabels:Record<keyof ContactPatch,string>={name:"Name",phone:"Phone",email:"Email",city:"City",state:"State",product:"Product",stage:"Stage",outcome:"Outcome",followUp:"Follow-up",notesToAppend:"Add note"};
 const patchLines=(patch:ContactPatch)=>(Object.keys(patchLabels) as Array<keyof ContactPatch>).filter(key=>patch[key]).map(key=>`${patchLabels[key]}: ${patch[key]}`);
 export type AiCreateLead=ContactIntakeDetails&{name:string;phone:string;email:string;city:string;state:string;product:string;line:"life"|"home-auto";source:string;notes:string;otherFields:Array<{label:string;value:string}>};
-type AiResult={followUps?:Array<{title:string;due:string;kind:"task"|"email"|"meeting"|"call"|"text";leadId:number|null}>;net?:boolean;schedule?:CoveSchedule|null;fileSearch?:CoveFileSearch|null;coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[]};
+type AiResult={code?:string;followUps?:Array<{title:string;due:string;kind:"task"|"email"|"meeting"|"call"|"text";leadId:number|null}>;net?:boolean;schedule?:CoveSchedule|null;fileSearch?:CoveFileSearch|null;coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[]};
 type AiImage={id:string;name:string;dataUrl:string};
 const isPdf=(file:AiImage)=>file.dataUrl.startsWith("data:application/pdf;");
 async function attachmentForAi(file:File){
@@ -84,8 +85,9 @@ export type CoveRemoteAsk={id:string;text:string};
 export type CoveRemoteReply={id:string;text:string;review?:boolean;error?:boolean};
 // Plain text for the desktop Cove bubble: the summary plus the top contacts. Drafts,
 // suggested updates and new contacts stay in Pacifica for review.
-export function coveReplyText(result:{summary:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown;covePlan?:unknown[];carrierLogin?:string|null;schedule?:unknown;fileSearch?:unknown;sources?:Array<{label:string;detail:string}>;net?:boolean}){
+export function coveReplyText(result:{summary:string;code?:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown;covePlan?:unknown[];carrierLogin?:string|null;schedule?:unknown;fileSearch?:unknown;sources?:Array<{label:string;detail:string}>;net?:boolean}){
   const lines=[result.summary.trim()];
+  if(result.code)lines.push("Open Pacifica to view and copy the complete code.");
   const top=(result.priorities||[]).slice(0,3).map((item,index)=>`${index+1}. ${item.leadName}${item.nextStep?` · ${item.nextStep}`:""}`);
   if(top.length)lines.push(top.join("\n"));
   if(result.draft)lines.push("A draft is ready. Review the message and recipients in Pacifica before anything is sent.");
@@ -263,6 +265,18 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       setSignInFor(credential.carrierId||carriers[0]?.id||"");
       return;
     }
+    if(!images.length&&!pageContexts.length&&(/^(?:please |can you )?(?:write|generate|create|build|show me|draft)\s+(?:me\s+)?(?:some\s+|the\s+|a\s+|an\s+)?(?:code|python|javascript|typescript|html|css|sql|powershell|bash)\b/i.test(typed)||result?.code)){
+      setLoading(true);setPending(question);setError("");setNotice("");
+      try{
+        const response=await fetch("/api/ai/code",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question,previous:result?.code})});
+        const data=await response.json();
+        if(!response.ok||typeof data.code!=="string")throw Error(data.error||"Cove could not write this code.");
+        setRequestId(crypto.randomUUID());setSubmittedPrompt(question);setSubmittedImages([]);setPrompt("");
+        setResult({summary:"Code ready to review. You can ask for a revision or copy it. Nothing was run.",code:data.code,actions:[],priorities:[],draft:""});
+      }catch(err){setError(err instanceof Error?err.message:"Cove could not write this code.");setPrompt(question)}
+      finally{setLoading(false)}
+      return;
+    }
     // "Remind me to…", "add a task…", "follow up with Dan Tuesday": straight onto the follow-ups, no AI call.
     const task = !images.length && !pageContexts.length ? taskIntent(typed) : null;
     if (task) {
@@ -388,7 +402,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     const job=remoteJob.current;
     if(!job||!job.done||loading)return;
     remoteJob.current=null;
-    if(result&&result!==job.before)onRemoteReply?.({id:job.id,text:coveReplyText(result)+(error?`\n\n${error}`:""),review:Boolean(result.draft||result.actions.length||result.createLead),error:result.mode==="smart-fallback"&&Boolean(error)});
+    if(result&&result!==job.before)onRemoteReply?.({id:job.id,text:coveReplyText(result)+(error?`\n\n${error}`:""),review:Boolean(result.code||result.draft||result.actions.length||result.createLead),error:result.mode==="smart-fallback"&&Boolean(error)});
     else if(error)onRemoteReply?.({id:job.id,text:error,error:true});
     else if(lastNotice.current)onRemoteReply?.({id:job.id,text:lastNotice.current});
     else onRemoteReply?.({id:job.id,text:"Done. I opened that in Pacifica.",review:true});
@@ -425,7 +439,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   }
   const working=loading&&pending?[pending]:[];
   const tools=<section className="cove-list cove-tools" aria-labelledby="cove-list-title"><header className="cove-list-head"><div><h1 id="cove-list-title">Tools</h1><p>{service}</p></div></header>
-    <div className="ai-header-tools">{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Start AI calling</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button>{onQuoter&&<button type="button" onClick={()=>onQuoter("quoter")}>Open quoter</button>}{onQuoteRequests&&<button type="button" onClick={onQuoteRequests}>Quote requests</button>}<button type="button" onClick={()=>setShowRules(show=>!show)}>Saved outreach rules</button></div>
+    <div className="ai-header-tools"><button type="button" disabled={loading||sending} onClick={()=>{setPrompt("Write code to ");composerRef.current?.focus()}}>Write code</button>{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Start AI calling</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button>{onQuoter&&<button type="button" onClick={()=>onQuoter("quoter")}>Open quoter</button>}{onQuoteRequests&&<button type="button" onClick={onQuoteRequests}>Quote requests</button>}<button type="button" onClick={()=>setShowRules(show=>!show)}>Saved outreach rules</button></div>
     <label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b><small>Let {assistantTitle} read contact notes when it answers.</small></span></label>
   </section>;
   const displayPrompt=submittedPrompt;
@@ -437,7 +451,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     <div className="cove-stage">
     <div className="ai-content-layout">
     <main className={result?"ai-chat answered":"ai-chat"}>
-{!result?(coveView==="net"?<CoveNet visible={visible} handlers={netHandlers}/>:coveView==="tools"?tools:<CoveFollowupList view={coveView} state={followups} handlers={netHandlers} language={writingLanguage} working={working} onOpenSource={href=>onSource?.(href)} onAsk={askAbout}/>):<section className="ai-conversation" aria-live="polite"><button type="button" className="cove-back" onClick={()=>reset()} disabled={loading||sending}>← {coveView==="followups"?"Follow-ups":"Back"}</button><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b><em className={result.mode==="smart-fallback"?"fallback":""}>{result.mode==="smart-fallback"?"Local suggestions":""}</em></header><p>{result.summary}</p>{result.notice&&<small>{result.notice}</small>}{links(result.sources)}
+{!result?(coveView==="net"?<CoveNet visible={visible} handlers={netHandlers}/>:coveView==="tools"?tools:<CoveFollowupList view={coveView} state={followups} handlers={netHandlers} language={writingLanguage} working={working} onOpenSource={href=>onSource?.(href)} onAsk={askAbout}/>):<section className="ai-conversation" aria-live="polite"><button type="button" className="cove-back" onClick={()=>reset()} disabled={loading||sending}>← {coveView==="followups"?"Follow-ups":"Back"}</button><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b><em className={result.mode==="smart-fallback"?"fallback":""}>{result.mode==="smart-fallback"?"Local suggestions":""}</em></header><p>{result.summary}</p>{result.code&&<CoveCode key={requestId} code={result.code}/>}{result.notice&&<small>{result.notice}</small>}{links(result.sources)}
         <div className="ai-speech-controls"><button type="button" disabled={muted||dictating||callBusy} onClick={()=>speaking?stopPlayback():play([result.summary,...(result.sources||[]).map(item=>item.label+". "+item.detail)].join(". "))}>{speaking?"Stop playback":"Read aloud"}</button>
         <button type="button" aria-pressed={muted} onClick={toggleSound}>{muted?"Unmute replies":"Mute replies"}</button></div>{spokenError&&<small role="alert">{spokenError}</small>}</div></div></section>}
 

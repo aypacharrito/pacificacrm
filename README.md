@@ -171,12 +171,17 @@ Keep the endpoint secret. Each Clerk account has its own workspace, browser cach
 
 ## Activate the optional insurance quote workspace
 
-The active quote intake and Quote Desk collect lead and policy details. It intentionally does not invent premiums. Live carrier results require contracts, credentials, and approved data mapping.
+Life worksheets collect final expense and term requests, compare approved rates inside Pacifica, and store dated carrier quotes. The quoter never substitutes example premiums. Without a matching row, it reports that no approved rate is available. Home & Auto uses its separate worksheet and carrier portals.
 
-1. Obtain Life API access from InsuranceToolkits or a carrier-approved life quoting provider.
-2. Obtain Home/Auto access from a licensed personal-lines comparative rater or participating carriers. Farmers Alta access, if available to your agency, must be authorized by Farmers; it is not treated as a public rate feed.
-3. Add `INSURANCE_TOOLKITS_API_URL`, `INSURANCE_TOOLKITS_API_KEY`, `PERSONAL_LINES_RATER_API_URL`, and `PERSONAL_LINES_RATER_API_KEY` in the Worker's Settings → Variables and Secrets.
-4. Complete the provider-specific request/result mapping, then redeploy and test in each licensed state.
+To enable internal Life rate lookup, set the server-only `PACIFICA_LIFE_RATES_JSON` to an array of carrier-approved rows. No rate data ships with the app. Use only schedules the agency is authorized to quote. Every row must include:
+
+- `carrier`, `plan`, `reference` (carrier rate sheet/version), `assumption` (eligibility or coverage conditions), `tier` (the worksheet underwriting class).
+- `from` and `through` as inclusive YYYY-MM-DD dates, `state` as the two-letter code, `product` as Final expense or Term life, `sex` as Male or Female, `nicotine` as Yes or No.
+- Integer `age`, `ageBasis` as last or nearest. Nearest advances six calendar months before the next birthday. Leap-day birthdays roll to March 1 in non-leap years. Only load rows that use these conventions.
+- `term` in years as a string and `returnOfPremium` as Yes or No for term policies. Both are empty strings for final expense. Set `benefit` to Level, Graded or Modified for final expense and an empty string for term.
+- Positive integer `face` (dollars) and `monthlyCents` (monthly premium in cents, inclusive of all applicable policy fees).
+
+Load only rates determined by the stated inputs and assumptions. Never import rates that require an unmodeled rating factor. Lookup requires an exact match with effective rows. A budget search returns only covered face amounts that fit that monthly budget. Approved rates remain conditional on eligibility. Recorded illustrations retain their original amounts, frequency, date, and source. A recorded illustration does not become a reusable rate for other applicants.
 
 ## Important prototype note
 

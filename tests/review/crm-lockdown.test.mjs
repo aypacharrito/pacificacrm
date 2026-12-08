@@ -70,3 +70,18 @@ test('Twilio diagnostics are for the platform owner only, even for paying custom
   assert.equal(response.status,403);
   assert.equal(JSON.stringify(await response.json()).includes('phoneNumber'),false);
 });
+
+test('Life rate lookup requires access, guards cross-origin writes and returns no price for an absent table',async()=>{
+ reset();const {POST}=await import('../../app/api/quotes/status/route.ts');
+ const url='https://example.test/api/quotes/status',request=(body,origin='https://example.test')=>new Request(url,{method:'POST',headers:{origin,'Content-Type':'application/json'},body});
+ assert.equal((await POST(request('{}'))).status,403);
+ globalThis.identity=owner();globalThis.workspaceOwner=globalThis.identity;globalThis.paid=true;
+ assert.equal((await POST(request('{}','https://other.example.test'))).status,403);
+ assert.equal((await POST(request('{oops'))).status,400);
+ const old=process.env.PACIFICA_LIFE_RATES_JSON;
+ try{
+   delete process.env.PACIFICA_LIFE_RATES_JSON;
+   const response=await POST(request(JSON.stringify({life:{product:'Final expense',state:'CA',birthDate:'1970-09-09',sex:'Male',nicotine:'No',tier:'Standard',benefit:'Level',amountBasis:'Face amount',faceAmount:'10000'}})));
+   const result=await response.json();assert.equal(response.status,200);assert.equal(result.status,'no-match');assert.deepEqual(result.results,[]);
+ }finally{if(old===undefined)delete process.env.PACIFICA_LIFE_RATES_JSON;else process.env.PACIFICA_LIFE_RATES_JSON=old;}
+});

@@ -283,3 +283,20 @@
 .edgeGrip:hover::after,.edgeGrip:active::after { opacity:.55; }
 :global(#pacifica-assistant) .content :global(.cove-stage>.ai-content-layout),:global(#pacifica-assistant) .content :global(.cove-stage>.ai-content-layout>.ai-chat) { max-width:none!important; width:auto!important; margin:0!important; }
 .panel[data-mode=page] .content :global(.cove-list) { max-width:1180px; }
+
+/* The sidebar opens Cove in the workspace flow, sharing its topbar and navigation. */
+.panel.page {
+  position:relative; inset:auto; transform:none; width:100%; height:calc(100dvh - 78px);
+  max-height:none; min-height:0; z-index:auto; background:transparent; border:0;
+  border-radius:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+.panel.page[hidden] {display:none}
+.pageHeading {position:relative;display:flex;align-items:center;gap:8px;min-width:0;color:inherit}
+.pageHeading h1 {font:650 19px/1.15 system-ui,sans-serif;letter-spacing:-.035em;margin:0}
+.pageHeading .identity .core {width:36px;height:36px}
+.pageHeading .identity span,.pageHeading .barActions button {color:inherit;opacity:.68}
+.pageHeading .barActions button:last-child {background:transparent}
+.pageHeading .nameForm {position:absolute;top:100%;left:0;width:min(300px,84vw);z-index:2;background:var(--ps-surface,#252931);border-radius:12px;box-shadow:0 6px 22px #0003}
+.page .content {flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.panel.page .content :global(.ai-workspace.cove-dot) {height:100%;min-height:0}
+@media(max-width:760px){.panel.page{height:calc(var(--crm-phone-height,100dvh) - 132px)}.pageHeading{gap:3px}.pageHeading .identity{gap:4px}.pageHeading .identity .core{width:29px;height:29px}}

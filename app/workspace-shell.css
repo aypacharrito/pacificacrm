@@ -155,7 +155,7 @@ html[data-theme] .daybook .day-followups .today-task-menu>summary { min-width:32
   html[data-theme] .app-shell[data-pacifica-workspace] .workspace>.topbar { flex-wrap:nowrap!important; gap:6px!important; padding:2px 14px 6px!important; }
   html[data-theme] .app-shell[data-pacifica-workspace] .workspace>.topbar .lead-line-switch { flex:1 1 auto!important; width:auto!important; margin:0!important; }
   html[data-theme] .app-shell[data-pacifica-workspace] .workspace>.topbar .top-actions { flex:0 0 auto!important; width:auto!important; }
-  html[data-theme] .app-shell[data-pacifica-workspace]:has(#pacifica-assistant:not([hidden])) :is(.mobile-navigation,.mobile-workspace-header) { visibility:hidden; }
+  html[data-theme] .app-shell[data-pacifica-workspace]:not([data-view="cove"]):has(#pacifica-assistant:not([hidden])) :is(.mobile-navigation,.mobile-workspace-header) { visibility:hidden; }
 }
 
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {

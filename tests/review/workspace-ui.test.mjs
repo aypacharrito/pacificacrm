@@ -13,6 +13,7 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,Node:dom.window.Node,localStorage:dom.window.localStorage,Element:dom.window.Element,requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window),IS_REACT_ACT_ENVIRONMENT:true});
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:dom.window.navigator});
  globalThis.MutationObserver=dom.window.MutationObserver;
+ if(preferences.deferBackground){dom.window.requestIdleCallback=()=>1;dom.window.cancelIdleCallback=()=>{}}
  dom.window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
  dom.window.HTMLCanvasElement.prototype.getContext=()=>null;
  if(preferences.appearance)localStorage.setItem(appearanceCacheKey,JSON.stringify({appearance:preferences.appearance,displaySize:'large'}));
@@ -39,12 +40,14 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
  await act(async()=>new Promise(resolve=>setTimeout(resolve,750)));
  return {dom,root,requests,cleanup:async()=>{await act(async()=>root.unmount());dom.window.close()}};
 }
-test('Cove opens like Dot: its own sidebar, a follow-ups board, no suggestion buttons and no inbox request',async()=>{
- const h=await setup(false,defaultWorkspaceProfile.mode,{local:true});
+test('Cove opens as an integrated navigation page with follow-ups and a composer',async()=>{
+ const h=await setup(false,defaultWorkspaceProfile.mode,{local:true,deferBackground:true});
  try {
   const trigger=document.querySelector('.day-ask');
   assert.equal(trigger.textContent.trim(),'Ask Cove');
   assert.equal(document.querySelector('.messages-center'),null);
+  const inboxRequests=()=>h.requests.filter(request=>request.url==='/api/email/messages').length;
+  const inboxBefore=inboxRequests();
   trigger.focus();
   await act(async()=>trigger.click());
   await waitForText(/What Cove watches/);
@@ -54,10 +57,20 @@ test('Cove opens like Dot: its own sidebar, a follow-ups board, no suggestion bu
   assert.deepEqual([...dialog.querySelectorAll('.cove-tabs button')].map(node=>node.firstChild.textContent),['Today','Later','Done','Removed']);
   assert.equal(dialog.querySelector('.ai-starters'),null,'no "Plan my calls" / "Write a follow-up" buttons');
   assert.equal(dialog.querySelector('.ai-compact-transcript'),null,'no saved chat transcript');
-  assert.equal(h.requests.some(request=>request.url==='/api/email/messages'),false);
-  await act(async()=>document.dispatchEvent(new h.dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  assert.equal(inboxRequests(),inboxBefore);
+  const nav=document.querySelector('.sidebar .cove-nav-link');
+  assert.equal(nav.getAttribute('aria-current'),'page');
+  assert.equal(dialog.getAttribute('role'),null);
+  assert.equal(document.querySelector('main[data-view="cove"]')!==null,true);
+  assert.equal(dialog.querySelector('button[aria-label="Close Cove"]'),null);
+  assert.ok(document.querySelector('.workspace > .topbar [data-cove-mark]'));
+  assert.equal(document.querySelectorAll('#cove-page-title').length,1);
+  assert.equal(dialog.querySelector('#cove-page-title'),null);
+  await act(async()=>document.querySelector('.sidebar nav button[aria-label="Today"]').click());
   assert.equal(dialog.hidden,true);
-  assert.equal(document.activeElement,trigger);
+  await act(async()=>nav.click());
+  assert.equal(dialog.hidden,false);
+  assert.equal(document.querySelector('.sidebar .cove-nav-link').getAttribute('aria-current'),'page');
  } finally {await h.cleanup()}
 });
 
@@ -137,7 +150,7 @@ test('video navigation merges quote preparation into Industry Tools and billing 
   const nav=label=>document.querySelector(`.sidebar nav button[aria-label="${label}"]`);
   assert.equal(nav('Quote desk'),null);assert.equal(nav('Plans & Billing'),null);
   assert.equal(nav('Miner'),null);assert.equal(nav('Cove'),null);
-  assert.ok(document.querySelector('button[aria-label^="Open Cove"]'));
+  assert.ok(nav('Cove, full page'), 'the sidebar opens the full Cove workspace');
   await act(async()=>nav('Industry Tools').click());assert.match(await waitForText(/Quote preparation/),/Quote preparation/);assert.match(document.body.textContent,/Scan license or policy/);assert.doesNotMatch(document.querySelector('.industry-tools').textContent,/COMING SOON/);
   await act(async()=>nav('Contacts').click());assert.ok([...document.querySelectorAll('button')].find(b=>/Export CSV/.test(b.textContent)));
   const settings=[...document.querySelectorAll('.sidebar button')].find(b=>b.getAttribute('aria-label')==='Owner settings');await act(async()=>settings.click());
@@ -216,7 +229,7 @@ test('the CRM assistant uses a saved name after reload and can reset to Cove',as
  };
  let h=await setup(false,defaultWorkspaceProfile.mode,{assistant:preference});
  try{
-  await click('Open Cove.');
+  await click('Cove, full page');
   await click('Rename assistant');
   const input=document.querySelector('#assistant-name-form input');
   assert.ok(input);
@@ -226,12 +239,12 @@ test('the CRM assistant uses a saved name after reload and can reset to Cove',as
   });
   await click('Save name');
   assert.equal(preference.name,'Aster');
-  assert.equal(document.getElementById('assistant-label').textContent,'Aster');
-  assert.ok(document.querySelector('button[aria-label="Close Aster"]'));
+  assert.equal(document.getElementById('cove-page-title').textContent,'Aster');
+  assert.ok(document.querySelector('button[aria-label="Aster, full page"]'));
  }finally{await h.cleanup()}
  h=await setup(false,defaultWorkspaceProfile.mode,{assistant:preference});
  try{
-  await click('Open Aster.');
+  await click('Aster, full page');
   await waitForText(/What Aster watches/);
   assert.ok(document.querySelector('[aria-label="Message Aster"]'));
   await click('Rename assistant');
