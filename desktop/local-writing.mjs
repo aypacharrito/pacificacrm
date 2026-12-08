@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {execFile} from "node:child_process";
+import {execFile, execFileSync} from "node:child_process";
 
 const gib = 1024 ** 3;
+// The 9B is preferred (David's choice); the 4B is the fallback for PCs that can't hold it.
 const models = [
-  ["Qwen3.5-4B-Q4_K_M.gguf", "Qwen3.5 4B"],
   ["Qwen3.5-9B-Q4_K_M.gguf", "Qwen3.5 9B"],
+  ["Qwen3.5-4B-Q4_K_M.gguf", "Qwen3.5 4B"],
 ];
 export const maxDraftLength = 1000;
 
@@ -15,7 +16,16 @@ function regularFile(file) {
   catch { return null; }
 }
 
-export function localWritingDevice({home = os.homedir(), env = process.env, free = os.freemem()} = {}) {
+// Free video memory on the first NVIDIA GPU, the one llama.cpp uses. 0 when there is none.
+function freeGpuMemory() {
+  try {
+    const tool = path.join(process.env.SystemRoot || "C:\Windows", "System32", "nvidia-smi.exe");
+    const out = execFileSync(tool, ["--query-gpu=memory.free", "--format=csv,noheader,nounits"], {timeout:3000, windowsHide:true, encoding:"utf8"});
+    return (parseInt(out, 10) || 0) * 1024 ** 2;
+  } catch { return 0; }
+}
+
+export function localWritingDevice({home = os.homedir(), env = process.env, free = os.freemem(), gpu = freeGpuMemory(), minSize = gib} = {}) {
   const local = path.join(home, "AppData", "Local");
   const runtimes = [env.PACIFICA_MODEL_PYTHON, path.join(local, "Bedrock/AI/Scripts/python.exe"),
     path.join(home, ".bedrock/ai/Scripts/python.exe"), path.join(local, "Programs/Jarvis/runtime/Scripts/python.exe")];
@@ -28,7 +38,8 @@ export function localWritingDevice({home = os.homedir(), env = process.env, free
     for (const file of paths) {
       if (!path.isAbsolute(file) || path.basename(file).toLowerCase() !== name.toLowerCase()) continue;
       const stat = regularFile(file);
-      if (stat && stat.size >= gib && free >= stat.size + 1.25 * gib) return {python, file, label};
+      // A model that fits in video memory runs on the GPU, so it doesn't need the same free RAM.
+      if (stat && stat.size >= minSize && (free >= stat.size + 1.25 * gib || gpu >= stat.size + gib)) return {python, file, label};
     }
   }
   return null;
