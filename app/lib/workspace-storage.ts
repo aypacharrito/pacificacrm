@@ -271,13 +271,16 @@ export function mergeStoredWorkspace(
         (client.callSid ? byCallSid.get(String(client.callSid)) : undefined);
       if (!previous) return client;
       matchedServerLogIds.add(String(previous.id));
+      // Audio deleted by the 7-day retention sweep must not come back from an older client copy.
+      const audioDeleted = Boolean(previous.recordingDeletedAt || client.recordingDeletedAt);
       return mergeAiCallResult({
         ...previous,
         ...client,
         ...mergeCallDetection(client, previous),
         recordingSid: client.recordingSid || previous.recordingSid,
-        recordingUrl: client.recordingUrl || previous.recordingUrl,
-        recordingStatus: client.recordingStatus || previous.recordingStatus,
+        recordingUrl: audioDeleted ? undefined : client.recordingUrl || previous.recordingUrl,
+        recordingStatus: audioDeleted ? "deleted" : client.recordingStatus || previous.recordingStatus,
+        recordingDeletedAt: previous.recordingDeletedAt || client.recordingDeletedAt,
         transcript: client.transcript || previous.transcript,
         aiSummary: typeof client.aiSummary === 'string' && client.aiSummary ? client.aiSummary : typeof previous.aiSummary === 'string' ? previous.aiSummary : undefined,
       },previous,true);
