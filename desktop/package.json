@@ -27,6 +27,8 @@
       "carrier-sign-ins.mjs",
       "quote-lessons.mjs",
       "bedrock-setup.mjs",
+      "local-files.mjs",
+      "bedrock-tools.mjs",
       "cove.mjs",
       "cove.html",
       "cove.js",

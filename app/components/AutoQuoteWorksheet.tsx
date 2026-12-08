@@ -52,7 +52,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
     quoteRequest<{rows:WorksheetSummary[]}>(endpoint,{signal:controller.signal}).then(({rows:loaded})=>{
       if(controller.signal.aborted)return;
       setRows(current=>{
-        const combined=new Map(loaded.map(row=>[row.id,row]));
+        const combined=new Map((Array.isArray(loaded)?loaded:[]).map(row=>[row.id,row]));
         for(const row of current)if(row.revision>(combined.get(row.id)?.revision||0))combined.set(row.id,row);
         return [...combined.values()].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
       });setListError('');

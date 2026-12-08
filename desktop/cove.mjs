@@ -271,7 +271,12 @@ export function createCove({app, BrowserWindow, screen, globalShortcut, Tray, Me
   const fromCove = event => [bubble, panel].some(win => win && !win.isDestroyed() && event.sender === win.webContents);
   ipcMain.handle("cove:state", event => fromCove(event) ? state() : null);
   ipcMain.handle("cove:ask", (event, text) => fromCove(event) ? ask(text) : false);
-  ipcMain.on("cove:toggle", event => { if (fromCove(event)) togglePanel(); });
+  // The bubble's own click: pressing the bubble focuses the bubble window first, so the panel is never
+  // "focused" at that moment. Toggle on visibility alone, or a second click reopens instead of closing.
+  ipcMain.on("cove:toggle", event => {
+    if (!fromCove(event)) return;
+    if (panel && !panel.isDestroyed() && panel.isVisible()) hidePanel(); else openPanel();
+  });
   ipcMain.on("cove:hide", event => { if (fromCove(event)) hidePanel(); });
   ipcMain.on("cove:clear", event => { if (fromCove(event)) { messages = []; publish(); } });
   ipcMain.on("cove:open-main", (event, tool) => {

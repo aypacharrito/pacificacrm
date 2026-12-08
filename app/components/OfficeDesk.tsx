@@ -17,6 +17,9 @@ import {connectedPost,connectedRequest,connectionChanged,errorText,type AccountR
 import {providerNames,type Calendar,type CalendarEvent} from '../lib/connected/types';
 import {calendarTitle,isTypingTarget,miniMonthDays,monthGridDays} from '../lib/calendar-navigation';
 import type {NoteReminder} from '../lib/note-reminders';
+import {readViewCache,writeViewCache} from '../lib/view-cache';
+
+type CalendarCache={items?:OfficeItem[];tasks?:NoteReminder[];external?:{start:string;end:string;events:Entry[]}};
 
 type Contact={id:number;name:string;phone:string;deletedAt?:string;followUp?:string};
 type Entry=Omit<OfficeItem,'kind'> & {kind:OfficeItem['kind']|'task';external?:'google'|'outlook'|'icloud';allDay?:boolean;externalUrl?:string;cal?:CalendarEvent;endAt?:string;allDayEnd?:string;color?:string};
@@ -25,32 +28,40 @@ const localTime=(value:string)=>{const d=new Date(value);return `${dateKey(d)}T$
 const label=(kind:Entry['kind'])=>kind==='payment'?'Payment':kind==='task'?'Today task':'Appointment';
 const blank=(date=new Date())=>({allDayDate:'',id:'',leadId:'0',kind:'appointment',title:'',dueAt:dateKey(date)+'T09:00',amount:'',durationMinutes:30,staffReminderMinutes:15,reminder:false,reminderAt:''});
 
-export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday}:{workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
+export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday,cacheScope='',visible:visibleTab=true}:{cacheScope?:string;visible?:boolean;workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
  const {t,language}=useLanguage();
  const weekdays=Array.from({length:7},(_,i)=>new Date(2026,0,4+i).toLocaleDateString(language,{weekday:"short"}));
- const [tasks,setTasks]=useState<NoteReminder[]>([]);
- const [items,setItems]=useState<OfficeItem[]>([]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ // Last calendar this person saw on this device: shown at once, replaced when the live copy arrives.
+ const [initialCache]=useState(()=>readViewCache<CalendarCache>('calendar',cacheScope));
+ const cached=useRef<CalendarCache|null>(initialCache);
+ const remember=useCallback((patch:Partial<CalendarCache>)=>{if(!cacheScope)return;const next={...(cached.current||{}),...patch};cached.current=next;writeViewCache('calendar',cacheScope,next)},[cacheScope]);
+ const [tasks,setTasks]=useState<NoteReminder[]>(()=>initialCache?.tasks||[]);
+ const [loaded,setLoaded]=useState(()=>Boolean(initialCache?.items));
+ const [items,setItems]=useState<OfficeItem[]>(()=>initialCache?.items||[]),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [anchor,setAnchor]=useState(()=>initialDay?new Date(initialDay+'T12:00:00'):new Date()),[view,setView]=useState<'day'|'month'|'week'|'agenda'>(linked||initialItem?'day':'month'),[selected,setSelected]=useState(initialItem||''),[detailAt,setDetailAt]=useState<{left:number;top:number}|null>(null);
  const [editor,setEditor]=useState(false),[settings,setSettings]=useState(false),[deviceAlerts,setDeviceAlerts]=useState(false),[form,setForm]=useState(blank);
- const [external,setExternal]=useState<Entry[]>([]),[externalMessage,setExternalMessage]=useState('');
+ const [external,setExternal]=useState<Entry[]>(()=>initialCache?.external?.events||[]),[externalMessage,setExternalMessage]=useState('');
  const [linkedEvents,setLinkedEvents]=useState<Entry[]>([]),[accountRows,setAccountRows]=useState<AccountRow[]>([]);
  const [calendarNotice,setCalendarNotice]=useState(''),[calendarPending,setCalendarPending]=useState(''),[calendarFocus,setCalendarFocus]=useState('');
  const autoOpen=useRef(false);
  const [filters,setFilters]=useState({appointment:true,payment:true,task:true,completed:false});
  const revision=useRef(0),mutating=useRef(false),dialog=useRef<HTMLDivElement>(null);
  useDialogFocus(dialog,editor||settings,()=>{if(!busy){setEditor(false);setSettings(false)}});
- const load=useCallback(async()=>{if(mutating.current)return;const version=++revision.current;const response=await fetch('/api/crm/office',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Calendar could not load.');if(version===revision.current)setItems(data.items||[])},[]);
- useEffect(()=>{const requests=revision;const initial=setTimeout(()=>{void load().catch(e=>setMessage(e.message));try{setDeviceAlerts(localStorage.getItem(calendarAlertKey(workspaceId))==='on')}catch{}},0),timer=setInterval(()=>void load().catch(()=>undefined),30000);return()=>{clearTimeout(initial);clearInterval(timer);requests.current++}},[load,workspaceId]);
+ const load=useCallback(async()=>{if(mutating.current)return;const version=++revision.current;const response=await fetch('/api/crm/office',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Calendar could not load.');if(version===revision.current){setItems(data.items||[]);setLoaded(true);remember({items:data.items||[]})}},[remember]);
+ useEffect(()=>{const requests=revision;const initial=setTimeout(()=>{void load().catch(e=>{setLoaded(true);setMessage(e.message)});try{setDeviceAlerts(localStorage.getItem(calendarAlertKey(workspaceId))==='on')}catch{}},0),timer=setInterval(()=>void load().catch(()=>undefined),30000);return()=>{clearTimeout(initial);clearInterval(timer);requests.current++}},[load,workspaceId]);
+ // Kept ready in the background: coming back to Calendar refreshes at once instead of waiting for the 30 s poll.
+ const shown=useRef(visibleTab);
+ useEffect(()=>{if(visibleTab&&!shown.current)void load().catch(()=>undefined);shown.current=visibleTab},[visibleTab,load]);
  useEffect(()=>{
   if(!canConnect)return;
   const controller=new AbortController();
   void fetch('/api/crm/note-reminders',{cache:'no-store',signal:controller.signal}).then(async response=>{
    if(!response.ok)return;
    const data=await response.json() as {items?:NoteReminder[]};
-   if(!controller.signal.aborted)setTasks(Array.isArray(data.items)?data.items:[]);
+   if(!controller.signal.aborted){const next=Array.isArray(data.items)?data.items:[];setTasks(next);remember({tasks:next})}
   }).catch(()=>undefined);
   return()=>controller.abort();
- },[canConnect,workspaceId]);
+ },[canConnect,workspaceId,remember]);
  const contacts=useMemo(()=>new Map(leads.filter(x=>!x.deletedAt).map(x=>[x.id,x])),[leads]);
  const entries=useMemo<Entry[]>(()=>{
   const scheduled:Entry[]=tasks.filter(task=>task.status!=='dismissed'&&task.dueAt&&contacts.has(task.leadId)).map(task=>({
@@ -69,9 +80,9 @@ export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,works
  const days=view==='day'?[anchor]:view==='week'?Array.from({length:7},(_,i)=>new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate()-anchor.getDay()+i)):monthDays;
  const rangeStart=new Date(days[0].getFullYear(),days[0].getMonth(),days[0].getDate()).toISOString(),lastDay=days[days.length-1],rangeEnd=new Date(lastDay.getFullYear(),lastDay.getMonth(),lastDay.getDate()+1).toISOString();
  useEffect(()=>{let active=true;let controller:AbortController|undefined;
-  const refresh=async()=>{if(document.hidden)return;controller?.abort();controller=new AbortController();try{const r=await fetch(`/api/calendar/external?${new URLSearchParams({start:rangeStart,end:rangeEnd})}`,{cache:'no-store',signal:controller.signal}),d=await r.json();if(!r.ok)throw Error('Calendar events could not load.');if(active){setExternal(d.events||[]);setExternalMessage((d.errors||[]).join(' '))}}catch(e){if(active&&!(e instanceof Error&&e.name==='AbortError'))setExternalMessage('Connected calendar events could not load. Open Calendar settings to retry.')}};
+  const refresh=async()=>{if(document.hidden)return;controller?.abort();controller=new AbortController();try{const r=await fetch(`/api/calendar/external?${new URLSearchParams({start:rangeStart,end:rangeEnd})}`,{cache:'no-store',signal:controller.signal}),d=await r.json();if(!r.ok)throw Error('Calendar events could not load.');if(active){setExternal(d.events||[]);setExternalMessage((d.errors||[]).join(' '));remember({external:{start:rangeStart,end:rangeEnd,events:d.events||[]}})}}catch(e){if(active&&!(e instanceof Error&&e.name==='AbortError'))setExternalMessage('Connected calendar events could not load. Open Calendar settings to retry.')}};
   void refresh();const timer=setInterval(()=>void refresh(),300000),update=()=>void refresh();window.addEventListener('pacifica:external-calendar-changed',update);document.addEventListener('visibilitychange',update);return()=>{active=false;controller?.abort();clearInterval(timer);window.removeEventListener('pacifica:external-calendar-changed',update);document.removeEventListener('visibilitychange',update)};
- },[rangeStart,rangeEnd,workspaceId]);
+ },[rangeStart,rangeEnd,workspaceId,remember]);
  const firstDay=dateKey(days[0]),lastDate=dateKey(new Date(lastDay.getFullYear(),lastDay.getMonth(),lastDay.getDate()+1));
  useEffect(()=>{
   if(!canConnect)return;
@@ -112,13 +123,13 @@ export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,works
  function openDay(day:Date){setAnchor(day);setView('day')}
  // Google Calendar's keys: T today, D/W/M/A views, J/N next, K/P previous, C create.
  const shortcut=useRef<(event:KeyboardEvent)=>void>(()=>undefined);
- useEffect(()=>{shortcut.current=event=>{if(editor||settings||event.metaKey||event.ctrlKey||event.altKey||isTypingTarget(event.target))return;const key=event.key.toLowerCase(),views:Record<string,typeof view>={d:'day',w:'week',m:'month',a:'agenda'};if(key==='t')setAnchor(new Date());else if(views[key])setView(views[key]);else if(key==='j'||key==='n')move(1);else if(key==='k'||key==='p')move(-1);else if(key==='c')create();else return;event.preventDefault()}});
+ useEffect(()=>{shortcut.current=event=>{if(!visibleTab||editor||settings||event.metaKey||event.ctrlKey||event.altKey||isTypingTarget(event.target))return;const key=event.key.toLowerCase(),views:Record<string,typeof view>={d:'day',w:'week',m:'month',a:'agenda'};if(key==='t')setAnchor(new Date());else if(views[key])setView(views[key]);else if(key==='j'||key==='n')move(1);else if(key==='k'||key==='p')move(-1);else if(key==='c')create();else return;event.preventDefault()}});
  useEffect(()=>{const key=(event:KeyboardEvent)=>shortcut.current(event);window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
  function create(date=anchor,hour=9,minute=0){const next=blank(date);next.dueAt=dateKey(date)+`T${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;setForm(next);setSelected('');setSettings(false);setEditor(true);setMessage('')}
  function edit(item:Entry){if(item.external||item.kind==='task')return;setForm({allDayDate:item.allDayDate||'',id:item.id,leadId:String(item.leadId),kind:item.kind,title:item.title,dueAt:localTime(item.dueAt),amount:String(item.amount),durationMinutes:item.durationMinutes??30,staffReminderMinutes:item.staffReminderMinutes??15,reminder:item.reminderState==='pending',reminderAt:item.reminderAt?localTime(item.reminderAt):''});setEditor(true);setMessage('')}
  async function save(body:Record<string,unknown>){
   if(mutating.current)return;mutating.current=true;revision.current++;setBusy(true);setMessage('');
-  try{const response=await fetch('/api/crm/office',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not save.');setItems(data.items);setEditor(false);setMessage('Saved.');window.dispatchEvent(new Event('pacifica:calendar-changed'))}
+  try{const response=await fetch('/api/crm/office',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not save.');setItems(data.items);remember({items:data.items||[]});setEditor(false);setMessage('Saved.');window.dispatchEvent(new Event('pacifica:calendar-changed'))}
   catch(e){setMessage(e instanceof Error?e.message:'Could not save.')}finally{mutating.current=false;setBusy(false)}
  }
  async function toggleAlerts(){const enabled=!deviceAlerts;try{if(enabled&&typeof Notification!=='undefined'&&Notification.permission==='default')await Notification.requestPermission();localStorage.setItem(calendarAlertKey(workspaceId),enabled?'on':'off');setDeviceAlerts(enabled);setMessage(enabled?(typeof Notification!=='undefined'&&Notification.permission==='granted'?'Desktop and in-app reminders enabled. Keep Pacifica running.':'In-app reminders enabled. Allow browser notifications for desktop pop-ups.'):'Device reminders disabled.');window.dispatchEvent(new Event('pacifica:calendar-changed'))}catch{setMessage('Check your browser notification permissions.')}}
@@ -126,7 +137,7 @@ export default function OfficeDesk({leads,profile,onProfile,isOwner,onOpen,works
  function agendaDetail(item:Entry){return [item.leadId>0?contacts.get(item.leadId)?.name:'',item.cal?.calendarName||(item.external==='icloud'?'iCloud':item.external==='google'?'Google':item.external==='outlook'?'Outlook':''),item.kind==='payment'?`$${Number(item.amount||0).toFixed(2)} due`:''].filter(Boolean).join(' · ')}
  function openDetail(id:string,from:Element|null){const r=from instanceof HTMLElement?from.getBoundingClientRect():null,w=400,h=340;const left=r?(r.right+12+w<=window.innerWidth?r.right+12:Math.max(12,r.left-12-w)):window.innerWidth-w-32;const top=r?Math.min(Math.max(72,r.top-20),Math.max(72,window.innerHeight-h-16)):110;setDetailAt({left,top});setSelected(id);setMessage('')}
  useEffect(()=>{if(!selected)return;const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelected('')};const down=(event:PointerEvent)=>{const el=event.target instanceof Element?event.target:null;if(el&&!el.closest('[aria-label="Event details"]')&&!el.closest('button')&&!el.closest('[role="dialog"]'))setSelected('')};window.addEventListener('keydown',key);window.addEventListener('pointerdown',down);return()=>{window.removeEventListener('keydown',key);window.removeEventListener('pointerdown',down)}},[selected]);
- return <section className={styles.calendar}>
+ return <section className={styles.calendar} aria-busy={!loaded}>
   <header className={styles.toolbar} data-calendar-toolbar><h1>{t("Calendar")}</h1><button title="Today (T)" onClick={()=>setAnchor(new Date())}>{t("Today")}</button><div className={styles.arrows}><button aria-label={`Previous ${view==='agenda'?'month':view}`} title="Previous (K)" onClick={()=>move(-1)}>‹</button><button aria-label={`Next ${view==='agenda'?'month':view}`} title="Next (J)" onClick={()=>move(1)}>›</button></div><h2 aria-live="polite">{calendarTitle(view,anchor,days,language)}</h2><div className={styles.toolbarEnd}><div className={styles.viewSwitch} role="group" aria-label="Calendar view">{(['day','week','month','agenda'] as const).map(id=><button key={id} type="button" aria-pressed={view===id} title={`${id[0].toUpperCase()+id.slice(1)} (${id[0].toUpperCase()})`} onClick={()=>setView(id)}>{t(id==='day'?'Day':id==='week'?'Week':id==='month'?'Month':'Agenda')}</button>)}</div><button onClick={()=>{setSettings(true);setEditor(false)}}>{t("Settings")}</button><button className={styles.primary} onClick={()=>create()}>+ {t("Create")}</button></div></header>
   <div className={styles.workspace}>
    <aside className={styles.sidebar}><div className={styles.miniHeader}><span>{mini.toLocaleDateString(language,{month:'long',year:'numeric'})}</span><div><button aria-label="Previous mini month" onClick={()=>setMini(day=>new Date(day.getFullYear(),day.getMonth()-1,1))}>‹</button><button aria-label="Next mini month" onClick={()=>setMini(day=>new Date(day.getFullYear(),day.getMonth()+1,1))}>›</button></div></div><div className={styles.miniMonth} aria-label="Choose a date">{weekdays.map((d,i)=><b key={i}>{d}</b>)}{miniDays.map(day=>{const key=dateKey(day),inRange=(view==='week'||view==='day')&&days.some(d=>dateKey(d)===key);return <button key={key} className={[key===today?styles.today:day.getMonth()!==mini.getMonth()?styles.outside:'',inRange?styles.inRange:'',key===dateKey(anchor)?styles.picked:''].filter(Boolean).join(' ')} aria-pressed={key===dateKey(anchor)} aria-label={`Go to ${day.toDateString()}`} onClick={()=>setAnchor(day)}>{day.getDate()}</button>})}</div><h3>{t("My calendar")}</h3>{(['appointment','payment','task'] as const).map(kind=><label className={styles.filter} key={kind}><input type="checkbox" checked={filters[kind]} onChange={e=>setFilters(f=>({...f,[kind]:e.target.checked}))}/><i className={styles[kind]}/>{t(kind==="payment"?"Payments":kind==="task"?"Tasks":"Appointments")}</label>)}<label className={styles.filter}><input type="checkbox" checked={filters.completed} onChange={e=>setFilters(f=>({...f,completed:e.target.checked}))}/>{t("Show completed")}</label><p className={styles.timezone}>{Intl.DateTimeFormat().resolvedOptions().timeZone}</p><p className={styles.hint}>Click a date to create an event. Click an event for details.</p>{canConnect&&<ConnectedCalendarChoices accounts={accountRows} focus={calendarFocus} pending={calendarPending} onFocus={setCalendarFocus} onChange={(...args)=>void calendarPreference(...args)} onSettings={onConnectedSettings}/>}</aside>
