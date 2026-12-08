@@ -2,7 +2,7 @@ import {mergeCallDetection} from "./call-detection";
 import {mergeAiCallResult} from "./voice-call-results";
 import type {CallLog} from "../components/CallLogReport";
 
-const recordingFields=["recordingSid","recordingUrl","recordingStatus","transcript","aiSummary"] as const;
+const recordingFields=["recordingSid","recordingUrl","recordingStatus","recordingDeletedAt","transcript","aiSummary"] as const;
 
 /** Polling unchanged recordings must not mark the workspace dirty. */
 export function mergeRecordingUpdates(local:CallLog[],remote:CallLog[]){
@@ -20,6 +20,7 @@ export function mergeRecordingUpdates(local:CallLog[],remote:CallLog[]){
       if(value&&value!==log[field])changes[field]=value;
     }
     const detected=mergeAiCallResult(mergeCallDetection(log,update),update);
+    if(update.recordingDeletedAt&&log.recordingUrl){const {recordingUrl:_url,...rest}={...detected,...changes};void _url;return rest as CallLog}
     return Object.keys(changes).length?{...detected,...changes}:detected;
   });
   const added=remote.filter(log=>!matched.has(log.id)&&Boolean(log.recordingSid||log.detectionUpdatedAt||log.aiResultAt));

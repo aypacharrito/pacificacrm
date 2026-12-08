@@ -79,3 +79,18 @@ test('Messages opens a thread with the last saved texts while the live list is s
   assert.match(document.querySelector('.message-thread').textContent,/Can you call me after 5\?/);
   assert.doesNotMatch(document.body.textContent,/Checking SMS sending setup/);
 });
+
+test('a Calendar waiting in the background ignores its keyboard shortcuts',async()=>{
+  const h=await setup();globalThis.fetch=async()=>Response.json({items:[],events:[]});
+  const props={workspaceId:'ws-1',cacheScope:scope,leads:[],profile:defaultWorkspaceProfile,isOwner:true,onProfile(){},onOpen(){}};
+  const pressed=()=>[...document.querySelectorAll('[aria-label="Calendar view"] button')].find(b=>b.getAttribute('aria-pressed')==='true'||/active|selected/.test(b.className))?.textContent;
+  try{
+    await h.render(React.createElement(OfficeDesk,{...props,visible:false}));
+    const before=pressed();
+    await act(async()=>window.dispatchEvent(new window.KeyboardEvent('keydown',{key:'w',bubbles:true})));
+    assert.equal(pressed(),before,'hidden Calendar keeps its view');
+    await h.render(React.createElement(OfficeDesk,{...props,visible:true}));
+    await act(async()=>window.dispatchEvent(new window.KeyboardEvent('keydown',{key:'w',bubbles:true})));
+    assert.equal(pressed(),'Week');
+  }finally{await h.close()}
+});
