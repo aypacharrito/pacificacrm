@@ -279,7 +279,7 @@ function Inspector({row, state, handlers, language, onOpenSource, onAsk}: {row: 
 }
 
 function Working({working}: {working: string[]}) {
-  return <>{working.map((text, index) => <div key={index} className="cove-working" role="status"><span className="cove-spinner" aria-hidden="true"/><div><b>{text}</b><small>Cove is working on this</small></div></div>)}</>;
+  return <>{working.map((text, index) => <div key={index} className="cove-working" role="status"><span className="cove-spinner" aria-hidden="true"/><b>{text}</b></div>)}</>;
 }
 
 /** The same Follow-ups board as Today (Today · Later · Done · Removed), for everything that isn't a client follow-up. */
@@ -323,7 +323,6 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
     {shown.length > 0 && <div className="cove-board">{shown.map(row => <Fragment key={row.key}><button type="button" className={`cove-card kind-${row.kind}`}
       data-selected={row.key === selected} data-urgent={row.urgent || undefined} aria-expanded={row.key === selected} onClick={() => setSelected(current => current === row.key ? '' : row.key)}>
       <span className="cove-card-head"><span className="cove-badge" aria-hidden="true"><Icon name={kindIcon[row.kind]}/></span><strong>{row.title}</strong></span>
-      {row.detail && <span className="cove-card-detail"><span>{row.detail}</span></span>}
       <small className="cove-card-meta" data-due={(tab === 'today' && row.when !== null && dueGroup(row.when, now, row.allDay) === 'Overdue') || row.urgent || undefined}>{kindLabel[row.kind]} · {timeOf(row, language)}</small>
     </button>
     {row.key === selected && active && <Inspector row={active} state={state} handlers={handlers} language={language} onOpenSource={onOpenSource} onAsk={onAsk}/>}</Fragment>)}</div>}
