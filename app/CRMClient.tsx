@@ -95,11 +95,12 @@ import { PacificaClearVoiceProcessor, supportsClearVoice, warmClearVoice } from 
 import { playDialTone } from "./lib/dtmf-tone";
 import {documentLeadCompletenessScore,documentLeadImportedFields,documentLeadName,type DocumentLeadExtraction} from "./lib/document-lead";
 import {scanDocumentLocally} from "./lib/local-document-scanner";
+import ViewSkeleton from "./components/ViewSkeleton";
 
-const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()=> <p role="status">Loading phone settings…</p>});
-const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <p role="status">Loading Miner…</p>});
-const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <p role="status">Loading connected mail.</p>});
-const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <p role="status">Loading messages…</p>});
+const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()=> <ViewSkeleton label="Loading phone settings" variant="panel"/>});
+const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <ViewSkeleton label="Loading Miner" variant="list"/>});
+const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <ViewSkeleton label="Loading mail" variant="list"/>});
+const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <ViewSkeleton label="Loading messages" variant="list"/>});
 type DesktopCove={ready:(value?:boolean)=>void;activity:(state:string)=>void;reply:(value:CoveRemoteReply)=>void;onAsk:(callback:(ask:CoveRemoteAsk)=>void)=>()=>void;onOpen:(callback:()=>void)=>()=>void;onBubble?:(callback:(shown:boolean)=>void)=>()=>void};
 function desktopCove():DesktopCove|null{
   if(typeof window==="undefined")return null;
@@ -130,23 +131,23 @@ function AiCommandCenter(props:React.ComponentProps<CommandCenter>) {
   },[Panel,attempt]);
   if (Panel) return <Panel {...props}/>;
   if (failed) return <div role="alert">Cove could not load. <button onClick={()=>{setFailed(false);setAttempt(value=>value+1)}}>Try again</button></div>;
-  return <p role="status">Opening Cove…</p>;
+  return <ViewSkeleton label="Opening Cove" variant="panel" rows={3}/>;
 }
-const PhoneNumberCenter=dynamic(()=>import("./components/PhoneNumberCenter"),{loading:()=> <p role="status">Loading phone numbers…</p>});
-const CallLogReport=dynamic(()=>import("./components/CallLogReport"),{loading:()=> <p role="status">Loading reports…</p>});
+const PhoneNumberCenter=dynamic(()=>import("./components/PhoneNumberCenter"),{loading:()=> <ViewSkeleton label="Loading phone numbers" variant="list"/>});
+const CallLogReport=dynamic(()=>import("./components/CallLogReport"),{loading:()=> <ViewSkeleton label="Loading reports" variant="list"/>});
 
-const OfficeDesk=dynamic(()=>import("./components/OfficeDesk"),{loading:()=> <p role="status">Loading…</p>});
+const OfficeDesk=dynamic(()=>import("./components/OfficeDesk"),{loading:()=> <ViewSkeleton label="Loading calendar" variant="grid"/>});
 
-const AccountAccessPanel=dynamic(()=>import("./components/AccountAccessPanel"),{loading:()=> <p role="status">Loading…</p>});
+const AccountAccessPanel=dynamic(()=>import("./components/AccountAccessPanel"),{loading:()=> <ViewSkeleton label="Loading" variant="panel"/>});
 
-const CarrierWorkspace=dynamic(()=>import("./components/CarrierWorkspace"));
-const IndustryTools=dynamic(()=>import("./components/IndustryTools"),{loading:()=> <p role="status">Loading…</p>});
+const CarrierWorkspace=dynamic(()=>import("./components/CarrierWorkspace"),{loading:()=> <ViewSkeleton label="Loading Quoter" variant="panel"/>});
+const IndustryTools=dynamic(()=>import("./components/IndustryTools"),{loading:()=> <ViewSkeleton label="Loading" variant="panel"/>});
 
-const OpportunityDesk=dynamic(()=>import("./components/OpportunityDesk"),{loading:()=> <p role="status">Loading…</p>});
+const OpportunityDesk=dynamic(()=>import("./components/OpportunityDesk"),{loading:()=> <ViewSkeleton label="Loading" variant="list"/>});
 
-const ClientPortfolio=dynamic(()=>import("./components/ClientPortfolio"),{loading:()=> <p role="status">Loading…</p>});
+const ClientPortfolio=dynamic(()=>import("./components/ClientPortfolio"),{loading:()=> <ViewSkeleton label="Loading clients" variant="list"/>});
 
-const MinerPanel=dynamic(()=>import("./components/MinerPanel"),{loading:()=> <p role="status">Loading…</p>});
+const MinerPanel=dynamic(()=>import("./components/MinerPanel"),{loading:()=> <ViewSkeleton label="Loading" variant="list"/>});
 function preloadView(view:string){
   const load=view==="ai"?prepareAssistant:view==="messages"?()=>import("./components/MessagesCenter"):view==="office"?()=>import("./components/OfficeDesk"):view==="miner"?()=>import("./components/MinerPanel"):view==="clients"?()=>import("./components/ClientPortfolio"):view==="quoter"?()=>import("./components/CarrierWorkspace"):view==="connected-mail"?()=>import("./components/connected/ConnectedMail"):view==="quotes"?()=>import("./components/IndustryTools"):view==="activity"?()=>import("./components/CallLogReport"):view==="settings"?()=>import("./components/PhoneSettings"):null;
   if(load)void load().catch(()=>{});
@@ -213,6 +214,9 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [assistantOpen,setAssistantOpen]=useState(false);
   const [quoterRequest,setQuoterRequest]=useState<CarrierRequest|null>(null);
   const [quoterMounted,setQuoterMounted]=useState(false);
+  // A couple of seconds after the workspace is on screen, Calendar, Messages, Email and Quoter start in the
+  // background and stay mounted (hidden), so opening them shows ready data and only new items load.
+  const [backgroundTabs,setBackgroundTabs]=useState(false);
   const [assistantName,setAssistantName]=useState(defaultAssistantName);
   const assistantNameRevision=useRef(0);
   useEffect(()=>{
@@ -309,6 +313,13 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [leadFeedStatus,setLeadFeedStatus]=useState("Checking the secure inbound queue…");
   const [importReport,setImportReport]=useState("");
   const [workspaceHydrated,setWorkspaceHydrated]=useState(false);
+  useEffect(()=>{
+    if(!workspaceHydrated||backgroundTabs)return;
+    let idle=0;
+    const start=()=>{setBackgroundTabs(true);setMessagesVisited(true);setQuoterMounted(true)};
+    const timer=window.setTimeout(()=>{if(typeof window.requestIdleCallback==="function")idle=window.requestIdleCallback(start,{timeout:3000});else start()},1500);
+    return ()=>{window.clearTimeout(timer);if(idle&&typeof window.cancelIdleCallback==="function")window.cancelIdleCallback(idle)};
+  },[workspaceHydrated,backgroundTabs]);
   const [workspaceLoadError,setWorkspaceLoadError]=useState<WorkspaceLoadError|null>(null);
   const [workspaceLoadAttempt,setWorkspaceLoadAttempt]=useState(0);
   const [postCallLeadId,setPostCallLeadId]=useState<number|null>(null);
@@ -1559,7 +1570,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
       {view==="miner"&&isPlatformOwner&&enabledTools.miner&&<><MinerStudio onOpen={setSelectedLead} readOnly={userRole==="agent"} initialKind={workspaceProfile.industry==="real-estate"?"real-estate":"auto"} onProspects={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))}/>{workspaceProfile.mode==="insurance"&&<details className="miner-advanced"><summary>Phone queues & licensed feeds</summary><MinerPanel mode={minerMode} onMode={setMinerMode} prospects={minerLeads} dialing={dialing} activeScope={dialerScope} onStart={startMinerDialer} onCall={callLeadById} onOpen={setSelectedLead} onResults={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))} autoFeed={workspaceProfile.minerAutoFeed} onAutoFeedChange={minerAutoFeed=>setWorkspaceProfile(profile=>({...profile,minerAutoFeed}))}/></details>}</>}
 
       {(quoterMounted||view==="quoter")&&<div hidden={view!=="quoter"} className="page-view"><CarrierWorkspace dark={resolvedAppearance==="dark"} carriers={carrierList} contacts={activeWorkspaceLeads} key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} visible={view==="quoter"&&!assistantOpen&&!folderOpen&&!showNewLead&&!activeLead&&!incomingCall&&!postCallLeadId} request={quoterRequest}/></div>}
-      {view==="connected-mail"&&<div className="page-view connected-mail-page"><ConnectedMail key={JSON.stringify([workspaceId,memberId])} cacheScope={JSON.stringify([workspaceId,memberId])} source={linkedMail} onSettings={openConnectedSettings}/></div>}
+      {(backgroundTabs||view==="connected-mail")&&<div hidden={view!=="connected-mail"} className="page-view connected-mail-page"><ConnectedMail key={JSON.stringify([workspaceId,memberId])} cacheScope={JSON.stringify([workspaceId,memberId])} visible={view==="connected-mail"} source={linkedMail} onSettings={openConnectedSettings}/></div>}
       <div hidden={view!=="messages"} className="page-view messages-view">{(messagesVisited||view==="messages")&&<MessagesCenter owner={isOwner} onOpenMail={()=>{setLinkedMail("");openView("connected-mail")}} memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/>}</div>
 
 
@@ -1569,7 +1580,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
       {view==="clients"&&<div className="page-view clients-view"><ClientPortfolio leads={leads} profile={workspaceProfile} onOpen={id=>setSelectedLead(id)} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile} onImportDocument={openDocumentPicker}/></div>}
 
       {workspaceHydrated&&clerkEnabled&&<CalendarAlerts key={workspaceId} workspaceId={workspaceId} onOpen={()=>openView("office")}/>}
-      {view==="office"&&<div className="page-view calendar-page"><OfficeDesk key={linkedEvent.source||linkedEvent.item||"office"} linked={linkedEvent.source} initialDay={linkedEvent.day} initialItem={linkedEvent.item} canConnect={clerkEnabled} onConnectedSettings={openConnectedSettings} onOpenToday={()=>openView("today")} workspaceId={workspaceId} leads={leads} profile={workspaceProfile} onProfile={setWorkspaceProfile} isOwner={isOwner} onOpen={setSelectedLead}/></div>}
+      {(backgroundTabs||view==="office")&&<div hidden={view!=="office"} className="page-view calendar-page"><OfficeDesk visible={view==="office"} key={linkedEvent.source||linkedEvent.item||"office"} cacheScope={JSON.stringify([workspaceId,memberId])} linked={linkedEvent.source} initialDay={linkedEvent.day} initialItem={linkedEvent.item} canConnect={clerkEnabled} onConnectedSettings={openConnectedSettings} onOpenToday={()=>openView("today")} workspaceId={workspaceId} leads={leads} profile={workspaceProfile} onProfile={setWorkspaceProfile} isOwner={isOwner} onOpen={setSelectedLead}/></div>}
       {view==="activity"&&<div className="page-view report-view"><header className="module-bar"><h1>{t("Reports")}</h1></header><CallLogReport logs={callLogs} leadSpend={leads.reduce((total,item)=>total+item.leadCost,0)} callerId={callerId} agentName={currentUserName} recordingEnabled={workspaceProfile.callRecordingEnabled} onOpenRecordingSettings={()=>{setSettingsSection("workspace");setView("settings")}}/></div>}
 
 
