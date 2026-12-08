@@ -19,7 +19,8 @@ import SettingsHeading from "./components/SettingsHeading";
 import SettingsUpdateCheck from "./components/SettingsUpdateCheck";
 import GmailTriagePanel from "./components/GmailTriagePanel";
 import ConnectedAccounts,{ConnectedHealth} from "./components/connected/ConnectedAccounts";
-import AssistantLauncher,{defaultAssistantName,type AssistantActivity} from "./components/connected/AssistantLauncher";
+import AssistantLauncher,{COVE_MODE_EVENT,defaultAssistantName,type AssistantActivity} from "./components/connected/AssistantLauncher";
+import CoveMark from "./components/connected/CoveMark";
 import type {CarrierRequest} from "./components/CarrierWorkspace";
 import CallTimer from "./components/CallTimer";
 import {callDurationSeconds,formatCallDuration} from "./lib/call-duration";
@@ -1473,6 +1474,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
       <button type="button" className="logo sidebar-logo-toggle" onClick={toggleSidebar} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"} title={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"}><span className="brand-mark"><Image src="/pacifica-mark.png" width={32} height={32} alt="" priority/></span><div><b>PACIFICA</b></div></button>
       <nav aria-label={t("Workspace")} data-selection={navRow>=0} style={{"--nav-row":Math.max(0,navRow)} as CSSProperties}>{nav.map(([id,rawLabel,icon])=>{const label=t(rawLabel);return <button key={id} className={(view===id)?"active":""} aria-label={id==="messages"&&messageUnreadCount?`${label}, ${messageUnreadCount} unread`:label} title={label} aria-current={(view===id)?"page":undefined} onMouseEnter={()=>preloadView(id)} onFocus={()=>preloadView(id)} onClick={()=>openView(id)}><Icon name={icon}/><span>{label}</span>{id==="leads"&&<em>{leads.length}</em>}{id==="messages"&&messageUnreadCount>0&&<em className="message-unread">{Math.min(99,messageUnreadCount)}</em>}</button>})}
+        <button type="button" className="cove-nav-link" aria-label={`${visibleAssistantName}, full page`} title={visibleAssistantName} onMouseEnter={()=>preloadView("ai")} onFocus={()=>preloadView("ai")} onClick={()=>window.dispatchEvent(new CustomEvent(COVE_MODE_EVENT,{detail:"page"}))}><CoveMark size={20}/><span>{visibleAssistantName}</span></button>
         {archonLink && <a className="archon-nav-link" href={archonLink.href} aria-label={archonLink.label} title={archonLink.label}>{archonLink.icon}<span>{archonLink.label}</span></a>}
       </nav>{!sidebarCollapsed&&<LanguageSelect/>}
       <div className="sidebar-install"><PwaInstallButton/></div>

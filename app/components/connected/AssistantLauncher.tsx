@@ -44,6 +44,21 @@ function useFloating() {
   return floating;
 }
 
+/* Where Cove sits on a computer: docked on the left beside Pacifica's sidebar (default; the page moves over and the
+ * right edge resizes it), as its own full page, or popped out as a floating window. Phones keep the bottom sheet. */
+export type CoveMode = 'dock' | 'page' | 'float';
+const MODE_KEY = 'pacifica.cove.mode', DOCK_KEY = 'pacifica.cove.dock.width', GAP = 10;
+export const COVE_MODE_EVENT = 'pacifica:cove-mode';
+function savedMode(): CoveMode { try { const value = window.localStorage.getItem(MODE_KEY); return value === 'page' || value === 'float' ? value : 'dock'; } catch { return 'dock'; } }
+function fitDock(width: number, view = viewport()) { return Math.round(Math.min(Math.max(width, MIN.w), Math.max(MIN.w, view.w * .7))); }
+function savedDock() { try { const value = Number(window.localStorage.getItem(DOCK_KEY)); return Number.isFinite(value) && value > 0 ? fitDock(value) : fitDock(480); } catch { return 480; } }
+/** Right edge of Pacifica's own sidebar, so the docked Cove starts just past it. */
+function navEdge() {
+  const nav = document.querySelector('.app-shell > .sidebar');
+  const right = nav instanceof HTMLElement ? nav.getBoundingClientRect().right : 0;
+  return Math.round(right > 0 ? right + GAP : EDGE);
+}
+
 export type AssistantActivity = 'idle' | 'working' | 'sending' | 'ready' | 'listening' | 'speaking' | 'error';
 const states: Record<AssistantActivity, string> = {
   idle: 'Ready', working: 'Thinking', sending: 'Sending', ready: 'Reply ready',
@@ -65,6 +80,35 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
   const floating = useFloating();
   const [frame, setFrame] = useState<Frame | null>(null);
   const [minimized, setMinimized] = useState(false);
+  const [mode, setModeState] = useState<CoveMode>('dock');
+  const [dockWidth, setDockWidth] = useState(480);
+  const [edge, setEdge] = useState(EDGE);
+  useEffect(() => { setModeState(savedMode()); setDockWidth(savedDock()); }, []);
+  const setMode = useCallback((next: CoveMode) => { setModeState(next); setMinimized(false); try { window.localStorage.setItem(MODE_KEY, next); } catch {} }, []);
+  const placed = floating && mode !== 'float';
+  const windowMode = mode;
+  // The main sidebar's "Cove" entry (and anything else) can open Cove in a given mode.
+  useEffect(() => {
+    const onMode = (event: Event) => { const next = (event as CustomEvent<CoveMode>).detail; if (next === 'dock' || next === 'page' || next === 'float') setMode(next); setVisited(true); onOpen(); };
+    window.addEventListener(COVE_MODE_EVENT, onMode);
+    return () => window.removeEventListener(COVE_MODE_EVENT, onMode);
+  }, [onOpen, setMode]);
+  // Docked or full page: measure Pacifica's sidebar, and tell the page how much room Cove takes (html[data-cove]).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!open || blocked || !placed) { delete root.dataset.cove; root.style.removeProperty('--cove-push'); return; }
+    const measure = () => { const left = navEdge(); setEdge(left); setDockWidth(width => fitDock(width)); };
+    measure();
+    root.dataset.cove = mode;
+    window.addEventListener('resize', measure);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    const nav = document.querySelector('.app-shell > .sidebar');
+    if (observer && nav) observer.observe(nav);
+    return () => { window.removeEventListener('resize', measure); observer?.disconnect(); delete root.dataset.cove; root.style.removeProperty('--cove-push'); };
+  }, [open, blocked, placed, mode]);
+  useEffect(() => {
+    if (open && !blocked && placed && mode === 'dock') document.documentElement.style.setProperty('--cove-push', dockWidth + GAP + 'px');
+  }, [open, blocked, placed, mode, dockWidth]);
   const returnFocus = useRef<HTMLElement | null>(null);
   const content = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => {
@@ -102,7 +146,9 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
   const saveFrame = (next: Frame) => { try { window.localStorage.setItem(FRAME_KEY, JSON.stringify(next)); } catch {} };
   // Drag by the top bar (or the minimized bar); resize from the corner grip.
   function track(event: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') {
-    if (!floating || event.button !== 0 || !frame) return;
+    if (!floating || event.button !== 0) return;
+    if (windowMode === 'dock') { if (event.currentTarget.dataset.coveGrip !== undefined) dockResize(event); return; }
+    if (windowMode !== 'float' || !frame) return;
     if (mode === 'move' && (event.target as HTMLElement).closest('button,input,textarea,form,a')) return;
     const start = {x: event.clientX, y: event.clientY, frame}, target = event.currentTarget;
     let moved = false, latest = frame;
@@ -121,7 +167,20 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
     };
     target.addEventListener('pointermove', move); target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end);
   }
-  const windowStyle: CSSProperties | undefined = floating && frame ? (minimized
+  function dockResize(event: ReactPointerEvent<HTMLElement>) {
+    const start = event.clientX, from = dockWidth, target = event.currentTarget;
+    let latest = from;
+    try { target.setPointerCapture(event.pointerId); } catch {}
+    const move = (next: PointerEvent) => { latest = fitDock(from + next.clientX - start); setDockWidth(latest); };
+    const end = () => {
+      target.removeEventListener('pointermove', move); target.removeEventListener('pointerup', end); target.removeEventListener('pointercancel', end);
+      try { window.localStorage.setItem(DOCK_KEY, String(latest)); } catch {}
+    };
+    target.addEventListener('pointermove', move); target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end);
+  }
+  const windowStyle: CSSProperties | undefined = placed
+    ? {left: edge, top: EDGE, bottom: EDGE, right: mode === 'page' ? EDGE : 'auto', width: mode === 'page' ? 'auto' : dockWidth, height: 'auto', maxHeight: 'none', transform: 'none'}
+    : floating && frame ? (minimized
     ? {right: 24, bottom: 24, left: 'auto', top: 'auto', width: 300, height: 'auto', transform: 'none'}
     : {left: frame.x, top: frame.y, width: frame.w, height: frame.h, maxHeight: 'none', transform: 'none'}) : undefined;
   useEffect(() => {
@@ -156,15 +215,21 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
     </div>
     {!floating && <div className={styles.scrim} data-blocked={blocked} aria-hidden="true" hidden={!open || blocked} onClick={close}/>}
     <section ref={dialog} id="pacifica-assistant" role="dialog" aria-modal={!floating} aria-labelledby="assistant-label" tabIndex={-1}
-      className={styles.panel} data-away={away} data-blocked={blocked} data-floating={floating} data-minimized={floating && minimized}
+      className={styles.panel} data-away={away} data-blocked={blocked} data-floating={floating} data-mode={floating ? mode : undefined} data-minimized={floating && mode === 'float' && minimized}
       style={windowStyle} inert={!open || blocked} hidden={!open || blocked}>
       <div className={styles.bar} onPointerDown={event => track(event, 'move')}
-        onDoubleClick={event => { if (!floating || (event.target as HTMLElement).closest('button')) return; const next = defaultFrame(); setFrame(next); saveFrame(next); }}>
+        onDoubleClick={event => { if (!floating || mode !== 'float' || (event.target as HTMLElement).closest('button')) return; const next = defaultFrame(); setFrame(next); saveFrame(next); }}>
         <div className={styles.identity}><CoveMark className={styles.core} size={24}/><h2 id="assistant-label">{name}</h2><span role="status" data-state={activity}>{states[activity]}</span></div>
         <div className={styles.barActions}>
           {onRename && <button ref={renameButton} type="button" aria-label="Rename assistant" title="Rename assistant" aria-expanded={editing} aria-controls={editing ? 'assistant-name-form' : undefined}
             onClick={() => { setDraftName(name); setRenameError(''); setEditing(value => !value); }}><Icon name="edit"/></button>}
-          {floating && <button type="button" aria-label={minimized ? 'Expand ' + name : 'Minimize ' + name} title={minimized ? 'Expand' : 'Minimize'}
+          {floating && mode !== 'dock' && <button type="button" aria-label={'Dock ' + name + ' on the left'} title="Dock on the left" onClick={() => setMode('dock')}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5"/><path d="M6.5 3v10" stroke="currentColor" strokeWidth="1.5"/></svg></button>}
+          {floating && mode !== 'page' && <button type="button" aria-label={'Open ' + name + ' as a full page'} title="Full page" onClick={() => setMode('page')}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></button>}
+          {floating && mode !== 'float' && <button type="button" aria-label={'Pop out ' + name} title="Pop out" onClick={() => setMode('float')}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5"/><path d="M8 2.5h5.5V8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></button>}
+          {floating && mode === 'float' && <button type="button" aria-label={minimized ? 'Expand ' + name : 'Minimize ' + name} title={minimized ? 'Expand' : 'Minimize'}
             aria-expanded={!minimized} onClick={() => setMinimized(value => !value)}>
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">{minimized
               ? <path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
@@ -187,7 +252,9 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
         {open && !blocked && privateWorkspace && <ArchonLink/>}
         {(visited || open || keepMounted) && children}
       </div>
-      {floating && !minimized && <div className={styles.grip} data-cove-grip="" aria-hidden="true" onPointerDown={event => track(event, 'resize')}/>}
+      {floating && mode === 'float' && !minimized && <div className={styles.grip} data-cove-grip="" aria-hidden="true" onPointerDown={event => track(event, 'resize')}/>}
+      {floating && mode === 'dock' && <div className={styles.edgeGrip} data-cove-grip="" role="separator" aria-orientation="vertical" aria-label={'Resize ' + name}
+        onPointerDown={event => track(event, 'resize')} onDoubleClick={() => { setDockWidth(480); try { window.localStorage.setItem(DOCK_KEY, '480'); } catch {} }}/>}
     </section>
   </>;
 }

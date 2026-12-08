@@ -145,3 +145,9 @@ html[data-theme] .app-shell .ai-composer-row .ai-attach-button{background:transp
 .ai-bedrock-card input{font:inherit;padding:9px 11px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ai-muted) 30%,transparent);background:transparent;color:var(--ai-text)}
 .ai-bedrock-actions{display:flex;gap:8px;flex-wrap:wrap}
 .ai-bedrock-actions .secondary{background:transparent;color:var(--ai-text);border:1px solid color-mix(in srgb,var(--ai-muted) 30%,transparent)}
+
+/* Cove docked on the left: the page moves over by Cove's width (set by AssistantLauncher on html). */
+html[data-cove=dock] .app-shell[data-pacifica-workspace]>.workspace{margin-left:var(--cove-push,0px)!important}
+@media (prefers-reduced-motion:no-preference){.app-shell[data-pacifica-workspace]>.workspace{transition:margin-left 180ms ease}}
+.app-shell .sidebar nav .cove-nav-link svg{flex:none;border-radius:6px}
+html[data-theme][data-cove=page] .app-shell .sidebar nav .cove-nav-link{background:var(--ps-accent-soft)!important;color:var(--ps-accent)!important}
