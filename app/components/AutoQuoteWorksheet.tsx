@@ -21,7 +21,7 @@ const additionalCovers=[
 ] as const;
 type CoverageControl=(typeof covers)[number]|(typeof additionalCovers)[number];
 type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'saved';id:string};
-type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[]};
+type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void};
 type ScanFields={name:string;zip:string};
 const blank=(contact?:WorksheetContact):AutoWorksheet=>({id:crypto.randomUUID(),revision:0,updatedAt:'',fields:newWorksheet(contact)});
 const clock=(value:string)=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -33,7 +33,7 @@ async function quoteRequest<T,>(url:string,init?:RequestInit):Promise<T>{
   return result as T;
 }
 
-export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,carriers:carrierPortals=builtInCarriers}:Props){
+export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft}:Props){
   const [draft,setDraft]=useState(()=>blank());
   const [rows,setRows]=useState<WorksheetSummary[]>([]);
   const [dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
@@ -45,6 +45,8 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
   const [handledContact,setHandledContact]=useState<number|null>(null);
   const [reload,setReload]=useState(0);
   const fields=draft.fields;
+  // Cove fills carrier portals from the quote that is open here.
+  useEffect(()=>{onDraft?.(fields);},[fields,onDraft]);
   useEffect(()=>{
     const controller=new AbortController();
     quoteRequest<{rows:WorksheetSummary[]}>(endpoint,{signal:controller.signal}).then(({rows:loaded})=>{
