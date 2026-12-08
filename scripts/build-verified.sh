@@ -16,18 +16,6 @@ if [[ -n "${retired_wording_found}" ]]; then
   exit 65
 fi
 
-# Vercel needs a native Next.js build. The same repository is also deployed
-# through ChatGPT Sites, which uses the Vinext/Cloudflare artifact below.
-if [[ "${VERCEL:-}" == "1" ]]; then
-  next_bin="${project_dir}/node_modules/.bin/next"
-  if [[ ! -x "${next_bin}" ]]; then
-    echo "Next.js is unavailable. Install dependencies before building." >&2
-    exit 69
-  fi
-  echo "Running Vercel-compatible Next.js build..."
-  exec "${next_bin}" build --webpack
-fi
-
 if [[ "${SITES_ENV_READY:-}" != "1" ]]; then
   # Run through bash explicitly so GitHub web uploads do not need to preserve
   # executable file modes for this script.

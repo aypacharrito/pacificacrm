@@ -86,19 +86,20 @@ git push -u origin main
 
 If the GitHub repository already has different history, clone it first and copy these source files into the cloned folder instead of forcing the push.
 
-## Deploy on Vercel
+## Deploy on Cloudflare
 
-1. Import `aypacharrito/Dialer` into Vercel.
-2. Keep the framework preset on Next.js and use the default build settings.
-   The included build script automatically selects a native Next.js build on Vercel and a Cloudflare-compatible build on ChatGPT Sites.
-3. Add all six Twilio environment variables under **Project Settings → Environment Variables**.
+Pacifica runs on Cloudflare Workers (built with Vinext through `npm run build`; the Worker entry is `worker/index.ts`).
+
+1. Deploy the Worker from this repository.
+2. `npm run build` produces the Cloudflare-compatible artifact; no other build settings are needed.
+3. Add all six Twilio environment variables under the Worker's **Settings → Variables and Secrets**.
 4. Deploy.
 5. Copy the deployed `/api/twilio/voice` URL into the TwiML App Voice Request URL.
 6. Redeploy after changing environment variables.
 
 ## Activate Stripe subscriptions
 
-Create three Stripe Products with monthly recurring Prices, then add these Production environment variables in Vercel:
+Create three Stripe Products with monthly recurring Prices, then add these production variables to the Cloudflare Worker:
 
 ```text
 STRIPE_RESTRICTED_KEY
@@ -121,7 +122,7 @@ Stripe Tax is not enabled automatically. Configure registrations and tax behavio
 
 ## Activate Pacifica AI
 
-Add these Production environment variables in Vercel and redeploy:
+Add these production variables in Cloudflare (Worker → Settings → Variables and Secrets) and redeploy:
 
 ```text
 OPENAI_API_KEY
@@ -160,8 +161,8 @@ Pacifica accepts real-time lead delivery from agencies, marketplaces, forms, and
 POST https://YOUR-DOMAIN.com/api/integrations/leads?workspace=CLERK_USER_ID&source=PROVIDER_NAME&key=YOUR_SECRET
 ```
 
-1. In Vercel Marketplace, install **Upstash Redis** on the `dialer` project. Vercel injects `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
-2. Create a long random value for `LEAD_WEBHOOK_SECRET` in Vercel Production environment variables and redeploy. The legacy `SMARTFINANCIAL_WEBHOOK_SECRET` remains accepted for existing connections.
+1. Create an **Upstash Redis** database and add its `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to the Worker's variables.
+2. Create a long random value for `LEAD_WEBHOOK_SECRET` in the Worker's production variables and redeploy. The legacy `SMARTFINANCIAL_WEBHOOK_SECRET` remains accepted for existing connections.
 3. Open **Owner settings** → **Universal lead delivery** in Pacifica, paste that same secret, and click **Save & test connection**.
 4. Copy the account-specific posting URL from **Owner settings → Universal lead delivery**. Ask each lead provider to POST new leads to that URL and give it a distinct `source` name. Send JSON or form data; the receiver recognizes common variants for name, phone, email, product/type, disposition, cost, city, source, and notes.
 5. Send one test lead. Pacifica checks the inbox every 20 seconds, skips duplicate phone numbers, and routes incoming leads into the active CRM queue.
@@ -174,7 +175,7 @@ The active quote intake and Quote Desk collect lead and policy details. It inten
 
 1. Obtain Life API access from InsuranceToolkits or a carrier-approved life quoting provider.
 2. Obtain Home/Auto access from a licensed personal-lines comparative rater or participating carriers. Farmers Alta access, if available to your agency, must be authorized by Farmers; it is not treated as a public rate feed.
-3. Add `INSURANCE_TOOLKITS_API_URL`, `INSURANCE_TOOLKITS_API_KEY`, `PERSONAL_LINES_RATER_API_URL`, and `PERSONAL_LINES_RATER_API_KEY` in Vercel Project Settings → Environment Variables.
+3. Add `INSURANCE_TOOLKITS_API_URL`, `INSURANCE_TOOLKITS_API_KEY`, `PERSONAL_LINES_RATER_API_URL`, and `PERSONAL_LINES_RATER_API_KEY` in the Worker's Settings → Variables and Secrets.
 4. Complete the provider-specific request/result mapping, then redeploy and test in each licensed state.
 
 ## Important prototype note
@@ -192,9 +193,9 @@ Inbound leads, CRM edits, and call history are stored in each authenticated user
 
 ## Development and verification
 
-`npm run dev:next` runs native Next.js. `npm run dev` retains the Sites/Vinext development path. After a Vercel-compatible build (`VERCEL=1 npm run build`), use `npm run start:next` to serve it locally; `npm start` serves the Sites artifact.
+`npm run dev:next` runs native Next.js. `npm run dev` retains the Sites/Vinext development path. `npm start` serves the built Cloudflare artifact.
 
-Run `npm run verify:vercel` before merging. It runs lint, TypeScript, all automatically discovered unit tests, isolated route tests, UI integration tests, and a production Next.js build. `npm test` separately builds and smoke-tests the Sites worker.
+Run `npm run verify` before merging (CI runs the same). It runs lint, TypeScript, all automatically discovered unit tests, isolated route tests, UI integration tests, and the Cloudflare (Vinext) build. `npm run build` also checks the packaged hosting manifest, which only exists on the deploy host. `npm test` separately builds and smoke-tests the Sites worker.
 
 The ClearVoice and scanner files under `public/clearvoice` and `public/scanner` are generated from the packages pinned by `package-lock.json`. The dev, build, and unit-test commands copy them automatically. Do not commit generated copies or run a deployment command that skips `prebuild`. Third-party notices remain in `THIRD_PARTY_NOTICES.md`.
 

@@ -126,7 +126,7 @@ Use the existing EAS project and EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY configuration
 iOS requires the corresponding EAS build/signing/distribution setup.
 
 The responsive web CRM also has Take photo / Choose photo in Doxa.
-That version updates through Vercel and does not require an Expo build.
+That version updates through the Cloudflare deploy and does not require an Expo build.
 
 Verification: mobile TypeScript and Expo web export pass. Physical camera
 permissions, signed-in AI extraction and saving still require a device check.

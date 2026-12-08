@@ -45,19 +45,19 @@ test('numeric imported phone, source and metadata do not break deduplication or 
 });
 
 function storageEnv(t,values={}){
-  const names=['KV_REST_API_URL','KV_REST_API_TOKEN','UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN','VERCEL'];
+  const names=['KV_REST_API_URL','KV_REST_API_TOKEN','UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN','PACIFICA_HOSTING'];
   const old=Object.fromEntries(names.map(name=>[name,process.env[name]]));
   for(const name of names){if(values[name]===undefined)delete process.env[name];else process.env[name]=values[name];}
   t.after(()=>{for(const name of names){if(old[name]===undefined)delete process.env[name];else process.env[name]=old[name];}});
 }
 test('partial cloud credentials cannot be mistaken for an empty workspace or mixed with another provider',async t=>{
-  storageEnv(t,{KV_REST_API_URL:' https://kv.example.test ',UPSTASH_REDIS_REST_TOKEN:'different-token',VERCEL:'1'});
+  storageEnv(t,{KV_REST_API_URL:' https://kv.example.test ',UPSTASH_REDIS_REST_TOKEN:'different-token',PACIFICA_HOSTING:'1'});
   t.mock.method(globalThis,'fetch',()=>assert.fail('must not send mismatched credentials'));
   assert.deepEqual(workspaceRedisConfig(),{url:'https://kv.example.test',token:''});
   await assert.rejects(readStoredWorkspace('tenant'),{code:'STORAGE_NOT_CONFIGURED'});
 });
-test('missing Vercel storage produces a useful setup error without importing Cloudflare runtime',async t=>{
-  storageEnv(t,{VERCEL:'1'});
+test('missing hosted storage produces a useful setup error without importing Cloudflare runtime',async t=>{
+  storageEnv(t,{PACIFICA_HOSTING:'1'});
   await assert.rejects(readStoredWorkspace('tenant'),{code:'STORAGE_NOT_CONFIGURED'});
 });
 test('valid cloud credentials are trimmed and corrupt storage stays blocked',async t=>{

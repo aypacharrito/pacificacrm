@@ -1,7 +1,7 @@
 # API latency (2026-11-03)
 
-Measured from Los Angeles against production (signed out): requests enter Vercel's `sfo1` edge and run in
-`iad1` (Washington, DC). `/api/health` took 150–190 ms; a signed-out `/api/crm/workspace` took 230–800 ms,
+Measured from Los Angeles against production (signed out): requests ran in `iad1` (Washington, DC) on the
+previous host; production now runs on Cloudflare Workers, which run near the visitor. `/api/health` took 150–190 ms; a signed-out `/api/crm/workspace` took 230–800 ms,
 most of it the sign-in check.
 
 ## What changed
@@ -20,8 +20,6 @@ most of it the sign-in check.
   are smaller, and background jobs that touch only that data no longer break the client's ETag, so more
   5-second polls get a `304`.
 
-## Not changed: function region
-Functions run in `iad1`, about 60–70 ms each way from Los Angeles. Moving them closer (e.g. `sfo1`) only helps
-if Upstash KV and Clerk are not left behind in the east: each request makes 1–3 KV calls, and a West function
-talking to an East KV database would be slower overall. Check the KV database's region in Upstash before
-changing the Vercel project's Function Region.
+## Storage region
+Each request makes 1–3 Upstash KV calls, so the KV database's region (check it in Upstash) still decides most of
+the latency, wherever the Worker runs.

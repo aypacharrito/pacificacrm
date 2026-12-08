@@ -96,7 +96,7 @@ export async function listPhoneAssignments(){
 }
 
 export async function savePhoneAssignment(assignment:PhoneAssignment){
-  if(!phoneAssignmentStorageConfigured())throw new Error("Connect Upstash Redis in Vercel before assigning phone numbers.");
+  if(!phoneAssignmentStorageConfigured())throw new Error("Set the Upstash Redis variables (KV_REST_API_URL and KV_REST_API_TOKEN) in Cloudflare before assigning phone numbers.");
   const normalized={...assignment,phoneNumber:normalizeTwilioPhone(assignment.phoneNumber)};
   const existingWorkspace=parsed(await redis(["GET",workspaceKey(normalized.workspaceId)]));
   const existingNumber=parsed(await redis(["GET",numberKey(normalized.phoneNumber,normalized.provider)]));

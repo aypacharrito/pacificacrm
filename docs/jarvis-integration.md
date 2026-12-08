@@ -3,7 +3,7 @@
 Lets the owner's Jarvis assistant (ForgeMind on the owner's PC) read pending quote requests and record
 quote results, so it can prepare carrier quotes (e.g. Mercury) and report back.
 
-## Setup (Vercel → pacificacrm → Settings → Environment Variables)
+## Setup (Cloudflare → pacificacrm Worker → Settings → Variables and Secrets)
 
 | Variable | Value |
 |---|---|

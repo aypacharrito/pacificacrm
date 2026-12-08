@@ -4,7 +4,7 @@ The source files are authoritative. Builds and tests no longer apply historical 
 
 ## Verify a change
 
-Use Node 22, run `npm ci`, then `npm run verify:vercel`. Run `npm run typecheck` separately when needed. The default build retains Vinext support; `VERCEL=1 npm run build` selects the production Next.js build. Local Sites metadata is optional for a plain checkout and remains ignored.
+Use Node 22, run `npm ci`, then `npm run verify` (the same check CI runs). Run `npm run typecheck` separately when needed. `npm run build` makes the Vinext/Cloudflare Workers build that production uses. Local Sites metadata is optional for a plain checkout and remains ignored.
 
 ## Desktop releases
 

@@ -1,6 +1,6 @@
 # Pacifica mobile app roadmap
 
-Pacifica should keep the existing Next.js/Vercel application as its secure backend and add one native Expo/React Native client. The mobile app must use the same Clerk workspace ID, CRM APIs, tenant-isolated data, provider assignments, consent records, and automation engine as the web app. It should not create a second database.
+Pacifica should keep the existing Next.js application on Cloudflare Workers as its secure backend and add one native Expo/React Native client. The mobile app must use the same Clerk workspace ID, CRM APIs, tenant-isolated data, provider assignments, consent records, and automation engine as the web app. It should not create a second database.
 
 ## Release 1 — salesperson app
 

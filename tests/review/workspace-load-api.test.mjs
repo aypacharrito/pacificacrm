@@ -8,7 +8,7 @@ function redisReply(body,raw,calls){const command=JSON.parse(body);calls?.push(c
 import {GET,PUT} from '../../app/api/crm/workspace/route.ts';
 
 function setup(t,values={}){
- const names=['KV_REST_API_URL','KV_REST_API_TOKEN','UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN','VERCEL'];
+ const names=['KV_REST_API_URL','KV_REST_API_TOKEN','UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN','PACIFICA_HOSTING'];
  const previous=Object.fromEntries(names.map(name=>[name,process.env[name]]));
  for(const name of names){if(values[name]===undefined)delete process.env[name];else process.env[name]=values[name];}
  globalThis.workspaceAccess={allowed:true,userId:'tenant',email:'owner@example.test',role:'owner'};
@@ -19,7 +19,7 @@ function setup(t,values={}){
 }
 const request=()=>new Request('https://example.test/api/crm/workspace');
 test('missing production storage returns a actionable code and reference, never found:false',async t=>{
- const logs=setup(t,{VERCEL:'1'});const response=await GET(request()),data=await response.json();
+ const logs=setup(t,{PACIFICA_HOSTING:'1'});const response=await GET(request()),data=await response.json();
  assert.equal(response.status,503);assert.equal(data.code,'STORAGE_NOT_CONFIGURED');assert.equal(data.found,undefined);
  assert.match(data.requestId,/^[a-f0-9-]{36}$/);assert.equal(logs[0][1].requestId,data.requestId);
  assert.equal(response.headers.get('cache-control'),'no-store');
