@@ -26,6 +26,7 @@
       "carrier-tabs.mjs",
       "carrier-sign-ins.mjs",
       "bedrock-setup.mjs",
+      "bedrock-tools.mjs",
       "cove.mjs",
       "cove.html",
       "cove.js",
