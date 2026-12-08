@@ -33,6 +33,14 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     close:()=>ipcRenderer.invoke('pacifica:page-close'),
     onState:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,state)=>callback(state);ipcRenderer.on('pacifica:page-state',handler);return ()=>ipcRenderer.removeListener('pacifica:page-state',handler)},
   },
+  // Bedrock skill tools on this PC. The token goes to the main process once and is never readable from the page.
+  bedrock:{
+    status:()=>ipcRenderer.invoke("pacifica:bedrock-status"),
+    connect:token=>ipcRenderer.invoke("pacifica:bedrock-connect",String(token||"")),
+    disconnect:()=>ipcRenderer.invoke("pacifica:bedrock-disconnect"),
+    tools:()=>ipcRenderer.invoke("pacifica:bedrock-tools"),
+    call:(name,args)=>ipcRenderer.invoke("pacifica:bedrock-call",String(name||""),args&&typeof args==="object"?args:{}),
+  },
   openInBrowser:url=>ipcRenderer.invoke("pacifica:open-in-browser",String(url||"")),
   openCalendarBrowser:()=>ipcRenderer.invoke("pacifica:open-calendar-browser"),
   supportsDesktopWrapUp:true,
