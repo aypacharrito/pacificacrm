@@ -122,3 +122,14 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace aside[class
 
 /* Contacts: the action row sits 16 px above the figures, like Clients (it was 52 px). */
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view>.module-bar { padding-bottom:0!important; margin-bottom:16px!important; min-height:0!important; }
+
+/* ---------- Things that must scroll ---------- */
+/* The glass card rule set overflow:hidden on the Messages conversation list, so only the first ~10 conversations
+   could be reached. The list scrolls again (the card's rounded corners still clip it). */
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout>.message-contacts { overflow-x:hidden!important; overflow-y:auto!important; overscroll-behavior:contain; }
+/* Wide tables scroll sideways inside their card on narrow windows instead of being cut off. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .table-card:is(.client-table,.crm-table) { overflow-x:auto!important; overflow-y:hidden; }
+/* Scroll areas that used to hide their bar entirely (Dialer widgets, the Dialer page) get the same small bar. */
+@supports selector(::-webkit-scrollbar) {
+  html[data-theme] :is(.dialer-widget-content,.workspace>.conversation-workspace)::-webkit-scrollbar { display:block!important; width:6px!important; height:6px!important; }
+}

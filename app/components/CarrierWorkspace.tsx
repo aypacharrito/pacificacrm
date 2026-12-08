@@ -1,7 +1,7 @@
 'use client';
 
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {carrierPortals as builtInCarriers, type CarrierPortal} from '../lib/carrier-portals';
+import {carrierPortals as builtInCarriers, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import Icon from './Icon';
 import {avoidBox} from '../lib/native-view-bounds';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
@@ -32,7 +32,7 @@ function desktop() {
 }
 export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
-export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true}:{dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
+export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true,line}:{line?:QuoteLine;dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
   const bridge = desktop();
   const [tabs,setTabs] = useState<string[]>([]);
   const [active,setActive] = useState('');
@@ -142,7 +142,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
       {tabs.map(id=><span key={id} className={styles.tab} data-active={active===id}><button type="button" aria-current={active===id?'page':undefined} onClick={()=>open(id)}>{carrierPortals.find(item=>item.id===id)?.name}</button>
         <button type="button" aria-label={'Close '+carrierPortals.find(item=>item.id===id)?.name+' tab'} onClick={()=>closeTab(id)}><Icon name="close"/></button></span>)}
     </nav>}
-    <div hidden={Boolean(active)}><AutoQuoteWorksheet carriers={carrierPortals} contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={onDraft}/></div>
+    <div hidden={Boolean(active)}><AutoQuoteWorksheet line={line} carriers={carrierPortals} contacts={contacts} requestedContact={request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={onDraft}/></div>
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       <header><div><h2>{carrier.name}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>

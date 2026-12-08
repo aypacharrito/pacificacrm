@@ -6,6 +6,19 @@ export type CarrierPortal = {id:string; name:string; service:string; url:string;
   /** Added by the owner (not one of Pacifica's built-in carriers). */ custom?:boolean;
   /** The owner changed this carrier's website address. */ changed?:boolean};
 
+/** Which side of the top switch a built-in carrier belongs to. Carriers the owner adds show on both. */
+const lifeCarriers = new Set(['ethos']);
+export type QuoteLine = 'life' | 'home-auto';
+export function carrierLine(carrier:Pick<CarrierPortal,'id'|'custom'>):QuoteLine|'both' {
+  if (carrier.custom) return 'both';
+  return lifeCarriers.has(carrier.id) ? 'life' : 'home-auto';
+}
+/** The carrier portals shown for the line picked in the top switch (Life or Home & Auto). */
+export function carriersForLine<T extends Pick<CarrierPortal,'id'|'custom'>>(carriers:T[], line?:QuoteLine):T[] {
+  if (!line) return carriers;
+  return carriers.filter(carrier => { const own = carrierLine(carrier); return own === 'both' || own === line; });
+}
+
 /** What a workspace saves about its carriers: a new address for a built-in one, or a carrier the owner added. */
 export type CarrierOverride = {id:string; name:string; url:string; custom:boolean};
 

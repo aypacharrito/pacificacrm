@@ -178,7 +178,7 @@ const starterLeads: Lead[] = [];
 const emptyLead: Lead = {id:0,name:"Choose a contact",phone:"",city:"",status:"Empty",email:"",stage:"New lead",outcome:"Not contacted",notes:"",followUp:"",doNotCall:false,lastContact:"Never",line:"life",source:"Manual",leadCost:0,product:"",sourceDisposition:"",importedAt:""};
 
 function queueLabel(line:LeadLine,mode:WorkspaceMode){
-  if(mode==="insurance")return line==="life"?"Life leads":"Home & Auto leads";
+  if(mode==="insurance")return line==="life"?"Life":"Home & Auto";
   return line==="life"?"Priority leads":"General leads";
 }
 function followUpInDays(days:number){const date=new Date();date.setDate(date.getDate()+days);date.setHours(9,0,0,0);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}T${String(date.getHours()).padStart(2,"0")}:${String(date.getMinutes()).padStart(2,"0")}`}
@@ -929,7 +929,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     let queue:Lead[]=[];
     if(!loadedLead){queue=remainingDialerRunLeads(activeLine);if(!queue.length)queue=createDialerRun(activeLine)}
     const nextLead=loadedLead||queue[0]||lead;
-    if((!loadedLead&&!queue.length)||normalizedCsvPhone(nextLead.phone).length<7){setView("leads");setToast(lineLeads.length?"No open contacts are eligible to dial":`Import ${queueLabel(activeLine,workspaceProfile.mode)} first`);return}
+    if((!loadedLead&&!queue.length)||normalizedCsvPhone(nextLead.phone).length<7){setView("leads");setToast(lineLeads.length?"No open contacts are eligible to dial":`Import contacts into ${queueLabel(activeLine,workspaceProfile.mode)} first`);return}
     sessionAttemptedLeadIdsRef.current.clear();autoDialRef.current=!loadedLead;setAutoDialing(!loadedLead);void placeCall(nextLead.phone,false,nextLead);
   }
   function startMinerDialer(mode:MinerMode){
@@ -1572,7 +1572,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
       {view==="miner"&&isPlatformOwner&&enabledTools.miner&&<><MinerStudio onOpen={setSelectedLead} readOnly={userRole==="agent"} initialKind={workspaceProfile.industry==="real-estate"?"real-estate":"auto"} onProspects={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))}/>{workspaceProfile.mode==="insurance"&&<details className="miner-advanced"><summary>Phone queues & licensed feeds</summary><MinerPanel mode={minerMode} onMode={setMinerMode} prospects={minerLeads} dialing={dialing} activeScope={dialerScope} onStart={startMinerDialer} onCall={callLeadById} onOpen={setSelectedLead} onResults={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))} autoFeed={workspaceProfile.minerAutoFeed} onAutoFeedChange={minerAutoFeed=>setWorkspaceProfile(profile=>({...profile,minerAutoFeed}))}/></details>}</>}
 
-      {(quoterMounted||view==="quoter")&&<div hidden={view!=="quoter"} className="page-view"><CarrierWorkspace dark={resolvedAppearance==="dark"} carriers={carrierList} contacts={activeWorkspaceLeads} key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} visible={view==="quoter"&&!assistantOpen&&!folderOpen&&!showNewLead&&!activeLead&&!incomingCall&&!postCallLeadId} request={quoterRequest}/></div>}
+      {(quoterMounted||view==="quoter")&&<div hidden={view!=="quoter"} className="page-view"><CarrierWorkspace line={workspaceProfile.mode==="insurance"?activeLine:undefined} dark={resolvedAppearance==="dark"} carriers={carrierList} contacts={activeWorkspaceLeads} key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} visible={view==="quoter"&&!assistantOpen&&!folderOpen&&!showNewLead&&!activeLead&&!incomingCall&&!postCallLeadId} request={quoterRequest}/></div>}
       {(backgroundTabs||view==="connected-mail")&&<div hidden={view!=="connected-mail"} className="page-view connected-mail-page"><ConnectedMail key={JSON.stringify([workspaceId,memberId])} cacheScope={JSON.stringify([workspaceId,memberId])} visible={view==="connected-mail"} source={linkedMail} onSettings={openConnectedSettings}/></div>}
       <div hidden={view!=="messages"} className="page-view messages-view">{(messagesVisited||view==="messages")&&<MessagesCenter owner={isOwner} onOpenMail={()=>{setLinkedMail("");openView("connected-mail")}} memberId={currentUserEmail || ""} visible={view==="messages"} key={JSON.stringify([workspaceId,currentUserEmail])} navigationTarget={messageTarget} workspaceId={workspaceId} profile={workspaceProfile} leads={leads} initialLeadId={messageTarget?.leadId} initialChannel={messageTarget?.channel} onOpenContact={id=>setSelectedLead(id)} onCloseLead={id=>updateLead(id,{stage:"Closed",status:"Closed",outcome:"Not interested",followUp:"",automationEnabled:false,automationNextAt:"",automationStatus:"complete",automationUpdatedAt:new Date().toISOString()})} onPatch={(id,patch)=>updateLead(id,patch as Partial<Lead>)} onProfileChange={setWorkspaceProfile}/>}</div>
 
