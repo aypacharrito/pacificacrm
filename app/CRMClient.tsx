@@ -152,6 +152,17 @@ function preloadView(view:string){
   const load=view==="ai"?prepareAssistant:view==="messages"?()=>import("./components/MessagesCenter"):view==="office"?()=>import("./components/OfficeDesk"):view==="miner"?()=>import("./components/MinerPanel"):view==="clients"?()=>import("./components/ClientPortfolio"):view==="quoter"?()=>import("./components/CarrierWorkspace"):view==="connected-mail"?()=>import("./components/connected/ConnectedMail"):view==="quotes"?()=>import("./components/IndustryTools"):view==="activity"?()=>import("./components/CallLogReport"):view==="settings"?()=>import("./components/PhoneSettings"):null;
   if(load)void load().catch(()=>{});
 }
+// Every page's code is fetched once the workspace is idle after opening, one page at a time, so the first
+// click on a tab shows it at once instead of waiting a second for its code to download.
+const WARM_VIEWS=["quoter","messages","clients","settings","activity","connected-mail","office","quotes","miner","ai"];
+function warmViews(){
+  let cancelled=false,timer=0;
+  const idle=(next:()=>void)=>{const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};if(w.requestIdleCallback)w.requestIdleCallback(next,{timeout:2000});else timer=window.setTimeout(next,200)};
+  const queue=[...WARM_VIEWS];
+  const step=()=>{if(cancelled)return;const view=queue.shift();if(!view)return;preloadView(view);idle(step)};
+  timer=window.setTimeout(()=>idle(step),1200);
+  return ()=>{cancelled=true;clearTimeout(timer)};
+}
 
 
 type LeadLine = "life" | "home-auto";
@@ -199,6 +210,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [view,setView]=useState<View>("today");
   const [messagesVisited,setMessagesVisited]=useState(false);
   useEffect(()=>{if(view==="messages")setMessagesVisited(true)},[view]);
+  useEffect(()=>warmViews(),[]);
   const [assistantOpen,setAssistantOpen]=useState(false);
   const [quoterRequest,setQuoterRequest]=useState<CarrierRequest|null>(null);
   const [quoterMounted,setQuoterMounted]=useState(false);
