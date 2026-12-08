@@ -56,14 +56,15 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     if(request) open(request.id);
   }
   useEffect(()=>bridge?.onState(setNativeState),[bridge]);
-  // Carriers with a saved sign-in start loading (and signing in) hidden as soon as the Quoter shows,
+  // Carriers with a saved sign-in start loading (and signing in) hidden as soon as the Quoter is mounted,
   // so clicking one opens an already signed-in portal.
   const warmKey=carrierPortals.map(item=>item.id+' '+item.url).join('|');
   useEffect(()=>{
-    if(!bridge?.warm||!visible||!scope)return;
+    // Runs while the Quoter is mounted but hidden too (the workspace mounts it in the background at launch).
+    if(!bridge?.warm||!scope)return;
     void bridge.warm(carrierPortals.map(item=>({id:item.id,portal:{url:item.url,name:item.name}})),scope).catch(()=>{});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[bridge,visible,scope,warmKey]);
+  },[bridge,scope,warmKey]);
   useEffect(()=>{
     if (!bridge || !carrier || !visible) return;
     let cancelled=false, ready=false, timer=0;
