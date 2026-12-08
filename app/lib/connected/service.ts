@@ -299,7 +299,7 @@ export async function syncAccount(owner: Owner, id: string, manual = false) {
   });
 }
 
-type Stream = {connection: string; version: string; rows: Message[]; page?: string; done?: boolean; partial?: boolean};
+type Stream = {connection: string; version: string; rows: Message[]; page?: string; done?: boolean; partial?: boolean; before?: number};
 type InboxCursor = {streams: Stream[]; query: MailQuery; selected: string[]; seen: string[]; at: number};
 type Coverage = {connection: string; account: string; status: 'searched' | 'pending' | 'unavailable' | 'no-updates'; reason?: string};
 export function makeQuery(parameters: URLSearchParams): MailQuery {
@@ -334,6 +334,16 @@ const qualifying = (row: Message, query: MailQuery, grant: Grant) => matchesMail
   grant.provider === 'google' || grant.provider === 'microsoft' && /[\p{L}\p{N}]/u.test(query.keyword || '') || grant.provider === 'icloud' && /^[\x20-\x7E]+$/.test(query.keyword || '')
     ? {...query, keyword: undefined} : query, grant);
 
+const pageSize = 24;
+const syncedFresh = 15 * 60_000;
+/** The account's synced mail when its first sync is finished and it was refreshed recently; otherwise undefined. */
+async function syncedMail(grant: Grant) {
+  if (!grant.mailSync || Date.now() - grant.mailSync > syncedFresh) return undefined;
+  const cache = await loadCache(grant.owner, grant.id).catch(() => undefined);
+  if (!cache?.mailAnchor || cache.mailPage || cache.historyPage || !cache.mail.length) return undefined;
+  return {rows: cache.mail, oldest: Math.min(...cache.mail.map(row => row.at))};
+}
+
 export async function inbox(owner: Owner, query: MailQuery, selected: string[], resume?: string) {
   const accounts = await listGrants(owner);
   const byId = new Map(accounts.map(grant => [grant.id, grant]));
@@ -343,6 +353,7 @@ export async function inbox(owner: Owner, query: MailQuery, selected: string[], 
     streams: selectGrants(accounts, selected).filter(grant => grant.enabled.mail).map(grant => ({connection: grant.id, version: grant.version, rows: []})),
   };
   const actual = cursor.query, reports: Coverage[] = [], seen = new Set(cursor.seen);
+  const listing = !query.keyword && !query.from && !query.subject && query.before === undefined;
   await concurrent(cursor.streams, 4, async stream => {
     const grant = byId.get(stream.connection);
     if (!grant || grant.version !== stream.version || !canUse(grant, 'mail')) {
@@ -363,12 +374,25 @@ export async function inbox(owner: Owner, query: MailQuery, selected: string[], 
       if (stream.partial || !stream.done) report.status = 'pending';
       return;
     }
+    // A mailbox list (no search) comes from the synced copy that Gmail push and the 5-minute sync keep current,
+    // so opening Email doesn't re-read the mailbox. Older mail continues live from just before that copy ends.
+    if (!resume && listing && !stream.page) {
+      const cached = await syncedMail(grant);
+      if (cached) {
+        stream.rows = cached.rows.filter(row => matchesMail(row, actual, grant)).sort(mailSort);
+        // "Only mail newer than X" inside the synced window is fully answered by the copy.
+        if (actual.after !== undefined && actual.after >= cached.oldest) { stream.done = true; return; }
+        if (stream.rows.length >= pageSize) { stream.before = cached.oldest; return; }
+        stream.rows = [];
+      }
+    }
     try {
       if ((grant.retryAt || 0) > Date.now()) throw new ConnectedError(429, 'Waiting for the provider to accept more requests.');
       const {client} = await getClient(grant);
+      const scoped = stream.before ? {...actual, before: Math.min(actual.before ?? Infinity, stream.before + 1000)} : actual;
       for (let step = 0; step < 2 && !stream.rows.length && !stream.done; step++) {
-        const result: MailPage = await client.mail(actual, stream.page);
-        stream.rows = result.rows.filter(row => qualifying(row, actual, grant)).sort(mailSort);
+        const result: MailPage = await client.mail(scoped, stream.page);
+        stream.rows = result.rows.filter(row => qualifying(row, scoped, grant)).sort(mailSort);
         stream.page = result.next;
         stream.done = !result.next;
         stream.partial = result.partial;
@@ -390,7 +414,7 @@ export async function inbox(owner: Owner, query: MailQuery, selected: string[], 
     try { await stillAvailable(byId.get(stream.connection)!, 'mail'); }
     catch {stream.rows = []; stream.done = true;}
   });
-  while (rows.length < 24) {
+  while (rows.length < pageSize) {
     const best = cursor.streams.filter(stream => stream.rows.length).sort((a, b) =>
       mailSort(a.rows[0], b.rows[0]) || a.connection.localeCompare(b.connection))[0];
     if (!best) break;
