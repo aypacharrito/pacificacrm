@@ -12,7 +12,7 @@ import {graphContinuation, graphEvent, graphMessage} from '../app/lib/connected/
 import {htmlText, matchesMail} from '../app/lib/connected/normalize';
 import {authorizationUrl, grantedServices, newFlow} from '../app/lib/connected/oauth';
 import {accountOverview, calendarRange, disconnect, enroll, inbox, readAttachment, readMail, setAccountOptions, setMailPreferences, syncAccount, writeMail} from '../app/lib/connected/service';
-import {accountLease, decodeSource, encodeSource, getGrant, loadCache} from '../app/lib/connected/store';
+import {accountLease, decodeSource, encodeSource, getGrant, loadCache, saveGrant} from '../app/lib/connected/store';
 import type {Identity, Owner, Services} from '../app/lib/connected/types';
 
 const owner: Owner = {workspace: 'agencyFixture', member: 'staffFixture'};
@@ -317,4 +317,52 @@ test('five delegated grants survive reconnect, filtered reads, concurrency, curs
   assert.equal((await accountOverview(owner)).accounts.length, 4);
   await assert.rejects(readMail(owner, g1.source), /not be found/);
   assert.deepEqual((await loadCache(owner, first.id)).mail, []);
+});
+
+test('a mailbox list comes from the synced copy and older mail continues live from where it ends', async t => {
+  const env = {
+    PACIFICA_CONNECTED_ENCRYPTION_KEY: 'cd'.repeat(32), PACIFICA_CONNECTED_ORIGIN: 'https://preview.example.test',
+    PACIFICA_CONNECTED_GOOGLE_CLIENT_ID: 'google-fixture-id', PACIFICA_CONNECTED_GOOGLE_CLIENT_SECRET: 'google-fixture-secret',
+    KV_REST_API_URL: 'https://redis.example.test', KV_REST_API_TOKEN: 'isolated-fixture-token',
+  };
+  const prior = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  const restore = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = restore;
+    for (const [name, value] of Object.entries(prior)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  });
+  const redis = memoryRedis(), gmail: string[] = [];
+  globalThis.fetch = async (input, options) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+    if (url.hostname === 'redis.example.test') return Response.json({result: redis(JSON.parse(String(options?.body)))});
+    if (url.hostname === 'gmail.googleapis.com') { gmail.push(url.pathname.split('/').at(-1) + ' ' + (url.searchParams.get('q') || '')); return Response.json({messages: []}); }
+    throw Error('Unexpected fixture URL ' + url.href);
+  };
+  const local: Owner = {workspace: 'syncedFixture', member: 'syncedMember'};
+  const account = await enroll(local, 'google', identity('s1'), {secret: 'refresh-s1', access: 's1', expires: Date.now() + 3600_000, scopes: googleScopes},
+    {mail: true, calendar: false, mailWrite: false});
+  const now = Date.now();
+  const mail = Array.from({length: 30}, (_, index) => ({id: 'm' + index, thread: 't' + index, sender: 'Ana <ana@example.test>', recipients: [], subject: 'Synced ' + index,
+    at: now - index * 60_000, preview: '', unread: false, starred: false, folders: ['INBOX'], inbox: true, sent: false, hasAttachments: false}));
+  await accountLease(local, account.id, async lease => {
+    const grant = (await getGrant(local, account.id))!;
+    await saveGrant({...grant, mailSync: now, state: 'connected'}, lease, now + 300_000, {mail, events: [], mailAnchor: '900'});
+  });
+  const first = await inbox(local, {view: 'inbox'}, []);
+  assert.equal(first.rows.length, 24);
+  assert.equal(first.rows[0].subject, 'Synced 0');
+  assert.equal(gmail.length, 0, 'opening the inbox did not read Gmail');
+  assert.ok(first.next);
+  const second = await inbox(local, {view: 'inbox'}, [], first.next);
+  assert.deepEqual(second.rows.map(row => row.subject), ['Synced 24', 'Synced 25', 'Synced 26', 'Synced 27', 'Synced 28', 'Synced 29']);
+  if (second.next) await inbox(local, {view: 'inbox'}, [], second.next);
+  assert.ok(gmail.some(call => call.startsWith('messages ') && call.includes('before:' + Math.ceil((mail[29].at + 1000) / 1000))), 'older mail continues before the synced copy: ' + gmail.join(' | '));
+  gmail.length = 0;
+  const newer = await inbox(local, {view: 'inbox', after: mail[2].at}, []);
+  assert.deepEqual(newer.rows.map(row => row.subject), ['Synced 0', 'Synced 1', 'Synced 2']);
+  assert.equal(newer.next, undefined);
+  assert.equal(gmail.length, 0, 'checking for new mail did not read Gmail');
+  await inbox(local, {view: 'inbox', keyword: 'invoice'}, []);
+  assert.ok(gmail.some(call => call.includes('invoice')), 'a search still asks Gmail');
 });
