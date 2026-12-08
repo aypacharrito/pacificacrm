@@ -360,3 +360,49 @@ test('on a computer Cove is a movable, resizable window that leaves Pacifica usa
     assert.equal(panel.dataset.minimized,'false');assert.equal(panel.style.left,'556px');
   }finally{await ui.close();}
 });
+
+test('mail opens with the last inbox from this device, then refreshes it', async () => {
+  const ui = await setup();
+  const {readMailCache, clearMailCache} = await import('../../app/components/connected/mail-cache.ts');
+  const now = Date.now();
+  const row = (id, subject) => ({id, subject, sender: 'Ana <ana@example.test>', at: now, preview: '', unread: false, starred: false, folders: [], inbox: true, sent: false,
+    hasAttachments: false, connection: 'google-account', source: 'src-' + id, account: 'me@example.test', provider: 'google'});
+  let release;
+  const gate = new Promise(resolve => {release = resolve;});
+  globalThis.fetch = async (path) => {
+    if (path === '/api/connected/accounts') return Response.json({
+      accounts: [{id: 'google-account', provider: 'google', email: 'me@example.test', enabled: {mail: true}, actions: [], folders: []}],
+      preferences: {view: 'inbox', selected: []}, providers: {storage: true, google: true, microsoft: false, icloud: {mail: false, calendar: false}},
+    });
+    await gate;
+    return Response.json({rows: [row('2', 'Fresh mail')], coverage: []});
+  };
+  const scope = '["ws","member"]';
+  try {
+    // First visit: placeholders, not an empty panel.
+    await ui.render(React.createElement(ConnectedMail, {onSettings() {}, cacheScope: scope}));
+    assert.ok(document.querySelector('[aria-label="Loading mail"]'));
+    assert.doesNotMatch(document.body.textContent, /Loading mail…/);
+    await act(async () => {release(); await gate; await idle();});
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Fresh mail/);
+    assert.equal(readMailCache(scope).page.rows[0].subject, 'Fresh mail');
+    await ui.render(React.createElement('div'));
+
+    // Next visit: the saved inbox shows at once while the network is still pending.
+    let hold;
+    const pending = new Promise(resolve => {hold = resolve;});
+    const before = globalThis.fetch;
+    globalThis.fetch = async (path, options) => path === '/api/connected/accounts' ? before(path, options) : (await pending, Response.json({rows: [row('3', 'Newest mail')], coverage: []}));
+    await ui.render(React.createElement(ConnectedMail, {onSettings() {}, cacheScope: scope}));
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Fresh mail/);
+    assert.equal(document.querySelector('[aria-label="Loading mail"]'), null);
+    assert.equal(button('Inbox').getAttribute('aria-pressed'), 'true');
+    await act(async () => {hold(); await pending; await idle();});
+    assert.match(document.querySelector('[aria-label="Messages"]').textContent, /Newest mail/);
+
+    // Another person's scope never sees it, and log out wipes it.
+    assert.equal(readMailCache('["ws","other"]'), null);
+    clearMailCache();
+    assert.equal(readMailCache(scope), null);
+  } finally {await ui.close();}
+});

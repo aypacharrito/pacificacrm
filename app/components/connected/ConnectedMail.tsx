@@ -3,6 +3,7 @@
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {defaultPreferences, providerNames, type MailAction, type MailDetail, type MailRow, type MailView, type Preferences} from '../../lib/connected/types';
 import {connectedOverview, connectedPost, connectedRequest, connectionChanged, errorText, type AccountOverview} from './client';
+import {clearMailCache, readMailCache, writeMailCache} from './mail-cache';
 import styles from './Connected.module.css';
 
 type Page = {rows: MailRow[]; next?: string; coverage: Array<{connection: string; account: string; status: string; reason?: string}>};
@@ -52,7 +53,13 @@ function emailDocument(html: string) {
   return emailFrame + html + '</body></html>';
 }
 
-export default function ConnectedMail({source, onSettings}: {source?: string; onSettings: () => void}) {
+function SkeletonRows() {
+  return <div className={styles.skeleton} role="status" aria-label="Loading mail">
+    {Array.from({length: 8}, (_, index) => <div key={index} className={styles.skeletonRow} aria-hidden="true"><i/><i/><i/></div>)}
+  </div>;
+}
+
+export default function ConnectedMail({source, onSettings, cacheScope = '', visible = true}: {source?: string; onSettings: () => void; cacheScope?: string; visible?: boolean}) {
   const [mailboxesOpen, setMailboxesOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [overview, setOverview] = useState<AccountOverview | null>(null);
@@ -75,6 +82,18 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
   const lastOpened = useRef<HTMLButtonElement | null>(null);
   const detailHeading = useRef<HTMLHeadingElement | null>(null);
   const [ready, setReady] = useState(false);
+  const pageQuery = useRef('');
+
+  // Show the last inbox from this device at once; the live list replaces it when it arrives.
+  useEffect(() => {
+    const cached = readMailCache<Page>(cacheScope);
+    if (!cached) return;
+    pageQuery.current = cached.query;
+    setPage(current => current || cached.page);
+    // Highlight the mailbox that list belongs to until the saved preferences arrive.
+    const saved = cached.choices as Preferences | undefined;
+    if (saved && typeof saved.view === 'string' && Array.isArray(saved.selected)) setChoices(current => current === defaultPreferences ? saved : current);
+  }, [cacheScope]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,6 +106,9 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     return () => {controller.abort(); window.removeEventListener(connectionChanged, load);};
   }, []);
   useEffect(() => { if (source) setActive(source); }, [source]);
+  // Kept ready in the background: opening Email again refreshes the list in place (only new mail changes it).
+  const shown = useRef(visible);
+  useEffect(() => { if (visible && !shown.current) setReload(value => value + 1); shown.current = visible; }, [visible]);
 
   function select(value: Preferences) {
     setActive(''); setDetail(null); setReading(false); setDetailError('');
@@ -102,19 +124,22 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     const controller = new AbortController();
     listRequest.current = controller;
     setLoading(true); setListError('');
-    if (!cursor) setPage(null);
+    const query = new URLSearchParams(cursor ? {cursor} : {
+      view: choices.view, ...(choices.folder ? {folder: choices.folder} : {}),
+      q: search.q, from: search.from, subject: search.subject, start: search.start, end: search.end, attachments: String(search.attachments),
+    });
+    if (!cursor) choices.selected.forEach(id => query.append('account', id));
+    const key = query.toString();
+    // Same mailbox as what's on screen: keep it up while refreshing. Different one: placeholders.
+    if (!cursor && pageQuery.current !== key) { setPage(null); pageQuery.current = key; }
     try {
-      const query = new URLSearchParams(cursor ? {cursor} : {
-        view: choices.view, ...(choices.folder ? {folder: choices.folder} : {}),
-        q: search.q, from: search.from, subject: search.subject, start: search.start, end: search.end, attachments: String(search.attachments),
-      });
-      if (!cursor) choices.selected.forEach(id => query.append('account', id));
-      const data = await connectedRequest<Page>('mail?' + query, {signal: controller.signal});
+      const data = await connectedRequest<Page>('mail?' + key, {signal: controller.signal});
       if (controller.signal.aborted) return;
+      if (!cursor) writeMailCache(cacheScope, key, data, choices);
       setPage(previous => cursor && previous ? {...data, rows: [...new Map([...previous.rows, ...data.rows].map(row => [rowKey(row), row])).values()]} : data);
     } catch (error) { if (!controller.signal.aborted) setListError(errorText(error)); }
     finally { if (!controller.signal.aborted) setLoading(false); }
-  }, [choices, search, storageReady]);
+  }, [cacheScope, choices, search, storageReady]);
   useEffect(() => {
     if (ready) void loadMail();
     return () => listRequest.current?.abort();
@@ -133,7 +158,7 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
   }, [active]);
   useEffect(() => { if (detail) detailHeading.current?.focus({preventScroll: true}); }, [detail]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || !visible) return;
     const close = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || (event.target instanceof HTMLElement && event.target.closest('input,select,textarea'))) return;
       setActive(''); setDetail(null); setDetailError(''); setReading(false);
@@ -141,7 +166,7 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [active]);
+  }, [active, visible]);
 
   const accounts = (overview?.accounts || []).filter(account => account.enabled.mail);
   const chosen = choices.selected.length ? accounts.filter(account => choices.selected.includes(account.id)) : accounts;
@@ -225,7 +250,7 @@ export default function ConnectedMail({source, onSettings}: {source?: string; on
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <div className={styles.mailGrid} data-reading={Boolean(active)}>
       <div className={styles.messageList} aria-label="Messages" aria-busy={loading}>
-        {loading && !page && <p role="status" className={styles.empty}>Loading mail…</p>}
+        {!page && !listError && (loading || !ready) && <SkeletonRows/>}
         {!loading && !listError && (page?.rows.length === 0 || ready && !accounts.length) && <p className={styles.empty}>{accounts.length ? 'No messages in this view.' : 'Connect a mail account to start.'}</p>}
         {page?.rows.map(row => <button key={rowKey(row)} type="button" aria-pressed={detail ? rowKey(detail) === rowKey(row) : active === row.source}
           onClick={event => {lastOpened.current = event.currentTarget; setActive(row.source);}} className={styles.message} data-unread={row.unread}

@@ -137,3 +137,11 @@ html[data-theme] .app-shell .ai-composer-row .ai-attach-button{background:transp
 .cove-files-folder{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cove-files-list q{font-size:12px;color:var(--ui-muted)}
 .cove-files-list li>div:last-child{flex:none;display:flex;align-items:center}
+/* Bedrock tools: approval, connect and download cards */
+.ai-bedrock-card{margin:12px 0;padding:14px 16px;border-radius:14px;background:var(--ai-surface);border:1px solid color-mix(in srgb,var(--ai-muted) 22%,transparent);display:grid;gap:10px}
+.ai-bedrock-card header span{font-size:11px;letter-spacing:.06em;color:var(--ai-muted)}
+.ai-bedrock-card p{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ai-bedrock-card small{color:var(--ai-muted);font-size:12px}
+.ai-bedrock-card input{font:inherit;padding:9px 11px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ai-muted) 30%,transparent);background:transparent;color:var(--ai-text)}
+.ai-bedrock-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ai-bedrock-actions .secondary{background:transparent;color:var(--ai-text);border:1px solid color-mix(in srgb,var(--ai-muted) 30%,transparent)}

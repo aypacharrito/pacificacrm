@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {carrierPortals as builtInCarriers, type CarrierPortal} from '../lib/carrier-portals';
 import Icon from './Icon';
+import {avoidBox} from '../lib/native-view-bounds';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
 import type {WorksheetContact} from '../lib/auto-worksheet';
 import styles from './CarrierWorkspace.module.css';
@@ -14,7 +15,8 @@ type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
   select:(id:string, member:string, portal?:{url:string; name:string})=>Promise<TabState>;
   signIn?:unknown;
-  bounds:(id:string, value:{visible:boolean; bounds?:Box})=>Promise<void>;
+  warm?:(items:{id:string; portal:{url:string; name:string}}[], member:string)=>Promise<string[]>;
+  bounds:(id:string, value:{visible:boolean; bounds?:Box; dark?:boolean})=>Promise<void>;
   action:(id:string, name:TabAction)=>Promise<TabState>;
   onState:(callback:(state:TabState)=>void)=>()=>void;
 };
@@ -25,7 +27,7 @@ function desktop() {
 }
 export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
-export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers}:{scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
+export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true}:{dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
   const bridge = desktop();
   const [tabs,setTabs] = useState<string[]>([]);
   const [active,setActive] = useState('');
@@ -45,6 +47,15 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     if(request) open(request.id);
   }
   useEffect(()=>bridge?.onState(setNativeState),[bridge]);
+  // Carriers with a saved sign-in start loading (and signing in) hidden as soon as the Quoter is mounted,
+  // so clicking one opens an already signed-in portal.
+  const warmKey=carrierPortals.map(item=>item.id+' '+item.url).join('|');
+  useEffect(()=>{
+    // Runs while the Quoter is mounted but hidden too (the workspace mounts it in the background at launch).
+    if(!bridge?.warm||!scope)return;
+    void bridge.warm(carrierPortals.map(item=>({id:item.id,portal:{url:item.url,name:item.name}})),scope).catch(()=>{});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[bridge,scope,warmKey]);
   useEffect(()=>{
     if (!bridge || !carrier || !visible) return;
     let cancelled=false, ready=false, timer=0;
@@ -59,8 +70,11 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
         const topbar=frame.current?.closest('.workspace')?.querySelector('.topbar')?.getBoundingClientRect();
         const top=box ? Math.max(0,box.top,parent?.top??0,topbar?.bottom??0) : 0;
         const bottom=box ? Math.min(window.innerHeight,box.bottom,parent?.bottom??Infinity) : 0;
-        void bridge.bounds(active,{visible:Boolean(box&&!overlapped&&!document.hidden&&bottom>top),
-          bounds:box ? {x:box.x,y:top,width:box.width,height:Math.max(0,bottom-top)} : undefined}).catch(()=>{});
+        // The open, floating Cove window stays on top: the site takes the space beside it.
+        const cove=document.querySelector<HTMLElement>('#pacifica-assistant[data-floating="true"]:not([hidden])');
+        const coveBox=cove?.getBoundingClientRect();
+        const shown=box ? avoidBox({x:box.x,y:top,width:box.width,height:Math.max(0,bottom-top)},coveBox&&coveBox.width?{x:coveBox.x-8,y:coveBox.y-8,width:coveBox.width+16,height:coveBox.height+16}:null) : undefined;
+        void bridge.bounds(active,{visible:Boolean(shown&&!overlapped&&!document.hidden&&shown.width>20&&shown.height>20),bounds:shown,dark}).catch(()=>{});
       });
     };
     // Older Windows apps ignore the address and open the built-in one (see the notice below).
@@ -70,12 +84,15 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     if(frame.current)size.observe(frame.current);
     const overlays=new MutationObserver(sync);
     overlays.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','inert','open','aria-modal']});
+    // Moving, resizing or minimizing Cove changes its style, not the attributes above.
+    const coveWindow=document.getElementById('pacifica-assistant');
+    if(coveWindow){overlays.observe(coveWindow,{attributes:true,attributeFilter:['style','data-minimized','data-floating']});size.observe(coveWindow);}
     window.addEventListener('resize',sync);window.addEventListener('scroll',sync,true);
     document.addEventListener('visibilitychange',sync);
     return ()=>{cancelled=true;cancelAnimationFrame(timer);size.disconnect();overlays.disconnect();
       window.removeEventListener('resize',sync);window.removeEventListener('scroll',sync,true);document.removeEventListener('visibilitychange',sync);
       void bridge.bounds(active,{visible:false}).catch(()=>{});};
-  },[active,bridge,scope,visible,carrier]);
+  },[active,bridge,scope,visible,carrier,dark]);
   const outdated=Boolean(bridge&&!bridge.signIn&&(carrier?.changed||carrier?.custom));
   const owned=useRef(tabs);
   useEffect(()=>{owned.current=tabs;},[tabs]);

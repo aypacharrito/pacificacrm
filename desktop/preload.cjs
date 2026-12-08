@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
   onSystemAppearance:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,value)=>callback(value);ipcRenderer.on('pacifica:system-appearance',handler);return ()=>ipcRenderer.removeListener('pacifica:system-appearance',handler)},
   carrierTabs:{
     select:(id,scope,portal)=>ipcRenderer.invoke('pacifica:carrier-select',id,scope,portal),
+    warm:(items,scope)=>ipcRenderer.invoke('pacifica:carrier-warm',items,scope),
     signIn:{
       status:(id,scope,portal)=>ipcRenderer.invoke('pacifica:carrier-signin',id,scope,portal),
       save:(id,scope,portal,login)=>ipcRenderer.invoke('pacifica:carrier-signin-save',id,scope,portal,login),
@@ -33,6 +34,14 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     onState:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,state)=>callback(state);ipcRenderer.on('pacifica:page-state',handler);return ()=>ipcRenderer.removeListener('pacifica:page-state',handler)},
   },
   localFiles:{find:input=>ipcRenderer.invoke("pacifica:files-find",input),open:id=>ipcRenderer.invoke("pacifica:files-open",id,false),reveal:id=>ipcRenderer.invoke("pacifica:files-open",id,true)},
+  // Bedrock skill tools on this PC. The token goes to the main process once and is never readable from the page.
+  bedrock:{
+    status:()=>ipcRenderer.invoke("pacifica:bedrock-status"),
+    connect:token=>ipcRenderer.invoke("pacifica:bedrock-connect",String(token||"")),
+    disconnect:()=>ipcRenderer.invoke("pacifica:bedrock-disconnect"),
+    tools:()=>ipcRenderer.invoke("pacifica:bedrock-tools"),
+    call:(name,args)=>ipcRenderer.invoke("pacifica:bedrock-call",String(name||""),args&&typeof args==="object"?args:{}),
+  },
   openInBrowser:url=>ipcRenderer.invoke("pacifica:open-in-browser",String(url||"")),
   openCalendarBrowser:()=>ipcRenderer.invoke("pacifica:open-calendar-browser"),
   supportsDesktopWrapUp:true,

@@ -8,6 +8,7 @@ import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
 import {offerBedrock} from "./bedrock-setup.mjs";
 import {createLocalFiles} from "./local-files.mjs";
+import {createBedrockTools} from "./bedrock-tools.mjs";
 import {createCove} from "./cove.mjs";
 import {createBrowserSignIn, protocol as appProtocol, protocolUrlFrom} from "./browser-sign-in.mjs";
 import {execFile} from "node:child_process";
@@ -64,8 +65,15 @@ function showMain(){
 }
 const browserSignIn=createBrowserSignIn({appOrigin,shell,getWindow:()=>mainWindow,showMain:()=>showMain(),waitPage:path.join(__dirname,"signin.html")});
 const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
+// Bedrock's skill tools, reached over MCP on this PC with the owner's Bedrock grant (encrypted with DPAPI).
+const bedrockTools=createBedrockTools({file:path.join(app.getPath("userData"),"bedrock-grant.bin"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
+app.on("will-quit",()=>bedrockTools.stop("Pacifica closed."));
 const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
-const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
+// Which carriers to open at launch (ids, addresses, names; no sign-ins), so they sign in before the workspace loads.
+const carrierWarmFile=path.join(app.getPath("userData"),"carrier-warm.json");
+const carrierWarmMemory={load:()=>JSON.parse(fs.readFileSync(carrierWarmFile,"utf8")),save:value=>{fs.mkdirSync(path.dirname(carrierWarmFile),{recursive:true});fs.writeFileSync(carrierWarmFile+".tmp",JSON.stringify(value),{mode:0o600});fs.renameSync(carrierWarmFile+".tmp",carrierWarmFile)}};
+setInterval(()=>carrierTabs.keepWarm(),60*1000)?.unref?.();
+const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
   if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:carrier-state',state);
 }});
 ipcMain.on('pacifica:carrier-login',(event,payload)=>carrierTabs.login(event,payload));
@@ -133,6 +141,7 @@ ipcMain.handle("pacifica:proofread-local", async (event, draft) => {
 });
 for(const [channel,handler] of Object.entries({
  'pacifica:carrier-select':(_event,id,scope,portal)=>carrierTabs.select(id,scope,portal),
+ 'pacifica:carrier-warm':(_event,items,scope)=>carrierTabs.warm(items,scope),
  'pacifica:carrier-signin':(_event,id,scope,portal)=>carrierTabs.savedSignIn(id,scope,portal),
  'pacifica:carrier-signin-save':(_event,id,scope,portal,login)=>carrierTabs.saveSignIn(id,scope,portal,login),
  'pacifica:carrier-signin-remove':(_event,id,scope,portal)=>carrierTabs.removeSignIn(id,scope,portal),
@@ -145,6 +154,11 @@ for(const [channel,handler] of Object.entries({
    const problem=await shell.openPath(launcher);
    if(problem)throw Error('Could not open Bedrock.');
  },
+ 'pacifica:bedrock-status':()=>bedrockTools.status(),
+ 'pacifica:bedrock-connect':(_event,token)=>bedrockTools.connect(token),
+ 'pacifica:bedrock-disconnect':()=>bedrockTools.disconnect(),
+ 'pacifica:bedrock-tools':()=>bedrockTools.list(),
+ 'pacifica:bedrock-call':(_event,name,args)=>bedrockTools.call(name,args),
  'pacifica:page-open':(_event,url,workspaceId)=>connectedPages.open(url,workspaceId),
  'pacifica:page-bounds':(_event,value)=>connectedPages.bound(value),
  'pacifica:page-action':(_event,name)=>connectedPages.action(name),
@@ -308,6 +322,8 @@ function createWindow(){
   mainWindow.webContents.on("did-fail-load",(_event,code,_description,_url,isMainFrame)=>{if(isMainFrame&&code!==-3)showOffline()});
   const launchUrl=protocolUrlFrom(process.argv);
   void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);
+  // Carriers start signing in now, alongside the workspace, instead of when the Quoter is first opened.
+  try{carrierTabs.warmSaved()}catch{}
   if(launchUrl)setTimeout(()=>void browserSignIn.handleUrl(launchUrl),0);
   mainWindow.on("closed",()=>{localWritingJob?.abort();carrierTabs.reset();connectedPages.close();clearTimeout(unresponsiveTimer);clearTimeout(rendererRecoveryTimer);clearTimeout(splashTimeout);if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();splashWindow=null;messageWindow?.close();messageWindow=null;overlayWindow?.close();overlayWindow=null;mainWindow=null});
 }
