@@ -50,3 +50,17 @@ test("monthly billing is stored separately and never projected into policy premi
   assert.equal(extraction.installmentAmount,"145.22");
   assert.equal(documentLeadImportedFields(extraction)["Installment amount"],"145.22");
 });
+
+test("reads a California license photo when OCR garbles the LN/FN labels and red ink", async () => {
+  const {mergeDocumentExtractions,bestDocumentExtraction}=await import("../app/lib/local-document-parser.ts");
+  // Two OCR passes of a sample license photo: plain, then the blue channel that brings out the red number and dates.
+  const plain="California\nDRIVER LICENSE\nTiS DL\nEXP\nA a CLASS C\n| SAMPLE 1\n\"Fn JANE MARIE\n12345 MAIN or ad\n1 Vi CA 91405 .\n. SEX: F 3";
+  const red="California #3\n| AEE nn W1234567\nw 11/30/2099 |\nWW SAMPLE ]\n1 JANE MARIE\nDD 06129/202361534/1GFD/27 07/07/2023";
+  const merged=mergeDocumentExtractions([bestDocumentExtraction(plain),bestDocumentExtraction(red)]);
+  assert.equal(merged.fullName,"Jane Marie Sample");
+  assert.equal(merged.zip,"91405");
+  assert.equal(merged.state,"CA");
+  assert.equal(merged.address,"12345 Main");
+  assert.equal(merged.licenseNumber,"W1234567");
+  assert.equal(merged.licenseExpiration,"2099-11-30");
+});

@@ -16,16 +16,24 @@ export function parseAamvaBarcode(raw:string):DocumentLeadExtraction{
 
 export function parseLicenseOcrText(raw:string):DocumentLeadExtraction{
   const text=raw.replace(/\r/g,"").replace(/[ \t]+/g," ");
-  const last=text.match(/(?:^|\n)L[. ]?N\s+([^\n]+)/i)?.[1]?.replace(/\s+(?:FN|DOB|EXP).*$/i,"").trim()||"";
-  const first=text.match(/(?:^|\n)F[. ]?N\s+([^\n]+)/i)?.[1]?.replace(/\s+(?:LN|DOB|EXP).*$/i,"").trim()||"";
+  // Photo OCR often garbles the small LN/FN labels, so the two name lines above the street are the fallback.
+  const lines=text.split("\n");const streetLine=lines.findIndex(line=>/^\W{0,3}\d{3,6}\s+[A-Z]{2,}/.test(line));
+  const nameAt=(index:number)=>index<0?"":lines[index].trim().split(" ").filter(word=>/^[A-Z][A-Z'-]{2,}$/.test(word)).join(" ");
+  const last=text.match(/(?:^|\n)\W{0,3}L[. ]?N\s+([^\n]+)/i)?.[1]?.replace(/\s+(?:FN|DOB|EXP).*$/i,"").trim()||(streetLine>1?nameAt(streetLine-2):"");
+  const first=text.match(/(?:^|\n)\W{0,3}F[. ]?N\s+([^\n]+)/i)?.[1]?.replace(/\s+(?:LN|DOB|EXP).*$/i,"").trim()||(streetLine>0?nameAt(streetLine-1):"");
   const fullName=[first,last].filter(Boolean).join(" ");
-  const street=text.match(/(?:^|\n)(\d{1,6}\s+[A-Z0-9 .'-]+(?:ST|STREET|AVE|AVENUE|RD|ROAD|DR|DRIVE|BLVD|LANE|LN|CT|COURT)(?:\s+APT\s*\w+)?)/i)?.[1]||"";
-  const locality=street?text.slice(text.indexOf(street)+street.length).match(/\s*\n?\s*([A-Z .'-]+),?\s+([A-Z]{2})\s+(\d{5}(?:-\d{4})?)/i):null;
+  const street=text.match(/(?:^|\n)(\d{3,6}\s+[A-Z0-9 .'-]+?\b(?:ST|STREET|AVE|AVENUE|RD|ROAD|DR|DRIVE|BLVD|LANE|LN|CT|COURT)\b(?:\s+APT\s*\w+)?)/i)?.[1]||
+    (streetLine>=0?lines[streetLine].match(/\d{3,6}(?:\s+[A-Z]{2,})+/)?.[0]||"":"");
+  const locality=(street?text.slice(text.indexOf(street)+street.length).match(/\s*\n?\s*([A-Z .'-]+),?\s+([A-Z]{2})\s+(\d{5}(?:-\d{4})?)/i):null)||
+    text.match(/()\b(CA|AZ|NV|OR|WA|TX|FL|NY|IL|UT|NM|CO|ID)\s+(\d{5})\b/);
   const near=(label:string)=>text.match(new RegExp(`${label}[\\s\\S]{0,90}?(\\d{2}[\\/-]\\d{2}[\\/-]\\d{4}|\\d{8})`,"i"))?.[1]||"";
-  const license=text.match(/(?:^|\n)DL\s*([A-Z]\d{7}|\d{7,10})\b/i)?.[1]||"";
+  const license=text.match(/(?:^|\n)DL\s*([A-Z]\d{7}|\d{7,10})\b/i)?.[1]||(/California/i.test(text)?text.match(/\b([A-Z]\d{7})\b/)?.[1]||"":"");
+  // Without a readable EXP label, the latest future date on a license is its expiration.
+  const today=new Date().toISOString().slice(0,10);
+  const future=[...text.matchAll(/\b\d{2}\/\d{2}\/\d{4}\b/g)].map(match=>iso(match[0])).filter(date=>date>today).sort().pop()||"";
   const extra=(label:string,pattern:RegExp)=>field(label,text.match(pattern)?.[1]?.trim()||"");
   const state=(locality?.[2]||(/California/i.test(text)?"CA":"")).toUpperCase();
-  return cleanDocumentLeadExtraction({documentType:"Driver license",firstName:title(first),lastName:title(last),fullName:title(fullName),dateOfBirth:iso(near("DOB"))||(/^\d{8}$/.test(near("DOB"))?`${near("DOB").slice(4)}-${near("DOB").slice(0,2)}-${near("DOB").slice(2,4)}`:""),address:title(street),city:title(locality?.[1]?.trim()||""),state,zip:locality?.[3]||"",licenseNumber:license,licenseState:state,licenseExpiration:iso(near("EXP")),otherFields:[...extra("Sex",/\bSEX\s*[:8]?\s*([MF])\b/i),...extra("Hair",/\bHAIR\s+([A-Z]{3})\b/i),...extra("Eyes",/\bEYES\s+([A-Z]{3})\b/i),...extra("Height",/\bHGT\s+([^\n]+)/i),...extra("Weight",/\bWGT\s+([^\n]+)/i),...extra("Restrictions",/\bRSTR\s+([^\n]+)/i)]});
+  return cleanDocumentLeadExtraction({documentType:"Driver license",firstName:title(first),lastName:title(last),fullName:title(fullName),dateOfBirth:iso(near("DOB"))||(/^\d{8}$/.test(near("DOB"))?`${near("DOB").slice(4)}-${near("DOB").slice(0,2)}-${near("DOB").slice(2,4)}`:""),address:title(street),city:title(/[A-Z]{3}/i.test(locality?.[1]||"")?locality![1].trim():""),state,zip:locality?.[3]||"",licenseNumber:license,licenseState:state,licenseExpiration:iso(near("EXP"))||future,otherFields:[...extra("Sex",/\bSEX\s*[:8]?\s*([MF])\b/i),...extra("Hair",/\bHAIR\s+([A-Z]{3})\b/i),...extra("Eyes",/\bEYES\s+([A-Z]{3})\b/i),...extra("Height",/\bHGT\s+([^\n]+)/i),...extra("Weight",/\bWGT\s+([^\n]+)/i),...extra("Restrictions",/\bRSTR\s+([^\n]+)/i)]});
 }
 
 function monthsBetween(start:string,end:string){if(!start||!end)return "";const a=new Date(`${start}T00:00:00Z`);const b=new Date(`${end}T00:00:00Z`);return String(Math.max(1,Math.round((b.getTime()-a.getTime())/(30.4375*86_400_000))));}
@@ -48,6 +56,16 @@ export function parseInsuranceDeclarationText(raw:string):DocumentLeadExtraction
   if(drivers)otherFields.push({label:"Listed drivers",value:title(drivers)});
   const firstVehicle=vehicles[0];const vehicleWords=firstVehicle?.[2]?.trim().split(/\s+/)||[];
   return cleanDocumentLeadExtraction({documentType:"Insurance declarations",fullName:title(insured?.[1]||""),address:title(insured?.[2]||""),city:title(insured?.[3]?.trim()||""),state:insured?.[4]||"",zip:insured?.[5]||"",phone,email,policyNumber,carrier:company,policyEffectiveDate:effective,policyExpirationDate:expiration,policyPremium:premium?.[2]?.replace(/,/g,"")||"",policyTermMonths:premium?.[1]||monthsBetween(effective,expiration),billingFrequency,installmentAmount:installment,vin:firstVehicle?.[3]||"",vehicleYear:firstVehicle?.[1]||"",vehicleMake:title(vehicleWords.shift()||""),vehicleModel:title(vehicleWords.join(" ")),product:"Auto insurance",otherFields});
+}
+
+// Several OCR passes of one photo each catch different fields; keep the first value found for each.
+export function mergeDocumentExtractions(list:DocumentLeadExtraction[]):DocumentLeadExtraction{
+  const merged:Record<string,unknown>={};const extras:DocumentLeadField[]=[];
+  for(const item of list)for(const [key,value] of Object.entries(item)){
+    if(key==="otherFields")for(const extra of value as DocumentLeadField[]){if(!extras.some(f=>f.label===extra.label))extras.push(extra)}
+    else if(!merged[key]&&value)merged[key]=value;
+  }
+  return cleanDocumentLeadExtraction({...merged,otherFields:extras});
 }
 
 export function bestDocumentExtraction(raw:string){
