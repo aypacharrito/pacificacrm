@@ -172,3 +172,182 @@ ipcRenderer.on('pacifica:carrier-fill', (_event, login) => {
   put(password, login?.password);
 });
 ipcRenderer.on('pacifica:carrier-open-login', () => { openLogin(); });
+
+// ---- Teach Cove (2026-12-05) ----
+// Only while the owner has Teach Cove on: reports each box he fills (label + value, or no value
+// for anything private), the buttons he uses to move on, and premiums shown on the page.
+// When Cove fills a quote, it puts learned values in empty boxes only and moves on only through a
+// "Next / Continue / Get quote" button it saw him use. It never presses bind, buy, pay, sign or submit.
+// Same patterns as quote-lessons.mjs (a sandboxed preload can't import it); a test keeps them equal.
+const SENSITIVE_LABEL = /pass(?:word|code|phrase)?|pwd|\bpin\b|ssn|social\s*sec|tax\s*id|\btin\b|\bein\b|bank|routing|\baba\b|account\s*(?:number|no|#)|acct|iban|card|\bcc\b|cvv|cvc|\bcsc\b|security\s*code|expir|\bexp\b|driver'?s?\s*lic|licen[cs]e\s*(?:number|no|#)|\bdln?\b|one[\s-]*time|\botp\b|verification\s*code|secret|answer/i;
+const SAFE_ADVANCE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed)\b/i;
+const COMMIT = /bind|purchase|buy|\bpay|issue|submit\s*(?:the\s*)?app|application|e-?sign|\bsign\b|signature|finali[sz]e|accept|agree|checkout|order|delete|cancel|remove|log\s*out|sign\s*out|email|send|print/i;
+const clip = (value, max) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
+let teaching = false;
+
+function labelOf(el) {
+  const by = el.getAttribute('aria-labelledby');
+  const named = by ? by.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ') : '';
+  const forLabel = el.id ? document.querySelector('label[for="' + CSS.escape(el.id) + '"]')?.textContent : '';
+  const wrap = el.closest('label')?.textContent;
+  const legend = (el.type === 'radio' || el.type === 'checkbox') ? el.closest('fieldset')?.querySelector('legend')?.textContent : '';
+  return clip(el.getAttribute('aria-label') || named || forLabel || wrap || legend || el.placeholder || el.name || el.title || '', 120);
+}
+function groupLabel(el) {
+  if (el.type !== 'radio') return labelOf(el);
+  const legend = el.closest('fieldset,[role=radiogroup]');
+  const text = legend?.querySelector('legend')?.textContent || legend?.getAttribute('aria-label') || '';
+  return clip(text || el.name || labelOf(el), 120);
+}
+// A stable way to find the same box next time. Generated ids (long digit runs) aren't stable.
+function selectorOf(el) {
+  const tag = el.tagName.toLowerCase();
+  if (el.id && !/\d{4,}|^[a-f0-9-]{16,}$/i.test(el.id)) return '#' + CSS.escape(el.id);
+  if (el.name) return tag + '[name="' + CSS.escape(el.name) + '"]' + (el.type === 'radio' ? '[value="' + CSS.escape(el.value) + '"]' : '');
+  const aria = el.getAttribute('aria-label');
+  if (aria) return tag + '[aria-label="' + CSS.escape(aria) + '"]';
+  const same = [...document.querySelectorAll(tag)];
+  return tag + ':nth-of-type-all(' + same.indexOf(el) + ')';
+}
+function find(selector) {
+  const all = /^([a-z]+):nth-of-type-all\((\d+)\)$/.exec(selector);
+  try { return all ? document.querySelectorAll(all[1])[Number(all[2])] || null : document.querySelector(selector); } catch { return null; }
+}
+function kindOf(el) {
+  if (el instanceof HTMLSelectElement) return 'select';
+  if (el instanceof HTMLTextAreaElement) return 'text';
+  if (el.type === 'radio') return 'radio';
+  if (el.type === 'checkbox') return 'checkbox';
+  if (el.type === 'date') return 'date';
+  return /^(text|email|tel|number|search|)$/i.test(el.getAttribute('type') || '') ? 'text' : '';
+}
+function privateBox(el) {
+  return secrets.has(el) || el.type === 'password' || /^cc-|one-time-code|password/i.test(el.autocomplete || '') ||
+    SENSITIVE_LABEL.test([labelOf(el), el.name, el.id, el.autocomplete].join(' '));
+}
+function step(el) {
+  const kind = kindOf(el);
+  if (!kind) return null;
+  const sensitive = privateBox(el);
+  let value = '';
+  if (!sensitive) {
+    if (kind === 'select') value = el.selectedOptions[0]?.textContent || el.value;
+    else if (kind === 'radio') value = labelOf(el) || el.value;
+    else if (kind !== 'checkbox') value = el.value;
+  }
+  return {kind, selector:selectorOf(el), label:kind === 'radio' ? groupLabel(el) : labelOf(el), name:clip(el.name, 80), type:clip(el.type, 20),
+    autocomplete:clip(el.autocomplete, 40), value:sensitive ? '' : clip(value, 180), checked:Boolean(el.checked), sensitive};
+}
+document.addEventListener('change', event => {
+  if (!teaching || !(event.target instanceof Element) || !event.target.matches('input,select,textarea')) return;
+  if (event.target.type === 'radio' && !event.target.checked) return;
+  const item = step(event.target);
+  if (item) ipcRenderer.send('pacifica:carrier-quote', {type:'step', step:item});
+}, true);
+document.addEventListener('click', event => {
+  if (!teaching) return;
+  const target = event.target instanceof Element ? event.target.closest('button,input[type=submit],input[type=button],a,[role=button]') : null;
+  if (!target) return;
+  const label = clip(target.textContent || target.getAttribute('value') || target.getAttribute('aria-label'), 80);
+  if (SAFE_ADVANCE.test(label) && !COMMIT.test(label)) ipcRenderer.send('pacifica:carrier-quote', {type:'step', step:{kind:'click', selector:selectorOf(target), label}});
+}, true);
+
+// Premiums: "$1,234.56" next to words like premium / total / monthly. Only the keyword and amount are sent.
+const MONEY = /\b(total premium|full term premium|policy premium|(?:6|six|12)[- ]?month premium|annual premium|monthly payment|down payment|pay in full|premium|total)\b[^$\n]{0,40}\$\s?([\d,]+(?:\.\d{2})?)/gi;
+let lastPremiums = '';
+function premiums() {
+  if (!document.body) return;
+  const found = [];
+  for (const m of (document.body.innerText || '').slice(0, 200000).matchAll(MONEY)) {
+    found.push({label:m[1].toLowerCase(), amount:Number(m[2].replace(/,/g, ''))});
+    if (found.length >= 12) break;
+  }
+  const key = JSON.stringify(found);
+  if (!found.length || key === lastPremiums) return;
+  lastPremiums = key;
+  ipcRenderer.send('pacifica:carrier-quote', {type:'premiums', items:found});
+}
+let premiumTimer = 0, watchingPremiums = false;
+const premiumObserver = new MutationObserver(() => { clearTimeout(premiumTimer); premiumTimer = setTimeout(premiums, 800); });
+function watchPremiums(on) {
+  if (on && !watchingPremiums && document.documentElement) { premiumObserver.observe(document.documentElement, {childList:true, subtree:true, characterData:true}); watchingPremiums = true; premiums(); }
+  if (!on && watchingPremiums) { premiumObserver.disconnect(); watchingPremiums = false; }
+}
+ipcRenderer.on('pacifica:carrier-teach', (_event, value) => { teaching = Boolean(value?.on); lastPremiums = ''; watchPremiums(teaching); });
+
+function numbers(value) {
+  return [...String(value || '').matchAll(/(\d[\d,]*)(?:\.\d+)?\s*(k)?/gi)].map(([, n, k]) => Number(n.replace(/,/g, '')) * (k ? 1000 : 1));
+}
+function sameChoice(a, b) {
+  const x = numbers(a), y = numbers(b), scale = v => v > 0 && v < 1000 ? v * 1000 : v;
+  return x.length > 0 && x.length === y.length && x.every((v, i) => v === y[i] || scale(v) === scale(y[i]));
+}
+const same = (a, b) => clip(a, 180).toLowerCase() === clip(b, 180).toLowerCase();
+function setValue(el, value) {
+  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+  el.dispatchEvent(new Event('input', {bubbles:true}));
+  el.dispatchEvent(new Event('change', {bubbles:true}));
+}
+function fillOne(item) {
+  let el = find(item.selector);
+  if (!el || !shown(el) || privateBox(el)) return false;
+  if (item.kind === 'select' && el instanceof HTMLSelectElement) {
+    if (el.selectedIndex > 0 && el.value) return false; // owner already chose
+    const option = [...el.options].find(o => same(o.textContent, item.value) || same(o.value, item.value)) || [...el.options].find(o => sameChoice(o.textContent, item.value));
+    if (!option) return false;
+    setValue(el, option.value);
+    return true;
+  }
+  if (item.kind === 'radio') {
+    const group = el.name ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')] : [el];
+    if (group.some(r => r.checked)) return false;
+    const pick = group.find(r => same(labelOf(r), item.value) || same(r.value, item.value) || sameChoice(labelOf(r), item.value));
+    if (!pick) return false;
+    pick.click();
+    return true;
+  }
+  if (item.kind === 'checkbox') {
+    const want = item.value === 'checked';
+    if (el.checked === want) return false;
+    el.click();
+    return true;
+  }
+  if (el.value) return false; // never overwrite what's there
+  setValue(el, item.value);
+  return true;
+}
+function unknownBoxes(known) {
+  const out = [];
+  for (const el of document.querySelectorAll('input,select,textarea')) {
+    const kind = kindOf(el);
+    if (!kind || !shown(el) || privateBox(el) || el.type === 'hidden') continue;
+    const selector = selectorOf(el);
+    if (known.has(selector)) continue;
+    if (kind === 'radio' ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')].some(r => r.checked) : kind === 'checkbox' ? true : el.value) continue;
+    if (kind === 'radio' && out.some(u => u.name && u.name === el.name)) continue;
+    const label = kind === 'radio' ? groupLabel(el) : labelOf(el);
+    if (!label) continue;
+    const options = kind === 'select' ? [...el.options].map(o => clip(o.textContent, 80)).filter(Boolean).slice(0, 30)
+      : kind === 'radio' ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')].map(r => labelOf(r)).slice(0, 30) : [];
+    out.push({selector, label, kind, options, name:el.name});
+    if (out.length >= 25) break;
+  }
+  return out.map(item => ({selector:item.selector, label:item.label, kind:item.kind, options:item.options}));
+}
+ipcRenderer.on('pacifica:carrier-quote-fill', (_event, plan) => {
+  const items = Array.isArray(plan?.fields) ? plan.fields : [];
+  // Portals render pages in steps; give the page a moment, then fill in order.
+  setTimeout(() => {
+    let filled = 0;
+    for (const item of items) if (item && typeof item.selector === 'string' && typeof item.value === 'string' && fillOne(item)) filled++;
+    const known = new Set(items.map(item => item.selector));
+    const unknown = unknownBoxes(known);
+    let advanced = false;
+    const button = plan?.advance ? find(plan.advance.selector) : null;
+    const label = button ? clip(button.textContent || button.getAttribute('value') || button.getAttribute('aria-label'), 80) : '';
+    if (button && !unknown.length && shown(button) && SAFE_ADVANCE.test(label) && !COMMIT.test(label)) { advanced = true; setTimeout(() => button.click(), 400); }
+    ipcRenderer.send('pacifica:carrier-quote', {type:'filled', filled, unknown, advanced});
+    watchPremiums(true);
+  }, 600);
+});

@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import portals from './carrier-portals.json' with {type:'json'};
 import {pageBounds} from './connected-browser.mjs';
 import {cleanLogin} from './carrier-sign-ins.mjs';
+import {createQuoteCoach,pageKey} from './quote-lessons.mjs';
 
 export function carrierDestination(carrier, value) {
   try {
@@ -67,8 +68,10 @@ const BLOCKED = {
   captcha:name => name + ' wants you to confirm you’re not a robot. Finish that and press Sign in.',
   code:name => name + ' sent a verification code. Enter it to finish signing in.',
 };
-export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null}) {
+export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null, lessons = null}) {
   const tabs = new Map();
+  const coach = lessons ? createQuoteCoach({store:lessons, send:(wc, channel, value) => { if (!wc.isDestroyed()) wc.send(channel, value); },
+    onChange:id => { if (id === active) publish(); }}) : null;
   const forgetting = new Set();
   let member = '', active = '';
   const current = () => tabs.get(active);
@@ -79,13 +82,15 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const saved = tab && vault ? vault.get(tab.hash) : null;
     return {id:active, host:site && carrierDestination(tab.carrier, site) ? new URL(site).hostname : '',
       loading:Boolean(contents?.isLoading()), error:tab?.error || '', back:Boolean(contents?.navigationHistory.canGoBack()),
-      saved:saved?.username || '', canSave:Boolean(vault?.available()), notice:tab?.notice || ''};
+      saved:saved?.username || '', canSave:Boolean(vault?.available()), notice:tab?.notice || '',
+      quote:tab && coach ? coach.status(active, tab.carrier.id) : null};
   }
   const publish = () => onState(state());
   function remove(id) {
     const tab = tabs.get(id);
     if (!tab) return;
     tabs.delete(id);
+    coach?.end(id);
     if (active === id) active = '';
     const win = getWindow();
     if (win && !win.isDestroyed()) win.contentView.removeChildView(tab.view);
@@ -139,6 +144,10 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       return {action:'deny'};
     });
     for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
+    // Cove's "fill and continue" picks up each new page of the quote.
+    const onPage = () => { if (carrierDestination(carrier, wc.getURL())) coach?.navigated(id, pageKey(wc.getURL()), wc); };
+    wc.on('did-stop-loading', onPage);
+    wc.on('did-navigate-in-page', (_event, _url, main) => { if (main !== false) onPage(); });
     // Each new page needs the dark style again, and a repaint so it never shows as an empty box.
     wc.on('did-navigate', () => { tab.darkCss = null; });
     wc.on('dom-ready', () => void paintTheme(tab));
@@ -329,5 +338,35 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     publish();
     return savedSignIn(id, scope, portal);
   }
-  return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn};
+  // Teach Cove / fill a quote. The client's worksheet comes from the Quoter page; it stays in memory
+  // for this run only and is never written as typed text (see quote-lessons.mjs).
+  function quote(id, name, value) {
+    const tab = tabs.get(id);
+    if (!tab || !coach) throw Error('Open a carrier tab in the Pacifica app first.');
+    const wc = tab.view.webContents;
+    const page = carrierDestination(tab.carrier, wc.getURL()) ? pageKey(wc.getURL()) : '';
+    if ((name === 'teach' || name === 'fill') && !page) throw Error('Wait for the ' + tab.carrier.name + ' page to load.');
+    const client = value?.client && typeof value.client === 'object' ? value.client : null;
+    tab.error = '';
+    if (name === 'teach') coach.teach(id, tab.carrier.id, client, wc);
+    else if (name === 'fill') coach.fill(id, tab.carrier.id, client, Boolean(value?.auto), wc, page);
+    else if (name === 'stop') tab.notice = coach.stop(id, wc);
+    else if (name === 'learn') coach.learn(id, value?.mappings, wc, page);
+    else if (name === 'forget-lessons') { coach.forget(id, tab.carrier.id); tab.notice = 'Cove forgot what it learned in ' + tab.carrier.name + '.'; }
+    else throw Error('Unknown Cove action.');
+    publish();
+    return state();
+  }
+  function observe(event, payload) {
+    const entry = [...tabs.entries()].find(([, item]) => item.view.webContents === event?.sender);
+    if (!entry || !coach || !payload || typeof payload !== 'object') return;
+    const [id, tab] = entry;
+    const wc = tab.view.webContents, frame = event.senderFrame;
+    if (!frame || frame.parent || !carrierDestination(tab.carrier, frame.url) || !carrierDestination(tab.carrier, wc.getURL())) return;
+    const page = pageKey(wc.getURL());
+    if (payload.type === 'step' && payload.step && typeof payload.step === 'object') coach.observe(id, {type:'step', step:{...payload.step, page}});
+    else if (payload.type === 'filled') coach.observe(id, {...payload, unknown:Array.isArray(payload.unknown) ? payload.unknown.map(u => ({...u, page})) : []});
+    else coach.observe(id, payload);
+  }
+  return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn, quote, observe};
 }

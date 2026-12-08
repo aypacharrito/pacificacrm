@@ -3,6 +3,7 @@ import electronUpdater from "electron-updater";
 import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
 import {createSignInVault} from "./carrier-sign-ins.mjs";
+import {createLessonStore} from "./quote-lessons.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
@@ -69,14 +70,17 @@ const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContent
 const bedrockTools=createBedrockTools({file:path.join(app.getPath("userData"),"bedrock-grant.bin"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 app.on("will-quit",()=>bedrockTools.stop("Pacifica closed."));
 const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
+// Cove's quote lessons: field mappings, coverage choices and premiums only, encrypted like the sign-ins.
+const quoteLessons=createLessonStore({file:path.join(app.getPath("userData"),"cove-quote-lessons.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 // Which carriers to open at launch (ids, addresses, names; no sign-ins), so they sign in before the workspace loads.
 const carrierWarmFile=path.join(app.getPath("userData"),"carrier-warm.json");
 const carrierWarmMemory={load:()=>JSON.parse(fs.readFileSync(carrierWarmFile,"utf8")),save:value=>{fs.mkdirSync(path.dirname(carrierWarmFile),{recursive:true});fs.writeFileSync(carrierWarmFile+".tmp",JSON.stringify(value),{mode:0o600});fs.renameSync(carrierWarmFile+".tmp",carrierWarmFile)}};
 setInterval(()=>carrierTabs.keepWarm(),60*1000)?.unref?.();
-const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
+const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,lessons:quoteLessons,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
   if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:carrier-state',state);
 }});
 ipcMain.on('pacifica:carrier-login',(event,payload)=>carrierTabs.login(event,payload));
+ipcMain.on('pacifica:carrier-quote',(event,payload)=>carrierTabs.observe(event,payload));
 function trustedPageControl(event){return trustedMain(event)&&event.senderFrame===mainWindow.webContents.mainFrame&&/^\/dashboard(?:\/|$)/.test(new URL(event.senderFrame.url).pathname)}
 let localWritingJob = null;
 function inPrivateWorkspace(event) {
@@ -147,6 +151,7 @@ for(const [channel,handler] of Object.entries({
  'pacifica:carrier-signin-remove':(_event,id,scope,portal)=>carrierTabs.removeSignIn(id,scope,portal),
  'pacifica:carrier-bounds':(_event,id,value)=>carrierTabs.bounds(id,value),
  'pacifica:carrier-action':(_event,id,name)=>carrierTabs.action(id,name),
+ 'pacifica:carrier-quote-action':(_event,id,name,value)=>carrierTabs.quote(id,name,value),
  'pacifica:carrier-bedrock':async ()=>{
    if(process.platform!=='win32'||!process.env.LOCALAPPDATA||!carrierTabs.state().id)throw Error('Open a carrier tab on Windows first.');
    const launcher=path.join(process.env.LOCALAPPDATA,'Programs','Bedrock','Bedrock.exe');
