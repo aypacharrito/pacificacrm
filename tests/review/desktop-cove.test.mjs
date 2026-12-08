@@ -137,5 +137,9 @@ test('Cove keeps one entry point on screen and draws its panel as a smooth round
   const panel=Win.all.find(win=>win.surface==='panel');
   assert.equal(panel.options.transparent,true);
   assert.equal(panel.options.backgroundMaterial,undefined,'no acrylic rectangle behind the rounded card');
+  // Pressing the bubble focuses the bubble window, so the open panel is not focused: a second click still closes it.
+  panel.visible=true;panel.focused=false;
+  h.ipcMain.emit('cove:toggle',{sender:bubble.webContents});
+  assert.equal(panel.visible,false,'second bubble click closes Cove even when the panel lost focus');
  }finally{h.cove.dispose();h.cleanup()}
 });

@@ -1,4 +1,5 @@
 import {authenticateGmailPush} from '../gmail-triage-google';
+import {after} from 'next/server';
 import {isConnectedConfigured, signalGmail} from './store';
 
 export function connectedPushConfig() {
@@ -28,6 +29,9 @@ export async function gmailPush(request: Request) {
   } catch { return new Response(null, {status: 400}); }
   // The delivery is a hint. The account lease owns the Gmail history cursor, so
   // replays, duplicate hints and reordered push messages cannot skip mail changes.
-  try { await signalGmail(email); return new Response(null, {status: 204}); }
+  // Right after the response: sync that mailbox now, then Cove's net checks the new mail.
+  try { await signalGmail(email); }
   catch { return new Response(null, {status: 503}); }
+  try { after(async () => (await import('../cove-net/ping')).syncAndPingMailbox(email)); } catch { /* no request scope (tests, scripts): the hourly pass catches it */ }
+  return new Response(null, {status: 204});
 }

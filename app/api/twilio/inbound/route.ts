@@ -14,6 +14,10 @@ import { sendExpoPush } from "../../../lib/expo-push";
 import { after } from "next/server";
 import {isSmsStopReply,isSmsStartReply} from "../../../lib/message-inbox";
 
+// Loaded only when a ping is due, so the webhook itself stays light.
+const pingWorkspace=async(workspaceId:string,reason:'sms'|'call'|'lead')=>(await import("../../../lib/cove-net/ping")).pingWorkspace(workspaceId,reason);
+
+
 export const runtime = "nodejs";
 
 const help = /^\s*(help|info)\s*[.!]?\s*$/i;
@@ -167,12 +171,18 @@ export async function POST(request: Request) {
       return { ...current, leads };
     });
     if (!duplicate)
-      after(() => sendExpoPush(
-        workspace.profile.expoPushToken,
-        matched ? "New Pacifica message" : "New Pacifica lead",
-        body,
-        { channel: "sms" },
-      ));
+      after(async () => {
+        // Cove's net checks the new text at the same time as the phone alert (it never throws).
+        const ping = isStop ? Promise.resolve() : pingWorkspace(assignment.workspaceId, "sms");
+        try {
+          return await sendExpoPush(
+            workspace.profile.expoPushToken,
+            matched ? "New Pacifica message" : "New Pacifica lead",
+            body,
+            { channel: "sms" },
+          );
+        } finally { await ping; }
+      });
     logEvent("inbound_sms_saved", {
       workspaceId: assignment.workspaceId,
       matched,

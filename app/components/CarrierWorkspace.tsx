@@ -15,6 +15,7 @@ type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
   select:(id:string, member:string, portal?:{url:string; name:string})=>Promise<TabState>;
   signIn?:unknown;
+  warm?:(items:{id:string; portal:{url:string; name:string}}[], member:string)=>Promise<string[]>;
   bounds:(id:string, value:{visible:boolean; bounds?:Box; dark?:boolean})=>Promise<void>;
   action:(id:string, name:TabAction)=>Promise<TabState>;
   onState:(callback:(state:TabState)=>void)=>()=>void;
@@ -46,6 +47,15 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     if(request) open(request.id);
   }
   useEffect(()=>bridge?.onState(setNativeState),[bridge]);
+  // Carriers with a saved sign-in start loading (and signing in) hidden as soon as the Quoter is mounted,
+  // so clicking one opens an already signed-in portal.
+  const warmKey=carrierPortals.map(item=>item.id+' '+item.url).join('|');
+  useEffect(()=>{
+    // Runs while the Quoter is mounted but hidden too (the workspace mounts it in the background at launch).
+    if(!bridge?.warm||!scope)return;
+    void bridge.warm(carrierPortals.map(item=>({id:item.id,portal:{url:item.url,name:item.name}})),scope).catch(()=>{});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[bridge,scope,warmKey]);
   useEffect(()=>{
     if (!bridge || !carrier || !visible) return;
     let cancelled=false, ready=false, timer=0;

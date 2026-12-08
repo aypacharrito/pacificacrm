@@ -172,6 +172,21 @@ export async function signalGmail(email: string) {
         grant.state !== 'reconnect' && (grant.retryAt || 0) <= now) await redis(['ZADD', jobs, 'XX', 'LT', now, String(pointer)]);
   }
 }
+/** The connected Google accounts a Gmail push is for, with the same checks signalGmail uses. */
+export async function gmailWatchers(email: string) {
+  const pointers = await redis(['SMEMBERS', watchKey(email)]);
+  if (!Array.isArray(pointers)) return [];
+  const now = Date.now(), found: Array<{owner: Owner; id: string}> = [];
+  for (const pointer of pointers.slice(0, 50)) {
+    try {
+      const [workspace, member, id] = JSON.parse(String(pointer)) as string[];
+      const grant = await getGrant({workspace, member}, id);
+      if (grant?.provider === 'google' && grant.email.toLowerCase() === email && grant.enabled.mail && grant.granted.mail &&
+          grant.state !== 'reconnect' && (grant.retryAt || 0) <= now) found.push({owner: {workspace, member}, id});
+    } catch { /* a malformed pointer is skipped */ }
+  }
+  return found;
+}
 export async function quota(owner: Owner, operation: string, budget: number) {
   // Reads against a deployment with no configured account store return an empty list or
   // a setup error. An authenticated request cannot open a provider without the store.
