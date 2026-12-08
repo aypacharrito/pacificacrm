@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {carrierPortals,quoterIntent} from '../app/lib/carrier-portals.ts';
+import {carrierPortals,carriersForLine,quoterIntent,workspaceCarriers} from '../app/lib/carrier-portals.ts';
 import {calculateSyntheticTowing} from '../app/lib/integon-value-diagnostic.ts';
 import {replayIntegonSample} from '../app/lib/integon-filed-sample.ts';
 import {carrierDestination,createCarrierTabs} from '../desktop/carrier-tabs.mjs';
@@ -48,4 +48,14 @@ test('native tabs reuse only the same member session, isolate carrier pages, and
   service.select('farmers','agency/member-b');assert.equal(views[1].closed,true);
   assert.notEqual(views[1].options.webPreferences.session,views[2].options.webPreferences.session);
   assert.throws(()=>service.select('other','agency/member-b'));service.reset();
+});
+
+test('the Quoter shows Life carriers under Life and the rest under Home & Auto; added carriers show on both', () => {
+  const list = workspaceCarriers([{id:'custom-acme', name:'Acme', url:'https://agents.acme-insurance.com/', custom:true}]);
+  const ids = line => carriersForLine(list, line).map(item => item.id);
+  assert.deepEqual(ids('life'), ['ethos', 'custom-acme']);
+  assert.ok(!ids('home-auto').includes('ethos'));
+  for (const id of ['mercury', 'national-general', 'farmers', 'bristol-west', 'hagerty', 'custom-acme']) assert.ok(ids('home-auto').includes(id), id);
+  assert.equal(carriersForLine(list).length, list.length, 'no line: every carrier');
+  assert.equal(carriersForLine(carrierPortals, 'life').length + carriersForLine(carrierPortals, 'home-auto').length, carrierPortals.length);
 });

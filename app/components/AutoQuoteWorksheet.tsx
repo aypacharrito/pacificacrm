@@ -1,6 +1,6 @@
 'use client';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {carrierPortals as builtInCarriers, type CarrierPortal} from '../lib/carrier-portals';
+import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {carrierPortals as builtInCarriers, carriersForLine, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import CarrierLogo from './CarrierLogo';
 import {coverageChoices,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
 import {contactMatches} from '../lib/contact-sync';
@@ -21,7 +21,7 @@ const additionalCovers=[
 ] as const;
 type CoverageControl=(typeof covers)[number]|(typeof additionalCovers)[number];
 type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'saved';id:string};
-type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void};
+type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
 type ScanFields={name:string;zip:string};
 const blank=(contact?:WorksheetContact):AutoWorksheet=>({id:crypto.randomUUID(),revision:0,updatedAt:'',fields:newWorksheet(contact)});
 const clock=(value:string)=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -33,7 +33,8 @@ async function quoteRequest<T,>(url:string,init?:RequestInit):Promise<T>{
   return result as T;
 }
 
-export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft}:Props){
+export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft,line}:Props){
+  const shownCarriers=useMemo(()=>carriersForLine(carrierPortals,line),[carrierPortals,line]);
   const [draft,setDraft]=useState(()=>blank());
   const [rows,setRows]=useState<WorksheetSummary[]>([]);
   const [dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
@@ -123,7 +124,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
     <div className={styles.quoteSide}>
     <section className={styles.carrierPanel} aria-label="Carrier portals">
       <h2>Carrier portals</h2>
-      <div className={styles.carrierTiles}>{carrierPortals.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)} title={`Open ${c.name} to price these details`}>
+      <div className={styles.carrierTiles}>{shownCarriers.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)} title={`Open ${c.name} to price these details`}>
         <CarrierLogo id={c.id} name={c.name}/><b>{c.name}</b><small>{c.service}</small></button>)}</div>
     </section>
     <aside className={styles.savedList} aria-label="Saved quotes">

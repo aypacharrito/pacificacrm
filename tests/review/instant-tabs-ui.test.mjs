@@ -122,3 +122,12 @@ test('Today, Clients and Reports stay mounted behind Activity and scrollbars are
   const layout=readFileSync('app/layout.tsx','utf8');
   assert.ok(layout.indexOf('detail-polish.css')>layout.indexOf('liquid-glass.css'),'detail layer loads after liquid glass');
 });
+
+test('the top switch reads Life / Home & Auto and the Messages list can scroll', () => {
+  const client = readFileSync('app/CRMClient.tsx','utf8');
+  assert.match(client, /line==="life"\?"Life":"Home & Auto"/);
+  assert.doesNotMatch(client, /"Home & Auto leads"/);
+  assert.match(client, /<CarrierWorkspace line=\{workspaceProfile\.mode==="insurance"\?activeLine:undefined\}/);
+  const css = readFileSync('app/detail-polish.css','utf8');
+  assert.match(css, /\.messages-layout>\.message-contacts \{[^}]*overflow-y:auto!important/);
+});
