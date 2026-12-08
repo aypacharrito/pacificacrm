@@ -311,8 +311,12 @@ export function makeQuery(parameters: URLSearchParams): MailQuery {
     if (!Number.isFinite(exact)) throw new ConnectedError(400, 'Use a valid search date.');
     return exact;
   };
-  const after = date('start'), end = date('end');
-  if (after && end && after > end) throw new ConnectedError(400, 'The start date must come before the end date.');
+  const start = date('start'), end = date('end');
+  // `since` (ms): only mail newer than what the person already has on screen, with a minute of overlap.
+  const sinceValue = Number(parameters.get('since'));
+  const since = Number.isFinite(sinceValue) && sinceValue > Date.now() - 31 * day && sinceValue < Date.now() + day ? Math.floor(sinceValue) - 60_000 : undefined;
+  const after = start && since ? Math.max(start, since) : start ?? since;
+  if (start && end && start > end) throw new ConnectedError(400, 'The start date must come before the end date.');
   return {view: asView(parameters.get('view')), folder: parameters.get('folder')?.slice(0, 1800) || undefined,
     keyword: word('q'), from: word('from'), subject: word('subject'), after, before: end ? end + day : undefined,
     attachments: parameters.get('attachments') === 'true'};

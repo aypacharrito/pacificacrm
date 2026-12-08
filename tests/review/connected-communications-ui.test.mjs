@@ -406,3 +406,45 @@ test('mail opens with the last inbox from this device, then refreshes it', async
     assert.equal(readMailCache(scope), null);
   } finally {await ui.close();}
 });
+
+test('coming back to Email asks only for mail newer than the list on screen and adds it on top', async () => {
+  const ui = await setup();
+  const now = Date.now();
+  const row = (id, subject, at) => ({id, subject, sender: 'Ana <ana@example.test>', at, preview: '', unread: false, starred: false, folders: [], inbox: true, sent: false,
+    hasAttachments: false, connection: 'google-account', source: 'src-' + id, account: 'me@example.test', provider: 'google'});
+  const requests = [];
+  let answer = {rows: [row('1', 'Older mail', now - 3600e3), row('2', 'Recent mail', now - 600e3)], coverage: [], next: 'more'};
+  globalThis.fetch = async (path) => {
+    if (path === '/api/connected/accounts') return Response.json({
+      accounts: [{id: 'google-account', provider: 'google', email: 'me@example.test', enabled: {mail: true}, actions: [], folders: []}],
+      preferences: {view: 'inbox', selected: []}, providers: {storage: true, google: true, microsoft: false, icloud: {mail: false, calendar: false}},
+    });
+    requests.push(String(path));
+    return Response.json(answer);
+  };
+  const props = {onSettings() {}, cacheScope: '["ws","incremental"]'};
+  const subjects = () => [...document.querySelectorAll('[aria-label="Messages"] button')].map(item => item.textContent).join(' | ');
+  try {
+    await ui.render(React.createElement(ConnectedMail, {...props, visible: true}));
+    await act(async () => {await idle();});
+    assert.equal(requests.length, 1);
+    assert.doesNotMatch(requests[0], /since=/, 'the first read is a full one');
+    await ui.render(React.createElement(ConnectedMail, {...props, visible: false}));
+    answer = {rows: [row('3', 'Brand new mail', now)], coverage: []};
+    await ui.render(React.createElement(ConnectedMail, {...props, visible: true}));
+    await act(async () => {await idle();});
+    assert.equal(requests.length, 2);
+    assert.match(requests[1], new RegExp('since=' + (now - 600e3)), 'asks only for mail after the newest row');
+    const text = subjects();
+    assert.ok(text.indexOf('Brand new mail') >= 0 && text.indexOf('Brand new mail') < text.indexOf('Recent mail'), 'new mail on top');
+    assert.match(text, /Older mail/, 'rows already shown stay');
+  } finally {await ui.close();}
+});
+
+test('the mail list query turns since into an after-date with a minute of overlap', async () => {
+  const {makeQuery} = await import('../../app/lib/connected/service.ts');
+  const since = Date.now() - 3600e3;
+  assert.equal(makeQuery(new URLSearchParams({view: 'inbox', since: String(since)})).after, since - 60000);
+  assert.equal(makeQuery(new URLSearchParams({view: 'inbox', since: '1'})).after, undefined, 'ancient values are ignored');
+  assert.equal(makeQuery(new URLSearchParams({view: 'inbox'})).after, undefined);
+});
