@@ -70,6 +70,8 @@ window.fetch=async(input,init)=>{
  const url=new URL(typeof input==='string'?input:input instanceof Request?input.url:input.toString(),base);
  if(url.origin!==new URL(base).origin)throw Error('External requests are disabled in the design preview.');
  if(!url.pathname.startsWith('/api/'))return originalFetch(input,init);
+ // VIN decode fixture (the real route asks NHTSA vPIC).
+ if(url.pathname==='/api/vin')return Response.json({vin:'WBA5R1C06MFK55877',vehicle:'2021 BMW 330i',details:{modelYear:'2021',make:'BMW',model:'330i',trim:'',bodyClass:'Sedan/Saloon'},warning:'',source:'NHTSA vPIC'});
  if(url.pathname==='/api/crm/quote-worksheet'){
   const key=workspaceId+':worksheets';
   const rows:AutoWorksheet[]=JSON.parse(sessionStorage.getItem(key)||'[]');

@@ -484,7 +484,7 @@ test('Life and Home & Auto show distinct questions and retain edits across line 
  try{
   const calls=[];
   globalThis.fetch=async(url,init)=>{if(init?.method==='POST'){calls.push(JSON.parse(init.body));return Response.json({status:'no-match',results:[]});}return Response.json({rows:[]});};
-  await render('life');assert.match(desk().textContent,/Life coverage/);assert.doesNotMatch(desk().textContent,/Garaging ZIP|Bodily injury|Vehicle & term/);
+  await render('life');assert.match(desk().textContent,/Life coverage/);assert.doesNotMatch(desk().textContent,/Street address|ZIP code|Bodily injury|Vehicle & term/);
   assert.doesNotMatch(desk().textContent,/Insurance Toolkits/);assert.match(desk().textContent,/Compare life rates/);
   await select('Product','Term life');await select('Quote by','Premium budget');
   assert.match(desk().textContent,/premium budget \(\$\)/i);assert.match(desk().textContent,/Return of premium/);
@@ -496,7 +496,7 @@ test('Life and Home & Auto show distinct questions and retain edits across line 
   assert.equal(desk().querySelector('[data-private-review] textarea').value,'');assert.equal(calls[0].life.product,'Term life');
   assert.match(desk().textContent,/No approved rate matches/);assert.doesNotMatch(desk().textContent,/\$[0-9]/);
   await act(async()=>button('Add carrier quote').click());assert.ok(desk().querySelector('input[aria-label="Rate sheet or illustration reference"]'));
-  await render('home-auto');assert.match(desk().textContent,/Garaging ZIP/);assert.doesNotMatch(desk().textContent,/Life coverage/);
+  await render('home-auto');assert.match(desk().textContent,/Street address.*ZIP code.*Driver.*Get quote/);assert.doesNotMatch(desk().textContent,/Life coverage/);
   await select('Collision','$500');
   await render('life');assert.equal(desk().querySelector('[aria-label="Product"]').value,'Term life');
   await render('home-auto');assert.equal(desk().querySelector('[aria-label="Collision"]').value,'$500');

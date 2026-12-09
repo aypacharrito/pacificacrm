@@ -10,9 +10,19 @@ export const coverageChoices = {
 } as const;
 
 export const emptyWorksheet = {
-  name:'', phone:'', email:'', zip:'', effectiveDate:'', vehicle:'', vin:'', annualMiles:'',
+  name:'', phone:'', email:'', street:'', city:'', state:'', zip:'', effectiveDate:'', vehicle:'', vin:'', annualMiles:'',
+  modelYear:'', bodyType:'', liabilitySymbol:'', physicalDamageSymbol:'', vehicleUse:'', term:'',
+  maritalStatus:'', yearsLicensed:'', points:'',
   bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:'', medicalPayments:'', towing:'',
 };
+/** Rating choices for the Home & Auto quoter (see rate-books/coast-national-ca.ts). */
+export const ratingChoices = {
+  bodyType: ['Sedan','Coupe','SUV','Truck','Van','Station wagon'],
+  vehicleUse: ['Pleasure / commute','Business','Artisan','Rideshare'],
+  term: ['6 months','12 months'],
+  maritalStatus: ['Single','Married'],
+  points: ['0','2','3','4','5','6','7','8','9','10','11','12','13','14','15+'],
+} as const;
 export const lifeDefaults={product:'Final expense',tier:'',benefit:'',state:'',birthDate:'',age:'',sex:'',nicotine:'',faceAmount:'',amountBasis:'Face amount',premium:'',termLength:'',returnOfPremium:''};
 export type LifeFields=typeof lifeDefaults;
 export const emptyOffer={carrier:'',plan:'',coverage:'',premium:'',frequency:'Monthly',quotedOn:'',reference:''};
@@ -23,7 +33,8 @@ export type WorksheetSummary = Pick<AutoWorksheet,'id'|'revision'|'updatedAt'> &
 export type WorksheetContact = {id:number; name:string; phone?:string; email?:string; zip?:string; vehicle?:string; vin?:string; state?:string; dateOfBirth?:string};
 export const newWorksheet = (contact?:WorksheetContact):WorksheetFields=>({...emptyWorksheet,
   contactId:contact?.id??null, name:contact?.name||'', phone:contact?.phone||'', email:contact?.email||'',
-  zip:contact?.zip||'', vehicle:contact?.vehicle||'', vin:contact?.vin||''});
+  zip:contact?.zip||'', vehicle:contact?.vehicle||'', vin:contact?.vin||'',
+  state:contact?.state?.match(/^[A-Za-z]{2}$/)?.[0]?.toUpperCase()||''});
 export const worksheetSummary = ({id,revision,updatedAt,fields}:AutoWorksheet):WorksheetSummary=>({id,revision,updatedAt,name:fields.name});
 export const isWorksheetId = (id:unknown):id is string=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id);
 
@@ -43,7 +54,15 @@ export function worksheetFields(raw:unknown):WorksheetFields {
   if(!fields.name)throw new WorksheetError('Enter the customer’s name to save this draft.');
   if(fields.phone&&!/^(?:1)?\d{10}$/.test(fields.phone.replace(/\D/g,'')))throw new WorksheetError('Enter a 10-digit phone number.');
   if(fields.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email))throw new WorksheetError('Check the email address.');
-  if(fields.zip&&!/^\d{5}(?:-\d{4})?$/.test(fields.zip))throw new WorksheetError('Check the garaging ZIP code.');
+  if(fields.zip&&!/^\d{5}(?:-\d{4})?$/.test(fields.zip))throw new WorksheetError('Check the ZIP code.');
+  fields.state=fields.state.toUpperCase();
+  if(fields.state&&!/^[A-Z]{2}$/.test(fields.state))throw new WorksheetError('Enter a two-letter state.');
+  if(fields.modelYear&&!/^(19|20)\d{2}$/.test(fields.modelYear))throw new WorksheetError('Check the model year.');
+  if(fields.yearsLicensed&&!/^\d{1,2}$/.test(fields.yearsLicensed))throw new WorksheetError('Enter years licensed as a whole number.');
+  for(const key of ['liabilitySymbol','physicalDamageSymbol'] as const)if(fields[key]&&!/^\d{1,2}$/.test(fields[key]))throw new WorksheetError('Vehicle symbols are whole numbers.');
+  for(const key of Object.keys(ratingChoices) as (keyof typeof ratingChoices)[]){
+    if(fields[key]&&!(ratingChoices[key] as readonly string[]).includes(fields[key]))throw new WorksheetError('Choose a listed driver or vehicle option.');
+  }
   fields.vin=fields.vin.toUpperCase();
   if(fields.vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(fields.vin))throw new WorksheetError('Enter a 17-character VIN or leave it blank and describe the vehicle.');
   if(fields.annualMiles&&!/^\d{1,6}$/.test(fields.annualMiles))throw new WorksheetError('Enter annual mileage as a whole number.');

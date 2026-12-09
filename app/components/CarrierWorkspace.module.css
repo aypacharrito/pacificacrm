@@ -117,3 +117,12 @@
 .cove small{flex-basis:100%;color:var(--desk-muted);font-size:.78rem}
 .cove .recording::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff3b30;margin-inline-end:7px;vertical-align:middle}
 .premium{font-variant-numeric:tabular-nums}
+/* Home & Auto: address, rating fields and the rated quote. */
+.stateZip {display:grid;grid-template-columns:minmax(64px,.7fr) minmax(0,1.3fr);gap:14px 12px;min-width:0}
+.fieldNote {display:block;margin-top:8px;font-size:.77rem;color:var(--desk-muted)}
+.rateTotal {display:grid;gap:4px;margin:14px 0 6px;padding:14px 16px;border-radius:12px;background:var(--desk-card)}
+.rateTotal b {font-size:clamp(26px,2.4vw,32px);font-weight:680;letter-spacing:-.03em;color:var(--desk-text)}
+.rateTotal small,.quoteSummary .rateNote,.quoteSummary .rateSource {font-size:.77rem;color:var(--desk-muted)}
+.rateSource {margin-top:10px;line-height:1.45}
+.rateNote {display:block;line-height:1.4;margin:6px 0}
+.quoteForm .fieldPairs>label {align-content:start}
