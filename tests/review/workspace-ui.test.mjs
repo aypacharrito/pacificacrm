@@ -53,7 +53,7 @@ test('Cove opens as an integrated navigation page with follow-ups and a composer
   await waitForText(/What Cove watches/);
   const dialog=document.getElementById('pacifica-assistant');
   assert.ok(dialog.querySelector('textarea[aria-label="Message Cove"]'));
-  assert.deepEqual([...dialog.querySelectorAll('.cove-side button span')].map(node=>node.textContent),['Follow-ups','Tasks','Email','Meetings','Texts & calls','Activity','What Cove watches','Tools']);
+  assert.deepEqual([...dialog.querySelectorAll('.cove-side button span')].map(node=>node.textContent),['Follow-ups','Tasks','Email','Meetings','Texts & calls','Activity','Stars','What Cove watches','Shortcuts']);
   assert.deepEqual([...dialog.querySelectorAll('.cove-tabs button')].map(node=>node.firstChild.textContent),['Today','Later','Done','Removed']);
   assert.equal(dialog.querySelector('.ai-starters'),null,'no "Plan my calls" / "Write a follow-up" buttons');
   assert.equal(dialog.querySelector('.ai-compact-transcript'),null,'no saved chat transcript');

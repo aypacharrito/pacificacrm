@@ -11,7 +11,7 @@ import {describeDue, dueGroup, dueTime, localDay, newTaskId, trimTasks, type Cov
  * follow-ups for everything David handed Cove (tasks and requests), plus what came in (email, texts, calls,
  * leads, renewals, quotes from Cove's net) and his meetings. */
 
-export type CoveView = 'followups' | 'tasks' | 'email' | 'meetings' | 'calls' | 'activity' | 'net' | 'tools';
+export type CoveView = 'followups' | 'tasks' | 'email' | 'meetings' | 'calls' | 'activity' | 'net' | 'stars' | 'tools';
 type Meeting = {id: string; title: string; start: string; end: string; allDay?: boolean; meeting?: string; link?: string; location?: string; source: string; calendarName?: string; account?: string};
 
 export type Followup = {
@@ -203,7 +203,7 @@ export function CoveSidebar({view, onView, counts, working, name}: {view: CoveVi
   </li>;
   return <nav className="cove-side" aria-label={name + ' sections'}>
     <ul>{rows.map(item)}</ul>
-    <ul className="cove-side-foot">{([['net', `What ${name} watches`, 'shield'], ['tools', 'Tools', 'gear']] as Array<[CoveView, string, string]>).map(item)}</ul>
+    <ul className="cove-side-foot">{([['stars', 'Stars', 'star'], ['net', `What ${name} watches`, 'shield'], ['tools', 'Shortcuts', 'gear']] as Array<[CoveView, string, string]>).map(item)}</ul>
   </nav>;
 }
 
