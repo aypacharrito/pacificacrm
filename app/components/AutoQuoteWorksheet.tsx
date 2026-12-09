@@ -1,12 +1,13 @@
 'use client';
-import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {carrierPortals as builtInCarriers, carriersForLine, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import CarrierLogo from './CarrierLogo';
 import LifeHealthReview from './LifeHealthReview';
 import LifeComparison from './LifeComparison';
-import {coverageChoices,lifeDefaults,type LifeFields,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
+import {coverageChoices,ratingChoices,lifeDefaults,type LifeFields,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
 import {contactMatches} from '../lib/contact-sync';
 import Icon from './Icon';
+import type {RateResult} from '../lib/auto-rater';
 import styles from './CarrierWorkspace.module.css';
 
 const endpoint='/api/crm/quote-worksheet';
@@ -25,6 +26,8 @@ type CoverageControl=(typeof covers)[number]|(typeof additionalCovers)[number];
 type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'saved';id:string};
 type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
 type ScanFields={name:string;zip:string};
+type VinDecode={vehicle?:string;details?:{modelYear?:string;bodyClass?:string;trim?:string};warning?:string;error?:string};
+const dollars=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const clock=(value:string)=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 
 async function quoteRequest<T,>(url:string,init?:RequestInit):Promise<T>{
@@ -53,6 +56,9 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
   const running=useRef(false);
   const [handledContact,setHandledContact]=useState<number|null>(null);
   const [reload,setReload]=useState(0);
+  const [quote,setQuote]=useState<RateResult|null>(null),[quoteError,setQuoteError]=useState(''),[quoting,setQuoting]=useState(false);
+  const [vinStatus,setVinStatus]=useState('');
+  const vinRequest=useRef<AbortController|null>(null);
   const fields=draft.fields;
   // Cove fills carrier portals from the quote that is open here.
   useEffect(()=>{onDraft?.(fields);},[fields,onDraft]);
@@ -69,10 +75,36 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
     return ()=>{controller.abort();};
   },[reload,readEndpoint]);
   function edit<K extends keyof WorksheetFields>(key:K,value:WorksheetFields[K]){
-    setDraft(previous=>({...previous,fields:{...previous.fields,[key]:value}}));setDirty(true);setNotice('');setError('');
+    setDraft(previous=>({...previous,fields:{...previous.fields,[key]:value}}));setDirty(true);setNotice('');setError('');setQuote(null);setQuoteError('');
+  }
+  // A full VIN fills year, make, model and body type from NHTSA's free decoder (server route /api/vin).
+  async function decodeVin(vin:string){
+    vinRequest.current?.abort();
+    if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)){setVinStatus(vin.length===17?'VINs use letters and numbers, never I, O or Q.':'');return;}
+    const controller=new AbortController();vinRequest.current=controller;setVinStatus('Looking up this VIN…');
+    try{
+      const response=await fetch('/api/vin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({vin}),signal:controller.signal});
+      const result=await response.json() as VinDecode;
+      if(controller.signal.aborted)return;
+      if(!response.ok||!result.vehicle){setVinStatus(result.error||'This VIN could not be decoded. Enter the vehicle below.');return;}
+      const {bodyTypeFrom}=await import('../lib/auto-rater');
+      const body=bodyTypeFrom(result.details?.bodyClass||''),year=result.details?.modelYear||'';
+      const vehicle=[result.vehicle,result.details?.trim].filter(Boolean).join(' ');
+      setDraft(previous=>previous.fields.vin!==vin?previous:({...previous,fields:{...previous.fields,vehicle,modelYear:/^\d{4}$/.test(year)?year:previous.fields.modelYear,bodyType:body||previous.fields.bodyType}}));
+      setDirty(true);setQuote(null);
+      setVinStatus([result.details?.bodyClass,result.warning?'NHTSA: '+result.warning:''].filter(Boolean).join(' · ')||'Vehicle filled from the VIN.');
+    }catch(e){if(!controller.signal.aborted)setVinStatus(e instanceof Error&&e.name==='AbortError'?'':'VIN lookup failed. Enter the vehicle below.');}
+  }
+  async function getQuote(){
+    setQuoting(true);setQuoteError('');
+    try{
+      const {rateWorksheet}=await import('../lib/auto-rater');
+      setQuote(rateWorksheet(worksheetFields({...fields,name:fields.name||'Test quote'})));
+    }catch(e){setQuote(null);setQuoteError(e instanceof Error?e.message:'This quote could not be rated.');}
+    finally{setQuoting(false);}
   }
   function show(next:AutoWorksheet,changed=false){
-    setDraft({...next,fields:{...newWorksheet(),...next.fields}});setDirty(changed);setPending(null);setSearch('');setScan(null);setNotice('');setError('');
+    setDraft({...next,fields:{...newWorksheet(),...next.fields}});setDirty(changed);setPending(null);setSearch('');setScan(null);setNotice('');setError('');setQuote(null);setQuoteError('');setVinStatus('');
   }
   async function switchTo(to:Destination){
     if(running.current)return;
@@ -126,6 +158,11 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
       {coverageChoices[key].map(option=><option key={option}>{option}</option>)}
     </select><small>{detail}</small></label>;
   }
+  function choice(key:keyof typeof ratingChoices,label:string,hint?:ReactNode){
+    return <label>{label}<select aria-label={label} value={fields[key]} onChange={e=>edit(key,e.target.value)}>
+      <option value="">Choose</option>{ratingChoices[key].map(option=><option key={option}>{option}</option>)}
+    </select>{hint}</label>;
+  }
   const life=fields.life;
   const lifeEdit=(key:keyof LifeFields,value:string)=>edit('life',{...lifeDefaults,...life,[key]:value});
   const lifeSelect=(key:keyof LifeFields,label:string,choices:string[])=><label>{label}<select aria-label={label} value={life?.[key]||''} onChange={e=>lifeEdit(key,e.target.value)}><option value="">Choose an option</option>{choices.map(choice=><option key={choice}>{choice}</option>)}</select></label>;
@@ -162,8 +199,13 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
           <label>Full name<input required autoComplete="off" maxLength={180} value={fields.name} onChange={e=>edit('name',e.target.value)} placeholder="Customer name"/></label>
           <label>Phone number<input type="tel" autoComplete="off" maxLength={32} value={fields.phone} onChange={e=>edit('phone',e.target.value)} placeholder="(555) 010-0123"/></label>
           <label>Email<input type="email" maxLength={180} value={fields.email} onChange={e=>edit('email',e.target.value)} placeholder="name@example.com"/></label>
-          {!isLife&&<label>Garaging ZIP<input inputMode="numeric" maxLength={10} value={fields.zip} onChange={e=>edit('zip',e.target.value)} placeholder="ZIP code"/></label>}
-        </div>
+          {!isLife&&<label>Street address<input autoComplete="off" maxLength={180} value={fields.street} onChange={e=>edit('street',e.target.value)} placeholder="123 Main St, Apt 4"/></label>}
+          {!isLife&&<label>City<input autoComplete="off" maxLength={80} value={fields.city} onChange={e=>edit('city',e.target.value)} placeholder="City"/></label>}
+          {!isLife&&<div className={styles.stateZip}>
+            <label>State<input autoComplete="off" maxLength={2} value={fields.state} onChange={e=>edit('state',e.target.value.toUpperCase())} placeholder="CA"/></label>
+            <label>ZIP code<input inputMode="numeric" maxLength={10} value={fields.zip} onChange={e=>edit('zip',e.target.value)} placeholder="ZIP code"/></label>
+          </div>}
+        </div>{!isLife&&<small className={styles.fieldNote}>The address is where the car is kept overnight. The ZIP sets the rating territory.</small>}
       </fieldset>
       {isLife&&life?<><fieldset disabled={busy}><legend>Life coverage</legend><div className={styles.fieldPairs}>
         {lifeSelect('product','Product',['Final expense','Term life'])}
@@ -181,18 +223,36 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
       </div><h3 className={styles.subhead}>Additional coverages</h3>
         <div className={styles.fieldPairs}>{additionalCovers.map(coverageField)}</div>
       </fieldset>
+      <fieldset disabled={busy}><legend>Driver</legend><div className={styles.fieldPairs}>
+        {choice('maritalStatus','Marital status')}
+        <label>Years licensed<input inputMode="numeric" maxLength={2} value={fields.yearsLicensed} onChange={e=>edit('yearsLicensed',e.target.value.replace(/\D/g,''))} placeholder="e.g. 8"/></label>
+        {choice('points','Violation points',<small>Points from tickets and at-fault accidents in the last 3 years. 0 points and 3+ years licensed is a California good driver.</small>)}
+      </div></fieldset>
       <fieldset disabled={busy}><legend>Vehicle &amp; term</legend><div className={styles.fieldPairs}>
+        <label>VIN<input maxLength={17} autoCapitalize="characters" value={fields.vin} onChange={e=>{const vin=e.target.value.toUpperCase().replace(/\s/g,'');edit('vin',vin);void decodeVin(vin);}} placeholder="17 characters"/>{vinStatus&&<small role="status">{vinStatus}</small>}</label>
         <label>Vehicle<input maxLength={180} value={fields.vehicle} onChange={e=>edit('vehicle',e.target.value)} placeholder="Year, make and model"/></label>
-        <label>VIN<input maxLength={17} autoCapitalize="characters" value={fields.vin} onChange={e=>edit('vin',e.target.value.toUpperCase())} placeholder="17 characters"/></label>
-        <label>Annual miles<input inputMode="numeric" maxLength={6} value={fields.annualMiles} onChange={e=>edit('annualMiles',e.target.value)}/></label>
+        <label>Model year<input inputMode="numeric" maxLength={4} value={fields.modelYear} onChange={e=>edit('modelYear',e.target.value.replace(/\D/g,''))} placeholder="e.g. 2021"/></label>
+        {choice('bodyType','Body type')}
+        <label>Annual miles<input inputMode="numeric" maxLength={6} value={fields.annualMiles} onChange={e=>edit('annualMiles',e.target.value.replace(/\D/g,''))}/></label>
+        {choice('vehicleUse','Vehicle use')}
         <label>Effective date<input type="date" value={fields.effectiveDate} onChange={e=>edit('effectiveDate',e.target.value)}/></label>
+        {choice('term','Policy term')}
+        <label>Liability symbol<input inputMode="numeric" maxLength={2} value={fields.liabilitySymbol} onChange={e=>edit('liabilitySymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 11"/><small>From the carrier’s VIN lookup (1–16)</small></label>
+        <label>Physical damage symbol<input inputMode="numeric" maxLength={2} value={fields.physicalDamageSymbol} onChange={e=>edit('physicalDamageSymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 10"/><small>From the carrier’s VIN lookup (1–31)</small></label>
       </div></fieldset></>}
-      <div className={styles.saveRow}><button className={styles.saveQuote} disabled={busy||(!dirty&&!!draft.revision)} type="submit">Save quote draft</button>
+      <div className={styles.saveRow}>{!isLife&&<button className={styles.saveQuote} disabled={busy||quoting} type="button" onClick={()=>void getQuote()}>{quoting?'Rating…':'Get quote'}</button>}<button className={styles.saveQuote} disabled={busy||(!dirty&&!!draft.revision)} type="submit">Save quote draft</button>
         <span role="status">{notice||(dirty?'Unsaved changes':draft.updatedAt?'Saved '+clock(draft.updatedAt):'')}</span></div>
       {error&&<p role="alert" className={styles.quoteError}>{error}</p>}
-    </form>{hasQuote&&<aside className={styles.quoteSummary} aria-label="Requested coverage">
-      <h2>Quote summary</h2><p>{fields.name||'New customer'}{fields.phone&&' · '+fields.phone}</p>
-      <dl>{[...covers,...additionalCovers].filter(([key])=>fields[key]).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{fields[key]}</dd></div>)}</dl>
+      {quoteError&&<p role="alert" className={styles.quoteError}>{quoteError}</p>}
+    </form>{(hasQuote||quote)&&<aside className={styles.quoteSummary} aria-label={quote?'Quote':'Requested coverage'}>
+      <h2>{quote?'Quote':'Quote summary'}</h2><p>{fields.name||'New customer'}{fields.phone&&' · '+fields.phone}</p>
+      {quote?<div className={styles.rateResult} data-rate-result>
+        <div className={styles.rateTotal}><small>{quote.rateBook.carrier} · {quote.termMonths}-month premium</small><b>{dollars(quote.total)}</b><small>{dollars(Math.round(quote.total/quote.termMonths*100)/100)} a month · {quote.goodDriver?'Good driver':'Not a good driver'}</small></div>
+        <dl>{quote.lines.map(line=><div key={line.key}><dt>{line.label} · {line.limit}</dt><dd>{line.premium===null?<span className={styles.rateNote}>{line.note}</span>:dollars(line.premium)}</dd></div>)}
+          <div><dt>Policy fee</dt><dd>{dollars(quote.policyFee)}</dd></div></dl>
+        {quote.notes.map(note=><p key={note} className={styles.rateNote}>{note}</p>)}
+        <p className={styles.rateSource}>Test quote from {quote.rateBook.insurer}’s filed California rate book ({quote.rateBook.filing}, effective Oct 19, 2023, in force through 2025). Bind only from the carrier’s own quote.</p>
+      </div>:<dl>{[...covers,...additionalCovers].filter(([key])=>fields[key]).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{fields[key]}</dd></div>)}</dl>}
     </aside>}</div>
     </div>
   </div>;
