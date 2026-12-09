@@ -121,7 +121,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   const [bedrockFiles,setBedrockFiles]=useState<Array<{name:string;dataUrl:string}>>([]);
   // Pacifica for Chrome: the installed version (null when missing) and an action waiting for David's OK.
   const [extensionVersion,setExtensionVersion]=useState<string|null>(null);
-  const [browserAsk,setBrowserAsk]=useState<{approval:Approval;answer:(allow:boolean)=>void}|null>(null);
+  const [browserAsk,setBrowserAsk]=useState<{approval:Approval;answer:(allow:boolean|"always")=>void}|null>(null);
   const [browserMissing,setBrowserMissing]=useState(false);
   useEffect(()=>{const check=()=>setExtensionVersion(browserExtension()?.version??null);check();const timer=window.setTimeout(check,1500);return()=>window.clearTimeout(timer)},[visible]);
   const toolsRef=useRef<HTMLDivElement>(null);
@@ -361,7 +361,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     try{
       const outcome=await runBrowserLoop({prompt:question,history:history.slice(-6),extension,
         step:async payload=>{const response=await fetch("/api/ai/browser",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,stars:stars.local?stars.stars:undefined})});const data=await response.json().catch(()=>({}));return response.ok?data:{error:data.error||"Cove could not finish that in your browser."}},
-        approve:approval=>new Promise<boolean>(resolve=>setBrowserAsk({approval,answer:allow=>{setBrowserAsk(null);resolve(allow)}})),
+        approve:approval=>new Promise<boolean|"always">(resolve=>setBrowserAsk({approval,answer:allow=>{setBrowserAsk(null);resolve(allow)}})),
         onStatus:text=>setResult(current=>current?{...current,summary:text}:current)});
       const declined=outcome.declined.length?` Not done (you said no): ${outcome.declined.join("; ")}.`:"";
       setResult({summary:outcome.text+declined,priorities:[],actions:[],draft:"",stars:outcome.stars});
@@ -496,7 +496,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
           const extension=due.star.browser?browserExtension():null;
           if(due.star.browser&&!extension)throw Error("it works in your Chrome tabs, so it needs Pacifica open in Chrome with the Pacifica for Chrome extension");
           if(extension){
-            // Nobody is there to approve, so a scheduled browser automation only reads.
+            // Nobody is there to approve: a scheduled browser automation acts only on trusted sites (anything that asks is declined).
             const outcome=await runBrowserLoop({prompt:due.star.instructions,extension,readOnly:true,approve:async()=>false,
               step:async payload=>{const response=await fetch("/api/ai/browser",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,automationId:due.star.id,stars:state.local?state.stars:undefined})});const data=await response.json().catch(()=>({}));return response.ok?data:{error:data.error||"Cove could not read your browser."}}});
             answer=outcome.text;

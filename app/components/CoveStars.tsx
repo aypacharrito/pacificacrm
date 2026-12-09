@@ -103,7 +103,7 @@ function StarEditor({draft: initial, state, onDone, isNew}: {draft: Draft; state
       <div className="star-days" role="group" aria-label="Days">{dayLetters.map((letter, day) => <button key={day} type="button" aria-label={dayNames[day]} aria-pressed={draft.days.includes(day)}
         onClick={() => set({days: draft.days.includes(day) ? draft.days.filter(item => item !== day) : [...draft.days, day].sort()})}>{letter}</button>)}</div>
       <label className="star-time">at<input type="time" required value={draft.time} onChange={event => set({time: event.target.value})}/></label></div>}
-    {draft.kind !== 'rule' && <label className="star-check"><input type="checkbox" checked={draft.browser} onChange={event => set({browser: event.target.checked})}/><span>Works in my Chrome tabs<small>{draft.kind === 'automation' ? 'Needs Pacifica for Chrome. Scheduled runs only read pages.' : 'Needs Pacifica for Chrome. Cove asks before acting on a site.'}</small></span></label>}
+    {draft.kind !== 'rule' && <label className="star-check"><input type="checkbox" checked={draft.browser} onChange={event => set({browser: event.target.checked})}/><span>Works in my Chrome tabs<small>{draft.kind === 'automation' ? 'Needs Pacifica for Chrome. Scheduled runs act only on sites you trust.' : 'Needs Pacifica for Chrome. Cove asks before acting on a site.'}</small></span></label>}
     {state.error && <p className="star-error" role="alert">{state.error}</p>}
     <div className="cove-inspector-actions">
       <button type="submit" className="is-primary" disabled={saving || !draft.name.trim() || !draft.instructions.trim() || (draft.kind === 'automation' && !draft.days.length)}>{saving ? 'Saving…' : isNew ? 'Add Star' : 'Save'}</button>

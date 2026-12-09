@@ -10,7 +10,7 @@ export const PACIFICA_ORIGINS = [/^https:\/\/([a-z0-9-]+\.)*pacificacrm\.com$/, 
 export const isPacificaOrigin = origin => PACIFICA_ORIGINS.some(pattern => pattern.test(String(origin || '')));
 
 /** Buttons and keys that commit something. They always need David's OK, even on an allowed site. */
-export const COMMIT_SOURCE = String.raw`\b(submit|send|pay|payment|purchase|buy|place (my )?order|order now|checkout|check out|confirm|bind|sign( and submit)?|e-?sign|issue( the)? policy|finali[sz]e|book( now)?|schedule( it)?|apply( now)?|i agree|agree|accept|authori[sz]e|delete|remove|cancel( my| the)? (policy|account|subscription)|transfer|enroll|activate|publish|post)\b`;
+export const COMMIT_SOURCE = String.raw`\b(submit|send|pay|payment|purchase|buy|place (my )?order|order now|checkout|check out|confirm|bind|sign(?! ?(in|up|out|on)\b)( and submit)?|e-?sign|issue( the)? policy|finali[sz]e|book( now)?|schedule( it)?|apply( now)?|i agree|agree|accept|authori[sz]e|delete|remove|cancel( my| the)? (policy|account|subscription)|transfer|enroll|activate|publish|post)\b`;
 export const isCommitText = text => new RegExp(COMMIT_SOURCE, 'i').test(String(text || ''));
 
 /** Fields Cove never reads or types into: David types these himself. */
@@ -57,20 +57,38 @@ export const TOOL_DEFS = [
   tool('click', 'Click', 'Clicks a numbered element. Buttons that submit, pay, sign, bind, book or send need David’s OK every time.', {...tabArg, ...elementArg}, ['element']),
   tool('type', 'Type', 'Types text into a numbered field (replacing what is there). Password, SSN, card and bank fields are refused: David types those.', {...tabArg, ...elementArg, text: {type: 'string'}}, ['element', 'text']),
   tool('select_option', 'Choose an option', 'Chooses an option in a numbered dropdown, by its visible text.', {...tabArg, ...elementArg, option: {type: 'string'}}, ['element', 'option']),
+  tool('sign_in', 'Sign in', 'Signs in to the site in a tab with the username and password David saved in the extension’s vault. You never see the password. If nothing is saved for the site, or a code or CAPTCHA appears, David does that step.', tabArg),
   tool('press_key', 'Press a key', 'Presses Enter, Tab or Escape in a tab (on a numbered field if given). Enter in a form counts as submitting it.', {...tabArg, element: {type: 'integer'}, key: {type: 'string', enum: ['Enter', 'Tab', 'Escape']}}, ['key']),
 ];
 
 export const READ_TOOLS = new Set(['list_tabs', 'read_page', 'find', 'scroll', 'switch_tab']);
 
 /**
- * Should David approve this action first? `allowed` is the set of sites he already allowed for this request.
+ * Should David approve this action first? On a trusted site with hands-off on, never. `allowed` is the set of sites he already allowed for this request.
  * Returns null (go ahead), or {kind: 'site' | 'commit', site, text} for the approval card.
  */
-export function needsApproval(name, {site, element, confirmed, approvedSite}, allowed) {
+export function needsApproval(name, {site, element, confirmed, approvedSite}, allowed, trusted = new Set(), handsOff = false) {
   if (READ_TOOLS.has(name)) return null;
+  // Hands-off (David's choice): on a trusted site nothing is asked, not even submit, bind or pay.
+  if (trusted.has(site) && handsOff) return null;
   if (element?.commit && !confirmed) return {kind: 'commit', site, text: element.label || 'this button'};
+  if (trusted.has(site)) return null;
   if (!allowed.has(site) && approvedSite !== site) return {kind: 'site', site, text: ''};
   return null;
 }
 
 export const ACTIVITY_LIMIT = 40;
+
+/** A trusted site matches itself and its subdomains (trusting progressive.com covers autoinsurance1.progressive.com). */
+export function trustedSet(list, site) {
+  const sites = new Set(list);
+  for (const entry of list) if (site && site.endsWith('.' + entry)) sites.add(site);
+  return sites;
+}
+
+/** Vault entries: one sign-in per site. Only the extension reads the password; Cove gets the site and a masked user. */
+export const maskUser = user => { const text = String(user || ''); const [name, domain] = text.split('@'); return name.slice(0, 2) + '•••' + (domain ? '@' + domain : ''); };
+export function cleanSite(value) {
+  const text = String(value || '').trim().toLowerCase();
+  try { return siteOf(/^https?:\/\//.test(text) ? text : 'https://' + text) || null; } catch { return null; }
+}

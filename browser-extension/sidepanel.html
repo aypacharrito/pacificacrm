@@ -9,12 +9,33 @@
     <button type="button" id="stop" class="stop">Stop everything now</button>
   </section>
   <section class="card">
+    <div class="head"><h2>Trusted sites</h2></div>
+    <p class="hint">On these sites Cove clicks, types and signs in without asking.</p>
+    <label class="row sub"><span><b>Hands-off</b><small>Also submit, bind and pay on trusted sites without asking. Every one is listed in Activity.</small></span>
+      <button type="button" role="switch" id="hands-off" aria-checked="true"><span></span></button></label>
+    <ul id="trusted" class="list"></ul>
+    <form id="trust-form" class="inline"><input id="trust-site" placeholder="progressive.com" aria-label="Site to trust" autocomplete="off"><button type="submit">Trust</button></form>
+    <button type="button" id="trust-current" class="link" hidden></button>
+  </section>
+  <section class="card">
+    <div class="head"><h2>Passwords</h2><button type="button" id="vault-add" class="link">Add</button></div>
+    <p class="hint">Saved here, encrypted. Cove asks the extension to sign in; the password goes straight into the page and is never sent to Pacifica or the AI.</p>
+    <ul id="vault" class="list"></ul>
+    <form id="vault-form" class="stack" hidden>
+      <input id="vault-site" placeholder="Site, like progressive.com" aria-label="Site" autocomplete="off" required>
+      <input id="vault-user" placeholder="Username or email" aria-label="Username" autocomplete="off" required>
+      <input id="vault-pass" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" required>
+      <div class="inline"><button type="submit">Save sign-in</button><button type="button" id="vault-cancel" class="link">Cancel</button></div>
+      <small id="vault-error" class="error" role="alert"></small>
+    </form>
+  </section>
+  <section class="card">
     <h2>How Cove works here</h2>
     <ul class="rules">
       <li><b>Reads freely.</b> Titles, addresses and visible text of your tabs. Never passwords, cookies or saved data.</li>
-      <li><b>Asks before acting.</b> The first click or typing on a site waits for your OK in Pacifica.</li>
-      <li><b>Asks again to submit.</b> Submit, pay, sign, bind, book or send always need your OK.</li>
-      <li><b>Never types secrets.</b> Passwords, SSNs, card and bank numbers are yours to type.</li>
+      <li><b>Asks before acting</b> on sites you haven’t trusted: the first click or typing waits for your OK in Pacifica.</li>
+      <li><b>Asks again to submit</b> on other sites: submit, pay, sign, bind, book or send need your OK (or turn on Hands-off for trusted sites).</li>
+      <li><b>Passwords stay in the vault.</b> The AI never sees them. SSNs, card and bank numbers are yours to type.</li>
     </ul>
   </section>
   <section class="card">

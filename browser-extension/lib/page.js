@@ -132,3 +132,36 @@ export function showOverlay(on, text) {
   document.documentElement.appendChild(host);
   return true;
 }
+
+/** Fills a sign-in form with the vault's username and password and presses its button. Returns no secrets. */
+export function fillSignIn(username, password) {
+  const visible = el => { const box = el.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const pass = Array.from(document.querySelectorAll('input[type=password]')).find(visible);
+  const setValue = (el, value) => {
+    el.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value);
+    el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
+  };
+  const scope = pass?.form || document;
+  const userField = Array.from(scope.querySelectorAll('input[type=email],input[type=text],input:not([type]),input[type=tel]')).filter(visible)
+    .find(el => /user|email|login|id|account/i.test([el.name, el.id, el.autocomplete, el.placeholder, el.getAttribute('aria-label')].join(' '))) ||
+    Array.from(scope.querySelectorAll('input[type=email],input[type=text],input:not([type])')).filter(visible)[0];
+  if (!pass && !userField) return {ok: false, error: 'No sign-in form on this page.'};
+  if (userField) setValue(userField, username);
+  if (pass) setValue(pass, password);
+  const button = Array.from(scope.querySelectorAll('button,input[type=submit],[role=button]')).filter(visible)
+    .find(el => /sign ?in|log ?in|log ?on|continue|next|submit/i.test(el.innerText || el.value || el.getAttribute('aria-label') || ''));
+  if (button) button.click(); else if (pass?.form?.requestSubmit) pass.form.requestSubmit();
+  // Two-step sites ask for the username first, then show the password on the next page.
+  return {ok: true, step: pass ? 'password' : 'username', pressed: Boolean(button)};
+}
+
+/** After a sign-in: still on a sign-in page, or asking for a code or CAPTCHA? */
+export function signInState() {
+  const text = document.body.innerText.slice(0, 6000);
+  const visiblePassword = Array.from(document.querySelectorAll('input[type=password]')).some(el => el.getBoundingClientRect().width > 0);
+  const captcha = Boolean(document.querySelector('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="turnstile"],[class*="captcha" i]')) || /captcha|i'?m not a robot/i.test(text);
+  const code = /verification code|one-time|security code|enter the code|we sent (you )?a code|two-step|2-step|authenticator/i.test(text);
+  const wrong = /incorrect|invalid (user|password|credentials)|doesn'?t match|try again|locked/i.test(text);
+  return {visiblePassword, captcha, code, wrong, url: location.href, title: document.title};
+}

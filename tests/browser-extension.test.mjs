@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {TOOL_DEFS, isCommitText, isPacificaOrigin, isSensitiveText, needsApproval, safeNavigation, siteOf, usableUrl} from '../browser-extension/lib/tools.js';
+import {TOOL_DEFS, cleanSite, isCommitText, maskUser, trustedSet, isPacificaOrigin, isSensitiveText, needsApproval, safeNavigation, siteOf, usableUrl} from '../browser-extension/lib/tools.js';
 import {approvalOf, browserResult, runBrowserLoop, wantsBrowser} from '../app/lib/browser-extension.ts';
 import {cleanToolDefs, modelTools} from '../app/lib/bedrock-tools.ts';
 
@@ -80,4 +80,22 @@ test('the browser loop asks before acting, reports a no as not done, and automat
   assert.deepEqual(outcome.did, []);
   assert.equal(approvalOf({structuredContent: {needsApproval: {kind: 'nope'}}}), null);
   assert.ok(browserResult({structuredContent: {text: 'x'.repeat(50_000)}}).length <= 40_001);
+});
+
+test('trusted sites skip the site question; hands-off also skips submit, bind and pay', () => {
+  const none = new Set(), trusted = trustedSet(['progressive.com'], 'autoinsurance1.progressive.com');
+  const buy = {label: 'Buy policy', commit: true};
+  assert.equal(needsApproval('type', {site: 'autoinsurance1.progressive.com'}, none, trusted), null);
+  assert.equal(needsApproval('click', {site: 'autoinsurance1.progressive.com', element: buy}, none, trusted, false).kind, 'commit');
+  assert.equal(needsApproval('click', {site: 'autoinsurance1.progressive.com', element: buy}, none, trusted, true), null);
+  assert.equal(needsApproval('click', {site: 'geico.com', element: buy}, none, trusted, true).kind, 'commit', 'untrusted sites still ask');
+  assert.equal(needsApproval('sign_in', {site: 'geico.com'}, none, trusted, true).kind, 'site');
+});
+
+test('sign-in buttons are not commits; vault helpers never show the password', () => {
+  for (const text of ['Sign in', 'Log in', 'Sign up', 'Sign on']) assert.ok(!isCommitText(text), text);
+  assert.ok(isCommitText('Sign and submit') && isCommitText('Sign'));
+  assert.equal(cleanSite('https://www.Progressive.com/login'), 'progressive.com');
+  assert.equal(maskUser('david.agent@pacifica.com'), 'da•••@pacifica.com');
+  assert.ok(TOOL_DEFS.some(tool => tool.name === 'sign_in'));
 });
