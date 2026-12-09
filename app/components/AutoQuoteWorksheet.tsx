@@ -25,7 +25,7 @@ const additionalCovers=[
 type CoverageControl=(typeof covers)[number]|(typeof additionalCovers)[number];
 type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'saved';id:string};
 type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
-type ScanFields={name:string;zip:string};
+type ScanFields={name:string;street:string;city:string;state:string;zip:string;licenseNumber:string;dateOfBirth:string};
 type VinDecode={vehicle?:string;details?:{modelYear?:string;bodyClass?:string;trim?:string};warning?:string;error?:string};
 const dollars=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const clock=(value:string)=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -60,6 +60,13 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
   const [vinStatus,setVinStatus]=useState('');
   const vinRequest=useRef<AbortController|null>(null);
   const fields=draft.fields;
+  // A saved quote whose VIN was typed before the decoder existed (or never decoded) fills in when it opens.
+  const decodedFor=useRef('');
+  useEffect(()=>{
+    if(isLife||!/^[A-HJ-NPR-Z0-9]{17}$/.test(fields.vin)||(fields.modelYear&&fields.bodyType)||decodedFor.current===draft.id+fields.vin)return;
+    decodedFor.current=draft.id+fields.vin;void decodeVin(fields.vin);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[draft.id,fields.vin,isLife]);
   // Cove fills carrier portals from the quote that is open here.
   useEffect(()=>{onDraft?.(fields);},[fields,onDraft]);
   useEffect(()=>{
@@ -146,9 +153,11 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
       const [{scanDocumentLocally},{documentLeadName}]=await Promise.all([import('../lib/local-document-scanner'),import('../lib/document-lead')]);
       const result=await scanDocumentLocally(file);
       if(!result)throw Error('The license could not be read. Enter the details below.');
-      const name=documentLeadName(result.extraction),zip=result.extraction.zip;
-      if(!name&&!zip)throw Error('The name and ZIP could not be read. Enter them below.');
-      setScan({name,zip});setNotice('');
+      const x=result.extraction,name=documentLeadName(x);
+      const scanned={name,street:x.address||'',city:x.city||'',state:/^[A-Z]{2}$/.test(x.state||'')?x.state:'',zip:/^\d{5}$/.test(x.zip||'')?x.zip:'',
+        licenseNumber:(x.licenseNumber||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20),dateOfBirth:/^\d{4}-\d{2}-\d{2}$/.test(x.dateOfBirth||'')?x.dateOfBirth:''};
+      if(!name&&!scanned.zip&&!scanned.street)throw Error('The license could not be read. Enter the details below.');
+      setScan(scanned);setNotice('');
     }catch(e){setNotice('');setError(e instanceof Error?e.message:'Scan unavailable. Enter the details below.');}
     finally{running.current=false;setBusy(false);}
   }
@@ -163,11 +172,23 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
       <option value="">Choose</option>{ratingChoices[key].map(option=><option key={option}>{option}</option>)}
     </select>{hint}</label>;
   }
+  const licenseHint=fields.licenseNumber&&(fields.state||'CA')==='CA'&&!/^[A-Z]\d{7}$/.test(fields.licenseNumber)
+    ?(fields.licenseNumber.length<8?'California licenses are one letter and 7 numbers.':'This doesn’t look like a California license number.'):'';
+  // Typing a license number looks it up in Pacifica's contacts as you type (like a prefill), from 4 characters.
+  const licenseMatches=fields.licenseNumber.length>=4?contacts.filter(c=>c.id!==fields.contactId&&(c.licenseNumber||'').toUpperCase().replace(/[^A-Z0-9]/g,'').startsWith(fields.licenseNumber)).slice(0,4):[];
+  function fillFromContact(contact:WorksheetContact){
+    const from=newWorksheet(contact);
+    setDraft(d=>{const f=d.fields;const keep=(k:keyof typeof from)=>(from[k] as string)||(f[k] as string);
+      return {...d,fields:{...f,contactId:contact.id,name:keep('name'),phone:keep('phone'),email:keep('email'),street:keep('street'),city:keep('city'),state:keep('state'),zip:keep('zip'),
+        licenseNumber:keep('licenseNumber'),dateOfBirth:keep('dateOfBirth'),vehicle:keep('vehicle'),vin:keep('vin')}};});
+    setDirty(true);setQuote(null);
+    if(contact.vin&&/^[A-HJ-NPR-Z0-9]{17}$/i.test(contact.vin))void decodeVin(contact.vin.toUpperCase());
+  }
   const life=fields.life;
   const lifeEdit=(key:keyof LifeFields,value:string)=>edit('life',{...lifeDefaults,...life,[key]:value});
   const lifeSelect=(key:keyof LifeFields,label:string,choices:string[])=><label>{label}<select aria-label={label} value={life?.[key]||''} onChange={e=>lifeEdit(key,e.target.value)}><option value="">Choose an option</option>{choices.map(choice=><option key={choice}>{choice}</option>)}</select></label>;
   const hasQuote=[...covers,...additionalCovers].some(([key])=>Boolean(fields[key]));
-  const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)).slice(0,8):[];
+  const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)||search.trim().length>=4&&(c.licenseNumber||'').toUpperCase().includes(search.trim().toUpperCase())).slice(0,8):[];
   return <div className={styles.quoteDesk} data-auto-worksheet>
     <div className={styles.quoteSide}>
     <section className={styles.carrierPanel} aria-label="Carrier portals">
@@ -194,7 +215,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
         <div className={styles.customerActions}><label className={styles.contactFind}><span>Find a CRM contact</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a CRM contact"/></label>
           {!isLife&&<label className={styles.scanButton}>Scan license<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scanLicense(file);}}/></label>}
           {search.trim()&&<ul className={styles.contactResults}>{matches.map(c=><li key={c.id}><button type="button" onClick={()=>{choose({kind:'contact',contact:c});setSearch('');}}><b>{c.name}</b><small>{c.phone||c.email}</small></button></li>)}{!matches.length&&<li>No matching contacts.</li>}</ul>}</div>
-        {scan&&<div className={styles.scanReview}><b>Review scan</b><p>{[scan.name,scan.zip].filter(Boolean).join(' · ')}</p><button type="button" onClick={()=>{setDraft(d=>({...d,fields:{...d.fields,name:scan.name||d.fields.name,zip:scan.zip||d.fields.zip}}));setDirty(true);setScan(null);}}>Use scanned details</button><button type="button" onClick={()=>setScan(null)}>Cancel</button></div>}
+        {scan&&<div className={styles.scanReview}><b>Review scan</b><p>{[scan.name,[scan.street,scan.city,[scan.state,scan.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),scan.licenseNumber&&'License '+scan.licenseNumber,scan.dateOfBirth&&'Born '+scan.dateOfBirth].filter(Boolean).join(' · ')}</p><button type="button" onClick={()=>{setDraft(d=>{const f=d.fields;return {...d,fields:{...f,name:scan.name||f.name,street:scan.street||f.street,city:scan.city||f.city,state:scan.state||f.state,zip:scan.zip||f.zip,licenseNumber:scan.licenseNumber||f.licenseNumber,dateOfBirth:scan.dateOfBirth||f.dateOfBirth}};});setDirty(true);setScan(null);setQuote(null);}}>Use scanned details</button><button type="button" onClick={()=>setScan(null)}>Cancel</button></div>}
         <div className={styles.fieldPairs}>
           <label>Full name<input required autoComplete="off" maxLength={180} value={fields.name} onChange={e=>edit('name',e.target.value)} placeholder="Customer name"/></label>
           <label>Phone number<input type="tel" autoComplete="off" maxLength={32} value={fields.phone} onChange={e=>edit('phone',e.target.value)} placeholder="(555) 010-0123"/></label>
@@ -224,6 +245,9 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
         <div className={styles.fieldPairs}>{additionalCovers.map(coverageField)}</div>
       </fieldset>
       <fieldset disabled={busy}><legend>Driver</legend><div className={styles.fieldPairs}>
+        <label>Driver’s license number<input autoComplete="off" maxLength={20} value={fields.licenseNumber} onChange={e=>edit('licenseNumber',e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''))} placeholder="e.g. D1234567"/>{licenseHint&&<small>{licenseHint}</small>}</label>
+        {licenseMatches.length>0&&<ul className={styles.licenseMatches} aria-label="Contacts with this license">{licenseMatches.map(c=><li key={c.id}><button type="button" onClick={()=>fillFromContact(c)}><b>{c.name}</b><small>License {c.licenseNumber} · fill this quote from the contact</small></button></li>)}</ul>}
+        <label>Date of birth<input type="date" value={fields.dateOfBirth} onChange={e=>edit('dateOfBirth',e.target.value)}/></label>
         {choice('maritalStatus','Marital status')}
         <label>Years licensed<input inputMode="numeric" maxLength={2} value={fields.yearsLicensed} onChange={e=>edit('yearsLicensed',e.target.value.replace(/\D/g,''))} placeholder="e.g. 8"/></label>
         {choice('points','Violation points',<small>Points from tickets and at-fault accidents in the last 3 years. 0 points and 3+ years licensed is a California good driver.</small>)}

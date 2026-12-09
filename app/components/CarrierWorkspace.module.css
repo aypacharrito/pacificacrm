@@ -126,3 +126,6 @@
 .rateSource {margin-top:10px;line-height:1.45}
 .rateNote {display:block;line-height:1.4;margin:6px 0}
 .quoteForm .fieldPairs>label {align-content:start}
+.licenseMatches {grid-column:1/-1;list-style:none;margin:-4px 0 0;padding:0;display:grid;gap:6px}
+.licenseMatches button {display:grid;gap:2px;width:100%;text-align:start;padding:9px 12px;border-radius:10px;background:var(--desk-card);color:var(--desk-text)}
+.licenseMatches small {font-size:.77rem;color:var(--desk-muted)}
