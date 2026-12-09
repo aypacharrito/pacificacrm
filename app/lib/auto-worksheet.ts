@@ -12,7 +12,7 @@ export const coverageChoices = {
 export const emptyWorksheet = {
   name:'', phone:'', email:'', street:'', city:'', state:'', zip:'', effectiveDate:'', vehicle:'', vin:'', annualMiles:'',
   modelYear:'', bodyType:'', liabilitySymbol:'', physicalDamageSymbol:'', vehicleUse:'', term:'',
-  maritalStatus:'', yearsLicensed:'', points:'',
+  licenseNumber:'', dateOfBirth:'', maritalStatus:'', yearsLicensed:'', points:'',
   bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:'', medicalPayments:'', towing:'',
 };
 /** Rating choices for the Home & Auto quoter (see rate-books/coast-national-ca.ts). */
@@ -30,11 +30,14 @@ export type LifeOffer=typeof emptyOffer;
 export type WorksheetFields = typeof emptyWorksheet & {contactId:number|null;life?:LifeFields;lifeOffers?:LifeOffer[]};
 export type AutoWorksheet = {id:string; revision:number; updatedAt:string; fields:WorksheetFields};
 export type WorksheetSummary = Pick<AutoWorksheet,'id'|'revision'|'updatedAt'> & {name:string};
-export type WorksheetContact = {id:number; name:string; phone?:string; email?:string; zip?:string; vehicle?:string; vin?:string; state?:string; dateOfBirth?:string};
+export type WorksheetContact = {id:number; name:string; phone?:string; email?:string; zip?:string; vehicle?:string; vin?:string; state?:string; dateOfBirth?:string; address?:string; city?:string; licenseNumber?:string};
 export const newWorksheet = (contact?:WorksheetContact):WorksheetFields=>({...emptyWorksheet,
   contactId:contact?.id??null, name:contact?.name||'', phone:contact?.phone||'', email:contact?.email||'',
   zip:contact?.zip||'', vehicle:contact?.vehicle||'', vin:contact?.vin||'',
-  state:contact?.state?.match(/^[A-Za-z]{2}$/)?.[0]?.toUpperCase()||''});
+  street:contact?.address||'', city:contact?.city&&!/^(imported|no city)$/i.test(contact.city)?contact.city:'',
+  licenseNumber:(contact?.licenseNumber||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20),
+  state:contact?.state?.match(/^[A-Za-z]{2}$/)?.[0]?.toUpperCase()||'',
+  dateOfBirth:contact?.dateOfBirth?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0]||''});
 export const worksheetSummary = ({id,revision,updatedAt,fields}:AutoWorksheet):WorksheetSummary=>({id,revision,updatedAt,name:fields.name});
 export const isWorksheetId = (id:unknown):id is string=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id);
 
@@ -58,6 +61,12 @@ export function worksheetFields(raw:unknown):WorksheetFields {
   fields.state=fields.state.toUpperCase();
   if(fields.state&&!/^[A-Z]{2}$/.test(fields.state))throw new WorksheetError('Enter a two-letter state.');
   if(fields.modelYear&&!/^(19|20)\d{2}$/.test(fields.modelYear))throw new WorksheetError('Check the model year.');
+  fields.licenseNumber=fields.licenseNumber.toUpperCase();
+  if(fields.licenseNumber&&!/^[A-Z0-9]{4,20}$/.test(fields.licenseNumber))throw new WorksheetError('Check the driver’s license number.');
+  if(fields.dateOfBirth){
+    const born=new Date(fields.dateOfBirth+'T00:00:00Z');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(fields.dateOfBirth)||!Number.isFinite(+born)||born.toISOString().slice(0,10)!==fields.dateOfBirth||+born>Date.now())throw new WorksheetError('Check the date of birth.');
+  }
   if(fields.yearsLicensed&&!/^\d{1,2}$/.test(fields.yearsLicensed))throw new WorksheetError('Enter years licensed as a whole number.');
   for(const key of ['liabilitySymbol','physicalDamageSymbol'] as const)if(fields[key]&&!/^\d{1,2}$/.test(fields[key]))throw new WorksheetError('Vehicle symbols are whole numbers.');
   for(const key of Object.keys(ratingChoices) as (keyof typeof ratingChoices)[]){

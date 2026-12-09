@@ -52,3 +52,13 @@ test('worksheet keeps the address and rating details; VIN body classes map to ra
   assert.equal(bodyTypeFrom('Sedan/Saloon'),'Sedan');assert.equal(bodyTypeFrom('Sport Utility Vehicle (SUV)/Multi-Purpose Vehicle (MPV)'),'SUV');
   assert.equal(bodyTypeFrom('Pickup'),'Truck');assert.equal(bodyTypeFrom('Coupe'),'Coupe');assert.equal(bodyTypeFrom('Minivan'),'Van');
 });
+
+test('license number and date of birth are kept; a contact fills the address and license',()=>{
+  const saved=worksheetFields({...fields,licenseNumber:'d4821937',dateOfBirth:'1990-04-02'});
+  assert.equal(saved.licenseNumber,'D4821937');assert.equal(saved.dateOfBirth,'1990-04-02');
+  assert.throws(()=>worksheetFields({...fields,dateOfBirth:'2999-01-01'}),/date of birth/);
+  assert.throws(()=>worksheetFields({...fields,licenseNumber:'D-48'}),/license number/);
+  const fromContact=newWorksheet({id:1,name:'Ana',address:'221 E Walnut St',city:'Pasadena',state:'ca',zip:'91101',licenseNumber:'d4821937',dateOfBirth:'1990-04-02'});
+  assert.deepEqual([fromContact.street,fromContact.city,fromContact.state,fromContact.zip,fromContact.licenseNumber,fromContact.dateOfBirth],['221 E Walnut St','Pasadena','CA','91101','D4821937','1990-04-02']);
+  assert.equal(newWorksheet({id:2,name:'B',city:'Imported'}).city,'');
+});
