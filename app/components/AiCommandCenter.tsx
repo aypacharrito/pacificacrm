@@ -34,7 +34,9 @@ import CoveMeeting from "./CoveMeeting";
 import CoveCode from "./CoveCode";
 import CoveFiles from "./CoveFiles";
 import CoveStars,{StarProposal,UsedStars,useStars} from "./CoveStars";
-import {dueSlot,toolEnabled,type Star} from "../lib/stars";
+import {dueSlot,matchSkills,toolEnabled,type Star} from "../lib/stars";
+import {browserExtension,runBrowserLoop,wantsBrowser,type Approval,type BrowserExtension} from "../lib/browser-extension";
+import {BrowserApproval,BrowserExtensionCard} from "./CoveBrowser";
 import {netQuestion,type CoveFileSearch,type CoveSchedule} from "../lib/cove-actions";
 import type {NetItem} from "../lib/cove-net/types";
 import type {PublicNet} from "../lib/cove-net/public";
@@ -117,6 +119,11 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   const [bedrockAsk,setBedrockAsk]=useState<{label:string;answer:(allow:boolean)=>void}|null>(null);
   const [bedrockConnect,setBedrockConnect]=useState<string|null>(null);
   const [bedrockFiles,setBedrockFiles]=useState<Array<{name:string;dataUrl:string}>>([]);
+  // Pacifica for Chrome: the installed version (null when missing) and an action waiting for David's OK.
+  const [extensionVersion,setExtensionVersion]=useState<string|null>(null);
+  const [browserAsk,setBrowserAsk]=useState<{approval:Approval;answer:(allow:boolean)=>void}|null>(null);
+  const [browserMissing,setBrowserMissing]=useState(false);
+  useEffect(()=>{const check=()=>setExtensionVersion(browserExtension()?.version??null);check();const timer=window.setTimeout(check,1500);return()=>window.clearTimeout(timer)},[visible]);
   const toolsRef=useRef<HTMLDivElement>(null);
   const [dictating,setDictating]=useState(false);
   const [voice,setVoice]=useState<"idle"|"listening"|"error">("idle");
@@ -324,6 +331,13 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       const state=await bedrock.status().catch(()=>null);
       if(state?.installed){await askBedrock(question,bedrock,state.connected);return}
     }
+    // Tabs and websites: Cove works in David's Chrome through Pacifica for Chrome (the "Your browser" tool Star).
+    const browserSkill=matchSkills(stars.stars,question).some(star=>star.browser);
+    if(!images.length&&!pageContexts.length&&(browserSkill||wantsBrowser(question))&&toolEnabled(stars.stars,"browser")){
+      const extension=browserExtension();
+      if(extension){await askBrowser(question,extension);return}
+      if(browserSkill){setSubmittedPrompt(question);setSubmittedImages([]);setPrompt("");setError("");setRequestId(crypto.randomUUID());setBrowserMissing(true);setResult({summary:"That works in your Chrome tabs. Open Pacifica in Chrome with the Pacifica for Chrome extension and ask again.",priorities:[],actions:[],draft:""});return}
+    }
     const previousReview=result?.draft?{channel:draftChannel,audience:audienceMode,recipientIds:selectedRecipients,text:result.draft,subject:result.subject}:undefined;
     const requestImages=[...images];setPending(question);setPrompt(typed);setLoading(true);setError("");setApplied([]);setCreated(false);setSendReport("");submittedSms.current.clear();setRequestId(crypto.randomUUID());const channel=messageChannel(question,result?draftChannel:"sms");
     const quote=images.length?null:quoteLinkIntent(question,leads);
@@ -339,6 +353,21 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
 
     }catch(err){const message=err instanceof Error?err.message:"Cove could not complete that request";setError(message);if(!quote&&eligible.length&&!result?.draft){setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult(browserAnalysis(eligible.slice(0,100),"Cove used local suggestions because the AI service did not answer."))}}
     finally{setLoading(false)}
+  }
+
+  async function askBrowser(question:string,extension:BrowserExtension){
+    setSubmittedPrompt(question);setSubmittedImages([]);setPrompt("");setError("");setRequestId(crypto.randomUUID());setBrowserMissing(false);
+    setPending(question);setLoading(true);setResult({summary:"Looking at your tabs…",priorities:[],actions:[],draft:""});
+    try{
+      const outcome=await runBrowserLoop({prompt:question,history:history.slice(-6),extension,
+        step:async payload=>{const response=await fetch("/api/ai/browser",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,stars:stars.local?stars.stars:undefined})});const data=await response.json().catch(()=>({}));return response.ok?data:{error:data.error||"Cove could not finish that in your browser."}},
+        approve:approval=>new Promise<boolean>(resolve=>setBrowserAsk({approval,answer:allow=>{setBrowserAsk(null);resolve(allow)}})),
+        onStatus:text=>setResult(current=>current?{...current,summary:text}:current)});
+      const declined=outcome.declined.length?` Not done (you said no): ${outcome.declined.join("; ")}.`:"";
+      setResult({summary:outcome.text+declined,priorities:[],actions:[],draft:"",stars:outcome.stars});
+      setHistory(items=>[...items,{role:"user" as const,content:question},{role:"assistant" as const,content:outcome.text}].slice(-6));
+    }catch(err){setResult({summary:"Cove couldn’t finish that in your browser.",priorities:[],actions:[],draft:""});setError(err instanceof Error?err.message:"Cove couldn’t finish that in your browser.")}
+    finally{setLoading(false);setBrowserAsk(null)}
   }
 
   async function askBedrock(question:string,bedrock:NonNullable<ReturnType<typeof bedrockDesktop>>,connected:boolean){
@@ -389,7 +418,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     }finally{sendLock.current=false;setSending(false)}
   }
 
-  function reset(keepNotice=false){setBedrockAsk(null);setBedrockConnect(null);setBedrockFiles([]);stopPlayback();setSignInFor(null);setMeeting(null);setFileSearch(null);if(!keepNotice){setNotice("");lastNotice.current=""}setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
+  function reset(keepNotice=false){setBrowserAsk(null);setBrowserMissing(false);setBedrockAsk(null);setBedrockConnect(null);setBedrockFiles([]);stopPlayback();setSignInFor(null);setMeeting(null);setFileSearch(null);if(!keepNotice){setNotice("");lastNotice.current=""}setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
   const seenResult=useRef<AiResult|null>(null);
   useEffect(()=>{
     if(visible)seenResult.current=result;
@@ -464,10 +493,19 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
         const {eligible:contacts,recentCalls:calls,language}=automationInputs.current;
         let answer="";let sources:CoveTask["sources"]=[];
         try{
+          const extension=due.star.browser?browserExtension():null;
+          if(due.star.browser&&!extension)throw Error("it works in your Chrome tabs, so it needs Pacifica open in Chrome with the Pacifica for Chrome extension");
+          if(extension){
+            // Nobody is there to approve, so a scheduled browser automation only reads.
+            const outcome=await runBrowserLoop({prompt:due.star.instructions,extension,readOnly:true,approve:async()=>false,
+              step:async payload=>{const response=await fetch("/api/ai/browser",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,automationId:due.star.id,stars:state.local?state.stars:undefined})});const data=await response.json().catch(()=>({}));return response.ok?data:{error:data.error||"Cove could not read your browser."}}});
+            answer=outcome.text;
+          }else{
           const response=await fetch("/api/ai/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:due.star.instructions,automationId:due.star.id,includeNotes:true,language,leads:contacts.slice(0,100),recentCalls:calls.slice(0,100),stars:state.local?state.stars:undefined})});
           const data=await response.json().catch(()=>({})) as AiResult&{error?:string};
           if(!response.ok||typeof data.summary!=="string")throw Error(data.error||"");
           answer=answerText(data);sources=(data.sources||[]).map(({label,detail,href})=>({label,detail,href})).slice(0,8);
+          }
         }catch(err){answer=`${assistantTitle} couldn’t run this automation${err instanceof Error&&err.message?`: ${err.message}`:"."} It runs again at its next time.`}
         const now=Date.now();
         await saveFollowup.current({id:"a"+due.star.id.slice(1,13)+due.slot.replace(/\D/g,"").slice(2),title:due.star.name,detail:"",kind:"request",status:"open",due:"",answer,sources,createdAt:now,updatedAt:now});
@@ -491,7 +529,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     <div className="cove-stage">
     <div className="ai-content-layout">
     <main className={result?"ai-chat answered":"ai-chat"}>
-{!result?(coveView==="net"?<CoveNet visible={visible} handlers={netHandlers}/>:coveView==="stars"?<CoveStars state={stars} name={assistantTitle}/>:coveView==="tools"?tools:<CoveFollowupList view={coveView} state={followups} handlers={netHandlers} language={writingLanguage} working={working} onOpenSource={href=>onSource?.(href)} onAsk={askAbout}/>):<section className="ai-conversation" aria-live="polite"><button type="button" className="cove-back" onClick={()=>reset()} disabled={loading||sending}>← {coveView==="followups"?"Follow-ups":"Back"}</button><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b><em className={result.mode==="smart-fallback"?"fallback":""}>{result.mode==="smart-fallback"?"Local suggestions":""}</em></header><p>{result.summary}</p><UsedStars stars={result.stars}/>{result.code&&<CoveCode key={requestId} code={result.code}/>}{result.notice&&<small>{result.notice}</small>}{links(result.sources)}
+{!result?(coveView==="net"?<CoveNet visible={visible} handlers={netHandlers}/>:coveView==="stars"?<CoveStars state={stars} name={assistantTitle} extensionVersion={extensionVersion}/>:coveView==="tools"?tools:<CoveFollowupList view={coveView} state={followups} handlers={netHandlers} language={writingLanguage} working={working} onOpenSource={href=>onSource?.(href)} onAsk={askAbout}/>):<section className="ai-conversation" aria-live="polite"><button type="button" className="cove-back" onClick={()=>reset()} disabled={loading||sending}>← {coveView==="followups"?"Follow-ups":"Back"}</button><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b><em className={result.mode==="smart-fallback"?"fallback":""}>{result.mode==="smart-fallback"?"Local suggestions":""}</em></header><p>{result.summary}</p><UsedStars stars={result.stars}/>{result.code&&<CoveCode key={requestId} code={result.code}/>}{result.notice&&<small>{result.notice}</small>}{links(result.sources)}
         <div className="ai-speech-controls"><button type="button" disabled={muted||dictating||callBusy} onClick={()=>speaking?stopPlayback():play([result.summary,...(result.sources||[]).map(item=>item.label+". "+item.detail)].join(". "))}>{speaking?"Stop playback":"Read aloud"}</button>
         <button type="button" aria-pressed={muted} onClick={toggleSound}>{muted?"Unmute replies":"Mute replies"}</button></div>{spokenError&&<small role="alert">{spokenError}</small>}</div></div></section>}
 
@@ -503,6 +541,8 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       {meeting&&<CoveMeeting key={meeting.key} proposal={meeting.proposal} contacts={leads.filter(lead=>!lead.deletedAt).map(lead=>({id:lead.id,name:lead.name}))} onClose={()=>setMeeting(null)}
         onInvite={(leadId,text)=>{setMeeting(null);setRequestId(crypto.randomUUID());setSubmittedPrompt("Meeting invite");setResult({summary:"Here’s the invite. Edit it and check the recipient, then send.",priorities:[],actions:[],draft:text,channel:"sms"});setDraftChannel("sms");setAudienceMode("custom");setRequestLeadIds([leadId]);setSelectedRecipients([leadId])}}/>}
       {fileSearch&&!loading&&<CoveFiles search={fileSearch}/>}
+      {browserAsk&&<BrowserApproval approval={browserAsk.approval} onAnswer={browserAsk.answer}/>}
+      {browserMissing&&!loading&&<BrowserExtensionCard version={extensionVersion}/>}
       {bedrockAsk&&<BedrockApproval label={bedrockAsk.label} onAnswer={bedrockAsk.answer}/>}
       {bedrockConnect!==null&&bedrockDesktop()&&<BedrockConnect bridge={bedrockDesktop()!} onConnected={()=>{const question=bedrockConnect;setBedrockConnect(null);void run(question)}}/>}
       <BedrockFiles files={bedrockFiles}/>

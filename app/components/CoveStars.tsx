@@ -2,6 +2,7 @@
 
 import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
 import Icon from './Icon';
+import {BrowserExtensionCard} from './CoveBrowser';
 import {applyStarAction, cleanStars, starKindLabel, starKindPlural, starLibrary, starMeta, STAR_LIMITS, type Star, type StarKind} from '../lib/stars';
 
 /* Stars in Cove: Skills, Tools, Automations and Rules. The list lives in Pacifica's secure storage when it's set up,
@@ -64,9 +65,9 @@ const placeholders: Record<Exclude<StarKind, 'tool'>, {name: string; instruction
   rule: {name: 'No texts on Sundays', instructions: 'The standing instruction. For example: never suggest texting clients on Sundays.'},
 };
 
-type Draft = {id?: string; kind: Exclude<StarKind, 'tool'>; name: string; summary: string; instructions: string; trigger: string; days: number[]; time: string};
-const emptyDraft = (kind: Draft['kind']): Draft => ({kind, name: '', summary: '', instructions: '', trigger: '', days: kind === 'automation' ? [1, 2, 3, 4, 5] : [], time: '09:00'});
-const draftOf = (star: Star): Draft => ({id: star.id, kind: star.kind === 'tool' ? 'rule' : star.kind, name: star.name, summary: star.summary, instructions: star.instructions, trigger: star.trigger, days: star.schedule?.days ?? [1, 2, 3, 4, 5], time: star.schedule?.time ?? '09:00'});
+type Draft = {id?: string; kind: Exclude<StarKind, 'tool'>; name: string; summary: string; instructions: string; trigger: string; days: number[]; time: string; browser: boolean};
+const emptyDraft = (kind: Draft['kind']): Draft => ({kind, name: '', summary: '', instructions: '', trigger: '', days: kind === 'automation' ? [1, 2, 3, 4, 5] : [], time: '09:00', browser: false});
+const draftOf = (star: Star): Draft => ({id: star.id, kind: star.kind === 'tool' ? 'rule' : star.kind, name: star.name, summary: star.summary, instructions: star.instructions, trigger: star.trigger, days: star.schedule?.days ?? [1, 2, 3, 4, 5], time: star.schedule?.time ?? '09:00', browser: Boolean(star.browser)});
 
 function Switch({star, state, label}: {star: Star; state: StarsState; label: string}) {
   return <button type="button" role="switch" className="star-switch" aria-checked={star.enabled} aria-label={(star.enabled ? 'Turn off ' : 'Turn on ') + label}
@@ -82,7 +83,7 @@ function StarEditor({draft: initial, state, onDone, isNew}: {draft: Draft; state
   useEffect(() => { box.current?.scrollIntoView?.({block: 'nearest', behavior: 'smooth'}); }, []);
   async function save() {
     setSaving(true);
-    const outcome = await state.act({action: 'save', star: {id: draft.id, kind: draft.kind, name: draft.name, summary: draft.summary, instructions: draft.instructions, trigger: draft.trigger,
+    const outcome = await state.act({action: 'save', star: {id: draft.id, kind: draft.kind, name: draft.name, summary: draft.summary, instructions: draft.instructions, trigger: draft.trigger, browser: draft.kind !== 'rule' && draft.browser,
       ...(draft.kind === 'automation' ? {schedule: {days: draft.days, time: draft.time}} : {}), enabled: true}});
     setSaving(false);
     if (outcome.ok) onDone();
@@ -102,6 +103,7 @@ function StarEditor({draft: initial, state, onDone, isNew}: {draft: Draft; state
       <div className="star-days" role="group" aria-label="Days">{dayLetters.map((letter, day) => <button key={day} type="button" aria-label={dayNames[day]} aria-pressed={draft.days.includes(day)}
         onClick={() => set({days: draft.days.includes(day) ? draft.days.filter(item => item !== day) : [...draft.days, day].sort()})}>{letter}</button>)}</div>
       <label className="star-time">at<input type="time" required value={draft.time} onChange={event => set({time: event.target.value})}/></label></div>}
+    {draft.kind !== 'rule' && <label className="star-check"><input type="checkbox" checked={draft.browser} onChange={event => set({browser: event.target.checked})}/><span>Works in my Chrome tabs<small>{draft.kind === 'automation' ? 'Needs Pacifica for Chrome. Scheduled runs only read pages.' : 'Needs Pacifica for Chrome. Cove asks before acting on a site.'}</small></span></label>}
     {state.error && <p className="star-error" role="alert">{state.error}</p>}
     <div className="cove-inspector-actions">
       <button type="submit" className="is-primary" disabled={saving || !draft.name.trim() || !draft.instructions.trim() || (draft.kind === 'automation' && !draft.days.length)}>{saving ? 'Saving…' : isNew ? 'Add Star' : 'Save'}</button>
@@ -112,7 +114,7 @@ function StarEditor({draft: initial, state, onDone, isNew}: {draft: Draft; state
 }
 
 /** The Stars page in Cove: your Stars by kind, and the library to add more. */
-export default function CoveStars({state, name}: {state: StarsState; name: string}) {
+export default function CoveStars({state, name, extensionVersion = null}: {state: StarsState; name: string; extensionVersion?: string | null}) {
   const [tab, setTab] = useState<Tab>('all');
   const [selected, setSelected] = useState('');
   const [creating, setCreating] = useState<Draft | null>(null);
@@ -129,10 +131,11 @@ export default function CoveStars({state, name}: {state: StarsState; name: strin
     {!state.canEdit && state.loaded && <p className="cove-empty">Only the workspace owner or a manager can change Stars.</p>}
     {state.local && state.loaded && <p className="cove-empty">Stars are saved on this device until Pacifica’s secure storage is set up.</p>}
     {state.error && !creating && !active && <p className="cove-empty" role="alert">{state.error} <button type="button" className="cove-quiet" onClick={state.clearError}>OK</button></p>}
+    {(tab === 'all' || tab === 'tool') && <BrowserExtensionCard version={extensionVersion} compact={Boolean(extensionVersion)}/>}
     {creating && <StarEditor key={'new-' + creating.kind} draft={creating} state={state} isNew onDone={() => setCreating(null)}/>}
     {shown.length > 0 && <div className="cove-board star-board">{shown.map(star => <Fragment key={star.id}>
       <article className={`cove-card star-card kind-star-${star.kind}`} data-selected={star.id === selected} data-off={!star.enabled || undefined}>
-        <span className="cove-card-head"><span className="star-card-top"><span className="cove-badge" aria-hidden="true"><Icon name={starKindIcon[star.kind]}/></span><Switch star={star} state={state} label={star.name}/></span>
+        <span className="cove-card-head"><span className="star-card-top"><span className="cove-badge" aria-hidden="true"><Icon name={star.tool === 'browser' ? 'window' : starKindIcon[star.kind]}/></span><Switch star={star} state={state} label={star.name}/></span>
           <button type="button" className="star-open" aria-expanded={star.id === selected} onClick={() => { setCreating(null); state.clearError(); setSelected(current => current === star.id ? '' : star.id); }}><strong>{star.name}</strong></button>
           {star.summary && <p className="star-summary">{star.summary}</p>}</span>
         <small className="cove-card-meta" data-on={star.enabled || undefined}>{starKindLabel[star.kind]} · {starMeta(star)}</small>

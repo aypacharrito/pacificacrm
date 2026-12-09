@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pacifica</title><link rel="stylesheet" href="sidepanel.css"></head>
+<body>
+  <header><img src="icons/48.png" alt="" width="28" height="28"><div><h1>Cove in Chrome</h1><p id="status">Checking…</p></div></header>
+  <section class="card">
+    <label class="row"><span><b>Let Cove use my browser</b><small>Cove reads your tabs and works in them when you ask in Pacifica.</small></span>
+      <button type="button" role="switch" id="enabled" aria-checked="true"><span></span></button></label>
+    <button type="button" id="stop" class="stop">Stop everything now</button>
+  </section>
+  <section class="card">
+    <h2>How Cove works here</h2>
+    <ul class="rules">
+      <li><b>Reads freely.</b> Titles, addresses and visible text of your tabs. Never passwords, cookies or saved data.</li>
+      <li><b>Asks before acting.</b> The first click or typing on a site waits for your OK in Pacifica.</li>
+      <li><b>Asks again to submit.</b> Submit, pay, sign, bind, book or send always need your OK.</li>
+      <li><b>Never types secrets.</b> Passwords, SSNs, card and bank numbers are yours to type.</li>
+    </ul>
+  </section>
+  <section class="card">
+    <div class="head"><h2>Activity</h2><button type="button" id="clear" class="link">Clear</button></div>
+    <ol id="log"><li class="empty">Nothing yet. Ask Cove in Pacifica, like “read the Progressive quote in my tabs”.</li></ol>
+  </section>
+  <footer><button type="button" id="open" class="primary">Open Cove</button></footer>
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

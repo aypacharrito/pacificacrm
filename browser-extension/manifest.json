@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Pacifica for Chrome",
+  "short_name": "Pacifica",
+  "version": "1.0.0",
+  "description": "Lets Cove, Pacifica's assistant, read your tabs and work in them, asking before it acts on a site and before anything is submitted.",
+  "minimum_chrome_version": "121",
+  "icons": {"16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png"},
+  "action": {"default_title": "Pacifica: Cove in your browser", "default_icon": {"16": "icons/16.png", "32": "icons/32.png"}},
+  "side_panel": {"default_path": "sidepanel.html"},
+  "background": {"service_worker": "background.js", "type": "module"},
+  "permissions": ["tabs", "scripting", "storage", "sidePanel", "tabGroups"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [{
+    "matches": ["https://pacificacrm.com/*", "https://*.pacificacrm.com/*", "http://localhost/*", "http://127.0.0.1/*"],
+    "js": ["bridge.js"],
+    "run_at": "document_start"
+  }]
+}

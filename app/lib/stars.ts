@@ -10,7 +10,7 @@
 export const starKinds = ['skill', 'tool', 'automation', 'rule'] as const;
 export type StarKind = typeof starKinds[number];
 
-export const starTools = ['drafts', 'contacts', 'calendar', 'followups', 'settings', 'pc', 'carriers'] as const;
+export const starTools = ['browser', 'drafts', 'contacts', 'calendar', 'followups', 'settings', 'pc', 'carriers'] as const;
 export type StarTool = typeof starTools[number];
 
 export type StarSchedule = {
@@ -31,6 +31,8 @@ export type Star = {
   trigger: string;
   schedule?: StarSchedule;
   tool?: StarTool;
+  /** Skills and automations that work in David's Chrome tabs through Pacifica for Chrome. */
+  browser?: boolean;
   enabled: boolean;
   /** 'library' when added from Pacifica's library, 'cove' when Cove made it from a request, otherwise 'custom'. */
   source: 'library' | 'custom' | 'cove' | 'built-in';
@@ -48,6 +50,7 @@ export const starKindPlural: Record<StarKind, string> = {skill: 'Skills', tool: 
 /* ---------- Tools: Cove's real abilities, always listed, on unless the owner turns one off ---------- */
 
 export const toolStars: Record<StarTool, {name: string; summary: string}> = {
+  browser: {name: 'Your browser', summary: 'With Pacifica for Chrome, Cove reads your tabs and works in them. It asks before acting on a site and before anything is submitted.'},
   drafts: {name: 'Texts & emails', summary: 'Cove writes text and email drafts. You review the message and recipients and press Send.'},
   contacts: {name: 'Contact changes', summary: 'Cove suggests contact updates and new contacts from photos or PDFs. Each one waits for Apply.'},
   calendar: {name: 'Calendar', summary: 'Cove sets up meetings and Google Meet calls for you to Save.'},
@@ -68,10 +71,32 @@ export function builtInTools(now = 0): Star[] {
 
 /* ---------- The library: ready-made Stars the owner can add with one click ---------- */
 
-type LibraryStar = Pick<Star, 'kind' | 'name' | 'summary' | 'instructions' | 'trigger' | 'schedule'> & {libraryId: string};
+type LibraryStar = Pick<Star, 'kind' | 'name' | 'summary' | 'instructions' | 'trigger' | 'schedule' | 'browser'> & {libraryId: string};
 const weekdays = [1, 2, 3, 4, 5];
 
 export const starLibrary: LibraryStar[] = [
+  // Browser Stars: they work in David's Chrome tabs through Pacifica for Chrome.
+  {libraryId: 'read-this-page', kind: 'skill', browser: true, name: 'Read this page', trigger: 'read this page, read my tab, what does this page say, summarize this page, read the page',
+    summary: 'Reads the tab you’re on and pulls out names, dates, prices and what you need to do.',
+    instructions: 'Read the tab David is looking at (the most recent web tab). Give the 3-6 facts that matter for an insurance agent: names, policy or quote numbers, dates, premiums and coverages, and anything that needs his action. Quote numbers and dates exactly. Don’t click anything.'},
+  {libraryId: 'fill-carrier-quote', kind: 'skill', browser: true, name: 'Fill a carrier quote', trigger: 'fill the quote, fill out the quote, fill in the quote, start the quote on, quote on the carrier site, enter this client on',
+    summary: 'Fills a carrier’s quote form in your tab from a client’s details, and stops before submit.',
+    instructions: 'Find the carrier tab David means (or the most recent carrier tab). Read the form, then fill only the fields you have facts for from his request or the client details he gives: name, date of birth, address, vehicles, drivers, coverages. Leave unknown fields empty and list them. Never press Get quote, Submit, Bind or Buy without his OK, and never type a license number, SSN or payment details unless he typed it in the request. End with what you filled and what is still empty.'},
+  {libraryId: 'compare-quote-tabs', kind: 'skill', browser: true, name: 'Compare quotes in my tabs', trigger: 'compare quotes, compare the quotes, compare my tabs, which quote is better, compare the carriers',
+    summary: 'Reads every open carrier quote tab and lines them up: premium, term, deductibles, coverages.',
+    instructions: 'List the tabs, read each carrier or quote page, and make a short comparison: carrier, total premium and term, monthly payment if shown, deductibles, liability limits and anything missing or different. Say which tabs you couldn’t read (for example a sign-in page). Don’t click anything except to switch tabs.'},
+  {libraryId: 'lead-from-page', kind: 'skill', browser: true, name: 'Lead from a web page', trigger: 'add this lead, lead from this page, copy this lead, grab this lead',
+    summary: 'Copies a lead’s details from a lead portal or web page so you can add them to Contacts.',
+    instructions: 'Read the tab and pull out the lead’s name, phone, email, city, state, product of interest and any notes, exactly as shown. List them one per line so David can add the contact in Pacifica. Don’t click Accept, Claim or Buy on lead portals without his OK.'},
+  {libraryId: 'browser-check-before-submit', kind: 'rule', name: 'Browser: stop before submit', trigger: '',
+    summary: 'In your tabs, Cove fills and reads but you press the final button.',
+    instructions: 'In the browser, fill forms and read pages, but stop before any final Submit, Get quote, Bind, Buy, Pay, Sign or Send and tell me it’s ready for me to press. (Pacifica for Chrome also asks before these.)'},
+  {libraryId: 'browser-no-secrets', kind: 'rule', name: 'Browser: no sign-ins or secrets', trigger: '',
+    summary: 'You do sign-ins, CAPTCHAs, passwords and SSNs. Cove waits and continues after.',
+    instructions: 'In the browser, never type passwords, SSNs, license numbers, card or bank details, and never try to get past a sign-in, CAPTCHA or two-step code. Tell me which step is mine and continue when I say it’s done.'},
+  {libraryId: 'browser-lead-portal', kind: 'automation', browser: true, name: 'Lead portal check', schedule: {days: [1, 2, 3, 4, 5], time: '09:30'}, trigger: '',
+    summary: 'Weekdays at 9:30: reads your open lead-portal tab and lists new leads. Read-only.',
+    instructions: 'Find my open lead portal tab (EverQuote, MediaAlpha, SmartFinancial, QuoteWizard or similar) and list the newest leads shown: name, product, city and when they came in. Only read; don’t click Accept, Claim or Buy.'},
   {libraryId: 'quote-follow-up', kind: 'skill', name: 'Quote follow-up', trigger: 'quote follow up, follow up on the quote, follow up on quote, quote follow-up',
     summary: 'A short, warm text to someone who got a quote and hasn’t answered.',
     instructions: 'Write a 1-2 sentence text. Mention the product they were quoted (auto, home, life...) and ask one easy question, like whether they had a chance to look or want to go over it on a quick call. No prices unless the owner gives them. No pressure words like "last chance" or "act now".'},
@@ -150,7 +175,8 @@ export function cleanStar(raw: unknown, now = Date.now()): Star | null {
   return {
     id, kind, name, summary: text(value.summary, STAR_LIMITS.summary), instructions,
     trigger: kind === 'skill' ? text(value.trigger, STAR_LIMITS.trigger) : '',
-    ...(schedule ? {schedule} : {}), enabled: value.enabled !== false, source, ...(libraryId ? {libraryId} : {}),
+    ...(schedule ? {schedule} : {}), ...((kind === 'skill' || kind === 'automation') && value.browser === true ? {browser: true} : {}),
+    enabled: value.enabled !== false, source, ...(libraryId ? {libraryId} : {}),
     ...(kind === 'automation' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(value.lastRun || '')) ? {lastRun: String(value.lastRun)} : {}),
     createdAt, updatedAt,
   };
@@ -222,23 +248,23 @@ export function enforceTools<T extends object>(result: T, off: StarTool[]): T {
 
 /* ---------- Cove making a Star from a request ("from now on, never text after 7") ---------- */
 
-export const newStarInstructions = 'Set newStar only when the owner asks you to make, save or add a Star, skill, automation or rule, or gives a standing instruction for the future ("from now on", "always", "never", "every Monday at 9"). Use kind rule for standing instructions, skill for a reusable way of doing a kind of task (with trigger phrases the owner would say), automation for something to run on a schedule (days 0=Sunday..6=Saturday and time HH:mm, local). Write instructions in the owner\'s words, short and specific. Pacifica shows it for the owner to add; never say it was saved. Otherwise newStar is null.';
+export const newStarInstructions = 'Set newStar only when the owner asks you to make, save or add a Star, skill, automation or rule, or gives a standing instruction for the future ("from now on", "always", "never", "every Monday at 9"). Set browser to true for a skill or automation that works in David\'s Chrome tabs or on websites (Pacifica for Chrome), otherwise false. Use kind rule for standing instructions, skill for a reusable way of doing a kind of task (with trigger phrases the owner would say), automation for something to run on a schedule (days 0=Sunday..6=Saturday and time HH:mm, local). Write instructions in the owner\'s words, short and specific. Pacifica shows it for the owner to add; never say it was saved. Otherwise newStar is null.';
 
 export const newStarSchema = {
-  type: ['object', 'null'], additionalProperties: false, required: ['kind', 'name', 'summary', 'instructions', 'trigger', 'days', 'time'],
+  type: ['object', 'null'], additionalProperties: false, required: ['kind', 'name', 'summary', 'instructions', 'trigger', 'days', 'time', 'browser'],
   properties: {
     kind: {type: 'string', enum: ['skill', 'automation', 'rule']}, name: {type: 'string'}, summary: {type: 'string'}, instructions: {type: 'string'},
-    trigger: {type: 'string'}, days: {type: 'array', items: {type: 'integer'}}, time: {type: 'string'},
+    trigger: {type: 'string'}, days: {type: 'array', items: {type: 'integer'}}, time: {type: 'string'}, browser: {type: 'boolean'},
   },
 } as const;
 
-const starWords = /\b(star|skill|rule|automation|automate|from now on|always|never|every (day|morning|week|weekday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|each (day|week|morning)|de ahora en adelante|siempre|nunca|cada)\b/i;
+const starWords = /\b(star|stars|skill|rule|automation|automate|from now on|always|never|every (day|morning|week|weekday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|each (day|week|morning)|de ahora en adelante|siempre|nunca|cada)\b/i;
 
 /** The AI's proposed Star, cleaned; only when the request was about a standing instruction or a Star. */
 export function cleanProposedStar(raw: unknown, prompt: string, now = Date.now()): Star | null {
   if (!raw || typeof raw !== 'object' || !starWords.test(prompt)) return null;
-  const value = raw as {kind?: string; name?: string; summary?: string; instructions?: string; trigger?: string; days?: unknown; time?: string};
-  return cleanStar({id: newStarId(), kind: value.kind, name: value.name, summary: value.summary, instructions: value.instructions, trigger: value.trigger,
+  const value = raw as {kind?: string; name?: string; summary?: string; instructions?: string; trigger?: string; days?: unknown; time?: string; browser?: boolean};
+  return cleanStar({id: newStarId(), kind: value.kind, name: value.name, summary: value.summary, instructions: value.instructions, trigger: value.trigger, browser: value.browser === true,
     schedule: {days: value.days, time: value.time}, enabled: true, source: 'cove', createdAt: now, updatedAt: now}, now);
 }
 
@@ -271,8 +297,9 @@ export function describeSchedule(schedule: StarSchedule | undefined, language = 
 
 /** The card's small line under a Star's name. */
 export function starMeta(star: Star, language = 'en-US') {
-  if (star.kind === 'automation') return describeSchedule(star.schedule, language);
-  if (star.kind === 'skill') { const first = star.trigger.split(',')[0]?.trim(); return first ? `“${first}”` : 'By name'; }
+  const where = star.browser ? 'Browser · ' : '';
+  if (star.kind === 'automation') return where + describeSchedule(star.schedule, language);
+  if (star.kind === 'skill') { const first = star.trigger.split(',')[0]?.trim(); return where + (first ? `“${first}”` : 'By name'); }
   if (star.kind === 'rule') return 'Every request';
   return star.enabled ? 'On' : 'Off';
 }

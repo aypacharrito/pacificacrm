@@ -88,7 +88,7 @@ export type LoopItem=
   |{type:"message";role:"assistant";content:string};
 
 export function cleanLoopItems(value:unknown):LoopItem[]|null{
-  if(!Array.isArray(value)||value.length>MAX_TOOL_ROUNDS*12)return null;
+  if(!Array.isArray(value)||value.length>Math.max(MAX_TOOL_ROUNDS*12,72))return null;
   const items:LoopItem[]=[];
   for(const item of value){
     if(!item||typeof item!=="object")return null;

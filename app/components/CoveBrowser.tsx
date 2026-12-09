@@ -1,0 +1,28 @@
+'use client';
+
+import Icon from './Icon';
+import {EXTENSION_DOWNLOAD, type Approval} from '../lib/browser-extension';
+
+/** David approves one action Cove wants to take in his browser: the first on a site, or a submit/pay/sign. */
+export function BrowserApproval({approval, onAnswer}: {approval: Approval; onAnswer: (allow: boolean) => void}) {
+  const commit = approval.kind === 'commit';
+  return <section className="ai-bedrock-card browser-approval" data-kind={approval.kind} role="group" aria-label="Approve a browser action">
+    <header><span>{commit ? 'THIS SUBMITS SOMETHING' : `LET COVE WORK ON ${approval.site.toUpperCase()}?`}</span></header>
+    <p><b>{approval.action}</b>{approval.site && <small> · {approval.site}</small>}</p>
+    <small>{commit ? 'This button sends, submits, pays, signs or books. Check the page in your tab first.' : `Cove can click and type on ${approval.site} for this request. It still asks before anything is submitted.`}</small>
+    <div className="ai-bedrock-actions"><button type="button" onClick={() => onAnswer(true)}>{commit ? 'Yes, press it' : 'Allow on this site'}</button><button type="button" className="secondary" onClick={() => onAnswer(false)}>{commit ? 'No, stop here' : 'Don’t allow'}</button></div>
+  </section>;
+}
+
+/** The Pacifica for Chrome card: installed, or how to get it. */
+export function BrowserExtensionCard({version, compact = false}: {version: string | null; compact?: boolean}) {
+  return <section className="browser-extension-card" data-installed={Boolean(version) || undefined} aria-label="Pacifica for Chrome">
+    <span className="browser-extension-icon" aria-hidden="true"><Icon name="window"/></span>
+    <div>
+      <b>Pacifica for Chrome{version ? <em>Connected · v{version}</em> : null}</b>
+      {version ? <p>Cove can read your tabs and work in them. Pause it or press Stop any time from the Pacifica button in Chrome’s toolbar.</p>
+        : <p>Let Cove read your tabs and fill carrier forms, like Claude in Chrome. {compact ? '' : 'Download it, unzip it, open chrome://extensions, turn on Developer mode, choose Load unpacked and pick the folder. Then reload Pacifica in Chrome.'}</p>}
+    </div>
+    {!version && <a className="browser-extension-get" href={EXTENSION_DOWNLOAD} download><Icon name="download"/>Get the extension</a>}
+  </section>;
+}
