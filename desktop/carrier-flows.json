@@ -1,0 +1,26 @@
+{
+  "_about": "Websites a carrier's quote hands you to (Farmers eAgent -> Apex -> Alta, Bristol West -> Alta). Pacifica follows these inside the carrier tab. Saved sign-ins are only filled on the carrier's own websites in carrier-portals.json, never on these. Edit this list, or press 'Allow for <carrier>' when a carrier opens a new website: no code change needed.",
+  "identity": [
+    "okta.com", "oktapreview.com", "okta-emea.com", "microsoftonline.com", "login.microsoft.com", "login.live.com",
+    "pingone.com", "pingidentity.com", "auth0.com", "onelogin.com", "b2clogin.com", "duosecurity.com", "ciamlogin.com"
+  ],
+  "carriers": {
+    "farmers": {
+      "sites": [
+        {"name": "Apex", "domains": ["farmersinsurance.com", "farmers.com"], "hosts": ["apex"]},
+        {"name": "Alta", "domains": ["farmers.com", "farmersinsurance.com"], "hosts": ["alta"]},
+        {"name": "eAgent", "domains": ["farmersinsurance.com"], "hosts": ["eagent"]},
+        {"name": "Farmers", "domains": ["farmers.com", "farmersinsurance.com", "farmersagent.com", "farmersgroup.com"]},
+        {"name": "Bristol West", "domains": ["bristolwest.com", "bwproducers.com", "iaproducers.com"]},
+        {"name": "Foremost", "domains": ["foremostagent.com", "foremost.com"]}
+      ]
+    },
+    "bristol-west": {
+      "sites": [
+        {"name": "Alta", "domains": ["farmers.com", "farmersinsurance.com"], "hosts": ["alta"]},
+        {"name": "Farmers sign-in", "domains": ["farmers.com", "farmersinsurance.com", "farmersagent.com"]},
+        {"name": "Foremost", "domains": ["foremostagent.com", "foremost.com"]}
+      ]
+    }
+  }
+}

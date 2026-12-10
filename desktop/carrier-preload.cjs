@@ -180,7 +180,7 @@ ipcRenderer.on('pacifica:carrier-open-login', () => { openLogin(); });
 // "Next / Continue / Get quote" button it saw him use. It never presses bind, buy, pay, sign or submit.
 // Same patterns as quote-lessons.mjs (a sandboxed preload can't import it); a test keeps them equal.
 const SENSITIVE_LABEL = /pass(?:word|code|phrase)?|pwd|\bpin\b|ssn|social\s*sec|tax\s*id|\btin\b|\bein\b|bank|routing|\baba\b|account\s*(?:number|no|#)|acct|iban|card|\bcc\b|cvv|cvc|\bcsc\b|security\s*code|expir|\bexp\b|driver'?s?\s*lic|licen[cs]e\s*(?:number|no|#)|\bdln?\b|one[\s-]*time|\botp\b|verification\s*code|secret|answer/i;
-const SAFE_ADVANCE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed)\b/i;
+const SAFE_ADVANCE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed|(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\b/i;
 const COMMIT = /bind|purchase|buy|\bpay|issue|submit\s*(?:the\s*)?app|application|e-?sign|\bsign\b|signature|finali[sz]e|accept|agree|checkout|order|delete|cancel|remove|log\s*out|sign\s*out|email|send|print/i;
 const clip = (value, max) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
 let teaching = false;
@@ -244,6 +244,24 @@ document.addEventListener('change', event => {
   const item = step(event.target);
   if (item) ipcRenderer.send('pacifica:carrier-quote', {type:'step', step:item});
 }, true);
+// Dropdowns that aren't <select> (Alta and other new portals draw their own): a click on one of the list's
+// options is the answer for the box that opened the list.
+function pickerOf(option) {
+  const list = option.closest('[role=listbox]');
+  const owner = list?.id ? document.querySelector('[aria-controls~="' + CSS.escape(list.id) + '"],[aria-owns~="' + CSS.escape(list.id) + '"]') : null;
+  return owner || (list && list.getAttribute('aria-labelledby') ? list : null) || option.closest('[role=combobox]') || list;
+}
+document.addEventListener('click', event => {
+  if (!teaching || !(event.target instanceof Element)) return;
+  const option = event.target.closest('[role=option]');
+  if (!option) return;
+  const box = pickerOf(option);
+  if (!box) return;
+  const label = labelOf(box);
+  const sensitive = SENSITIVE_LABEL.test(label);
+  ipcRenderer.send('pacifica:carrier-quote', {type:'step', step:{kind:'pick', selector:selectorOf(box), label, name:clip(box.getAttribute('name'), 80), type:'',
+    autocomplete:'', value:sensitive ? '' : clip(option.textContent, 180), checked:false, sensitive}});
+}, true);
 document.addEventListener('click', event => {
   if (!teaching) return;
   const target = event.target instanceof Element ? event.target.closest('button,input[type=submit],input[type=button],a,[role=button]') : null;
@@ -289,7 +307,23 @@ function setValue(el, value) {
   el.dispatchEvent(new Event('input', {bubbles:true}));
   el.dispatchEvent(new Event('change', {bubbles:true}));
 }
+// A drawn dropdown: open it, then press the option with the learned text. Never one already answered.
+function pickOne(item) {
+  const el = find(item.selector);
+  if (!el || !shown(el) || SENSITIVE_LABEL.test(labelOf(el))) return false;
+  const current = clip(el.value ?? el.getAttribute('aria-valuetext') ?? '', 180);
+  if (current && !/^(?:select|choose|--|please)/i.test(current)) return false;
+  el.click();
+  setTimeout(() => {
+    const list = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
+    const root = (list && document.getElementById(list.split(/\s+/)[0])) || document;
+    const option = [...root.querySelectorAll('[role=option]')].filter(shown).find(o => same(o.textContent, item.value) || sameChoice(o.textContent, item.value));
+    if (option) option.click();
+  }, 300);
+  return true;
+}
 function fillOne(item) {
+  if (item.kind === 'pick') return pickOne(item);
   let el = find(item.selector);
   if (!el || !shown(el) || privateBox(el)) return false;
   if (item.kind === 'select' && el instanceof HTMLSelectElement) {

@@ -10,11 +10,15 @@ import styles from './CarrierWorkspace.module.css';
 
 type UnknownBox = {selector:string; label:string; kind:string; options:string[]};
 type CoveQuote = {mode:''|'teach'|'fill'; steps:number; lessons:number; filled:number; unknown:UnknownBox[];
-  premiums:{label:string; amount:number}[]; message:string; canTeach:boolean};
+  premiums:{label:string; amount:number}[]; message:string; canTeach:boolean;
+  /** Map a quote (desktop 2026-12-10): Cove walks an existing quote and records every page, box and button. */
+  mapping?:boolean; walking?:boolean; mapped?:{pages:number; fields:number; sites:string[]; runs:number; updated:string}};
 type TabState = {id:string; host:string; error:string; loading:boolean; back:boolean;
+  /** Which website of the carrier's flow is showing ("Apex", "Alta"). */ hop?:string;
+  /** The carrier is sending the tab to a website that isn't on its flow yet. */ ask?:{host:string; site:string; name:string}|null;
   saved?:string; canSave?:boolean; notice?:string; quote?:CoveQuote|null};
-type QuoteAction = 'teach'|'fill'|'stop'|'learn'|'forget-lessons';
-type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login';
+type QuoteAction = 'teach'|'fill'|'stop'|'learn'|'forget-lessons'|'map'|'map-stop'|'export-map';
+type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login'|'allow-site'|'deny-site';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
   select:(id:string, member:string, portal?:{url:string; name:string})=>Promise<TabState>;
@@ -150,22 +154,32 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     {seen.life&&<div hidden={Boolean(active)||line!=='life'}><AutoQuoteWorksheet line="life" carriers={carrierPortals} contacts={contacts} requestedContact={line==='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={line==='life'?onDraft:undefined}/></div>}
     {seen.auto&&<div hidden={Boolean(active)||line==='life'}><AutoQuoteWorksheet line={line===undefined?undefined:'home-auto'} carriers={carrierPortals} contacts={contacts} requestedContact={line!=='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={line!=='life'?onDraft:undefined}/></div>}
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
-      <header><div><h2>{carrier.name}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
+      <header><div><h2>{carrier.name}{state?.hop&&state.hop!==carrier.name?<small> · {state.hop}</small>:null}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>
         <div className={styles.tools}><button type="button" disabled={!state?.back} onClick={()=>void bridge.action(active,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
           <button type="button" onClick={()=>void bridge.action(active,'reload').catch(()=>setError('Reload is unavailable.'))}>Reload</button>
           <button type="button" onClick={()=>closeTab(active,true)}>Forget sign-in</button>
           {state?.saved&&<><span className={styles.saved}>Saved sign-in · {state.saved}</span>
             <button type="button" onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}</div>
+        {state?.ask&&<div className={styles.cove} role="alert" aria-label="New website">
+          <span>{carrier.name} is sending you to <b>{state.ask.host}</b>. Allow it and Pacifica follows {carrier.name} there from now on.</span>
+          <button type="button" onClick={()=>loginAction('allow-site')}>Allow for {carrier.name}</button>
+          <button type="button" onClick={()=>loginAction('deny-site')}>Not now</button></div>}
         {cove&&bridge.quote&&<div className={styles.cove} aria-label="Cove quoting">
-          {cove.mode==='teach' ? <><span className={styles.recording}>Cove is learning · {cove.steps} step{cove.steps===1?'':'s'}</span>
+          {cove.mapping ? <><span className={styles.recording}>{cove.message||'Cove is mapping this quote…'}</span>
+            <button type="button" onClick={()=>coveAction('map-stop')}>Stop mapping</button></>
+          : cove.mode==='teach' ? <><span className={styles.recording}>Cove is learning · {cove.steps} step{cove.steps===1?'':'s'}</span>
             <button type="button" onClick={()=>coveAction('stop')}>Stop and save lesson</button></>
           : cove.mode==='fill' ? <><span>{cove.message}</span><button type="button" onClick={()=>coveAction('stop')}>Stop</button></>
           : <><span>{cove.lessons ? `Cove learned from ${cove.lessons} ${carrier.name} quote${cove.lessons===1?'':'s'}` : `Teach Cove how you quote in ${carrier.name}`}{client?` · for ${client}`:''}</span>
             <button type="button" disabled={!cove.canTeach||!client} title={client?'Cove watches this quote and learns the steps':'Open the client’s quote in the Quote tab first'} onClick={()=>coveAction('teach')}>Teach Cove</button>
             {cove.lessons>0&&<><button type="button" disabled={!client} onClick={()=>coveAction('fill',{auto:false})}>Fill this page</button>
               <button type="button" disabled={!client} onClick={()=>coveAction('fill',{auto:true})}>Fill and continue</button>
-              <button type="button" onClick={()=>coveAction('forget-lessons')}>Forget lessons</button></>}</>}
+              <button type="button" onClick={()=>coveAction('forget-lessons')}>Forget lessons</button></>}
+            <button type="button" disabled={!cove.canTeach} title="Open a quote that's already done in the portal. Cove walks every page through the step links and Next (never bind, pay, sign or submit) and records every box, button and the page layout, so nothing is missed." onClick={()=>coveAction('map',{walk:true})}>Map a quote</button>
+            {cove.mapped&&cove.mapped.pages>0&&<><span>Map · {cove.mapped.pages} page{cove.mapped.pages===1?'':'s'} · {cove.mapped.fields} boxes{cove.mapped.sites.length?' · '+cove.mapped.sites.join(' → '):''}</span>
+              <button type="button" onClick={()=>coveAction('map',{walk:false})}>Add this page</button>
+              <button type="button" onClick={()=>coveAction('export-map')}>Save map file</button></>}</>}
           {cove.premiums.length>0&&<b className={styles.premium}>${cove.premiums[0].amount.toLocaleString()} · {cove.premiums[0].label}</b>}
           {cove.mode==='teach'&&<small>Quote as usual. Cove saves which box gets which client detail and your coverage choices, never the typed values. Passwords, SSNs, bank and card numbers are never recorded.</small>}
         </div>}
