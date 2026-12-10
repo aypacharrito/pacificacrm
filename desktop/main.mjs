@@ -4,6 +4,7 @@ import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
 import {createSignInVault} from "./carrier-sign-ins.mjs";
 import {createLessonStore} from "./quote-lessons.mjs";
+import {createFlowStore} from "./carrier-flows.mjs";
 import {createDesktopUpdater} from "./updater.mjs";
 import {desktopChrome} from "./chrome.mjs";
 import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-writing.mjs";
@@ -76,7 +77,9 @@ const quoteLessons=createLessonStore({file:path.join(app.getPath("userData"),"co
 const carrierWarmFile=path.join(app.getPath("userData"),"carrier-warm.json");
 const carrierWarmMemory={load:()=>JSON.parse(fs.readFileSync(carrierWarmFile,"utf8")),save:value=>{fs.mkdirSync(path.dirname(carrierWarmFile),{recursive:true});fs.writeFileSync(carrierWarmFile+".tmp",JSON.stringify(value),{mode:0o600});fs.renameSync(carrierWarmFile+".tmp",carrierWarmFile)}};
 setInterval(()=>carrierTabs.keepWarm(),60*1000)?.unref?.();
-const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,lessons:quoteLessons,preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
+// Websites the owner allowed from a carrier tab (Farmers → Apex → Alta): host names only.
+const carrierFlows=createFlowStore({file:path.join(app.getPath("userData"),"carrier-flows.json")});
+const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,lessons:quoteLessons,flows:carrierFlows,exportDir:app.getPath("downloads"),preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
   if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:carrier-state',state);
 }});
 ipcMain.on('pacifica:carrier-login',(event,payload)=>carrierTabs.login(event,payload));

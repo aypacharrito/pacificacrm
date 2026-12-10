@@ -15,7 +15,7 @@ import {randomUUID} from 'node:crypto';
 export const SENSITIVE_LABEL = /pass(?:word|code|phrase)?|pwd|\bpin\b|ssn|social\s*sec|tax\s*id|\btin\b|\bein\b|bank|routing|\baba\b|account\s*(?:number|no|#)|acct|iban|card|\bcc\b|cvv|cvc|\bcsc\b|security\s*code|expir|\bexp\b|driver'?s?\s*lic|licen[cs]e\s*(?:number|no|#)|\bdln?\b|one[\s-]*time|\botp\b|verification\s*code|secret|answer/i;
 // Personal details a dropdown might hold. These are filled only from the client's own data, never as a learned default.
 export const PERSONAL_LABEL = /birth|\bdob\b|\bage\b|gender|\bsex\b|marital|married|occupation|education|employ|credit|income|military|veteran|relationship|name|address|street|city|phone|email|e-mail/i;
-export const SAFE_ADVANCE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed)\b/i;
+export const SAFE_ADVANCE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed|(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\b/i;
 export const COMMIT = /bind|purchase|buy|\bpay|issue|submit\s*(?:the\s*)?app|application|e-?sign|\bsign\b|signature|finali[sz]e|accept|agree|checkout|order|delete|cancel|remove|log\s*out|sign\s*out|email|send|print/i;
 export const MAX_RUN_PAGES = 15;
 const LIMIT = 400;
@@ -117,7 +117,7 @@ export function clientValue(key, format, fields) {
   return list ? (list[format] ?? list[0]) : '';
 }
 
-const KINDS = new Set(['text', 'select', 'radio', 'checkbox', 'date']);
+const KINDS = new Set(['text', 'select', 'radio', 'checkbox', 'date', 'pick']);
 function cleanStep(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const page = text(raw.page, 200), selector = text(raw.selector, 200), label = text(raw.label, 120);
@@ -129,7 +129,7 @@ function cleanStep(raw) {
 }
 
 // Turns what the preload saw into what Cove keeps. Raw typed values never leave this function.
-export function lessonFromSteps({carrier, steps, client, premiums = [], at = new Date().toISOString(), source = 'watched'}) {
+export function lessonFromSteps({carrier, steps, client, premiums = [], pages = [], at = new Date().toISOString(), source = 'watched'}) {
   const fields = client || {};
   const learned = [];
   const lastFor = new Map();
@@ -146,7 +146,7 @@ export function lessonFromSteps({carrier, steps, client, premiums = [], at = new
     else {
       const match = matchClientValue(step.value, fields, step.kind);
       if (match) item = {source:'client', ...match};
-      else if ((step.kind === 'select' || step.kind === 'radio') && step.value && !PERSONAL_LABEL.test(step.label)) item = {source:'choice', value:text(step.value, 80)};
+      else if ((step.kind === 'select' || step.kind === 'radio' || step.kind === 'pick') && step.value && !PERSONAL_LABEL.test(step.label)) item = {source:'choice', value:text(step.value, 80)};
       else item = {source:'ask'};
     }
     // The last change to a box is the answer; radios in a group share one entry.
@@ -157,7 +157,14 @@ export function lessonFromSteps({carrier, steps, client, premiums = [], at = new
   }
   const coverages = {};
   for (const key of COVERAGES) if (typeof fields[key] === 'string' && fields[key]) coverages[key] = fields[key].slice(0, 40);
-  return {id:randomUUID(), carrier:text(carrier, 40), at, source, steps:learned, coverages, premiums:cleanPremiums(premiums)};
+  // The order of pages (and websites: eAgent → Apex → Alta) this quote went through. Page keys have no ids or queries.
+  const flow = [];
+  for (const item of Array.isArray(pages) ? pages : []) {
+    const page = text(item?.page, 200);
+    if (page && flow.at(-1)?.page !== page) flow.push({page, hop:text(item?.hop, 40)});
+    if (flow.length >= 60) break;
+  }
+  return {id:randomUUID(), carrier:text(carrier, 40), at, source, steps:learned, coverages, premiums:cleanPremiums(premiums), flow};
 }
 
 const PREMIUM_LABEL = /^(?:total|full term|policy|6[- ]?month|six[- ]?month|12[- ]?month|annual|monthly|down payment|pay in full|estimated|term)?\s*(?:premium|total|payment|price|down payment|installment)?/i;
@@ -176,7 +183,7 @@ export function cleanPremiums(items) {
 
 // All lessons for one carrier become one recipe: for each page and box, the newest answer wins,
 // except that a client field beats a guess and a dropdown default is the one picked most often.
-export function recipeFor(lessons, carrier) {
+export function recipeFor(lessons, carrier, map = null) {
   const pages = {};
   const own = (Array.isArray(lessons) ? lessons : []).filter(l => l?.carrier === carrier).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   for (const lesson of own) for (const step of lesson.steps || []) {
@@ -189,6 +196,15 @@ export function recipeFor(lessons, carrier) {
     if (previous?.source === 'client' && step.source !== 'client' && step.source !== 'skip') next = {...previous, votes, seen:next.seen};
     if (next.source === 'choice') next.value = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
     page.fields[step.selector] = next;
+  }
+  // Pages Cove mapped but was never taught on: known, so a fill run asks about their boxes (labels only) and moves on
+  // through the same safe Next button the map saw, instead of stopping with "Cove hasn't seen this page".
+  for (const mapped of Object.values(map?.carrier === carrier ? map.pages || {} : {})) {
+    const page = pages[mapped.page] ||= {fields:{}, advance:null, mapped:true};
+    if (!page.advance) {
+      const advance = Object.values(mapped.actions || {}).find(a => a.kind === 'advance' && safeAdvance(a.label));
+      if (advance) page.advance = {selector:advance.selector, label:advance.label};
+    }
   }
   return {carrier, lessons:own.length, pages};
 }
@@ -229,12 +245,12 @@ export function createLessonStore({file, crypto, max = 300}) {
   const available = () => { try { return Boolean(crypto.available()); } catch { return false; } };
   function load() {
     if (data) return data;
-    data = {lessons:[]};
+    data = {lessons:[], maps:{}};
     try {
       const sealed = JSON.parse(fs.readFileSync(file, 'utf8'))?.sealed;
       if (typeof sealed === 'string' && available()) {
         const value = JSON.parse(crypto.decrypt(Buffer.from(sealed, 'base64')));
-        if (Array.isArray(value?.lessons)) data = {lessons:value.lessons};
+        if (Array.isArray(value?.lessons)) data = {lessons:value.lessons, maps:value.maps && typeof value.maps === 'object' ? value.maps : {}};
       }
     } catch { /* first run or unreadable: start empty */ }
     return data;
@@ -250,12 +266,16 @@ export function createLessonStore({file, crypto, max = 300}) {
     available,
     list:carrier => load().lessons.filter(l => !carrier || l.carrier === carrier),
     add(lesson) { load().lessons.push(lesson); data.lessons = data.lessons.slice(-max); write(); },
-    forget(carrier) { load(); data.lessons = data.lessons.filter(l => l.carrier !== carrier); write(); },
+    forget(carrier) { load(); data.lessons = data.lessons.filter(l => l.carrier !== carrier); delete data.maps[carrier]; write(); },
+    // Cove's map of a carrier's quote (quote-map.mjs): pages, boxes, buttons and page outlines, no typed values.
+    map:carrier => load().maps[carrier] || null,
+    saveMap(carrier, map) { load().maps[carrier] = map; write(); },
   };
 }
 
 // Teaching and filling for the carrier tabs. carrier-tabs.mjs owns the windows; this owns the lessons.
-export function createQuoteCoach({store, send, onChange = () => {}}) {
+// frames(id) lists the tab's other frames on the carrier's flow (iframes), so teaching and filling reach them too.
+export function createQuoteCoach({store, send, onChange = () => {}, frames = () => []}) {
   const sessions = new Map(); // tab id -> {mode:'teach'|'fill', client, steps, premiums, pages, filled, unknown, message}
   const get = id => sessions.get(id) || null;
   function status(id, carrier) {
@@ -269,23 +289,27 @@ export function createQuoteCoach({store, send, onChange = () => {}}) {
   function teach(id, carrier, client, wc) {
     if (!store.available()) throw Error('This computer can’t encrypt Cove’s quote lessons, so teaching is off.');
     if (!client?.name) throw Error('Open the client’s quote in the Quote tab first, then start teaching.');
-    sessions.set(id, {mode:'teach', carrier, client:{...client}, steps:[], premiums:[], message:'Cove is watching this quote. Passwords, SSNs, bank and card numbers are never recorded.'});
+    sessions.set(id, {mode:'teach', carrier, client:{...client}, steps:[], premiums:[], visited:[], message:'Cove is watching this quote. Passwords, SSNs, bank and card numbers are never recorded.'});
     send(wc, 'pacifica:carrier-teach', {on:true});
+    for (const frame of frames(id)) send(frame, 'pacifica:carrier-teach', {on:true});
     onChange(id);
   }
   function stop(id, wc) {
     const s = get(id);
     if (!s) return '';
     send(wc, 'pacifica:carrier-teach', {on:false});
+    for (const frame of frames(id)) send(frame, 'pacifica:carrier-teach', {on:false});
     sessions.delete(id);
     if (s.mode !== 'teach') { onChange(id); return 'Stopped.'; }
-    const lesson = lessonFromSteps({carrier:s.carrier, steps:s.steps, client:s.client, premiums:s.premiums});
+    const lesson = lessonFromSteps({carrier:s.carrier, steps:s.steps, client:s.client, premiums:s.premiums, pages:s.visited});
     s.client = null; s.steps = [];
     if (!lesson.steps.length) { onChange(id); return 'Nothing to learn yet: no boxes were filled.'; }
     store.add(lesson);
     const known = lesson.steps.filter(x => x.source === 'client' || x.source === 'choice').length;
+    const sites = [...new Set(lesson.flow.map(p => p.hop).filter(Boolean))];
     onChange(id);
-    return `Cove learned ${known} of ${lesson.steps.length} steps from this quote` + (lesson.premiums.length ? ` and the premium ($${lesson.premiums[0].amount}).` : '.');
+    return `Cove learned ${known} of ${lesson.steps.length} steps from this quote` + (sites.length > 1 ? ` across ${sites.join(' → ')}` : '') +
+      (lesson.premiums.length ? ` and the premium ($${lesson.premiums[0].amount}).` : '.') + missedNote(s.carrier);
   }
   function observe(id, payload) {
     const s = get(id);
@@ -311,11 +335,26 @@ export function createQuoteCoach({store, send, onChange = () => {}}) {
       onChange(id);
     }
   }
+  // Boxes Cove's map has seen that no lesson fills yet: what "Teach Cove" missed.
+  function missedNote(carrier) {
+    let map = null;
+    try { map = store.map?.(carrier) || null; } catch { map = null; }
+    if (!map) return ' Run “Map a quote” once so Cove knows every page.';
+    const recipe = recipeFor(store.list(carrier), carrier);
+    let boxes = 0; const pages = new Set();
+    for (const page of Object.values(map.pages || {})) for (const f of Object.values(page.fields || {})) {
+      if (f.sensitive || !f.label || recipe.pages[page.page]?.fields?.[f.selector]) continue;
+      boxes++; pages.add(page.page);
+    }
+    return boxes ? ` Cove’s map has ${boxes} more box${boxes === 1 ? '' : 'es'} on ${pages.size} page${pages.size === 1 ? '' : 's'}; it will ask about them when it fills.` : ' Every box on Cove’s map is covered.';
+  }
   function fillPage(id, page, wc) {
     const s = get(id);
     if (!s || s.mode !== 'fill') return;
     if (++s.pages > MAX_RUN_PAGES) { s.message = 'Stopped after ' + MAX_RUN_PAGES + ' pages. Continue in the portal.'; s.auto = false; onChange(id); return; }
-    const plan = fillPlan(recipeFor(store.list(s.carrier), s.carrier), page, s.client);
+    let map = null;
+    try { map = store.map?.(s.carrier) || null; } catch { map = null; }
+    const plan = fillPlan(recipeFor(store.list(s.carrier), s.carrier, map), page, s.client);
     if (!plan.known) s.message = s.filled ? 'Cove hasn’t seen this page yet. Fill it, or teach Cove on it.' : 'Cove hasn’t learned this page yet. Teach Cove on a quote first.';
     send(wc, 'pacifica:carrier-quote-fill', {fields:plan.fields, advance:s.auto ? plan.advance : null});
     onChange(id);
@@ -326,9 +365,16 @@ export function createQuoteCoach({store, send, onChange = () => {}}) {
     sessions.set(id, {mode:'fill', carrier, client:{...client}, auto:Boolean(auto), pages:0, filled:0, unknown:[], premiums:[], message:'Filling from what Cove learned…'});
     fillPage(id, page, wc);
   }
-  // A new page loaded during a fill run: keep going only while the owner asked for "fill and continue".
-  function navigated(id, page, wc) {
+  // A new page (or frame) loaded. Teaching: every new page gets "teach on" again, because a page that loads
+  // starts with Cove's recorder off (before 2026-12-10 that is why a taught quote stopped after its first page).
+  // Filling: keep going only while the owner asked for "fill and continue".
+  function navigated(id, page, wc, hop = '') {
     const s = get(id);
+    if (s?.mode === 'teach') {
+      send(wc, 'pacifica:carrier-teach', {on:true});
+      if (s.visited.at(-1)?.page !== page && s.visited.length < 120) s.visited.push({page, hop});
+      return;
+    }
     if (s?.mode === 'fill' && s.auto && !s.premiums.length) fillPage(id, page, wc);
   }
   function learn(id, mappings, wc, page) {

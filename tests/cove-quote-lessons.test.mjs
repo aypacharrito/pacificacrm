@@ -148,10 +148,11 @@ test('teach in a Mercury tab, then fill and continue for the next client', () =>
     assert.equal(state.quote.mode, 'teach');
     assert.deepEqual(wc.sent.at(-1), ['pacifica:carrier-teach', {on:true}]);
     for (const step of watched) tabs.observe({sender:wc, senderFrame:top}, {type:'step', step});
-    // A child frame or another site can't add steps.
+    // A frame of the quote on the carrier's own site counts (portals draw boxes in iframes); another site can't add steps.
     tabs.observe({sender:wc, senderFrame:{parent:top, url:view.url}}, {type:'step', step:watched[0]});
     tabs.observe({sender:wc, senderFrame:{parent:null, url:'https://evil.test/'}}, {type:'step', step:watched[0]});
-    assert.equal(tabs.state().quote.steps, watched.length);
+    tabs.observe({sender:wc, senderFrame:{parent:top, url:'https://evil.example.com/'}}, {type:'step', step:watched[0]});
+    assert.equal(tabs.state().quote.steps, watched.length + 1);
     state = tabs.quote('mercury', 'stop');
     assert.match(state.notice, /Cove learned 7 of 13 steps/);
     assert.equal(state.quote.lessons, 1);

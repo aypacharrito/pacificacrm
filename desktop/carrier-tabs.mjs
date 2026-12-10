@@ -1,5 +1,9 @@
 import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import portals from './carrier-portals.json' with {type:'json'};
+import {carrierFlow, cleanSite, guessName, placeOf} from './carrier-flows.mjs';
+import {createMapper} from './quote-map.mjs';
 import {pageBounds} from './connected-browser.mjs';
 import {cleanLogin} from './carrier-sign-ins.mjs';
 import {createQuoteCoach,pageKey} from './quote-lessons.mjs';
@@ -34,13 +38,21 @@ export function resolveCarrier(id, portal) {
   const base = portals.find(item => item.id === id);
   const url = portal && typeof portal === 'object' ? portalUrl(portal.url) : '';
   if (base) {
-    if (!url || url === base.url) return {...base, usual:true};
+    const sites = workspaceSites(portal);
+    const extra = sites.length ? {sites} : {};
+    if (!url || url === base.url) return {...base, usual:true, ...extra};
     const usual = carrierDestination(base, url);
-    return {...base, url, domains:usual ? base.domains : [...base.domains, siteOf(new URL(url).hostname)], usual};
+    return {...base, url, domains:usual ? base.domains : [...base.domains, siteOf(new URL(url).hostname)], usual, ...extra};
   }
   const name = portal && typeof portal.name === 'string' ? portal.name.trim().slice(0, 60) : '';
   if (!/^custom-[a-z0-9-]{1,40}$/.test(String(id)) || !url || !name) return null;
-  return {id, name, service:siteOf(new URL(url).hostname), url, domains:[siteOf(new URL(url).hostname)], aliases:[], usual:false};
+  const sites = workspaceSites(portal);
+  return {id, name, service:siteOf(new URL(url).hostname), url, domains:[siteOf(new URL(url).hostname)], aliases:[], usual:false, ...(sites.length ? {sites} : {})};
+}
+// Websites the workspace says a carrier's quote moves through (Settings can add them without a new app). Host names only.
+function workspaceSites(portal) {
+  const list = Array.isArray(portal?.sites) ? portal.sites.slice(0, 10) : [];
+  return list.map(cleanSite).filter(Boolean).map(site => ({name:guessName(site), domains:[site]}));
 }
 // Saved passwords stay with the website they were typed on: a carrier's usual websites share one sign-in,
 // and an address outside them (or a carrier the owner added) gets its own.
@@ -68,10 +80,28 @@ const BLOCKED = {
   captcha:name => name + ' wants you to confirm you’re not a robot. Finish that and press Sign in.',
   code:name => name + ' sent a verification code. Enter it to finish signing in.',
 };
-export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null, lessons = null}) {
+export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null, lessons = null,
+  flows = null, exportDir = ''}) {
   const tabs = new Map();
-  const coach = lessons ? createQuoteCoach({store:lessons, send:(wc, channel, value) => { if (!wc.isDestroyed()) wc.send(channel, value); },
+  // Where a tab may go: the carrier's own websites, its flow (Farmers → Apex → Alta), the ones allowed from the tab.
+  const flowFor = tab => carrierFlow(tab.carrier, {learned:[...(flows?.list(tab.carrier.id) || []), ...tab.sessionSites]});
+  const onFlow = (tab, url) => placeOf(flowFor(tab), url);
+  // The tab's frames on the carrier's flow. Portals like Alta draw parts of the quote in iframes.
+  function framesOf(id, withMain) {
+    const tab = tabs.get(id);
+    const wc = tab?.view.webContents;
+    if (!wc || wc.isDestroyed() || !wc.mainFrame) return [];
+    const main = wc.mainFrame;
+    if (!onFlow(tab, main.url).allowed) return [];
+    const all = Array.isArray(main.framesInSubtree) ? main.framesInSubtree : [main];
+    return all.filter(frame => (withMain || frame !== main) && !frame.detached && onFlow(tab, frame.url).allowed)
+      .map(frame => { const place = onFlow(tab, frame.url); return {target:frame, page:pageKey(frame.url), hop:place.name, host:place.host}; });
+  }
+  const sendTo = (target, channel, value) => { if (!target || target.isDestroyed?.() || target.detached) return; try { target.send(channel, value); } catch { /* frame went away */ } };
+  const coach = lessons ? createQuoteCoach({store:lessons, send:sendTo, frames:id => framesOf(id, false).map(f => f.target),
     onChange:id => { if (id === active) publish(); }}) : null;
+  const mapper = lessons ? createMapper({store:lessons, frames:id => framesOf(id, true), run:(target, code) => target.executeJavaScript(code, true),
+    onChange:(id, text) => { const tab = tabs.get(id); if (tab && text) tab.notice = text; if (id === active) publish(); }}) : null;
   const forgetting = new Set();
   let member = '', active = '';
   const current = () => tabs.get(active);
@@ -80,10 +110,16 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const contents = tab?.view.webContents;
     const site = contents?.getURL() || tab?.carrier.url;
     const saved = tab && vault ? vault.get(tab.hash) : null;
-    return {id:active, host:site && carrierDestination(tab.carrier, site) ? new URL(site).hostname : '',
+    const place = tab && site ? onFlow(tab, site) : null;
+    return {id:active, host:place?.allowed ? place.host : '', hop:place?.allowed ? place.name : '',
+      ask:tab?.ask ? {host:tab.ask.host, site:tab.ask.site, name:tab.ask.name} : null,
       loading:Boolean(contents?.isLoading()), error:tab?.error || '', back:Boolean(contents?.navigationHistory.canGoBack()),
       saved:saved?.username || '', canSave:Boolean(vault?.available()), notice:tab?.notice || '',
-      quote:tab && coach ? coach.status(active, tab.carrier.id) : null};
+      quote:tab && coach ? quoteStatus(active, tab.carrier.id) : null};
+  }
+  function quoteStatus(id, carrier) {
+    const map = mapper.status(id, carrier);
+    return {...coach.status(id, carrier), mapping:map.mapping, walking:map.walking, mapped:map.mapped, ...(map.mapping ? {message:map.message} : {})};
   }
   const publish = () => onState(state());
   function remove(id) {
@@ -91,6 +127,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!tab) return;
     tabs.delete(id);
     coach?.end(id);
+    mapper?.end(id);
     if (active === id) active = '';
     const win = getWindow();
     if (win && !win.isDestroyed()) win.contentView.removeChildView(tab.view);
@@ -121,33 +158,62 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const partition = session.fromPartition('persist:pacifica-carrier-' + hash);
     partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     partition.setPermissionCheckHandler(() => false);
-    const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
-    const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, auto:{}, autoFailed:false, dark:false, darkCss:null, shown:false, used:false, loadedAt:Date.now()};
+    // nodeIntegrationInSubFrames only runs the same sandboxed preload in iframes (Teach Cove and filling reach boxes
+    // drawn in frames); it gives no page Node access. Sign-ins are still only filled in the top frame.
+    const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:true,webSecurity:true,webviewTag:false}});
+    const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, auto:{}, autoFailed:false, dark:false, darkCss:null, shown:false, used:false, loadedAt:Date.now(),
+      ask:null, sessionSites:[]};
     tabs.set(id, tab);
     win.contentView.addChildView(view);
     view.setVisible(false);
     const wc = view.webContents;
     const notify = () => { if (current() === tab) publish(); };
+    // Farmers' dashboard → Apex → Alta: any website on the carrier's flow opens right here. A website that isn't
+    // on it yet stops once and asks the owner ("Allow for Farmers"); after that it is part of the flow.
     function block(event, url) {
       const destination = typeof url === 'string' ? url : (url?.url ?? event.url);
-      if (!carrierDestination(carrier, destination)) {
-        event.preventDefault();
-        tab.error = 'This sign-in needs another website. Continue in your browser.';
-        notify();
-      }
+      const place = onFlow(tab, destination);
+      if (place.allowed) return;
+      event.preventDefault();
+      if (place.host) askFor(tab, destination, place);
+      else tab.error = 'This step needs another kind of page. Continue in your browser.';
+      notify();
     }
     wc.on('will-navigate', block);
     wc.on('will-redirect', block);
-    wc.setWindowOpenHandler(() => {
-      tab.error = 'This portal needs another window. Continue in your browser.';
+    // "Start quote" in Apex opens Alta in a new window. Carrier tabs have no windows: the page opens in this tab
+    // (with the form data it was sent with, for single sign-on hand-offs), and Back returns to where it came from.
+    wc.setWindowOpenHandler(details => {
+      const place = onFlow(tab, details?.url);
+      if (place.allowed) {
+        go(tab, details.url, details.postBody, details.referrer);
+        tab.error = '';
+        tab.notice = place.name && place.kind !== 'own' ? 'Opened ' + place.name + ' in this tab. Back returns to ' + carrier.name + '.' : '';
+      } else if (place.host) askFor(tab, details.url, place, details.postBody, details.referrer);
+      else tab.error = 'This portal needs another window. Continue in your browser.';
       notify();
       return {action:'deny'};
     });
     for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
     // Cove's "fill and continue" picks up each new page of the quote.
-    const onPage = () => { if (carrierDestination(carrier, wc.getURL())) coach?.navigated(id, pageKey(wc.getURL()), wc); };
+    const onPage = () => {
+      const place = onFlow(tab, wc.getURL());
+      if (!place.allowed) return;
+      coach?.navigated(id, pageKey(wc.getURL()), wc, place.name);
+      mapper?.navigated(id);
+    };
     wc.on('did-stop-loading', onPage);
     wc.on('did-navigate-in-page', (_event, _url, main) => { if (main !== false) onPage(); });
+    // An iframe of the quote finished loading (its own page of boxes).
+    wc.on('did-frame-finish-load', (_event, isMain, processId, routingId) => {
+      if (isMain || !coach) return;
+      const frame = (wc.mainFrame?.framesInSubtree || []).find(item => item.processId === processId && item.routingId === routingId);
+      if (!frame || !onFlow(tab, frame.url).allowed || !onFlow(tab, wc.getURL()).allowed) return;
+      coach.navigated(id, pageKey(frame.url), frame, onFlow(tab, frame.url).name);
+      mapper?.navigated(id);
+    });
+    // Moving on in the portal drops an unanswered "Allow for <carrier>" question.
+    wc.on('did-navigate', () => { tab.ask = null; });
     // Each new page needs the dark style again, and a repaint so it never shows as an empty box.
     wc.on('did-navigate', () => { tab.darkCss = null; });
     wc.on('dom-ready', () => void paintTheme(tab));
@@ -209,6 +275,21 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       wc.reload();
     }
   }
+  function go(tab, url, postBody, referrer) {
+    const options = {};
+    if (referrer && typeof referrer === 'object' && referrer.url) options.httpReferrer = referrer;
+    if (postBody && Array.isArray(postBody.data) && postBody.data.length) {
+      options.postData = postBody.data;
+      if (postBody.contentType) options.extraHeaders = 'Content-Type: ' + postBody.contentType + (postBody.boundary ? '; boundary=' + postBody.boundary : '');
+    }
+    const wc = tab.view.webContents;
+    if (!wc.isDestroyed()) void wc.loadURL(url, options).catch(() => {});
+  }
+  function askFor(tab, url, place, postBody = null, referrer = null) {
+    tab.ask = {url, host:place.host, site:place.site, name:guessName(place.host), postBody, referrer, pending:true};
+    tab.error = '';
+    tab.notice = tab.carrier.name + ' is sending you to ' + place.host + '. Allow it for ' + tab.carrier.name + ' to keep going here.';
+  }
   async function paintTheme(tab) {
     const wc = tab.view.webContents;
     if (wc.isDestroyed()) return;
@@ -249,6 +330,17 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       } finally {forgetting.delete(tab.hash);}
     }
     if (name === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+    // The owner allowed a new website for this carrier (Farmers → a new Apex or Alta address): it joins the
+    // carrier's flow on this computer and the page it was opening continues here.
+    if (name === 'allow-site' && tab.ask) {
+      const ask = tab.ask;
+      tab.ask = null;
+      tab.sessionSites.push({name:ask.name, domains:[ask.site]});
+      try { flows?.allow(tab.carrier.id, ask.site, ask.name); tab.notice = ask.site + ' is now part of ' + tab.carrier.name + '’s quotes.'; }
+      catch { tab.notice = ask.site + ' is allowed until Pacifica closes.'; }
+      go(tab, ask.url, ask.postBody, ask.referrer);
+    }
+    if (name === 'deny-site' && tab.ask) { tab.ask = null; tab.notice = ''; tab.error = 'Stayed on ' + tab.carrier.name + '. Use Open in browser for that website.'; }
     if (name === 'reload') {tab.error='';wc.reload();}
     publish();
     return state();
@@ -344,12 +436,20 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const tab = tabs.get(id);
     if (!tab || !coach) throw Error('Open a carrier tab in the Pacifica app first.');
     const wc = tab.view.webContents;
-    const page = carrierDestination(tab.carrier, wc.getURL()) ? pageKey(wc.getURL()) : '';
-    if ((name === 'teach' || name === 'fill') && !page) throw Error('Wait for the ' + tab.carrier.name + ' page to load.');
+    const place = onFlow(tab, wc.getURL());
+    const page = place.allowed ? pageKey(wc.getURL()) : '';
+    if ((name === 'teach' || name === 'fill' || name === 'map') && !page) throw Error('Wait for the ' + tab.carrier.name + ' page to load.');
     const client = value?.client && typeof value.client === 'object' ? value.client : null;
     tab.error = '';
-    if (name === 'teach') coach.teach(id, tab.carrier.id, client, wc);
-    else if (name === 'fill') coach.fill(id, tab.carrier.id, client, Boolean(value?.auto), wc, page);
+    if (name === 'teach') { if (mapper.active(id)) throw Error('Stop mapping before teaching.'); coach.teach(id, tab.carrier.id, client, wc); coach.navigated(id, page, wc, place.name); }
+    else if (name === 'fill') { if (mapper.active(id)) throw Error('Stop mapping before Cove fills a quote.'); coach.fill(id, tab.carrier.id, client, Boolean(value?.auto), wc, page); }
+    // Map a quote: open an existing quote in the portal, then Cove records every page, box and button of it.
+    else if (name === 'map') {
+      if (coach.status(id, tab.carrier.id).mode) throw Error('Stop teaching or filling before Cove maps the quote.');
+      mapper.start(id, tab.carrier.id, tab.carrier.name, value?.walk !== false);
+    }
+    else if (name === 'map-stop') tab.notice = mapper.stop(id) || tab.notice;
+    else if (name === 'export-map') tab.notice = exportMap(tab);
     else if (name === 'stop') tab.notice = coach.stop(id, wc);
     else if (name === 'learn') coach.learn(id, value?.mappings, wc, page);
     else if (name === 'forget-lessons') { coach.forget(id, tab.carrier.id); tab.notice = 'Cove forgot what it learned in ' + tab.carrier.name + '.'; }
@@ -357,13 +457,24 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     publish();
     return state();
   }
+  // The map as a file the owner can keep or hand to support: pages, boxes, buttons and HTML outlines, no values.
+  function exportMap(tab) {
+    const map = lessons?.map?.(tab.carrier.id);
+    if (!map) throw Error('Map a ' + tab.carrier.name + ' quote first.');
+    if (!exportDir) throw Error('Saving files isn’t available here.');
+    const file = path.join(exportDir, 'Pacifica ' + tab.carrier.name.replace(/[^\w .-]+/g, '') + ' quote map ' + new Date().toISOString().slice(0, 10) + '.json');
+    fs.mkdirSync(exportDir, {recursive:true});
+    fs.writeFileSync(file, JSON.stringify({carrier:tab.carrier.name, flow:flowFor(tab), map}, null, 2), {mode:0o600});
+    return 'Saved the ' + tab.carrier.name + ' map to ' + file + '.';
+  }
   function observe(event, payload) {
     const entry = [...tabs.entries()].find(([, item]) => item.view.webContents === event?.sender);
     if (!entry || !coach || !payload || typeof payload !== 'object') return;
     const [id, tab] = entry;
     const wc = tab.view.webContents, frame = event.senderFrame;
-    if (!frame || frame.parent || !carrierDestination(tab.carrier, frame.url) || !carrierDestination(tab.carrier, wc.getURL())) return;
-    const page = pageKey(wc.getURL());
+    // Any frame on the carrier's flow (an Alta iframe inside Apex too); its own address names the page.
+    if (!frame || !frame.url || !onFlow(tab, frame.url).allowed || !onFlow(tab, wc.getURL()).allowed) return;
+    const page = pageKey(frame.url);
     if (payload.type === 'step' && payload.step && typeof payload.step === 'object') coach.observe(id, {type:'step', step:{...payload.step, page}});
     else if (payload.type === 'filled') coach.observe(id, {...payload, unknown:Array.isArray(payload.unknown) ? payload.unknown.map(u => ({...u, page})) : []});
     else coach.observe(id, payload);
