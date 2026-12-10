@@ -91,7 +91,8 @@ test('a carrier tab follows its flow, asks once about a new website, and opens n
     assert.equal(navigate(wc, 'https://alta.farmers.com/quote/new'), false);
     views[0].url = 'https://alta.farmers.com/quote/new';
     assert.deepEqual([tabs.state().host, tabs.state().hop], ['alta.farmers.com', 'Alta']);
-    // A popup with a single sign-on form post opens in the tab, form data and all.
+    // A popup to another website of the flow (a single sign-on form post) opens in the tab, form data and all.
+    views[0].url = 'https://www.bwproducers.com/home';
     const body = {data:[{type:'rawData', bytes:Buffer.from('SAMLResponse=x')}], contentType:'application/x-www-form-urlencoded'};
     assert.deepEqual(wc.openHandler({url:'https://alta.farmers.com/sso', postBody:body, referrer:{url:'https://www.bwproducers.com/', policy:'default'}}), {action:'deny'});
     assert.equal(wc.loads.at(-1)[0], 'https://alta.farmers.com/sso');
@@ -110,6 +111,8 @@ test('a carrier tab follows its flow, asks once about a new website, and opens n
     tabs.action('bristol-west', 'deny-site');
     assert.equal(tabs.state().ask, null);
     assert.match(tabs.state().error, /Open in browser/);
+    // On a page off the flow, a blank window is refused.
+    views[0].url = 'https://elsewhere.example.org/';
     assert.deepEqual(wc.openHandler({url:'about:blank'}), {action:'deny'});
   } finally { rmSync(dir, {recursive:true, force:true}); }
 });
@@ -316,5 +319,67 @@ test('maps merge across runs and the carrier tab saves a map file without typed 
     assert.ok(existsSync(file));
     assert.equal(JSON.parse(readFileSync(file, 'utf8')).map.pages.p.fields['#bi'].label, 'BI');
     assert.throws(() => tabs.quote('farmers', 'map-stop') && tabs.quote('farmers', 'teach', {client:ana}) && tabs.quote('farmers', 'map', {walk:true}), /Stop teaching/);
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test('Mercury dec pages open in their own document window, downloads land in Downloads, and dark mode stays sharp', async () => {
+  const dir = temp();
+  try {
+    const opened = [];
+    const views = [];
+    let downloadHandler = null;
+    class View {
+      constructor(options) {
+        this.options = options; views.push(this);
+        const wc = new EventEmitter();
+        wc.navigationHistory = {canGoBack:() => false};
+        wc.commands = [];
+        wc.debugger = {attached:false, isAttached() { return this.attached; }, attach() { this.attached = true; }, sendCommand:async (name, params) => { wc.commands.push([name, params]); }};
+        Object.assign(wc, {getURL:() => this.url, isLoading:() => false, isDestroyed:() => false, close() {}, send() {}, insertCSS:async () => { throw Error('no CSS expected'); },
+          setWindowOpenHandler:fn => { wc.openHandler = fn; }, loadURL:async url => { this.url = url; }});
+        this.webContents = wc;
+      }
+      setVisible() {} setBounds() {} setBackgroundColor() {}
+    }
+    const win = {isDestroyed:() => false, getContentSize:() => [800, 600], contentView:{addChildView() {}, removeChildView() {}}};
+    const tabs = createCarrierTabs({getWindow:() => win, WebContentsView:View, exportDir:dir, openPath:file => opened.push(file), onState() {},
+      session:{fromPartition:() => ({setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, on:(name, fn) => { if (name === 'will-download') downloadHandler = fn; }})}});
+    tabs.select('mercury', 'agency/member');
+    const view = views[0], wc = view.webContents;
+    assert.equal(view.options.webPreferences.plugins, true, 'PDF viewer on');
+    view.url = 'https://transcendac.mercuryinsurance.com/pc/PolicyFile.do';
+    // Guidewire-style: a blank window the portal fills, or a document address on the same website.
+    for (const url of ['about:blank', 'https://transcendac.mercuryinsurance.com/pc/document/download?id=9', 'blob:https://transcendac.mercuryinsurance.com/abc']) {
+      const answer = wc.openHandler({url, disposition:'new-window'});
+      assert.equal(answer.action, 'allow', url);
+      assert.equal(answer.overrideBrowserWindowOptions.webPreferences.sandbox, true);
+      assert.equal(answer.overrideBrowserWindowOptions.webPreferences.nodeIntegration, false);
+    }
+    // The document window can't wander off the carrier's websites.
+    const child = {webContents:new EventEmitter()};
+    child.webContents.setWindowOpenHandler = fn => { child.open = fn; };
+    wc.emit('did-create-window', child);
+    let stopped = false;
+    child.webContents.emit('will-navigate', {preventDefault() { stopped = true; }}, 'https://evil.example.com/');
+    assert.equal(stopped, true);
+    stopped = false;
+    child.webContents.emit('will-navigate', {preventDefault() { stopped = true; }}, 'https://docs.mercuryinsurance.com/dec.pdf');
+    assert.equal(stopped, false);
+    assert.deepEqual(child.open({url:'https://evil.example.com/'}), {action:'deny'});
+    // A dec page sent as a download is saved to Downloads and opened.
+    const item = new EventEmitter();
+    Object.assign(item, {getFilename:() => 'DECLARATIONS 11072026.pdf', setSavePath(file) { this.file = file; }});
+    downloadHandler({}, item);
+    assert.equal(item.file, path.join(dir, 'DECLARATIONS 11072026.pdf'));
+    item.emit('done', {}, 'completed');
+    assert.deepEqual(opened, [item.file]);
+    assert.match(tabs.state().notice, /Saved DECLARATIONS 11072026\.pdf to Downloads/);
+    // Dark mode uses Chromium's own dark rendering (sharp text), not a CSS invert.
+    tabs.bounds('mercury', {visible:true, bounds:{x:0, y:100, width:700, height:400}, dark:true});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(wc.commands, [['Emulation.setAutoDarkModeOverride', {enabled:true}]]);
+    tabs.bounds('mercury', {visible:true, bounds:{x:0, y:100, width:700, height:400}, dark:false});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(wc.commands.at(-1), ['Emulation.setAutoDarkModeOverride', {}]);
   } finally { rmSync(dir, {recursive:true, force:true}); }
 });

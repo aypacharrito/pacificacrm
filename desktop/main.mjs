@@ -79,7 +79,7 @@ const carrierWarmMemory={load:()=>JSON.parse(fs.readFileSync(carrierWarmFile,"ut
 setInterval(()=>carrierTabs.keepWarm(),60*1000)?.unref?.();
 // Websites the owner allowed from a carrier tab (Farmers → Apex → Alta): host names only.
 const carrierFlows=createFlowStore({file:path.join(app.getPath("userData"),"carrier-flows.json")});
-const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,lessons:quoteLessons,flows:carrierFlows,exportDir:app.getPath("downloads"),preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
+const carrierTabs=createCarrierTabs({getWindow:()=>mainWindow,WebContentsView,session,vault:signInVault,memory:carrierWarmMemory,lessons:quoteLessons,flows:carrierFlows,exportDir:app.getPath("downloads"),openPath:file=>shell.openPath(file),preload:path.join(__dirname,"carrier-preload.cjs"),onState:state=>{
   if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:carrier-state',state);
 }});
 ipcMain.on('pacifica:carrier-login',(event,payload)=>carrierTabs.login(event,payload));
