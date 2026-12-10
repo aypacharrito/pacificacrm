@@ -81,7 +81,7 @@ const BLOCKED = {
   code:name => name + ' sent a verification code. Enter it to finish signing in.',
 };
 export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null, lessons = null,
-  flows = null, exportDir = ''}) {
+  flows = null, exportDir = '', openPath = null}) {
   const tabs = new Map();
   // Where a tab may go: the carrier's own websites, its flow (Farmers → Apex → Alta), the ones allowed from the tab.
   const flowFor = tab => carrierFlow(tab.carrier, {learned:[...(flows?.list(tab.carrier.id) || []), ...tab.sessionSites]});
@@ -158,9 +158,15 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const partition = session.fromPartition('persist:pacifica-carrier-' + hash);
     partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     partition.setPermissionCheckHandler(() => false);
+    // Dec pages, ID cards and other documents a portal sends as a download go straight to Downloads and open.
+    if (!partition.pacificaDownloads && typeof partition.on === 'function') {
+      partition.pacificaDownloads = true;
+      partition.on('will-download', (_event, item) => saveDownload(item, hash));
+    }
     // nodeIntegrationInSubFrames only runs the same sandboxed preload in iframes (Teach Cove and filling reach boxes
     // drawn in frames); it gives no page Node access. Sign-ins are still only filled in the top frame.
-    const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:true,webSecurity:true,webviewTag:false}});
+    // plugins: Chromium's built-in PDF viewer, so a dec page that opens as a PDF shows instead of an empty page.
+    const view = new WebContentsView({webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInSubFrames:true,webSecurity:true,webviewTag:false,plugins:true}});
     const tab = {carrier, view, partition, hash, error:'', notice:'', pendingUser:null, auto:{}, autoFailed:false, dark:false, darkCss:null, shown:false, used:false, loadedAt:Date.now(),
       ask:null, sessionSites:[]};
     tabs.set(id, tab);
@@ -181,10 +187,15 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     }
     wc.on('will-navigate', block);
     wc.on('will-redirect', block);
-    // "Start quote" in Apex opens Alta in a new window. Carrier tabs have no windows: the page opens in this tab
-    // (with the form data it was sent with, for single sign-on hand-offs), and Back returns to where it came from.
+    // New windows. Two kinds:
+    //  - A document window on the portal's own website (Mercury's dec pages, ID cards, printable quotes, which
+    //    often start as about:blank or a blob: and get their address from the portal's script): opens as its own
+    //    small Pacifica window, signed in like the tab, with the PDF viewer. It only goes to websites on the flow.
+    //  - "Start quote" in Apex opening Alta: the other website opens in this tab (with the form data it was sent
+    //    with, for single sign-on hand-offs), and Back returns to where it came from.
     wc.setWindowOpenHandler(details => {
       const place = onFlow(tab, details?.url);
+      if (documentWindow(tab, details)) return popupOptions(tab);
       if (place.allowed) {
         go(tab, details.url, details.postBody, details.referrer);
         tab.error = '';
@@ -194,6 +205,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       notify();
       return {action:'deny'};
     });
+    wc.on('did-create-window', child => guardPopup(tab, child));
     for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
     // Cove's "fill and continue" picks up each new page of the quote.
     const onPage = () => {
@@ -215,7 +227,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     // Moving on in the portal drops an unanswered "Allow for <carrier>" question.
     wc.on('did-navigate', () => { tab.ask = null; });
     // Each new page needs the dark style again, and a repaint so it never shows as an empty box.
-    wc.on('did-navigate', () => { tab.darkCss = null; });
+    wc.on('did-navigate', () => { tab.darkCss = null; tab.darkAuto = null; });
     wc.on('dom-ready', () => void paintTheme(tab));
     wc.on('did-stop-loading', () => { if (tab.shown && !wc.isDestroyed()) wc.invalidate?.(); });
     wc.on('did-fail-load', (_event, code, _message, _url, main) => {
@@ -290,10 +302,71 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     tab.error = '';
     tab.notice = tab.carrier.name + ' is sending you to ' + place.host + '. Allow it for ' + tab.carrier.name + ' to keep going here.';
   }
+  // Is this new window a document of the page (same website, a blank or blob: start), not a hop to another site?
+  function documentWindow(tab, details) {
+    const url = String(details?.url || '');
+    if (/^(?:about:blank|blob:https:|data:application\/pdf)/i.test(url)) return onFlow(tab, tab.view.webContents.getURL()).allowed;
+    const here = onFlow(tab, tab.view.webContents.getURL()), there = onFlow(tab, url);
+    return Boolean(here.allowed && there.allowed && here.site === there.site && details?.disposition !== 'foreground-tab' && details?.disposition !== 'background-tab' ||
+      there.allowed && /\.pdf(?:$|[?#])|\/document|\/print|\/(?:view|get|open)[-_]?(?:doc|file|pdf)/i.test(new URL(url).pathname));
+  }
+  function popupOptions(tab) {
+    const parent = getWindow();
+    return {action:'allow', outlivesOpener:false, overrideBrowserWindowOptions:{width:980, height:1100, minWidth:420, minHeight:320, autoHideMenuBar:true,
+      title:tab.carrier.name + ' document', backgroundColor:'#ffffff', ...(parent && !parent.isDestroyed() ? {parent} : {}),
+      webPreferences:{sandbox:true, contextIsolation:true, nodeIntegration:false, webSecurity:true, webviewTag:false, plugins:true}}};
+  }
+  // A document window may only go where the tab may go (blob:/data: PDFs and about:blank included); anything it
+  // tries to open is a document again or nothing.
+  function guardPopup(tab, child) {
+    const contents = child?.webContents;
+    if (!contents) return;
+    const ok = url => /^(?:about:blank|blob:https:|data:application\/pdf)/i.test(String(url || '')) || onFlow(tab, url).allowed;
+    const stop = (event, url) => { if (!ok(typeof url === 'string' ? url : url?.url ?? event.url)) event.preventDefault(); };
+    contents.on('will-navigate', stop);
+    contents.on('will-redirect', stop);
+    contents.setWindowOpenHandler?.(details => ok(details?.url) ? popupOptions(tab) : {action:'deny'});
+    contents.on('did-create-window', next => guardPopup(tab, next));
+  }
+  function saveDownload(item, hash) {
+    const tab = [...tabs.values()].find(entry => entry.hash === hash);
+    if (!tab || !exportDir) return;
+    const name = String(item.getFilename?.() || 'document').replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').trim().slice(0, 120) || 'document';
+    const parsed = path.parse(name);
+    let file = path.join(exportDir, name);
+    for (let n = 2; fs.existsSync(file) && n < 100; n++) file = path.join(exportDir, parsed.name + ' (' + n + ')' + parsed.ext);
+    try { fs.mkdirSync(exportDir, {recursive:true}); } catch { /* Downloads exists */ }
+    item.setSavePath(file);
+    tab.notice = 'Downloading ' + name + '…';
+    if (current() === tab) publish();
+    item.once('done', (_event, result) => {
+      tab.notice = result === 'completed' ? 'Saved ' + path.basename(file) + ' to Downloads.' : 'The download didn’t finish. Try again or use Open in browser.';
+      if (result === 'completed' && openPath) void Promise.resolve(openPath(file)).catch(() => {});
+      if (current() === tab) publish();
+    });
+  }
+  // Dark carrier pages. Chromium's own automatic dark mode (the one Chrome uses for "dark mode for web contents")
+  // draws the page dark directly, so text stays as sharp as the light page. The old way, inverting the whole page
+  // with a CSS filter, made Windows draw the text without ClearType: slightly blurry. It's kept only as a fallback.
+  async function autoDark(tab) {
+    const wc = tab.view.webContents, debug = wc.debugger;
+    if (!debug || tab.autoDarkFailed) return false;
+    if (tab.darkAuto === tab.dark) return true;
+    try {
+      if (!debug.isAttached()) debug.attach('1.3');
+      await debug.sendCommand('Emulation.setAutoDarkModeOverride', tab.dark ? {enabled:true} : {});
+      tab.darkAuto = tab.dark;
+      return true;
+    } catch { tab.autoDarkFailed = true; return false; }
+  }
   async function paintTheme(tab) {
     const wc = tab.view.webContents;
     if (wc.isDestroyed()) return;
     tab.view.setBackgroundColor?.(tab.dark ? BACKGROUND.dark : BACKGROUND.light);
+    if (await autoDark(tab)) {
+      if (tab.darkCss) { const key = tab.darkCss; tab.darkCss = null; try { await wc.removeInsertedCSS(key); } catch { /* page changed */ } }
+      return;
+    }
     try {
       if (tab.dark && !tab.darkCss) tab.darkCss = await wc.insertCSS(DARK_CSS, {cssOrigin:'user'});
       else if (!tab.dark && tab.darkCss) { const key = tab.darkCss; tab.darkCss = null; await wc.removeInsertedCSS(key); }
