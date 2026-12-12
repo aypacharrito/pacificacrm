@@ -101,6 +101,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
   const coach = lessons ? createQuoteCoach({store:lessons, send:sendTo, frames:id => framesOf(id, false).map(f => f.target),
     onChange:id => { if (id === active) publish(); }}) : null;
   const mapper = lessons ? createMapper({store:lessons, frames:id => framesOf(id, true), run:(target, code) => target.executeJavaScript(code, true),
+    back:id => { const wc = tabs.get(id)?.view.webContents; if (!wc || wc.isDestroyed() || !wc.navigationHistory.canGoBack()) return false; wc.navigationHistory.goBack(); return true; },
     onChange:(id, text) => { const tab = tabs.get(id); if (tab && text) tab.notice = text; if (id === active) publish(); }}) : null;
   const forgetting = new Set();
   let member = '', active = '';
@@ -519,7 +520,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     // Map a quote: open an existing quote in the portal, then Cove records every page, box and button of it.
     else if (name === 'map') {
       if (coach.status(id, tab.carrier.id).mode) throw Error('Stop teaching or filling before Cove maps the quote.');
-      mapper.start(id, tab.carrier.id, tab.carrier.name, value?.walk !== false);
+      mapper.start(id, tab.carrier.id, tab.carrier.name, value?.mode === 'site' ? 'site' : value?.walk === false ? 'page' : 'quote');
     }
     else if (name === 'map-stop') tab.notice = mapper.stop(id) || tab.notice;
     else if (name === 'export-map') tab.notice = exportMap(tab);

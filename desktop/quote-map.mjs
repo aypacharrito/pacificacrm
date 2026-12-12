@@ -10,6 +10,8 @@
 import {COMMIT, PERSONAL_LABEL, SAFE_ADVANCE, SENSITIVE_LABEL} from './quote-lessons.mjs';
 
 export const MAP_LIMITS = {pages:60, clicks:80, fields:300, actions:150, outline:500, headings:40};
+// "Map the whole site": every menu, tab and link of the portal, not just one quote.
+export const SITE_LIMITS = {pages:150, clicks:400};
 
 // Runs inside the portal page (each frame). Self-contained: it is sent to the page as source text.
 export function pageSnapshot(limits) {
@@ -18,7 +20,7 @@ export function pageSnapshot(limits) {
   const SAFE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed|(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\b/i;
   const COMMIT_WORDS = /bind|purchase|buy|\bpay|issue|submit\s*(?:the\s*)?app|application|e-?sign|\bsign\b|signature|finali[sz]e|accept|agree|checkout|order|delete|cancel|remove|log\s*out|sign\s*out|email|send|print/i;
   const AWAY = /^(?:home|dashboard|search|inbox|help|support|contact\s*us|my\s*profile|profile|settings|preferences|messages|reports?|training|news|resources|faq|log\s*in|sign\s*in)$/i;
-  const NAV_BOX = /step|wizard|progress|breadcrumb|side-?nav|sidebar|left-?nav|tabs?\b|tab-?list|stepper|navigation|menu/i;
+  const NAV_BOX = /step|wizard|progress|breadcrumb|side-?nav|sidebar|left-?nav|tabs?\b|tab-?list|tab-?bar|stepper|navigation|menu|top-?nav|nav-?bar|header|toolbar/i;
   const lim = Object.assign({fields:300, actions:150, outline:500, headings:40}, limits || {});
   const clip = (value, max) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
   const doc = document;
@@ -78,7 +80,9 @@ export function pageSnapshot(limits) {
       if (el.type === 'radio') return 'radio';
       if (el.type === 'checkbox') return 'checkbox';
       if (el.type === 'date') return 'date';
-      if (/^(?:hidden|submit|button|image|reset|file|password)$/i.test(el.type)) return el.type === 'password' ? 'secret' : '';
+      // An upload box (proof of insurance, signed forms, photos): kept, so Cove knows where documents go.
+      if (el.type === 'file') return 'file';
+      if (/^(?:hidden|submit|button|image|reset|password)$/i.test(el.type)) return el.type === 'password' ? 'secret' : '';
       return role === 'combobox' ? 'pick' : 'text';
     }
     if (role === 'combobox' || role === 'listbox') return 'pick';
@@ -122,10 +126,10 @@ export function pageSnapshot(limits) {
     else filled = Boolean(clip(el.textContent, 5));
     fields.push({kind:kind === 'secret' ? 'text' : kind, selector:selectorOf(el), label:scrub(label, 120), name:clip(el.getAttribute('name'), 80), type:clip(el.getAttribute('type'), 20),
       section:sectionOf(el), required:Boolean(el.required || el.getAttribute('aria-required') === 'true'), options:options.slice(0, 60),
-      filled:Boolean(filled), visible:shown(el), sensitive:Boolean(secret)});
+      filled:Boolean(filled), visible:shown(el), sensitive:Boolean(secret), accept:kind === 'file' ? clip(el.getAttribute('accept'), 80) : ''});
   }
   const actions = [], seen = new Set();
-  for (const el of doc.querySelectorAll('button,input[type=submit],input[type=button],input[type=image],a[href],[role=button],[role=tab],[role=link],[role=menuitem]')) {
+  for (const el of doc.querySelectorAll('button,input[type=submit],input[type=button],input[type=image],a[href],[role=button],[role=tab],[role=link],[role=menuitem],[role=treeitem]')) {
     if (actions.length >= lim.actions) break;
     if (!shown(el) || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
     const raw = clip(el.textContent || el.getAttribute('value') || el.getAttribute('aria-label') || el.getAttribute('title'), 80);
@@ -133,17 +137,20 @@ export function pageSnapshot(limits) {
     const selector = selectorOf(el);
     if (seen.has(selector + raw)) continue;
     seen.add(selector + raw);
-    let href = '';
+    let href = '', link = false;
     if (el instanceof HTMLAnchorElement) {
-      try { const u = new URL(el.href); href = u.protocol === 'https:' || u.protocol === 'http:' ? u.hostname + u.pathname : (u.protocol === 'javascript:' ? 'script' : ''); } catch { href = ''; }
+      try { const u = new URL(el.href); link = (u.protocol === 'https:' || u.protocol === 'http:') && u.href.split('#')[0] !== location.href.split('#')[0]; href = u.protocol === 'https:' || u.protocol === 'http:' ? u.hostname + u.pathname : (u.protocol === 'javascript:' ? 'script' : ''); } catch { href = ''; }
     }
-    const inNav = el.getAttribute('role') === 'tab' || Boolean(el.closest('nav,[role=navigation],[role=tablist],ol,ul')?.matches('nav,[role=navigation],[role=tablist]') ||
+    const role = el.getAttribute('role') || '';
+    const menu = el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded');
+    const blank = Boolean(el.target && el.target !== '_self');
+    const inNav = role === 'tab' || role === 'menuitem' || role === 'treeitem' || Boolean(el.closest('[role=menubar],[role=menu],[role=tree]')) || Boolean(el.closest('nav,[role=navigation],[role=tablist],ol,ul')?.matches('nav,[role=navigation],[role=tablist]') ||
       [...(function* up(node) { for (let n = node.parentElement, i = 0; n && i < 6; n = n.parentElement, i++) yield n; })(el)].some(n => NAV_BOX.test((typeof n.className === 'string' ? n.className : '') + ' ' + (n.id || '') + ' ' + (n.getAttribute('role') || ''))));
     let kind = 'other';
     if (COMMIT_WORDS.test(raw)) kind = 'commit';
     else if (SAFE.test(raw)) kind = 'advance';
-    else if (inNav && !AWAY.test(raw) && !(el.target && el.target !== '_self')) kind = 'nav';
-    actions.push({selector, label:scrub(raw, 80), kind, href:scrub(href, 160), current:el.getAttribute('aria-current') === 'page' || el.getAttribute('aria-current') === 'step' || el.getAttribute('aria-selected') === 'true'});
+    else if (inNav && !AWAY.test(raw) && !blank) kind = 'nav';
+    actions.push({selector, label:scrub(raw, 80), kind, href:scrub(href, 160), link, menu, blank, current:el.getAttribute('aria-current') === 'page' || el.getAttribute('aria-current') === 'step' || el.getAttribute('aria-selected') === 'true'});
   }
   // A heading or title that repeated a value ("Drivers for Ana Ruiz") is about this client, not the page: dropped.
   const generic = value => { const out = scrub(value, 100); return out.includes('…') ? '' : out; };
@@ -206,7 +213,7 @@ export const SNAPSHOT_CODE = `(${pageSnapshot.toString()})(${JSON.stringify({fie
 export const pressCode = (selector, label) => `(${pagePress.toString()})(${JSON.stringify(String(selector))}, ${JSON.stringify(String(label))})`;
 
 const text = (value, max = 120) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
-const FIELD_KINDS = new Set(['text', 'select', 'radio', 'checkbox', 'date', 'pick']);
+const FIELD_KINDS = new Set(['text', 'select', 'radio', 'checkbox', 'date', 'pick', 'file']);
 const ACTION_KINDS = new Set(['advance', 'nav', 'commit', 'other']);
 
 /** What the main process keeps from one page's snapshot. A second check: private boxes lose their options. */
@@ -219,7 +226,7 @@ export function cleanSnapshot(raw, {page, hop = '', host = ''} = {}) {
     const sensitive = Boolean(f.sensitive) || SENSITIVE_LABEL.test([label, f.name].join(' '));
     const options = sensitive || PERSONAL_LABEL.test(label) ? [] : (Array.isArray(f.options) ? f.options : []).map(o => text(o, 80)).filter(Boolean).slice(0, 60);
     fields.push({kind:f.kind, selector, label, name:text(f.name, 80), type:text(f.type, 20), section:text(f.section, 80), required:Boolean(f.required),
-      options, filled:Boolean(f.filled), visible:f.visible !== false, sensitive});
+      options, filled:Boolean(f.filled), visible:f.visible !== false, sensitive, ...(f.kind === 'file' ? {accept:text(f.accept, 80)} : {})});
   }
   const actions = [];
   for (const a of Array.isArray(raw.actions) ? raw.actions.slice(0, MAP_LIMITS.actions) : []) {
@@ -229,7 +236,7 @@ export function cleanSnapshot(raw, {page, hop = '', host = ''} = {}) {
     let kind = ACTION_KINDS.has(a.kind) ? a.kind : 'other';
     if (COMMIT.test(label)) kind = 'commit';
     else if (kind === 'advance' && !SAFE_ADVANCE.test(label)) kind = 'other';
-    actions.push({selector, label, kind, href:text(a.href, 160), current:Boolean(a.current)});
+    actions.push({selector, label, kind, href:text(a.href, 160), current:Boolean(a.current), link:Boolean(a.link), menu:Boolean(a.menu), blank:Boolean(a.blank)});
   }
   return {page:text(page, 200), host:text(host, 120), hop:text(hop, 40), title:text(raw.title, 120),
     headings:(Array.isArray(raw.headings) ? raw.headings : []).map(h => text(h, 100)).filter(Boolean).slice(0, MAP_LIMITS.headings),
@@ -268,7 +275,37 @@ export function mergeMap(map, snap, at = new Date().toISOString()) {
 export function mapSummary(map) {
   const pages = Object.values(map?.pages || {});
   const hops = [...new Set(pages.map(p => p.hop || p.host).filter(Boolean))];
-  return {pages:pages.length, fields:pages.reduce((n, p) => n + Object.keys(p.fields).length, 0), sites:hops, runs:map?.runs || 0, updated:map?.updated || ''};
+  const tasks = Object.fromEntries(Object.entries(mapTasks(map)).map(([task, list]) => [task, list.length]).filter(([, n]) => n));
+  return {pages:pages.length, fields:pages.reduce((n, p) => n + Object.keys(p.fields).length, 0), sites:hops, runs:map?.runs || 0, updated:map?.updated || '', tasks};
+}
+
+// Service work the owner will hand Cove from his phone ("here's the proof, upload it", "clear the UW issue"):
+// which mapped pages do what, and how to get there from the portal's home page.
+export const SERVICE_TASKS = {
+  upload:/upload|attach|add (?:a )?(?:document|file|photo)|browse/i,
+  proof:/proof of (?:insurance|prior|residence|ownership)|\bid cards?\b|evidence of insurance|certificate|\bproof\b/i,
+  underwriting:/underwrit|\buw\b|requirement|pending (?:item|doc)|action required|referral|inspection|diary|outstanding|missing (?:item|doc)/i,
+  documents:/document|declaration|\bdec(?:s| page)?\b|correspondence|forms?\b|notices?/i,
+  billing:/billing|payment|invoice|balance|\bdue\b/i,
+  changes:/endorse|policy change|make a change|change policy|amend/i,
+  claims:/\bclaims?\b|\bloss\b/i,
+  search:/search|look ?up|find (?:a )?(?:policy|customer|quote)/i,
+  quotes:/\bquotes?\b|new business/i,
+};
+export function mapTasks(map) {
+  const out = {};
+  for (const task of Object.keys(SERVICE_TASKS)) out[task] = [];
+  for (const page of Object.values(map?.pages || {})) {
+    const fields = Object.values(page.fields || {}), actions = Object.values(page.actions || {});
+    const words = [page.title, page.page, ...(page.headings || []), ...fields.map(f => f.label + ' ' + f.section + ' ' + (f.options || []).join(' ')), ...actions.filter(a => a.kind !== 'nav').map(a => a.label)].join(' \n ');
+    const upload = fields.some(f => f.kind === 'file');
+    for (const [task, pattern] of Object.entries(SERVICE_TASKS)) {
+      if (task === 'upload' ? upload || pattern.test(actions.map(a => a.label).join(' \n ')) : pattern.test(words)) {
+        out[task].push({page:page.page, hop:page.hop || page.host, title:page.title || page.headings?.[0] || '', route:page.route || [], upload});
+      }
+    }
+  }
+  return out;
 }
 
 /** The boxes the map knows that a recipe (what Teach Cove learned) doesn't: what a recorded quote missed. */
@@ -281,13 +318,21 @@ export function missedBoxes(map, recipe) {
   return out;
 }
 
-/** The next thing to press while walking a quote: an unvisited step link first, then a Next/Continue button. */
-export function nextPress(snaps, tried) {
-  for (const kind of ['nav', 'advance']) {
+// Buttons a whole-site walk never presses even when they look harmless: they create, change, run or send something.
+// Menus, tabs and plain links (which only open pages) are what it follows.
+export const SITE_SKIP = /^(?:add|new|create|start|copy|duplicate|upload|attach|save|generate|request|run|rate|re-?rate|calculate|get|clear|reset|refresh|withdraw|void|reinstate|renew|transfer|assign|claim\s+(?:this|it)|release|lock|unlock|approve|decline|reject|close|archive|complete|finish|confirm|yes|no|ok|apply|update|change|edit|make|go|search|feedback|chat|call|text|log\s*off|sign\s*off|exit|quit|undo|discard|back|visit|download|export|share|delete|remove|cancel)\b/i;
+const actionKey = (mode, page, a) => mode === 'site' ? (a.href && a.href !== 'script' ? 'href\u0000' + a.href : 'label\u0000' + a.label + '\u0000' + a.selector) : page + '\u0000' + a.selector + '\u0000' + a.label;
+/** The next thing to press. A quote: an unvisited step link first, then a Next/Continue button. The whole site:
+ *  menus, tabs and side links first, then other links that open pages. Never a commit button. */
+export function nextPress(snaps, tried, mode = 'quote') {
+  const kinds = mode === 'site' ? ['nav', 'link'] : ['nav', 'advance'];
+  for (const kind of kinds) {
     for (const {snap, target} of snaps) {
       for (const a of snap.actions) {
-        if (a.kind !== kind || a.current) continue;
-        const key = snap.page + '\u0000' + a.selector + '\u0000' + a.label;
+        if (a.current || a.kind === 'commit' || COMMIT.test(a.label)) continue;
+        if (kind === 'link' ? !(a.kind === 'other' && a.link && !a.blank && !SITE_SKIP.test(a.label)) : a.kind !== kind) continue;
+        if (mode === 'site' && kind === 'nav' && (a.blank || (SITE_SKIP.test(a.label) && !/^new\s+(?:quote|business)/i.test(a.label)))) continue;
+        const key = actionKey(mode, snap.page, a);
         if (tried.has(key)) continue;
         return {target, page:snap.page, selector:a.selector, label:a.label, key, kind};
       }
@@ -296,15 +341,25 @@ export function nextPress(snaps, tried) {
   return null;
 }
 
-const signature = snaps => snaps.map(({snap}) => snap.page + ':' + snap.fields.map(f => f.selector).join(',')).sort().join('|');
+// A state of the page: its address, its boxes and what can be pressed (an opened menu is a new state).
+const signature = snaps => snaps.map(({snap}) => snap.page + ':' + snap.fields.map(f => f.selector).join(',') + '#' + snap.actions.map(a => a.label).slice(0, 80).join(',')).sort().join('|');
 
 /** When this page has nothing left to open: the first press on the shortest known way back to a page that has. */
-export function pathBack(from, nodes, edges, tried) {
+// keyTo: where a press led wherever it was pressed (a top menu item leads to the same page from every page).
+export function pathBack(from, nodes, edges, tried, mode = 'quote', keyTo = new Map()) {
   const queue = [[from, null]], seen = new Set([from]);
+  const moves = sig => {
+    const out = new Map(edges.get(sig) || []);
+    if (mode === 'site') for (const {snap} of nodes.get(sig) || []) for (const a of snap.actions) {
+      const key = actionKey(mode, snap.page, a);
+      if (keyTo.has(key) && !out.has(key) && a.kind !== 'commit') out.set(key, keyTo.get(key));
+    }
+    return out;
+  };
   while (queue.length) {
     const [sig, first] = queue.shift();
-    if (sig !== from && nextPress(nodes.get(sig) || [], tried)) return first;
-    for (const [key, to] of edges.get(sig) || []) {
+    if (sig !== from && nextPress(nodes.get(sig) || [], tried, mode)) return first;
+    for (const [key, to] of moves(sig)) {
       if (seen.has(to)) continue;
       seen.add(to);
       queue.push([to, first || key]);
@@ -317,14 +372,14 @@ export function pathBack(from, nodes, edges, tried) {
  * The walk itself. carrier-tabs.mjs gives it the frames of a tab (only frames on the carrier's flow) and a way to
  * run code in them; this keeps the map and decides what to press next.
  */
-export function createMapper({store, frames, run, onChange = () => {}, wait = (fn, ms) => setTimeout(fn, ms), settleMs = 1800}) {
+export function createMapper({store, frames, run, back = () => false, onChange = () => {}, wait = (fn, ms) => setTimeout(fn, ms), settleMs = 1800}) {
   const runs = new Map();
   const get = id => runs.get(id) || null;
   function status(id, carrier) {
     const s = get(id);
     let map = null;
     try { map = store.map?.(carrier) || null; } catch { map = null; }
-    return {mapping:Boolean(s), walking:Boolean(s?.walk), mapped:mapSummary(s?.map || map), message:s?.message || ''};
+    return {mapping:Boolean(s), walking:Boolean(s?.walk), mode:s?.mode || '', mapped:mapSummary(s?.map || map), message:s?.message || ''};
   }
   function finish(id, message) {
     const s = get(id);
@@ -352,30 +407,54 @@ export function createMapper({store, frames, run, onChange = () => {}, wait = (f
         const snap = cleanSnapshot(raw, frame);
         if (snap && (snap.fields.length || snap.actions.length)) snaps.push({snap, target:frame.target});
       }
+      // The press led off the carrier's websites (or to an empty page): go back and carry on.
+      if (!snaps.length && s.walk && s.last && s.backs < 20) {
+        s.backs++; s.last = null;
+        if (back(id)) { s.waiting = true; s.timer = wait(() => { s.waiting = false; void step(id); }, settleMs); return; }
+      }
       const sig = signature(snaps);
-      if (s.last) { if (!s.edges.has(s.last.from)) s.edges.set(s.last.from, new Map()); s.edges.get(s.last.from).set(s.last.key, sig); s.last = null; }
+      const main = snaps[0]?.snap.page || '';
+      // How to reach each page from where the walk started: the presses that first led there.
+      // A menu item that is on an earlier page of the way there (the top menu is on every page) shortens the route.
+      if (main && !s.routes.has(main)) {
+        let route = [];
+        if (s.last) {
+          const before = s.routes.get(s.last.fromPage) || [];
+          const chain = [...before.map(step => step.page), s.last.fromPage];
+          const at = chain.findIndex(page => Object.values(s.map.pages[page]?.actions || {}).some(a => a.label === s.last.label));
+          const cut = at < 0 ? chain.length - 1 : at;
+          route = [...before.slice(0, cut), {page:chain[cut], label:s.last.label}].slice(-8);
+        }
+        s.routes.set(main, route);
+      }
+      if (s.last) { if (!s.edges.has(s.last.from)) s.edges.set(s.last.from, new Map()); s.edges.get(s.last.from).set(s.last.key, sig); s.keyTo.set(s.last.key, sig); s.last = null; }
       s.nodes.set(sig, snaps.map(({snap}) => ({snap, target:null})));
       if (snaps.length && !s.seen.has(sig)) {
         s.seen.add(sig);
-        s.pages++;
+        if (!s.pageKeys.has(main)) { s.pageKeys.add(main); s.pages++; }
         for (const {snap} of snaps) s.added += mergeMap(s.map, snap);
+        for (const {snap} of snaps) {
+          const page = s.map.pages[snap.page], route = s.routes.get(snap.page) || s.routes.get(main) || [];
+          if (page && (!page.route || route.length < page.route.length)) page.route = route;
+        }
         try { store.saveMap(s.carrier, s.map); } catch { /* saved again at the end */ }
       }
       s.message = `Mapping ${s.carrierName}: ${s.pages} page${s.pages === 1 ? '' : 's'}, ${mapSummary(s.map).fields} boxes so far…`;
       onChange(id);
       if (!s.walk) { finish(id); return; }
-      if (s.pages >= MAP_LIMITS.pages || s.clicks >= MAP_LIMITS.clicks) { finish(id, `Stopped after ${s.pages} pages. ` + finishText(s)); return; }
-      let next = nextPress(snaps, s.tried);
+      const limits = s.mode === 'site' ? SITE_LIMITS : MAP_LIMITS;
+      if (s.pages >= limits.pages || s.clicks >= limits.clicks) { finish(id, `Stopped after ${s.pages} pages. ` + finishText(s)); return; }
+      let next = nextPress(snaps, s.tried, s.mode);
       if (!next) {
-        // Nothing new here: go back the way the walk came (a step link it already used) toward a page with more to open.
-        const key = pathBack(sig, s.nodes, s.edges, s.tried);
+        // Nothing new here: go back the way the walk came (a link it already used) toward a page with more to open.
+        const key = pathBack(sig, s.nodes, s.edges, s.tried, s.mode, s.keyTo);
         for (const {snap, target} of snaps) for (const a of snap.actions) {
-          if (!next && snap.page + '\u0000' + a.selector + '\u0000' + a.label === key) next = {target, page:snap.page, selector:a.selector, label:a.label, key, kind:a.kind};
+          if (!next && actionKey(s.mode, snap.page, a) === key) next = {target, page:snap.page, selector:a.selector, label:a.label, key, kind:a.kind};
         }
       }
       if (!next) { finish(id); return; }
       s.tried.add(next.key);
-      s.last = {from:sig, key:next.key};
+      s.last = {from:sig, fromPage:main, key:next.key, label:next.label};
       s.clicks++;
       let pressed = false;
       try { pressed = Boolean(await run(next.target, pressCode(next.selector, next.label))); } catch { pressed = false; }
@@ -389,13 +468,18 @@ export function createMapper({store, frames, run, onChange = () => {}, wait = (f
     }
   }
   const finishText = s => { const sum = mapSummary(s.map); return `${s.carrierName} map: ${sum.pages} pages, ${sum.fields} boxes.`; };
-  function start(id, carrier, carrierName, walk) {
+  // mode: 'page' (this page only), 'quote' (walk a quote's steps) or 'site' (every menu, tab and link of the portal).
+  function start(id, carrier, carrierName, mode) {
+    if (mode === true) mode = 'quote';
+    if (mode !== 'quote' && mode !== 'site') mode = 'page';
+    const walk = mode !== 'page';
     if (!store.available()) throw Error('This computer can’t encrypt Cove’s quote map, so mapping is off.');
     if (get(id)) throw Error('Cove is already mapping this quote.');
     let map = null;
     try { map = store.map?.(carrier) || null; } catch { map = null; }
-    const s = {carrier, carrierName, walk:Boolean(walk), map:map ? structuredClone(map) : emptyMap(carrier), seen:new Set(), tried:new Set(), pages:0, added:0, clicks:0, busy:false, waiting:false, timer:0, nodes:new Map(), edges:new Map(), last:null,
-      message:walk ? `Cove is walking this ${carrierName} quote. It only opens step links and Next; it never binds, pays, signs or submits.` : 'Cove is mapping this page…'};
+    const s = {carrier, carrierName, walk, mode, backs:0, routes:new Map(), pageKeys:new Set(), map:map ? structuredClone(map) : emptyMap(carrier), seen:new Set(), tried:new Set(), pages:0, added:0, clicks:0, busy:false, waiting:false, timer:0, nodes:new Map(), edges:new Map(), keyTo:new Map(), last:null,
+      message:mode === 'site' ? `Cove is mapping all of ${carrierName}: every menu, tab and link. It only opens pages; it never presses buttons that save, send, bind, pay, sign or submit.`
+        : walk ? `Cove is walking this ${carrierName} quote. It only opens step links and Next; it never binds, pays, signs or submits.` : 'Cove is mapping this page…'};
     runs.set(id, s);
     onChange(id);
     void step(id);

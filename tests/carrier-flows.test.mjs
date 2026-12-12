@@ -8,7 +8,7 @@ import {JSDOM} from 'jsdom';
 import {carrierFlow, createFlowStore, placeOf} from '../desktop/carrier-flows.mjs';
 import {createCarrierTabs, resolveCarrier} from '../desktop/carrier-tabs.mjs';
 import {COMMIT, PERSONAL_LABEL, SAFE_ADVANCE, SENSITIVE_LABEL, createLessonStore, fillPlan, recipeFor} from '../desktop/quote-lessons.mjs';
-import {SNAPSHOT_CODE, cleanSnapshot, createMapper, mapSummary, mergeMap, emptyMap, missedBoxes, pagePress, pageSnapshot, pressCode} from '../desktop/quote-map.mjs';
+import {SITE_SKIP, SNAPSHOT_CODE, cleanSnapshot, createMapper, mapSummary, mapTasks, mergeMap, emptyMap, missedBoxes, pagePress, pageSnapshot, pressCode} from '../desktop/quote-map.mjs';
 
 const preloadSource = readFileSync(new URL('../desktop/carrier-preload.cjs', import.meta.url), 'utf8');
 const fakeCrypto = () => ({available:() => true, encrypt:text => Buffer.from('sealed:' + Buffer.from(text).toString('hex')), decrypt:buffer => Buffer.from(buffer.toString().slice(7), 'hex').toString()});
@@ -280,7 +280,7 @@ test('Map a quote walks every page and website of an existing quote and never pr
     assert.deepEqual(portal.pressed, ['Start Quote', 'Vehicles', 'Drivers', 'Vehicles', 'Next']);
     assert.equal(portal.at(), 'alta.farmers.com/quote/:id/premium');
     const map = store.map('farmers');
-    assert.deepEqual(mapSummary(map), {pages:4, fields:5, sites:['Apex', 'Alta'], runs:1, updated:map.updated});
+    assert.deepEqual(mapSummary(map), {pages:4, fields:5, sites:['Apex', 'Alta'], runs:1, updated:map.updated, tasks:{quotes:4}});
     assert.deepEqual(map.pages['alta.farmers.com/quote/:id/vehicles'].fields['#use'].options, ['Commute', 'Pleasure']);
     assert.equal(map.pages['alta.farmers.com/quote/:id/drivers'].actions['#bind\u0000Bind'].kind, 'commit');
     assert.match(messages.at(-1), /Cove mapped 4 pages \(5 new boxes\)\. Farmers map: 4 pages, 5 boxes across Apex → Alta\./);
@@ -382,4 +382,75 @@ test('Mercury dec pages open in their own document window, downloads land in Dow
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(wc.commands.at(-1), ['Emulation.setAutoDarkModeOverride', {}]);
   } finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+// Mercury-like portal: the same top menu on every page, a Documents page with an upload box, and buttons that act.
+function fakeSite() {
+  const top = [{selector:'#home', label:'Homepage', kind:'nav'}, {selector:'#queues', label:'Queues', kind:'nav'}, {selector:'#newq', label:'New Quote', kind:'nav'},
+    {selector:'#policy', label:'Policy', kind:'nav'}, {selector:'#out', label:'Log out', kind:'nav'}, {selector:'#ext', label:'External Quote', kind:'nav', blank:true}];
+  const nav = {'#home':'home', '#queues':'queues', '#newq':'newquote', '#policy':'policy'};
+  const pages = {
+    home:{fields:[{kind:'radio', selector:'#act', label:'Action', options:['Policy Summary', 'Proof of Insurance']}], actions:[{selector:'#start', label:'Start New Quote', kind:'advance'}, {selector:'#go', label:'Go', kind:'other'},
+      {selector:'#pay', label:'Make a Payment', kind:'other', link:true}, {selector:'#tasks', label:'Tasks & Activities', kind:'other', link:true, href:'agentcenter.mercuryinsurance.com/tasks'}]},
+    queues:{fields:[], actions:[{selector:'#uw', label:'Underwriting Requirements', kind:'other', link:true, href:'agentcenter.mercuryinsurance.com/uw'}, {selector:'#save', label:'Save', kind:'other'}]},
+    newquote:{fields:[{kind:'text', selector:'#zip', label:'Garaging ZIP'}], actions:[]},
+    policy:{fields:[], actions:[{selector:'#docs', label:'Documents', kind:'nav'}, {selector:'#outside', label:'Partner site', kind:'other', link:true, href:'partner.example.com/x'}]},
+    docs:{fields:[{kind:'file', selector:'#file', label:'Attach proof of insurance'}], actions:[{selector:'#upload', label:'Upload', kind:'other'}, {selector:'#del', label:'Delete document', kind:'other'}]},
+    tasks:{fields:[], actions:[]}, uw:{fields:[{kind:'select', selector:'#req', label:'Pending item', options:['Proof of prior', 'Photos']}], actions:[]},
+  };
+  const links = {'#docs':'docs', '#tasks':'tasks', '#uw':'uw', '#outside':'OFF'};
+  let at = 'home';
+  const history = [], pressed = [];
+  return {pressed, history,
+    frames:() => at === 'OFF' ? [] : [{target:{}, page:'agentcenter.mercuryinsurance.com/' + at, hop:'', host:'agentcenter.mercuryinsurance.com'}],
+    back:() => { at = history.pop(); return true; },
+    run:async (_target, code) => {
+      if (code === SNAPSHOT_CODE) { const p = pages[at]; return {title:at, headings:[], fields:p.fields.map(f => ({options:[], ...f})), actions:[...top, ...p.actions], outline:[]}; }
+      const selector = JSON.parse(/\)\(("(?:[^"\\]|\\.)*")/.exec(code)[1]);
+      pressed.push(selector);
+      const to = nav[selector] || links[selector];
+      if (to) { history.push(at); at = to; }
+      return true;
+    }};
+}
+
+test('Map the whole site opens every menu, tab and link, never a button that acts, and indexes service pages', async () => {
+  const dir = temp();
+  try {
+    const store = createLessonStore({file:path.join(dir, 'lessons.json'), crypto:fakeCrypto()});
+    const site = fakeSite();
+    let done;
+    const finished = new Promise(resolve => { done = resolve; });
+    const mapper = createMapper({store, frames:site.frames, run:site.run, back:site.back, wait:fn => setTimeout(fn, 0), onChange:(_id, text) => { if (text) done(text); }});
+    mapper.start('mercury', 'mercury', 'Mercury', 'site');
+    assert.equal(mapper.status('mercury', 'mercury').mode, 'site');
+    await finished;
+    for (const never of ['#start', '#go', '#pay', '#save', '#upload', '#del', '#out', '#ext']) assert.equal(site.pressed.includes(never), false, never);
+    for (const opened of ['#queues', '#newq', '#policy', '#docs', '#tasks', '#uw', '#outside']) assert.ok(site.pressed.includes(opened), opened);
+    const map = store.map('mercury');
+    const pages = Object.keys(map.pages).map(p => p.split('/').at(-1)).sort();
+    assert.deepEqual(pages, ['docs', 'home', 'newquote', 'policy', 'queues', 'tasks', 'uw']);
+    // The page off the carrier's website was left with Back and never mapped.
+    assert.equal(Object.keys(map.pages).some(p => p.includes('partner')), false);
+    // Routes: how to reach the upload page from where the walk started.
+    assert.deepEqual(map.pages['agentcenter.mercuryinsurance.com/docs'].route.map(r => r.label), ['Policy', 'Documents']);
+    const tasks = mapTasks(map);
+    assert.deepEqual(tasks.upload.map(t => t.page.split('/').at(-1)), ['docs']);
+    assert.ok(tasks.upload[0].upload);
+    assert.ok(tasks.proof.some(t => t.page.endsWith('/docs')) && tasks.proof.some(t => t.page.endsWith('/home')));
+    assert.ok(tasks.underwriting.some(t => t.page.endsWith('/uw')));
+    assert.equal(map.pages['agentcenter.mercuryinsurance.com/docs'].fields['#file'].kind, 'file');
+    assert.ok(mapSummary(map).tasks.upload >= 1);
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test('the page snapshot sees Guidewire-style top tab bars as menus and keeps upload boxes', () => {
+  const window = page(`<div class="gw-TabBarWidget"><a href="#" id="TabBar-Homepage">Homepage</a><a href="#" id="TabBar-Queues">Queues</a></div>
+    <label for="up">Attach proof of insurance</label><input type="file" id="up" accept=".pdf,image/*"><button id="u">Upload</button>
+    <a href="https://alta.farmers.com/quote/1/docs" id="docs">All documents</a>`);
+  const snap = JSON.parse(JSON.stringify(window.eval(SNAPSHOT_CODE)));
+  const by = Object.fromEntries(snap.actions.map(a => [a.label, a]));
+  assert.deepEqual([by.Homepage.kind, by.Queues.kind, by.Upload.kind, by['All documents'].link], ['nav', 'nav', 'other', true]);
+  assert.deepEqual(snap.fields.map(f => [f.kind, f.label, f.accept]), [['file', 'Attach proof of insurance', '.pdf,image/*']]);
+  assert.ok(SITE_SKIP.test('Upload') && SITE_SKIP.test('Save') && !SITE_SKIP.test('Documents'));
 });
