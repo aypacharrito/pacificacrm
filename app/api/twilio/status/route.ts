@@ -63,7 +63,7 @@ export async function GET(request: Request) {
   const phoneNumber = assignment?.phoneNumber || "";
   const provider = assignment?.provider || "twilio";
   const configured =
-    provider === "twilio" &&
+    provider === "telnyx" ? Boolean(process.env.TELNYX_API_KEY && phoneNumber) :
     Boolean(
       process.env.TWILIO_ACCOUNT_SID &&
         process.env.TWILIO_API_KEY_SID &&
@@ -80,8 +80,8 @@ export async function GET(request: Request) {
       assignmentSource: assignment?.assignedBy || "none",
       smsStatus: assignment?.smsStatus || "unassigned",
       error:
-        provider !== "twilio"
-          ? `${provider} browser calling is not connected yet.`
+        provider === "telnyx" && !process.env.TELNYX_API_KEY
+          ? "Telnyx calling needs TELNYX_API_KEY in Cloudflare."
           : undefined,
     },
     { headers: { "Cache-Control": "no-store" } },

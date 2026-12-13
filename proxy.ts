@@ -10,6 +10,7 @@ const isProtectedRoute=createRouteMatcher([
   "/api/ai/(.*)",
   "/api/twilio/token(.*)",
   "/api/twilio/messages(.*)",
+  "/api/phone/(.*)",
   "/api/admin/(.*)",
 ]);
 

@@ -59,6 +59,20 @@ function environmentAssignmentForNumber(phoneNumber:string):PhoneAssignment|null
   return workspaceId?environmentAssignmentForWorkspace(workspaceId):null;
 }
 
+const telephonyKey=(key:string)=>`pacifica:${version}:telephony:${key}`;
+/** Small key/value helpers for provider setup (Telnyx IDs, browser logins). */
+export async function telephonyGet(key:string){return redis(["GET",telephonyKey(key)])}
+export async function telephonySet(key:string,value:string){
+  if(!phoneAssignmentStorageConfigured())throw new Error("Set the Upstash Redis variables (KV_REST_API_URL and KV_REST_API_TOKEN) in Cloudflare first.");
+  await redis(["SET",telephonyKey(key),value]);
+}
+/** True when this caller got the lock; it expires on its own. */
+export async function telephonyLock(key:string,seconds:number){
+  if(!phoneAssignmentStorageConfigured())return true;
+  return await redis(["SET",telephonyKey(`lock:${key}`),"1","NX","EX",seconds])==="OK";
+}
+export async function telephonyUnlock(key:string){await redis(["DEL",telephonyKey(`lock:${key}`)])}
+
 export function phoneAssignmentStorageConfigured(){const {url,token}=redisConfig();return Boolean(url&&token)}
 
 export async function phoneAssignmentForWorkspace(workspaceId:string,email=""){
@@ -67,7 +81,7 @@ export async function phoneAssignmentForWorkspace(workspaceId:string,email=""){
 }
 
 export async function phoneAssignmentForNumber(phoneNumber:string){
-  const stored=parsed(await redis(["GET",numberKey(phoneNumber,"twilio")]));
+  const stored=parsed(await redis(["GET",numberKey(phoneNumber,"twilio")]))||parsed(await redis(["GET",numberKey(phoneNumber,"telnyx")]));
   return stored||environmentAssignmentForNumber(phoneNumber);
 }
 

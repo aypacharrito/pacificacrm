@@ -25,7 +25,8 @@ function normalized(value:string){
 export async function outboundSmsStatus(workspaceId:string,email=""){
   const assignment=await phoneAssignmentForWorkspace(workspaceId,email);
   let credentialError="";
-  try{twilioAccountConfig()}catch(error){credentialError=error instanceof Error?error.message:"Twilio credentials are incomplete"}
+  if(assignment?.provider==="telnyx"){if(!(process.env.TELNYX_API_KEY||"").trim())credentialError="Telnyx texting needs TELNYX_API_KEY in Cloudflare."}
+  else try{twilioAccountConfig()}catch(error){credentialError=error instanceof Error?error.message:"Twilio credentials are incomplete"}
   const sendingEnabled=process.env.PACIFICA_SMS_SENDING_ENABLED!=="false";
   return smsReadiness(assignment,sendingEnabled,credentialError);
 }
@@ -39,6 +40,7 @@ export async function sendOutboundSms(input:{authorship?:'owner'|'automation';pu
   if(input.automated&&!/^\+1\d{10}$/.test(to))throw new Error("Automatic SMS is limited to US/Canada numbers; review other destinations personally.");
   const body=input.body.trim().slice(0,1500);const mediaUrls=(input.mediaUrls||[]).map(value=>String(value).trim()).filter(value=>/^https:\/\//i.test(value)).slice(0,10);if(!body&&!mediaUrls.length)throw new Error("Write a message or attach a file first");
   const links=validateSmsLinks(body);
+  if(status.provider==="telnyx")return sendTelnyxSms({...input,to,body,mediaUrls,links:links.length,requestedAt,from:status.from,signal});
   const {accountSid,credentials}=twilioAccountConfig();
   const callbackBase=(process.env.TWILIO_WEBHOOK_BASE_URL||"https://pacificacrm.com").trim().replace(/\/$/,"");
   const assignment=await phoneAssignmentForWorkspace(input.workspaceId,input.workspaceEmail);const form=new URLSearchParams({To:to,From:status.from,StatusCallback:`${callbackBase}/api/twilio/messages/status?workspace=${encodeURIComponent(input.workspaceId)}`});if(body)form.set("Body",body);for(const mediaUrl of mediaUrls)form.append("MediaUrl",mediaUrl);
@@ -59,4 +61,29 @@ export async function sendOutboundSms(input:{authorship?:'owner'|'automation';pu
   const communication:StoredCommunication={authorship:input.automated?"automation":input.authorship,id:data.sid,providerId:data.sid,channel:"sms",direction:"outbound",from:status.from,to,body:form.get("Body")||"",attachments:input.attachments,mediaCount:mediaUrls.length,status:data.status||"queued",sentAt,provider:"twilio",segments:smsSegments(form.get("Body")||"").segments};
   try{await updateStoredWorkspace(input.workspaceId,current=>({...current,leads:current.leads.map(raw=>{const lead=raw as Record<string,unknown>;return normalized(String(lead.phone||""))===to?{...lead,lastSmsAt:sentAt,communications:appendCommunication(lead.communications,communication)}:lead})}))}catch{historySaved=false;logEvent("sms_history_pending",{workspaceId:input.workspaceId,providerId:data.sid})}
   return {historySaved,communication,id:data.sid,provider:"twilio" as const,status:data.status||"queued",from:status.from};
+}
+
+type OutboundSmsInput=Parameters<typeof sendOutboundSms>[0];
+
+/** Same checks, budget and history as Twilio texts, sent through Telnyx. */
+async function sendTelnyxSms(input:OutboundSmsInput&{to:string;body:string;mediaUrls:string[];links:number;requestedAt:number;from:string;signal:(ms:number)=>AbortSignal}){
+  const {sendTelnyxMessage,telnyxSetup,TelnyxError}=await import("./telnyx");
+  const {to,mediaUrls}=input;
+  let text=input.body;
+  if(input.officeReminderId){const {assertOfficeReminder}=await import("./office-reminder-permission");await assertOfficeReminder(input.workspaceId,input.officeReminderId,to)}
+  if(input.automated){const workspace=await assertAutomatedContact(input.workspaceId,to,"sms",input.scheduled===true,input.replyId,input.purpose);text=automatedSmsBody(text,workspace.profile.businessName)}
+  const reservation=await reserveSms(input.workspaceId,{to,body:text,automated:input.automated,key:input.idempotencyKey,replyId:input.replyId,purpose:input.purpose,mms:mediaUrls.length>0});
+  let result;
+  try{result=await sendTelnyxMessage({from:input.from,to,text,mediaUrls,messagingProfileId:(await telnyxSetup()).messagingProfileId||undefined,workspaceId:input.workspaceId,signal:input.signal(10000)})}
+  catch(error){
+    if(error instanceof TelnyxError&&error.status>=400&&error.status<500)await settleSms(input.workspaceId,reservation,{state:"rejected"});
+    logEvent("sms_provider_rejected",{workspaceId:input.workspaceId,provider:"telnyx",code:error instanceof TelnyxError?error.code:undefined});
+    throw new Error(error instanceof TelnyxError?`Telnyx didn't send this text: ${error.message}`:"Telnyx didn't send this text. Try again in a minute.");
+  }
+  await settleSms(input.workspaceId,reservation,{state:"submitted",providerId:result.id,...(result.costCents!=null?{actualCents:result.costCents}:{})});
+  logEvent("sms_provider_accepted",{providerId:result.id,workspaceId:input.workspaceId,provider:"telnyx",status:result.status,mediaCount:mediaUrls.length,embeddedLinks:input.links,requestedAt:new Date(input.requestedAt).toISOString(),elapsedMs:Date.now()-input.requestedAt});
+  const sentAt=new Date().toISOString();let historySaved=true;
+  const communication:StoredCommunication={authorship:input.automated?"automation":input.authorship,id:result.id,providerId:result.id,channel:"sms",direction:"outbound",from:input.from,to,body:text,attachments:input.attachments,mediaCount:mediaUrls.length,status:result.status,sentAt,provider:"telnyx",segments:smsSegments(text).segments};
+  try{await updateStoredWorkspace(input.workspaceId,current=>({...current,leads:current.leads.map(raw=>{const lead=raw as Record<string,unknown>;return normalized(String(lead.phone||""))===to?{...lead,lastSmsAt:sentAt,communications:appendCommunication(lead.communications,communication)}:lead})}))}catch{historySaved=false;logEvent("sms_history_pending",{workspaceId:input.workspaceId,providerId:result.id})}
+  return {historySaved,communication,id:result.id,provider:"telnyx" as const,status:result.status,from:input.from};
 }

@@ -97,7 +97,7 @@ export function createVoicePilot(options:PilotOptions){
      void delegatedEvent(data).catch(()=>stop('AI call action failed. Autopilot paused.','error'));
     });
    });void ready.catch(()=>{});
-   const tokenResponse=await fetch('/api/twilio/token',{signal:controller.signal}),token=await tokenResponse.json();if(!tokenResponse.ok)throw Error(token.error||'Twilio is unavailable.');assertActive();
+   const tokenResponse=await fetch('/api/twilio/token',{signal:controller.signal}),token=await tokenResponse.json();if(!tokenResponse.ok)throw Error(token.error||'Twilio is unavailable.');if(token.provider==='telnyx')throw Error('AI calls still need a Twilio number. Your Telnyx number works for your own calls and texts.');assertActive();
    await peer.setLocalDescription(await peer.createOffer());
    if(peer.iceGatheringState!=='complete')await new Promise<void>((resolve,reject)=>{const timeout=setTimeout(()=>{peer?.removeEventListener('icegatheringstatechange',changed);reject(Error('Audio connection timed out.'))},8000);function changed(){if(peer?.iceGatheringState==='complete'){clearTimeout(timeout);peer.removeEventListener('icegatheringstatechange',changed);resolve()}}peer!.addEventListener('icegatheringstatechange',changed);changed()});assertActive();
    const result=await post({action:'start',requestId:runId,leadId:options.leadId,timezone:options.timezone,queue:options.queue===true,messageOptions:options.messageOptions,sdp:peer.localDescription?.sdp});assertActive();runId=result.runId;

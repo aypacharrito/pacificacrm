@@ -51,16 +51,12 @@ async function workspacePhone() {
     access.userId,
     access.email,
   );
-  if (assignment && assignment.provider !== "twilio")
-    throw new Error(
-      `This workspace uses ${assignment.provider}. Its messaging adapter is not connected yet.`,
-    );
   const phone = assignment?.phoneNumber || "";
   if (!phone)
     throw new Error(
-      "This Pacifica workspace does not have a Twilio number assigned yet.",
+      "This Pacifica workspace does not have a phone number yet.",
     );
-  return { phone, workspaceId: access.userId, email: access.email };
+  return { phone, workspaceId: access.userId, email: access.email, provider: assignment?.provider || "twilio" };
 }
 
 
@@ -90,9 +86,48 @@ function safe(message: TwilioMessage) {
   };
 }
 
+/** Telnyx has no message list to read back, so the inbox comes from what Pacifica saved on each contact. */
+async function telnyxHistory(phone: string, workspaceId: string, email: string) {
+  const [sending, workspace] = await Promise.all([
+    outboundSmsStatus(workspaceId, email),
+    readStoredWorkspace(workspaceId),
+  ]);
+  const messages = (workspace?.leads || [])
+    .flatMap((raw) => {
+      const lead = raw as Record<string, unknown>;
+      return Array.isArray(lead.communications)
+        ? (lead.communications as Array<Record<string, unknown>>)
+        : [];
+    })
+    .filter((item) => item.channel === "sms")
+    .map((item) => {
+      const status = String(item.status || "");
+      const failed = status === "failed" || status === "undelivered";
+      return {
+        id: String(item.providerId || item.id || ""),
+        mediaCount: Math.min(10, Math.max(0, Number(item.mediaCount) || 0)),
+        direction: item.direction === "inbound" ? "inbound" : "outbound-api",
+        from: String(item.from || (item.direction === "inbound" ? "" : phone)),
+        to: String(item.to || (item.direction === "inbound" ? phone : "")),
+        body: String(item.body || ""),
+        status,
+        sentAt: String(item.sentAt || new Date().toISOString()),
+        errorCode: null,
+        failureReason: failed ? String(item.failureReason || "Telnyx couldn't deliver this text") : null,
+      };
+    })
+    .sort((left, right) => Date.parse(right.sentAt) - Date.parse(left.sentAt))
+    .slice(0, 500);
+  return Response.json(
+    { configured: sending.configured, historyAvailable: true, sending, phone, messages, credential: "telnyx" },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 export async function GET() {
   try {
-    const { phone, workspaceId, email } = await workspacePhone();
+    const { phone, workspaceId, email, provider } = await workspacePhone();
+    if (provider === "telnyx") return telnyxHistory(phone, workspaceId, email);
     const { accountSid, credentials } = twilioAccountConfig();
     const sending = await outboundSmsStatus(workspaceId, email);
     const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
