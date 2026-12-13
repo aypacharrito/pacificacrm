@@ -27,6 +27,7 @@ export async function GET(){
     twilioVoice:Boolean(process.env.TWILIO_ACCOUNT_SID&&(process.env.TWILIO_API_KEY_SECRET||process.env.TWILIO_AUTH_TOKEN)&&process.env.TWILIO_TWIML_APP_SID),
     automation:Boolean(process.env.CRON_SECRET),
     a2pApproved:process.env.TWILIO_A2P_APPROVED==="true",
+    telnyx:Boolean((process.env.TELNYX_API_KEY||"").trim()),
     ai:Boolean(process.env.OPENAI_API_KEY),
     billing:Boolean(process.env.STRIPE_SECRET_KEY),
   };

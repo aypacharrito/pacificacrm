@@ -90,12 +90,23 @@ async function telnyxStatus(){
   }catch(error){return {configured:true,healthy:false,status:error instanceof Error?error.message:"Telnyx couldn't be reached",numbers:[]}}
 }
 
+async function twilioOverview(){
+  try{
+    const [numbers,application]=await Promise.all([ownedNumbers(),twimlApplication()]);
+    const healthy=application.voice_url===voiceUrl()&&String(application.voice_method||"POST").toUpperCase()==="POST";
+    return {configured:true,status:{configured:true,healthy,applicationName:application.friendly_name||"Twilio Voice App",applicationSidLast4:application.sid.slice(-4),currentVoiceUrl:application.voice_url||"Not configured",error:""},numbers:numbers.map(number=>({sid:number.sid,phoneNumber:number.phone_number,friendlyName:number.friendly_name||number.phone_number,capabilities:number.capabilities||{},voiceReady:number.voice_url===voiceUrl()&&!number.voice_application_sid}))};
+  }catch(error){
+    const message=error instanceof Error?error.message:"Twilio couldn't be reached";
+    return {configured:false,status:{configured:false,healthy:false,applicationName:"",applicationSidLast4:"",currentVoiceUrl:"",error:message},numbers:[] as Array<{sid:string;phoneNumber:string;friendlyName:string;capabilities:Record<string,boolean>;voiceReady:boolean}>};
+  }
+}
+
 export async function GET(){
   if(!await requirePlatformOwner())return Response.json({error:"Platform-owner access required."},{status:403});
   try{
-    const [workspaces,numbers,assignments,application]=await Promise.all([clerkWorkspaces(),ownedNumbers(),listPhoneAssignments(),twimlApplication()]);
-    const appHealthy=application.voice_url===voiceUrl()&&String(application.voice_method||"POST").toUpperCase()==="POST";
-    return Response.json({configured:true,smsSendingEnabled:process.env.TWILIO_A2P_APPROVED==="true",storageConfigured:phoneAssignmentStorageConfigured(),voiceUrl:voiceUrl(),providerStatus:{twilio:{configured:true,healthy:appHealthy,applicationName:application.friendly_name||"Twilio Voice App",applicationSidLast4:application.sid.slice(-4),currentVoiceUrl:application.voice_url||"Not configured"},telnyx:await telnyxStatus()},workspaces,numbers:numbers.map(number=>({sid:number.sid,phoneNumber:number.phone_number,friendlyName:number.friendly_name||number.phone_number,capabilities:number.capabilities||{},voiceReady:number.voice_url===voiceUrl()&&!number.voice_application_sid})),assignments},{headers:{"Cache-Control":"no-store"}});
+    // Twilio and Telnyx load independently, so one provider missing never hides the other.
+    const [workspaces,assignments,twilio,telnyx]=await Promise.all([clerkWorkspaces(),listPhoneAssignments(),twilioOverview(),telnyxStatus()]);
+    return Response.json({configured:twilio.configured||telnyx.configured,smsSendingEnabled:process.env.TWILIO_A2P_APPROVED==="true",storageConfigured:phoneAssignmentStorageConfigured(),voiceUrl:voiceUrl(),providerStatus:{twilio:twilio.status,telnyx},workspaces,numbers:twilio.numbers,assignments},{headers:{"Cache-Control":"no-store"}});
   }catch(error){console.error("[admin/phone-numbers] load failed",error instanceof Error?error.message:"unknown");return Response.json({error:error instanceof Error?error.message:"Unable to load Phone Number Center"},{status:500})}
 }
 
