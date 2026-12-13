@@ -12,7 +12,7 @@ type UnknownBox = {selector:string; label:string; kind:string; options:string[]}
 type CoveQuote = {mode:''|'teach'|'fill'; steps:number; lessons:number; filled:number; unknown:UnknownBox[];
   premiums:{label:string; amount:number}[]; message:string; canTeach:boolean;
   /** Map a quote (desktop 2026-12-10): Cove walks an existing quote and records every page, box and button. */
-  mapping?:boolean; walking?:boolean; mapped?:{pages:number; fields:number; sites:string[]; runs:number; updated:string}};
+  mapping?:boolean; walking?:boolean; mapped?:{pages:number; fields:number; sites:string[]; runs:number; updated:string; tasks?:Record<string,number>}};
 type TabState = {id:string; host:string; error:string; loading:boolean; back:boolean;
   /** Which website of the carrier's flow is showing ("Apex", "Alta"). */ hop?:string;
   /** The carrier is sending the tab to a website that isn't on its flow yet. */ ask?:{host:string; site:string; name:string}|null;
@@ -34,6 +34,7 @@ function desktop() {
   return typeof window === 'undefined' ? undefined :
     (window as Window & {pacificaDesktop?:{carrierTabs?:Bridge}}).pacificaDesktop?.carrierTabs;
 }
+const serviceNames:Record<string,string>={upload:'uploads',proof:'proof of insurance',underwriting:'underwriting',documents:'documents',billing:'billing',changes:'policy changes',claims:'claims',search:'search',quotes:'quotes'};
 export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
 export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true,line}:{line?:QuoteLine;dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
@@ -177,7 +178,8 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
               <button type="button" disabled={!client} onClick={()=>coveAction('fill',{auto:true})}>Fill and continue</button>
               <button type="button" onClick={()=>coveAction('forget-lessons')}>Forget lessons</button></>}
             <button type="button" disabled={!cove.canTeach} title="Open a quote that's already done in the portal. Cove walks every page through the step links and Next (never bind, pay, sign or submit) and records every box, button and the page layout, so nothing is missed." onClick={()=>coveAction('map',{walk:true})}>Map a quote</button>
-            {cove.mapped&&cove.mapped.pages>0&&<><span>Map · {cove.mapped.pages} page{cove.mapped.pages===1?'':'s'} · {cove.mapped.fields} boxes{cove.mapped.sites.length?' · '+cove.mapped.sites.join(' → '):''}</span>
+            <button type="button" disabled={!cove.canTeach} title="Cove opens every menu, tab and link of this carrier's website and records each page: boxes, upload spots, documents, underwriting and billing pages, and how to get to each. It only opens pages; it never saves, sends, uploads, binds, pays, signs or submits." onClick={()=>coveAction('map',{mode:'site'})}>Map the whole site</button>
+            {cove.mapped&&cove.mapped.pages>0&&<><span>Map · {cove.mapped.pages} page{cove.mapped.pages===1?'':'s'} · {cove.mapped.fields} boxes{cove.mapped.sites.length?' · '+cove.mapped.sites.join(' → '):''}{cove.mapped.tasks&&Object.keys(cove.mapped.tasks).length?' · found: '+Object.entries(cove.mapped.tasks).map(([task,n])=>serviceNames[task]?`${serviceNames[task]} (${n})`:'').filter(Boolean).join(', '):''}</span>
               <button type="button" onClick={()=>coveAction('map',{walk:false})}>Add this page</button>
               <button type="button" onClick={()=>coveAction('export-map')}>Save map file</button></>}</>}
           {cove.premiums.length>0&&<b className={styles.premium}>${cove.premiums[0].amount.toLocaleString()} · {cove.premiums[0].label}</b>}
