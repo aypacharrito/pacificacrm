@@ -369,12 +369,28 @@ function unknownBoxes(known) {
   }
   return out.map(item => ({selector:item.selector, label:item.label, kind:item.kind, options:item.options}));
 }
+// A box of the plan that already has an answer on the page.
+function answered(item) {
+  const el = item && typeof item.selector === 'string' ? find(item.selector) : null;
+  if (!el || item.kind === 'checkbox') return false;
+  if (item.kind === 'pick') { const current = clip(el.value ?? el.getAttribute('aria-valuetext') ?? '', 180); return Boolean(current) && !/^(?:select|choose|--|please)/i.test(current); }
+  if (el instanceof HTMLSelectElement) return el.selectedIndex > 0 && Boolean(el.value);
+  if (item.kind === 'radio') return el.name ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')].some(r => r.checked) : el.checked;
+  return Boolean(el.value);
+}
 ipcRenderer.on('pacifica:carrier-quote-fill', (_event, plan) => {
   const items = Array.isArray(plan?.fields) ? plan.fields : [];
   // Portals render pages in steps; give the page a moment, then fill in order.
   setTimeout(() => {
     let filled = 0;
-    for (const item of items) if (item && typeof item.selector === 'string' && typeof item.value === 'string' && fillOne(item)) filled++;
+    // Cove filling by itself (no button pressed): a page someone already started is only topped up. Checkboxes there
+    // are left alone, because a box that isn't ticked may be the owner's answer.
+    const fresh = !plan?.background || !items.some(answered);
+    for (const item of items) {
+      if (!item || typeof item.selector !== 'string' || typeof item.value !== 'string') continue;
+      if (!fresh && item.kind === 'checkbox') continue;
+      if (fillOne(item)) filled++;
+    }
     const known = new Set(items.map(item => item.selector));
     const unknown = unknownBoxes(known);
     let advanced = false;

@@ -9,7 +9,7 @@ import type {WorksheetContact, WorksheetFields} from '../lib/auto-worksheet';
 import styles from './CarrierWorkspace.module.css';
 
 type UnknownBox = {selector:string; label:string; kind:string; options:string[]};
-type CoveQuote = {mode:''|'teach'|'fill'; steps:number; lessons:number; filled:number; unknown:UnknownBox[];
+type CoveQuote = {mode:''|'teach'|'fill'|'auto'; auto?:boolean; steps:number; lessons:number; filled:number; unknown:UnknownBox[];
   premiums:{label:string; amount:number}[]; message:string; canTeach:boolean;
   /** Map a quote (desktop 2026-12-10): Cove walks an existing quote and records every page, box and button. */
   mapping?:boolean; walking?:boolean; mapped?:{pages:number; fields:number; sites:string[]; runs:number; updated:string; tasks?:Record<string,number>}};
@@ -17,7 +17,7 @@ type TabState = {id:string; host:string; error:string; loading:boolean; back:boo
   /** Which website of the carrier's flow is showing ("Apex", "Alta"). */ hop?:string;
   /** The carrier is sending the tab to a website that isn't on its flow yet. */ ask?:{host:string; site:string; name:string}|null;
   saved?:string; canSave?:boolean; notice?:string; quote?:CoveQuote|null};
-type QuoteAction = 'teach'|'fill'|'stop'|'learn'|'forget-lessons'|'map'|'map-stop'|'export-map';
+type QuoteAction = 'auto'|'learn';
 type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login'|'allow-site'|'deny-site';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
@@ -34,7 +34,6 @@ function desktop() {
   return typeof window === 'undefined' ? undefined :
     (window as Window & {pacificaDesktop?:{carrierTabs?:Bridge}}).pacificaDesktop?.carrierTabs;
 }
-const serviceNames:Record<string,string>={upload:'uploads',proof:'proof of insurance',underwriting:'underwriting',documents:'documents',billing:'billing',changes:'policy changes',claims:'claims',search:'search',quotes:'quotes'};
 export type CarrierRequest = {id:string; serial:number; leadId?:number};
 
 export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true,line}:{line?:QuoteLine;dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
@@ -51,8 +50,8 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   const [handledRequest,setHandledRequest] = useState<CarrierRequest|null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const draft = useRef<WorksheetFields|null>(null);
-  const [client,setClient] = useState('');
-  const onDraft = useCallback((fields:WorksheetFields)=>{draft.current=fields;setClient(fields.name);},[]);
+  const [draftKey,setDraftKey] = useState('');
+  const onDraft = useCallback((fields:WorksheetFields)=>{draft.current=fields;setDraftKey(JSON.stringify(fields));},[]);
   const asked = useRef('');
   const carrier = carrierPortals.find(item=>item.id === active);
   function open(id:string) {
@@ -126,17 +125,17 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   function loginAction(name:TabAction) {
     void bridge?.action(active,name).then(setNativeState).catch(()=>setError('Could not update the saved sign-in.'));
   }
-  // Teach Cove / fill with Cove. The open quote's details go to the desktop app for this run only.
-  function coveAction(name:QuoteAction, extra:Record<string,unknown>={}) {
-    if(!bridge?.quote)return;
-    setError('');
-    void bridge.quote(active,name,{client:draft.current,...extra}).then(setNativeState)
-      .catch(e=>setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,'') : 'Cove could not do that.'));
-  }
+  // No Cove buttons (2026-12-13): the carrier tab is told which client's quote is open and Cove learns, fills the boxes
+  // it knows and maps each page by itself. The details go to the desktop app's memory only (see quote-lessons.mjs).
+  useEffect(()=>{
+    if(!bridge?.quote||!active)return;
+    const timer=setTimeout(()=>{void bridge.quote?.(active,'auto',{client:draft.current}).then(next=>{if(next)setNativeState(next);}).catch(()=>{/* older Windows app: no background Cove */});},400);
+    return ()=>clearTimeout(timer);
+  },[bridge,active,draftKey]);
   const cove=state?.quote;
   // Boxes Cove hasn't seen: ask OpenAI once per set (labels only), then fill and remember them.
   useEffect(()=>{
-    const boxes=cove?.mode==='fill'?cove.unknown:[];
+    const boxes=cove?.mode==='fill'||cove?.mode==='auto'?cove.unknown:[];
     const key=active+':'+boxes.map(b=>b.selector).join('|');
     if(!boxes.length||!bridge?.quote||asked.current===key)return;
     asked.current=key;
@@ -145,6 +144,8 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
         if(Array.isArray(result.answers)&&result.answers.length)return bridge.quote?.(active,'learn',{client:draft.current,mappings:result.answers}).then(next=>{if(next)setNativeState(next);});
       }).catch(()=>{});
   },[cove,active,bridge]);
+  // Only what the owner should look at: boxes Cove just filled, or the premium the portal shows.
+  const coveNote=cove?.mode==='auto' ? (cove.premiums.length ? `${carrier?.name} shows $${cove.premiums[0].amount.toLocaleString()} · ${cove.premiums[0].label}` : cove.message) : '';
   return <section className={styles.workspace} aria-label="Quoter">
     <header className={styles.header}><h1>Quoter</h1></header>
     {tabs.length>0&&<nav className={styles.tabs} aria-label="Quoter tabs">
@@ -157,34 +158,19 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       <header><div><h2>{carrier.name}{state?.hop&&state.hop!==carrier.name?<small> · {state.hop}</small>:null}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>
-        <div className={styles.tools}><button type="button" disabled={!state?.back} onClick={()=>void bridge.action(active,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
+        <div className={styles.tools}>
+          <button type="button" disabled={!state?.back} onClick={()=>void bridge.action(active,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
           <button type="button" onClick={()=>void bridge.action(active,'reload').catch(()=>setError('Reload is unavailable.'))}>Reload</button>
-          <button type="button" onClick={()=>closeTab(active,true)}>Forget sign-in</button>
-          {state?.saved&&<><span className={styles.saved}>Saved sign-in · {state.saved}</span>
-            <button type="button" onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}</div>
+          {coveNote&&<span className={styles.coveNote} role="status">{coveNote}</span>}
+          <span className={styles.signIn}>
+            {state?.saved&&<><span className={styles.saved}>Signed in as {state.saved}</span>
+              <button type="button" className={styles.quiet} onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}
+            <button type="button" className={styles.quiet} onClick={()=>closeTab(active,true)}>Forget sign-in</button>
+          </span></div>
         {state?.ask&&<div className={styles.cove} role="alert" aria-label="New website">
           <span>{carrier.name} is sending you to <b>{state.ask.host}</b>. Allow it and Pacifica follows {carrier.name} there from now on.</span>
           <button type="button" onClick={()=>loginAction('allow-site')}>Allow for {carrier.name}</button>
           <button type="button" onClick={()=>loginAction('deny-site')}>Not now</button></div>}
-        {cove&&bridge.quote&&<div className={styles.cove} aria-label="Cove quoting">
-          {cove.mapping ? <><span className={styles.recording}>{cove.message||'Cove is mapping this quote…'}</span>
-            <button type="button" onClick={()=>coveAction('map-stop')}>Stop mapping</button></>
-          : cove.mode==='teach' ? <><span className={styles.recording}>Cove is learning · {cove.steps} step{cove.steps===1?'':'s'}</span>
-            <button type="button" onClick={()=>coveAction('stop')}>Stop and save lesson</button></>
-          : cove.mode==='fill' ? <><span>{cove.message}</span><button type="button" onClick={()=>coveAction('stop')}>Stop</button></>
-          : <><span>{cove.lessons ? `Cove learned from ${cove.lessons} ${carrier.name} quote${cove.lessons===1?'':'s'}` : `Teach Cove how you quote in ${carrier.name}`}{client?` · for ${client}`:''}</span>
-            <button type="button" disabled={!cove.canTeach||!client} title={client?'Cove watches this quote and learns the steps':'Open the client’s quote in the Quote tab first'} onClick={()=>coveAction('teach')}>Teach Cove</button>
-            {cove.lessons>0&&<><button type="button" disabled={!client} onClick={()=>coveAction('fill',{auto:false})}>Fill this page</button>
-              <button type="button" disabled={!client} onClick={()=>coveAction('fill',{auto:true})}>Fill and continue</button>
-              <button type="button" onClick={()=>coveAction('forget-lessons')}>Forget lessons</button></>}
-            <button type="button" disabled={!cove.canTeach} title="Open a quote that's already done in the portal. Cove walks every page through the step links and Next (never bind, pay, sign or submit) and records every box, button and the page layout, so nothing is missed." onClick={()=>coveAction('map',{walk:true})}>Map a quote</button>
-            <button type="button" disabled={!cove.canTeach} title="Cove opens every menu, tab and link of this carrier's website and records each page: boxes, upload spots, documents, underwriting and billing pages, and how to get to each. It only opens pages; it never saves, sends, uploads, binds, pays, signs or submits." onClick={()=>coveAction('map',{mode:'site'})}>Map the whole site</button>
-            {cove.mapped&&cove.mapped.pages>0&&<><span>Map · {cove.mapped.pages} page{cove.mapped.pages===1?'':'s'} · {cove.mapped.fields} boxes{cove.mapped.sites.length?' · '+cove.mapped.sites.join(' → '):''}{cove.mapped.tasks&&Object.keys(cove.mapped.tasks).length?' · found: '+Object.entries(cove.mapped.tasks).map(([task,n])=>serviceNames[task]?`${serviceNames[task]} (${n})`:'').filter(Boolean).join(', '):''}</span>
-              <button type="button" onClick={()=>coveAction('map',{walk:false})}>Add this page</button>
-              <button type="button" onClick={()=>coveAction('export-map')}>Save map file</button></>}</>}
-          {cove.premiums.length>0&&<b className={styles.premium}>${cove.premiums[0].amount.toLocaleString()} · {cove.premiums[0].label}</b>}
-          {cove.mode==='teach'&&<small>Quote as usual. Cove saves which box gets which client detail and your coverage choices, never the typed values. Passwords, SSNs, bank and card numbers are never recorded.</small>}
-        </div>}
         {outdated&&<p role="status">Update Pacifica for Windows (Settings → Updates) to open {carrier.name} at its new address here. Until then use Open in browser.</p>}
         {(state?.error||error||state?.loading||state?.notice)&&<p role="status">{state?.error||error||(state?.loading?'Loading carrier portal…':state?.notice)}</p>}
         <div className={styles.viewport} ref={frame}/>

@@ -379,7 +379,8 @@ export function createMapper({store, frames, run, back = () => false, onChange =
     const s = get(id);
     let map = null;
     try { map = store.map?.(carrier) || null; } catch { map = null; }
-    return {mapping:Boolean(s), walking:Boolean(s?.walk), mode:s?.mode || '', mapped:mapSummary(s?.map || map), message:s?.message || ''};
+    const shown = s && !s.quiet ? s : null;
+    return {mapping:Boolean(shown), walking:Boolean(shown?.walk), mode:s?.mode || '', mapped:mapSummary(s?.map || map), message:s?.message || ''};
   }
   function finish(id, message) {
     const s = get(id);
@@ -391,7 +392,7 @@ export function createMapper({store, frames, run, back = () => false, onChange =
     const sum = mapSummary(s.map);
     const text = message || `Cove mapped ${s.pages} page${s.pages === 1 ? '' : 's'} (${s.added} new box${s.added === 1 ? '' : 'es'}). ${s.carrierName} map: ${sum.pages} pages, ${sum.fields} boxes${sum.sites.length ? ' across ' + sum.sites.join(' → ') : ''}.`;
     s.done?.(text);
-    onChange(id, text);
+    onChange(id, s.quiet ? '' : text);
     return text;
   }
   async function step(id) {
@@ -469,15 +470,17 @@ export function createMapper({store, frames, run, back = () => false, onChange =
   }
   const finishText = s => { const sum = mapSummary(s.map); return `${s.carrierName} map: ${sum.pages} pages, ${sum.fields} boxes.`; };
   // mode: 'page' (this page only), 'quote' (walk a quote's steps) or 'site' (every menu, tab and link of the portal).
-  function start(id, carrier, carrierName, mode) {
+  // quiet: Cove maps the page the owner is on by itself (2026-12-13), with no message in the tab.
+  function start(id, carrier, carrierName, mode, {quiet = false} = {}) {
     if (mode === true) mode = 'quote';
     if (mode !== 'quote' && mode !== 'site') mode = 'page';
     const walk = mode !== 'page';
     if (!store.available()) throw Error('This computer can’t encrypt Cove’s quote map, so mapping is off.');
+    if (get(id)?.quiet) { clearTimeout(get(id).timer); runs.delete(id); }
     if (get(id)) throw Error('Cove is already mapping this quote.');
     let map = null;
     try { map = store.map?.(carrier) || null; } catch { map = null; }
-    const s = {carrier, carrierName, walk, mode, backs:0, routes:new Map(), pageKeys:new Set(), map:map ? structuredClone(map) : emptyMap(carrier), seen:new Set(), tried:new Set(), pages:0, added:0, clicks:0, busy:false, waiting:false, timer:0, nodes:new Map(), edges:new Map(), keyTo:new Map(), last:null,
+    const s = {carrier, carrierName, walk, mode, quiet:Boolean(quiet) && !walk, backs:0, routes:new Map(), pageKeys:new Set(), map:map ? structuredClone(map) : emptyMap(carrier), seen:new Set(), tried:new Set(), pages:0, added:0, clicks:0, busy:false, waiting:false, timer:0, nodes:new Map(), edges:new Map(), keyTo:new Map(), last:null,
       message:mode === 'site' ? `Cove is mapping all of ${carrierName}: every menu, tab and link. It only opens pages; it never presses buttons that save, send, bind, pay, sign or submit.`
         : walk ? `Cove is walking this ${carrierName} quote. It only opens step links and Next; it never binds, pays, signs or submits.` : 'Cove is mapping this page…'};
     runs.set(id, s);
@@ -491,5 +494,5 @@ export function createMapper({store, frames, run, back = () => false, onChange =
     clearTimeout(s.timer);
     s.timer = wait(() => { s.waiting = false; void step(id); }, 700);
   }
-  return {start, stop:id => finish(id, get(id) ? 'Stopped. ' + finishText(get(id)) : ''), navigated, status, active:id => Boolean(get(id)), end:id => { const s = get(id); if (s) { clearTimeout(s.timer); runs.delete(id); } }};
+  return {start, stop:id => finish(id, get(id) ? 'Stopped. ' + finishText(get(id)) : ''), navigated, status, active:id => Boolean(get(id) && !get(id).quiet), busy:id => Boolean(get(id)), end:id => { const s = get(id); if (s) { clearTimeout(s.timer); runs.delete(id); } }};
 }

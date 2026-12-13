@@ -53,7 +53,7 @@ test('the workspace and the owner can add websites to a flow without a code chan
   } finally { rmSync(dir, {recursive:true, force:true}); }
 });
 
-function fakeTabs({flows = null, lessons = null, vault = null, exportDir = ''} = {}) {
+function fakeTabs({flows = null, lessons = null, vault = null, exportDir = '', autoMapMs = 0} = {}) {
   const views = [];
   class View {
     constructor(options) {
@@ -72,7 +72,7 @@ function fakeTabs({flows = null, lessons = null, vault = null, exportDir = ''} =
     setVisible() {} setBounds() {}
   }
   const win = {isDestroyed:() => false, getContentSize:() => [800, 600], contentView:{addChildView() {}, removeChildView() {}}};
-  const tabs = createCarrierTabs({getWindow:() => win, WebContentsView:View, lessons, flows, vault, exportDir, onState() {},
+  const tabs = createCarrierTabs({getWindow:() => win, WebContentsView:View, lessons, flows, vault, exportDir, autoMapMs, onState() {},
     session:{fromPartition:() => ({setPermissionRequestHandler() {}, setPermissionCheckHandler() {}})}});
   return {tabs, views};
 }
@@ -453,4 +453,86 @@ test('the page snapshot sees Guidewire-style top tab bars as menus and keeps upl
   assert.deepEqual([by.Homepage.kind, by.Queues.kind, by.Upload.kind, by['All documents'].link], ['nav', 'nav', 'other', true]);
   assert.deepEqual(snap.fields.map(f => [f.kind, f.label, f.accept]), [['file', 'Attach proof of insurance', '.pdf,image/*']]);
   assert.ok(SITE_SKIP.test('Upload') && SITE_SKIP.test('Save') && !SITE_SKIP.test('Documents'));
+});
+
+// 2026-12-13: no Cove buttons. The Quoter tells the tab which client is open; Cove learns, fills and maps by itself.
+test('Cove learns and fills a carrier quote on its own while a client is open, and never presses a button', () => {
+  const dir = temp();
+  try {
+    const store = createLessonStore({file:path.join(dir, 'lessons.json'), crypto:fakeCrypto()});
+    const {tabs, views} = fakeTabs({lessons:store});
+    tabs.select('mercury', 'agency/member');
+    const view = views[0], wc = view.webContents;
+    // The Quoter says which client's quote is open; the tab starts watching. Nothing is learned yet, so nothing is filled.
+    tabs.quote('mercury', 'auto', {client:ana});
+    view.url = 'https://agents.mercuryinsurance.com/quote/driver';
+    wc.sent.length = 0;
+    wc.emit('did-stop-loading');
+    assert.deepEqual(wc.sent, [['pacifica:carrier-teach', {on:true}]]);
+    assert.equal(tabs.state().quote.mode, 'auto');
+    const top = {parent:null, url:view.url};
+    tabs.observe({sender:wc, senderFrame:top}, {type:'step', step:{kind:'text', selector:'#first', label:'First name', value:'Ana'}});
+    tabs.observe({sender:wc, senderFrame:top}, {type:'step', step:{kind:'text', selector:'#zip', label:'Garaging ZIP', value:'90012'}});
+    tabs.observe({sender:wc, senderFrame:top}, {type:'step', step:{kind:'text', selector:'#ssn', label:'SSN', value:'123-45-6789'}});
+    tabs.observe({sender:wc, senderFrame:top}, {type:'step', step:{kind:'click', selector:'#next', label:'Next'}});
+    // Moving on saves the lesson so far; moving on again updates the same lesson.
+    view.url = 'https://agents.mercuryinsurance.com/quote/vehicle';
+    wc.emit('did-stop-loading');
+    assert.equal(store.list('mercury').length, 1);
+    view.url = 'https://agents.mercuryinsurance.com/quote/coverage';
+    wc.emit('did-stop-loading');
+    assert.equal(store.list('mercury').length, 1);
+    const lesson = store.list('mercury')[0];
+    assert.equal(lesson.source, 'auto');
+    assert.equal(JSON.stringify(lesson).includes('Ana') || JSON.stringify(lesson).includes('123-45'), false);
+    // The next client: Cove fills the driver page it learned, empty boxes only, and never presses Next.
+    tabs.quote('mercury', 'auto', {client:{...ana, name:'Ben Ortiz', zip:'90401'}});
+    view.url = 'https://agents.mercuryinsurance.com/quote/driver';
+    wc.sent.length = 0;
+    wc.emit('did-stop-loading');
+    wc.emit('did-navigate-in-page', {}, view.url, true);
+    const fills = wc.sent.filter(([c]) => c === 'pacifica:carrier-quote-fill');
+    assert.equal(fills.length, 1, 'the same page is filled once');
+    const plan = fills[0][1];
+    assert.deepEqual(plan.fields.map(f => [f.selector, f.value]), [['#first', 'Ben'], ['#zip', '90401']]);
+    assert.equal(plan.advance, null);
+    assert.equal(plan.background, true);
+    // New boxes on a quote page go to OpenAI (labels only); boxes on pages Cove never learned from don't.
+    tabs.observe({sender:wc, senderFrame:{parent:null, url:view.url}}, {type:'filled', filled:2, unknown:[{selector:'#year', label:'Vehicle Year', kind:'text', options:[]}]});
+    assert.deepEqual(tabs.state().quote.unknown.map(u => u.selector), ['#year']);
+    assert.match(tabs.state().quote.message, /filled 2 boxes/);
+    view.url = 'https://agents.mercuryinsurance.com/policy/documents';
+    wc.emit('did-stop-loading');
+    tabs.observe({sender:wc, senderFrame:{parent:null, url:view.url}}, {type:'filled', filled:0, unknown:[{selector:'#doc', label:'Document Name', kind:'text', options:[]}]});
+    assert.deepEqual(tabs.state().quote.unknown, []);
+    // No client open: Cove stops watching.
+    tabs.quote('mercury', 'auto', {client:null});
+    assert.equal(tabs.state().quote.mode, '');
+    assert.deepEqual(wc.sent.at(-1), ['pacifica:carrier-teach', {on:false}]);
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test('Cove maps each page the owner opens by itself, quietly, and only reads it', async () => {
+  const dir = temp();
+  try {
+    const store = createLessonStore({file:path.join(dir, 'lessons.json'), crypto:fakeCrypto()});
+    const {tabs, views} = fakeTabs({lessons:store, autoMapMs:5});
+    tabs.select('mercury', 'agency/member');
+    const view = views[0], wc = view.webContents;
+    const ran = [];
+    wc.mainFrame.executeJavaScript = async code => { ran.push(code); return {fields:[{kind:'text', selector:'#docName', label:'Document Name', options:[], filled:false}], actions:[{selector:'#search', label:'Search', kind:'button'}]}; };
+    view.url = 'https://transcendac.mercuryinsurance.com/policy/documents';
+    wc.emit('did-stop-loading');
+    wc.emit('did-stop-loading');
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.equal(ran.length, 1, 'one look per page, and nothing pressed');
+    const map = store.map('mercury');
+    assert.equal(Object.keys(map.pages).length, 1);
+    assert.equal(tabs.state().notice, '', 'no message in the tab');
+    assert.equal(tabs.state().quote.mapping, false);
+    // The same page again within a minute isn't looked at again.
+    wc.emit('did-stop-loading');
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(ran.length, 1);
+  } finally { rmSync(dir, {recursive:true, force:true}); }
 });
