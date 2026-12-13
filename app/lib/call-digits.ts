@@ -52,3 +52,28 @@ export function createCallDigitQueue() {
     },
   };
 }
+
+const NUMPAD_CODES: Record<string, string> = {
+  Numpad0: "0", Numpad1: "1", Numpad2: "2", Numpad3: "3", Numpad4: "4",
+  Numpad5: "5", Numpad6: "6", Numpad7: "7", Numpad8: "8", Numpad9: "9",
+  NumpadMultiply: "*", NumpadAdd: "+",
+};
+
+/** The keypad character for a physical key: top-row digits, *, #, + and the
+ * number pad (also with Num Lock off, where the pad reports End/ArrowDown/...). */
+export function keypadCharFromKey(key: string, code = ""): string | null {
+  if (/^[0-9*#+]$/.test(key)) return key;
+  return NUMPAD_CODES[code] ?? null;
+}
+
+type FocusLike = { tagName?: string; isContentEditable?: boolean; type?: string } | null | undefined;
+const TEXT_INPUT_TYPES = /^(text|search|tel|email|url|number|password|date|time|datetime-local|month|week)$/i;
+
+/** True when the focused element takes typing itself (so the keypad must not steal keys). */
+export function isTypingTarget(element: FocusLike) {
+  if (!element) return false;
+  if (element.isContentEditable) return true;
+  const tag = (element.tagName || "").toUpperCase();
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  return tag === "INPUT" && TEXT_INPUT_TYPES.test(element.type || "text");
+}

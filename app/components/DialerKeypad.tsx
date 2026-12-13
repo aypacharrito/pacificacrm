@@ -1,6 +1,7 @@
 "use client";
 
-import { isCallDigit } from "../lib/call-digits";
+import { useEffect, useRef } from "react";
+import { isCallDigit, isTypingTarget, keypadCharFromKey } from "../lib/call-digits";
 
 type Props = {
   muted?:boolean;
@@ -17,8 +18,64 @@ type Props = {
 };
 const keys = [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["*", ""], ["0", "+"], ["#", ""]];
 
+/** Is a modal (dialog, drawer, menu) open on top of the dialer? Keys belong to it then. */
+function modalOpen() {
+  return [...document.querySelectorAll<HTMLElement>('dialog[open],[aria-modal="true"],[role="menu"]')].some(element => element.getClientRects().length > 0);
+}
+
 export default function DialerKeypad(props: Props) {
-  return <aside id="dialer-keypad" className={`phone-pad side-pad ${props.dialing ? "phone-active" : ""}`} aria-label="Phone keypad"
+  const padRef = useRef<HTMLElement>(null);
+  const latest = useRef(props);
+  useEffect(() => { latest.current = props; });
+  // Physical keyboard and number pad: type a number (or send touch tones on a call) without clicking the box first.
+  useEffect(() => {
+    function visible() { const pad = padRef.current; return Boolean(pad && pad.isConnected && pad.getClientRects().length && !pad.closest("[hidden],[inert]")); }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing || !visible()) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (isTypingTarget(active) || modalOpen()) return;
+      const p = latest.current;
+      const insidePad = Boolean(active && padRef.current?.contains(active));
+      const char = keypadCharFromKey(event.key, event.code);
+      if (p.dialing) {
+        if (!char || !isCallDigit(char)) return;
+        event.preventDefault();
+        if (!event.repeat) p.onDigits(char);
+        return;
+      }
+      if (char) {
+        event.preventDefault();
+        if (char === "+") { if (!p.number) p.onNumberChange("+"); return; }
+        p.onDigits(char);
+        return;
+      }
+      if (event.key === "Backspace" || event.key === "Delete") {
+        if (!p.number) return;
+        event.preventDefault();
+        p.onNumberChange(p.number.slice(0, -1));
+        return;
+      }
+      // Enter calls the typed number; on another focused button (outside the pad) Enter keeps its own meaning.
+      if ((event.key === "Enter" || event.code === "NumpadEnter") && (insidePad || !active || active === document.body)) {
+        if (!p.phoneReady || p.number.replace(/\D/g, "").length < 7) return;
+        event.preventDefault();
+        p.onCall();
+      }
+    }
+    function onPaste(event: ClipboardEvent) {
+      if (!visible() || isTypingTarget(document.activeElement as HTMLElement | null) || modalOpen()) return;
+      const text = (event.clipboardData?.getData("text") || "").trim();
+      const p = latest.current;
+      if (!text || !/^[0-9+*#() .-]+$/.test(text)) return;
+      event.preventDefault();
+      if (p.dialing) p.onDigits(text.replace(/[^0-9*#]/g, ""));
+      else p.onNumberChange(text.replace(/[^0-9+*#() -]/g, ""));
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("paste", onPaste);
+    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("paste", onPaste); };
+  }, []);
+  return <aside ref={padRef} id="dialer-keypad" className={`phone-pad side-pad ${props.dialing ? "phone-active" : ""}`} aria-label="Phone keypad"
     onKeyDown={event => {
       if (!props.dialing || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || !isCallDigit(event.key)) return;
       event.preventDefault();

@@ -527,16 +527,16 @@ html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::-webk
 html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::marker { content:""!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::before,
 html[data-theme] body .app-shell[data-pacifica-workspace] details>summary::after { content:none!important; }
-html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]) {
+html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu):not(.day-tool-details)>summary:not([aria-label]) {
   display:inline-flex!important; align-items:center; gap:6px; width:auto!important; min-height:32px!important; padding:0 14px!important; margin:4px 0!important;
   border:0!important; border-radius:999px!important; background:var(--a-fill)!important; color:var(--a-blue)!important; box-shadow:none!important;
   font-size:14px!important; font-weight:600!important; letter-spacing:0!important; text-transform:none!important; cursor:pointer; user-select:none;
   transition:background-color 150ms var(--a-ease),transform 200ms var(--a-spring);
 }
-html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]):active { transform:scale(.97); }
-html[data-theme] body .app-shell[data-pacifica-workspace] details[open]:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]) { background:var(--a-select)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu):not(.day-tool-details)>summary:not([aria-label]):active { transform:scale(.97); }
+html[data-theme] body .app-shell[data-pacifica-workspace] details[open]:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu):not(.day-tool-details)>summary:not([aria-label]) { background:var(--a-select)!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu) { border:0!important; box-shadow:none!important; background:transparent!important; padding-inline:0!important; }
-html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu)>summary:not([aria-label]) svg { display:none; }
+html[data-theme] body .app-shell[data-pacifica-workspace] details:not([class*=menu]):not([class*=Menu]):not(.doxa-more):not(.thread-mobile-actions):not(.today-task-menu):not(.day-tool-details)>summary:not([aria-label]) svg { display:none; }
 
 /* ---------- Dialer: widgets as cards with one alignment line, resize grips only on hover ---------- */
 html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-view.dialer-view .dialer-widget { border-radius:22px!important; background:var(--a-group)!important; border:0!important; box-shadow:none!important; }

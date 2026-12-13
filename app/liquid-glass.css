@@ -281,7 +281,7 @@ html[data-theme] body .app-shell .ai-tools .ai-tools-menu button:hover:not(:disa
    nearly solid sheet with a strong blur, like macOS sheets and menus. */
 html[data-theme] { --g-sheet:rgb(30 30 34 / .94); --g-sheet-edge:rgb(255 255 255 / .1); }
 html[data-theme="light"] { --g-sheet:rgb(250 250 252 / .96); --g-sheet-edge:rgb(0 0 0 / .08); }
-html[data-theme] body :is(.app-shell,body) :is([role=dialog],[aria-modal=true],.dialer-layout-popover,.new-lead-modal,[class*="_dialog_"]):not(.assistant-panel):not([data-assistant]) {
+html[data-theme] body :is(.app-shell,body) :is([role=dialog],[aria-modal=true],.dialer-layout-popover,.new-lead-modal,[class*="_dialog_"]):not(.assistant-panel):not([data-assistant]):not(.workspace-load-card) {
   background:var(--g-sheet)!important;
   -webkit-backdrop-filter:blur(40px) saturate(180%)!important; backdrop-filter:blur(40px) saturate(180%)!important;
   box-shadow:inset 0 0 0 .5px var(--g-sheet-edge),0 24px 70px rgb(0 0 0 / .45)!important;
