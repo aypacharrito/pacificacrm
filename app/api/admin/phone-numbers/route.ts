@@ -3,6 +3,7 @@ import { getPacificaAccess, isPacificaPlatformOwnerApi } from "../../../lib/cler
 import { isClerkConfigured } from "../../../lib/clerk-config";
 import { listPhoneAssignments, phoneAssignmentStorageConfigured, savePhoneAssignment } from "../../../lib/phone-assignments";
 import { normalizeTwilioPhone } from "../../../lib/twilio-workspaces";
+import { attachTelnyxNumber, ensureTelnyxSetup, findTelnyxNumber, listTelnyxNumbers, requireTelnyxSetup, telnyxBalance, telnyxConfigured, telnyxNumberProblems, telnyxSetup, telnyxSetupComplete, telnyxWebhookUrl } from "../../../lib/telnyx";
 import { twilioAccountConfig, twilioApiErrorMessage, twilioApiRequest, type TwilioApiError } from "../../../lib/twilio-rest";
 
 export const runtime="nodejs";
@@ -79,12 +80,22 @@ async function assign(number:TwilioNumber,workspace:ClerkWorkspace,assignedBy:st
   });
 }
 
+async function telnyxStatus(){
+  if(!telnyxConfigured())return {configured:false,healthy:false,status:"Add TELNYX_API_KEY in Cloudflare to connect",numbers:[] as Array<{id:string;phoneNumber:string;problems:string[]}>};
+  try{
+    const [setup,balance,numbers]=await Promise.all([telnyxSetup(),telnyxBalance(),listTelnyxNumbers()]);
+    const complete=telnyxSetupComplete(setup);
+    const rows=numbers.map(number=>({id:number.id,phoneNumber:normalizeTwilioPhone(number.phone_number),problems:complete?telnyxNumberProblems(number,setup):["Pacifica's Telnyx setup hasn't been run yet"]}));
+    return {configured:true,healthy:complete&&rows.every(row=>!row.problems.length),status:`${complete?"Set up":"Setup needed"} · balance $${balance.balance||"?"}${process.env.TELNYX_PUBLIC_KEY?"":" · add TELNYX_PUBLIC_KEY"}`,numbers:rows};
+  }catch(error){return {configured:true,healthy:false,status:error instanceof Error?error.message:"Telnyx couldn't be reached",numbers:[]}}
+}
+
 export async function GET(){
   if(!await requirePlatformOwner())return Response.json({error:"Platform-owner access required."},{status:403});
   try{
     const [workspaces,numbers,assignments,application]=await Promise.all([clerkWorkspaces(),ownedNumbers(),listPhoneAssignments(),twimlApplication()]);
     const appHealthy=application.voice_url===voiceUrl()&&String(application.voice_method||"POST").toUpperCase()==="POST";
-    return Response.json({configured:true,smsSendingEnabled:process.env.TWILIO_A2P_APPROVED==="true",storageConfigured:phoneAssignmentStorageConfigured(),voiceUrl:voiceUrl(),providerStatus:{twilio:{configured:true,healthy:appHealthy,applicationName:application.friendly_name||"Twilio Voice App",applicationSidLast4:application.sid.slice(-4),currentVoiceUrl:application.voice_url||"Not configured"},telnyx:{configured:Boolean(process.env.TELNYX_API_KEY),healthy:false,status:process.env.TELNYX_API_KEY?"Connection setup required":"Add TELNYX_API_KEY to connect"}},workspaces,numbers:numbers.map(number=>({sid:number.sid,phoneNumber:number.phone_number,friendlyName:number.friendly_name||number.phone_number,capabilities:number.capabilities||{},voiceReady:number.voice_url===voiceUrl()&&!number.voice_application_sid})),assignments},{headers:{"Cache-Control":"no-store"}});
+    return Response.json({configured:true,smsSendingEnabled:process.env.TWILIO_A2P_APPROVED==="true",storageConfigured:phoneAssignmentStorageConfigured(),voiceUrl:voiceUrl(),providerStatus:{twilio:{configured:true,healthy:appHealthy,applicationName:application.friendly_name||"Twilio Voice App",applicationSidLast4:application.sid.slice(-4),currentVoiceUrl:application.voice_url||"Not configured"},telnyx:await telnyxStatus()},workspaces,numbers:numbers.map(number=>({sid:number.sid,phoneNumber:number.phone_number,friendlyName:number.friendly_name||number.phone_number,capabilities:number.capabilities||{},voiceReady:number.voice_url===voiceUrl()&&!number.voice_application_sid})),assignments},{headers:{"Cache-Control":"no-store"}});
   }catch(error){console.error("[admin/phone-numbers] load failed",error instanceof Error?error.message:"unknown");return Response.json({error:error instanceof Error?error.message:"Unable to load Phone Number Center"},{status:500})}
 }
 
@@ -102,6 +113,19 @@ export async function POST(request:Request){
       const result=await twilioApiRequest<{available_phone_numbers?:AvailableNumber[]}&TwilioApiError>(endpoint,{},credentials);
       if(!result.response.ok)throw new Error(twilioApiErrorMessage(result.data,"Unable to search Twilio numbers"));
       return Response.json({numbers:(result.data.available_phone_numbers||[]).map(number=>({phoneNumber:number.phone_number,friendlyName:number.friendly_name||number.phone_number,locality:number.locality||"",region:number.region||"",postalCode:number.postal_code||"",capabilities:number.capabilities||{}}))});
+    }
+    if(body.action==="telnyx-setup"){
+      const setup=await ensureTelnyxSetup();
+      return Response.json({ok:true,message:`Telnyx is set up for Pacifica: calls go to ${(await telnyxWebhookUrl("voice")).split("?")[0]} and texts to ${(await telnyxWebhookUrl("messages")).split("?")[0]}.`,setup:{messagingProfileId:setup.messagingProfileId,texmlAppId:setup.texmlAppId,outboundVoiceProfileId:setup.outboundVoiceProfileId}});
+    }
+    if(body.action==="telnyx-attach"){
+      const workspace=await verifiedWorkspace(String(body.workspaceId||""));
+      const number=await findTelnyxNumber(String(body.phoneNumber||""));
+      if(!number)return Response.json({error:"That number isn't in this Telnyx account."},{status:400});
+      const setup=await requireTelnyxSetup();
+      await attachTelnyxNumber(number,setup);
+      const assignment=await savePhoneAssignment({provider:"telnyx",workspaceId:workspace.id,workspaceEmail:workspace.email,workspaceName:workspace.name,phoneNumber:normalizeTwilioPhone(number.phone_number),phoneSid:number.id,smsStatus:"registration-required",assignedAt:new Date().toISOString(),assignedBy:owner.email});
+      return Response.json({ok:true,assignment,message:`${assignment.phoneNumber} now rings ${workspace.name} in Pacifica and its texts come into Pacifica.`});
     }
     if(body.action==="repair"){
       if(body.confirmed!==true)return Response.json({error:"Confirm before changing the Twilio Voice application."},{status:400});
@@ -123,11 +147,12 @@ export async function POST(request:Request){
     }
     if(body.action==="sms-status"){
       if(body.confirmed!==true)return Response.json({error:"Confirm that Twilio shows this workspace’s A2P campaign as approved before enabling SMS."},{status:400});
-      const number=(await ownedNumbers()).find(item=>item.sid===body.phoneSid);if(!number)return Response.json({error:"That number is not owned by this Twilio account."},{status:400});
-      const assignment=(await listPhoneAssignments()).find(item=>item.phoneSid===number.sid);if(!assignment)return Response.json({error:"Assign this number to a workspace first."},{status:400});
+      const listed=(await listPhoneAssignments()).find(item=>item.phoneSid===body.phoneSid&&item.provider==="telnyx");
+      const number=listed?null:(await ownedNumbers()).find(item=>item.sid===body.phoneSid);if(!listed&&!number)return Response.json({error:"That number is not owned by this Twilio account."},{status:400});
+      const assignment=listed||(await listPhoneAssignments()).find(item=>item.phoneSid===number?.sid);if(!assignment)return Response.json({error:"Assign this number to a workspace first."},{status:400});
       const messagingServiceSid=String(body.messagingServiceSid||"").trim();if(messagingServiceSid&&!/^MG[a-f0-9]{32}$/i.test(messagingServiceSid))return Response.json({error:"Messaging Service SID must start with MG and contain 34 characters."},{status:400});
       const saved=await savePhoneAssignment({...assignment,smsStatus:"registered",messagingServiceSid:messagingServiceSid||assignment.messagingServiceSid,assignedAt:new Date().toISOString(),assignedBy:owner.email});
-      return Response.json({ok:true,assignment:saved,message:`SMS marked registered for ${saved.phoneNumber}. ${process.env.TWILIO_A2P_APPROVED==="true"?"SMS sending is enabled.":"Sending is still paused. Set TWILIO_A2P_APPROVED=true in Cloudflare for production, then redeploy."}`});
+      return Response.json({ok:true,assignment:saved,message:`SMS marked registered for ${saved.phoneNumber}. ${saved.provider==="telnyx"?"Texts from this number can go out now.":process.env.TWILIO_A2P_APPROVED==="true"?"SMS sending is enabled.":"Sending is still paused. Set TWILIO_A2P_APPROVED=true in Cloudflare for production, then redeploy."}`});
     }
     if(body.action==="purchase"){
       if(body.confirmed!==true)return Response.json({error:"Confirm the recurring Twilio charge before purchasing."},{status:400});

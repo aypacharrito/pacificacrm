@@ -41,4 +41,15 @@ Voice calling does not require A2P 10DLC. US business SMS does. Do not promise w
 
 ## Provider strategy
 
-Pacifica stores phone assignments with a provider field so Twilio and Telnyx can coexist. Twilio remains the active browser-calling adapter in this release. Telnyx should be added as a separate adapter and enabled only after its API key, Credential Connection, WebRTC credentials, webhook verification, and number-ordering flow have been tested end to end.
+Pacifica stores phone assignments with a provider field so Twilio and Telnyx run side by side. Each workspace's number decides which provider its calls and texts use.
+
+### Telnyx
+
+- **Cloudflare variables:** `TELNYX_API_KEY` (required, secret). `TELNYX_PUBLIC_KEY` (optional; webhooks are also trusted through a secret in their URL, derived from the API key). Optional overrides: `TELNYX_MESSAGING_PROFILE_ID`, `TELNYX_TEXML_APP_ID`, `TELNYX_OUTBOUND_VOICE_PROFILE_ID`, `TELNYX_WEBHOOK_BASE_URL`.
+- **One-click setup:** Phone Number Center → *Set up Telnyx for Pacifica* creates (or re-points) an outbound voice profile (US/Canada), a TeXML app whose voice URL is `/api/telnyx/voice`, and a messaging profile whose webhook is `/api/telnyx/messages`. The IDs are saved in Redis (`pacifica:v1:telephony:telnyx:setup`).
+- **Existing numbers:** the Telnyx list shows what each number needs ("Forward Only", no messaging profile). *Connect to workspace* points the number's calls at the TeXML app and its texts at the messaging profile, and assigns it.
+- **Self-serve numbers:** Settings → Calling → *Get a business number* (workspace owners only, one number per workspace). Search by area code, pick, confirm the monthly price, buy. The order is placed with the TeXML app and messaging profile already attached. Pacifica re-checks the price before ordering and refuses numbers over $3/month or $5 upfront.
+- **Calling:** each workspace gets its own Telnyx credential connection with caller ID forced to its number (`ani_override_type: always`) and one telephony credential. `/api/twilio/token` returns a 24-hour Telnyx login when the workspace's number is a Telnyx number; the dialer then uses `@telnyx/webrtc` through `app/lib/telnyx-device.ts`, which mimics the Twilio Device/Call calls the dialer makes. Incoming calls hit the TeXML app, which dials `sip:<credential>@sip.telnyx.com`.
+- **Texting:** `sendOutboundSms` sends through `POST /v2/messages`; delivery and incoming texts arrive at `/api/telnyx/messages`. The Messages inbox for a Telnyx number is built from the texts saved on each contact. Texts to cell phones still need an approved 10DLC campaign; mark it with *Texting approved* in Phone Number Center.
+- **Twilio-only for now:** call recording, AI voice calls, and answering-machine detection.
+

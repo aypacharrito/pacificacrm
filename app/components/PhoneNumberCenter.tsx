@@ -6,7 +6,7 @@ type Workspace={id:string;email:string;name:string;createdAt:number};
 type OwnedNumber={sid:string;phoneNumber:string;friendlyName:string;capabilities:{voice?:boolean;sms?:boolean;mms?:boolean};voiceReady:boolean};
 type Assignment={provider:"twilio"|"telnyx";workspaceId:string;workspaceEmail:string;workspaceName:string;phoneNumber:string;phoneSid:string;smsStatus:string;assignedAt:string;assignedBy:string};
 type SearchNumber={phoneNumber:string;friendlyName:string;locality:string;region:string;postalCode:string;capabilities:{voice?:boolean;sms?:boolean;mms?:boolean}};
-type ProviderStatus={twilio:{configured:boolean;healthy:boolean;applicationName:string;applicationSidLast4:string;currentVoiceUrl:string};telnyx:{configured:boolean;healthy:boolean;status:string}};
+type ProviderStatus={twilio:{configured:boolean;healthy:boolean;applicationName:string;applicationSidLast4:string;currentVoiceUrl:string};telnyx:{configured:boolean;healthy:boolean;status:string;numbers?:Array<{id:string;phoneNumber:string;problems:string[]}>}};
 type CenterData={configured:boolean;smsSendingEnabled:boolean;storageConfigured:boolean;voiceUrl:string;providerStatus:ProviderStatus;workspaces:Workspace[];numbers:OwnedNumber[];assignments:Assignment[]};
 
 function formatted(phone:string){
@@ -84,6 +84,32 @@ export default function PhoneNumberCenter({currentWorkspaceId,onAssignmentChange
     finally{setBusy("")}
   }
 
+  async function setUpTelnyx(){
+    if(!window.confirm("Set up Telnyx for Pacifica? This creates (or re-points) a messaging profile, a calling app and an outbound voice profile in your Telnyx account. It doesn't buy anything."))return;
+    setBusy("telnyx-setup");setMessage("Setting up Telnyx…");
+    try{const body=await action("telnyx-setup",{});setMessage(body.message||"Telnyx is set up.");await load()}
+    catch(error){setMessage(error instanceof Error?error.message:"Telnyx setup failed")}
+    finally{setBusy("")}
+  }
+
+  async function connectTelnyx(phoneNumber:string){
+    if(!selected)return;
+    const existing=assignmentsByPhone.get(phoneNumber);
+    if(!window.confirm(existing&&existing.workspaceId!==selected.id?`Move ${formatted(phoneNumber)} from ${existing.workspaceName} to ${selected.name} and point its calls and texts at Pacifica?`:`Connect ${formatted(phoneNumber)} to ${selected.name}? Its calls and texts will come into Pacifica.`))return;
+    setBusy(`telnyx-${phoneNumber}`);setMessage("Pointing the number at Pacifica and saving it…");
+    try{const body=await action("telnyx-attach",{phoneNumber,workspaceId:selected.id});setMessage(body.message||"Number connected.");await load();onAssignmentChange()}
+    catch(error){setMessage(error instanceof Error?error.message:"Connecting the number failed")}
+    finally{setBusy("")}
+  }
+
+  async function markTelnyxSmsReady(assignment:Assignment){
+    if(!window.confirm(`Confirm Telnyx shows ${formatted(assignment.phoneNumber)} on an APPROVED 10DLC campaign? Texts to cell phones are blocked until it is.`))return;
+    setBusy(`sms-${assignment.phoneSid}`);setMessage("Saving the approved texting registration…");
+    try{const body=await action("sms-status",{phoneSid:assignment.phoneSid,confirmed:true});setMessage(body.message||"Texting registration saved.");await load();onAssignmentChange()}
+    catch(error){setMessage(error instanceof Error?error.message:"Texting registration update failed")}
+    finally{setBusy("")}
+  }
+
   async function markSmsReady(number:OwnedNumber){
     const assignment=assignmentsByPhone.get(number.phoneNumber);if(!assignment)return;
     const messagingServiceSid=window.prompt("Paste the approved Twilio Messaging Service SID (starts with MG). Leave blank only if this number is registered without one.","");if(messagingServiceSid===null)return;
@@ -102,6 +128,11 @@ export default function PhoneNumberCenter({currentWorkspaceId,onAssignmentChange
     {results.length>0&&<div className="number-search-results"><h3>Available to purchase</h3>{results.map(number=><article key={number.phoneNumber}><div><b>{formatted(number.phoneNumber)}</b><span>{[number.locality,number.region].filter(Boolean).join(", ")||"United States"}</span></div><small>{number.capabilities.voice?"VOICE":""}{number.capabilities.sms?" · SMS":""}</small><button disabled={busy!==""} onClick={()=>void purchase(number)}>{busy===number.phoneNumber?"Purchasing…":"Buy & assign"}</button></article>)}</div>}
     {data&&!data.smsSendingEnabled&&data.assignments.some(item=>item.smsStatus==="registered")&&<div className="sms-owner-setup"><b>Registration recorded · sending paused</b><p>In Cloudflare → your Worker → Settings → Variables and Secrets, set <code>TWILIO_A2P_APPROVED</code> to <code>true</code> for Production, then redeploy. Enable it only after Twilio approves the number’s campaign.</p></div>}
     <div className="owned-number-list"><h3>Owned Twilio numbers</h3>{(data?.numbers||[]).map(number=>{const assignment=assignmentsByPhone.get(number.phoneNumber);return <article key={number.sid}><div><b>{formatted(number.phoneNumber)}</b><span>{assignment?`${assignment.workspaceName} · ${assignment.workspaceEmail}`:"Unassigned"}</span></div><div className="number-readiness"><em className={number.voiceReady?"ready":"attention"}>{number.voiceReady?"VOICE READY":"VOICE NEEDS CONFIG"}</em><em className={assignment?.smsStatus==="registered"?"ready":"attention"}>{assignment?.smsStatus==="registered"?"SMS REGISTERED":"A2P REQUIRED"}</em></div>{assignment&&assignment.smsStatus!=="registered"&&<button disabled={busy!==""} onClick={()=>void markSmsReady(number)}>{busy===`sms-${number.sid}`?"Saving…":"Confirm A2P approval"}</button>}<button disabled={busy!==""||!data?.storageConfigured} onClick={()=>void assignOwned(number)}>{busy===number.sid?"Assigning…":assignment?.workspaceId===selectedWorkspace?"Assigned":"Assign"}</button></article>})}{data&&!data.numbers.length&&<p>No Twilio numbers are owned by the connected account yet.</p>}</div>
+    {data?.providerStatus.telnyx.configured&&<div className="owned-number-list"><h3>Telnyx numbers</h3>
+      <p>{data.providerStatus.telnyx.status}</p>
+      <button disabled={busy!==""} onClick={()=>void setUpTelnyx()}>{busy==="telnyx-setup"?"Setting up…":"Set up Telnyx for Pacifica"}</button>
+      {(data.providerStatus.telnyx.numbers||[]).map(number=>{const assignment=assignmentsByPhone.get(number.phoneNumber);const ready=!number.problems.length&&assignment?.provider==="telnyx";return <article key={number.id}><div><b>{formatted(number.phoneNumber)}</b><span>{assignment?`${assignment.workspaceName} · ${assignment.smsStatus==="registered"?"texting approved":"texting registration needed"}`:"Not in a workspace yet"}</span>{number.problems.length>0&&<small>Needs fixing: {number.problems.join("; ")}</small>}</div><em className={ready?"ready":"attention"}>{ready?"READY":"NEEDS SETUP"}</em><button disabled={busy!==""||!selected} onClick={()=>void connectTelnyx(number.phoneNumber)}>{busy===`telnyx-${number.phoneNumber}`?"Connecting…":ready&&assignment?.workspaceId===selected?.id?"Re-check":`Connect to ${selected?.name||"workspace"}`}</button>{assignment?.provider==="telnyx"&&assignment.smsStatus!=="registered"&&<button disabled={busy!==""} onClick={()=>void markTelnyxSmsReady(assignment)}>Texting approved</button>}</article>})}
+    </div>}
     <footer><b>Protected setup</b><span>Only the Pacifica platform owner can purchase or reassign numbers. A new number is not automatically reputation-ready: register each customer and number for Voice Integrity, SHAKEN/STIR, and CNAM before scaling calls. Do not rotate numbers to escape a spam label. SMS remains blocked until that customer’s A2P Brand, Campaign, and Messaging Service are approved.</span></footer>
   </section>;
 }

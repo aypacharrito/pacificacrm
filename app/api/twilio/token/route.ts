@@ -11,6 +11,19 @@ export const runtime = "nodejs";
 export async function GET(request:Request) {
   const access=isClerkConfigured()?await getPacificaAccess():{allowed:!isHostedRuntime(),userId:"local",email:"local"};
   if(!access.allowed||!access.userId)return Response.json({error:"An active Pacifica subscription is required."},{status:403});
+  const workspaceAssignment=await phoneAssignmentForWorkspace(access.userId,access.email).catch(()=>null);
+  if(workspaceAssignment?.provider==="telnyx"){
+    try{
+      const telnyx=await import("../../../lib/telnyx");
+      const setup=await telnyx.requireTelnyxSetup();
+      const login=await telnyx.ensureTelnyxLogin(access.userId,workspaceAssignment.phoneNumber,setup);
+      const token=await telnyx.telnyxLoginToken(login);
+      return Response.json({token,provider:"telnyx",phoneNumber:workspaceAssignment.phoneNumber,incomingEnabled:true,expiresIn:86400},{headers:{"Cache-Control":"no-store"}});
+    }catch(error){
+      console.error("[twilio/token] telnyx login failed",error instanceof Error?error.message:"unknown error");
+      return Response.json({error:error instanceof Error?error.message:"Telnyx calling couldn't start."},{status:503});
+    }
+  }
   const accountSid = (process.env.TWILIO_ACCOUNT_SID || "").trim();
   const apiKeySid = (process.env.TWILIO_API_KEY_SID || "").trim();
   const apiKeySecret = (process.env.TWILIO_API_KEY_SECRET || "").trim();
