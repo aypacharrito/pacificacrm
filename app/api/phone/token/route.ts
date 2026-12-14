@@ -1,21 +1,21 @@
 import { isHostedRuntime } from "../../../lib/hosted-runtime";
 import { getPacificaAccess } from "../../../lib/clerk-access";
 import { isClerkConfigured } from "../../../lib/clerk-config";
-import { phoneAssignmentForWorkspace } from "../../../lib/phone-assignments";
+import { assignmentLine, phoneAssignmentForMember, teammateId } from "../../../lib/phone-assignments";
 import { ensureTelnyxLogin, requireTelnyxSetup, telnyxConfigured, telnyxLoginToken } from "../../../lib/telnyx";
 
 export const runtime = "nodejs";
 
-/** A 24-hour Telnyx login for this workspace's browser phone. Its caller ID is locked to the workspace number. */
+/** A 24-hour Telnyx login for this person's browser phone. Its caller ID is locked to their own number (or the workspace number). */
 export async function GET() {
-  const access=isClerkConfigured()?await getPacificaAccess():{allowed:!isHostedRuntime(),userId:"local",email:"local"};
+  const access=isClerkConfigured()?await getPacificaAccess():{allowed:!isHostedRuntime(),userId:"local",email:"local",accountUserId:"local"};
   if(!access.allowed||!access.userId)return Response.json({error:"An active Pacifica subscription is required."},{status:403});
-  if(!telnyxConfigured())return Response.json({error:"Calling needs TELNYX_API_KEY in Cloudflare."},{status:503});
-  const assignment=await phoneAssignmentForWorkspace(access.userId).catch(()=>null);
-  if(!assignment)return Response.json({error:"This workspace doesn't have a phone number yet. Get one in Settings → Calling."},{status:409});
+  if(!telnyxConfigured())return Response.json({error:"Calling isn’t available right now."},{status:503});
+  const assignment=await phoneAssignmentForMember(access.userId,teammateId(access)).catch(()=>null);
+  if(!assignment)return Response.json({error:"Your number is still being set up. Try again in a minute."},{status:409});
   try{
     const setup=await requireTelnyxSetup();
-    const login=await ensureTelnyxLogin(access.userId,assignment.phoneNumber,setup);
+    const login=await ensureTelnyxLogin(assignmentLine(assignment),assignment.phoneNumber,setup,access.userId);
     const token=await telnyxLoginToken(login);
     return Response.json({token,provider:"telnyx",phoneNumber:assignment.phoneNumber,incomingEnabled:true,expiresIn:86400},{headers:{"Cache-Control":"no-store"}});
   }catch(error){

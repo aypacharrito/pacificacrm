@@ -1,5 +1,5 @@
 import {after} from "next/server";
-import {phoneAssignmentForNumber} from "../../../lib/phone-assignments";
+import {assignmentLine,phoneAssignmentForNumber} from "../../../lib/phone-assignments";
 import {logError} from "../../../lib/observability";
 import {recordTelnyxCall,telnyxLoginForWorkspace,telnyxWebhookUrl,trustedTelnyxWebhook,xmlEscape} from "../../../lib/telnyx";
 
@@ -11,7 +11,7 @@ const closing="<Say>We could not answer. Please try again shortly.</Say><Hangup/
 const pingWorkspace=async(workspaceId:string)=>(await import("../../../lib/cove-net/ping")).pingWorkspace(workspaceId,"call");
 
 /**
- * TeXML for calls to a Telnyx number: ring the workspace's browser login, then
+ * TeXML for calls to a Telnyx number: ring that line's browser login (the teammate's, or the workspace's), then
  * (step=dial-result) save how the call went for Cove's missed-call net.
  * Outgoing browser calls don't come here; they leave through the workspace's
  * credential connection with its caller ID locked to the workspace number.
@@ -34,7 +34,8 @@ export async function POST(request:Request){
     after(async()=>{await pingWorkspace(assignment.workspaceId).catch(error=>logError("missed_call_ping_failed",error,{workspaceId:assignment.workspaceId}))});
     return xml(closing);
   }
-  const login=assignment?await telnyxLoginForWorkspace(assignment.workspaceId).catch(()=>null):null;
+  // A teammate's number rings their own browser login; until they've signed in once, it rings the workspace's.
+  const login=assignment?(await telnyxLoginForWorkspace(assignmentLine(assignment)).catch(()=>null))||(assignment.memberId?await telnyxLoginForWorkspace(assignment.workspaceId).catch(()=>null):null):null;
   if(!assignment||!login){
     console.warn("[telnyx/voice] no browser login for this number",{toLast4:to.slice(-4),assigned:Boolean(assignment)});
     if(assignment)await recordTelnyxCall(assignment.workspaceId,{sid:String(form.get("CallSid")||crypto.randomUUID()).slice(0,200),from,to,status:"no-answer",direction:"inbound",startedAt:Date.now(),durationSeconds:0}).catch(()=>undefined);

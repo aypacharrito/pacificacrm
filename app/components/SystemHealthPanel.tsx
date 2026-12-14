@@ -6,7 +6,10 @@ type Check={ready:boolean;detail:string};
 type Health={status:string;ready:number;total:number;checks:Record<string,Check>;lastAutomationRun?:{completedAt?:string;sent?:number;blocked?:number;failed?:number};release?:string};
 const labels:Record<string,string>={storage:"Storage",voice:"Calling",sms:"Texting",email:"Email",emailReplies:"Email replies",automation:"Automation",ai:"Cove",recording:"Recordings"};
 
-export default function SystemHealthPanel(){
+/** Admin-only checks (storage, server automation) are shown to the platform owner only. */
+const adminChecks=new Set(["storage","automation"]);
+
+export default function SystemHealthPanel({admin=false}:{admin?:boolean}){
   const [health,setHealth]=useState<Health|null>(null);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
@@ -24,11 +27,12 @@ export default function SystemHealthPanel(){
     finally{if(!controller.signal.aborted)setLoading(false)}
   },[]);
   useEffect(()=>{const initial=window.setTimeout(()=>void load(),0);const timer=window.setInterval(()=>void load(),60000);return()=>{window.clearTimeout(initial);window.clearInterval(timer);request.current?.abort()}},[load]);
-  const needsAttention=health?Object.values(health.checks).filter(check=>!check.ready).length:0;
+  const checks=health?Object.entries(health.checks).filter(([key])=>admin||!adminChecks.has(key)):[];
+  const needsAttention=checks.filter(([,check])=>!check.ready).length;
   return <section className="workspace-health" aria-label="System health" aria-busy={loading}>
     <header><div><h2>System health</h2><p role="status">{error?"Could not refresh status":!health?"Checking connections…":needsAttention?`${needsAttention} connection${needsAttention===1?" needs":"s need"} attention`:"All connections ready"}</p></div><button type="button" disabled={loading} onClick={()=>void load()}>{loading?"Checking…":"Refresh"}</button></header>
     {error&&<p className="workspace-health-error" role="alert">{error}</p>}
-    {health&&<div className="workspace-health-list">{Object.entries(health.checks).map(([key,check])=><details key={key} className={check.ready?"health-ready":"health-attention"}><summary><b>{labels[key]||key}</b><span>{check.ready?"Connected":"Needs attention"}</span></summary><p>{check.detail}</p></details>)}</div>}
-    {health?.lastAutomationRun?.completedAt&&<footer>Last automation run: {new Date(health.lastAutomationRun.completedAt).toLocaleString()}</footer>}
+    {health&&<div className="workspace-health-list">{checks.map(([key,check])=><details key={key} className={check.ready?"health-ready":"health-attention"}><summary><b>{labels[key]||key}</b><span>{check.ready?"Connected":"Needs attention"}</span></summary><p>{check.detail}</p></details>)}</div>}
+    {admin&&health?.lastAutomationRun?.completedAt&&<footer>Last automation run: {new Date(health.lastAutomationRun.completedAt).toLocaleString()}</footer>}
   </section>;
 }

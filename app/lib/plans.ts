@@ -5,7 +5,7 @@ export const pacificaPlans = {
     description: "A complete lead workspace for an individual sales professional.",
     seatLimit: 1,
     seats: "1 user",
-    numbers: "1 assigned calling number",
+    numbers: "A local number, included",
   },
   team: {
     name: "Team",
@@ -13,7 +13,7 @@ export const pacificaPlans = {
     description: "Shared calling, follow-up, and visibility for a growing sales team.",
     seatLimit: 5,
     seats: "Up to 5 users",
-    numbers: "Business numbers billed separately",
+    numbers: "A local number for each user, included",
   },
   agency: {
     name: "Agency",
@@ -21,7 +21,7 @@ export const pacificaPlans = {
     description: "Advanced lead operations and reporting for established organizations.",
     seatLimit: 10,
     seats: "Up to 10 users",
-    numbers: "Business numbers billed separately",
+    numbers: "A local number for each user, included",
   },
 } as const;
 

@@ -7,7 +7,7 @@ import {automatedSmsBody} from "./message-footer";
 import {assertAutomatedContact} from "./automated-contact";
 import {logEvent} from "./observability";
 import {smsReadiness} from "./sms-readiness";
-import {phoneAssignmentForWorkspace} from "./phone-assignments";
+import {phoneAssignmentForMember} from "./phone-assignments";
 import {validateSmsLinks} from "./sms-content-policy";
 import {assertSmsDeliveryHistory,savedDeliveryRecords} from "./sms-preflight";
 
@@ -18,18 +18,20 @@ function normalized(value:string){
   return /^\+[1-9]\d{7,14}$/.test(value.trim())?value.trim():"";
 }
 
-export async function outboundSmsStatus(workspaceId:string,email=""){
-  const assignment=await phoneAssignmentForWorkspace(workspaceId,email);
+/** `memberId`: a teammate texting by hand sends from their own number when they have one. Automations use the workspace number. */
+export async function outboundSmsStatus(workspaceId:string,_email="",memberId=""){
+  void _email;
+  const assignment=await phoneAssignmentForMember(workspaceId,memberId);
   let credentialError="";
-  if(!(process.env.TELNYX_API_KEY||"").trim())credentialError="Texting needs TELNYX_API_KEY in Cloudflare."
+  if(!(process.env.TELNYX_API_KEY||"").trim())credentialError="Texting isn’t available right now."
   const sendingEnabled=process.env.PACIFICA_SMS_SENDING_ENABLED!=="false";
   return smsReadiness(assignment,sendingEnabled,credentialError);
 }
 
-export async function sendOutboundSms(input:{authorship?:'owner'|'automation';purpose?:'unanswered-reply';replyId?:string;idempotencyKey?:string;deadline?:number;workspaceId:string;to:string;body:string;workspaceEmail?:string;automated?:boolean;scheduled?:boolean;officeReminderId?:string;mediaUrls?:string[];attachments?:MessageAttachment[]}){
+export async function sendOutboundSms(input:{authorship?:'owner'|'automation';purpose?:'unanswered-reply';replyId?:string;idempotencyKey?:string;deadline?:number;workspaceId:string;memberId?:string;to:string;body:string;workspaceEmail?:string;automated?:boolean;scheduled?:boolean;officeReminderId?:string;mediaUrls?:string[];attachments?:MessageAttachment[]}){
   const requestedAt=Date.now();
   const signal=(ms:number)=>AbortSignal.timeout(Math.max(1,Math.min(ms,(input.deadline??Infinity)-Date.now())));
-  const status=await outboundSmsStatus(input.workspaceId,input.workspaceEmail);
+  const status=await outboundSmsStatus(input.workspaceId,input.workspaceEmail,input.automated?"":input.memberId||"");
   if(!status.configured)throw new Error(status.message);
   const to=normalized(input.to);if(!to)throw new Error("Lead has an invalid phone number");
   if(input.automated&&!/^\+1\d{10}$/.test(to))throw new Error("Automatic SMS is limited to US/Canada numbers; review other destinations personally.");
