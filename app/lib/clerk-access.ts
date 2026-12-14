@@ -38,6 +38,9 @@ async function getClerkIdentity(forMember?:string){
   }
 }
 
+/** True when this address has an active or trialing Stripe subscription (cached briefly). */
+export async function emailHasPaidSubscription(address:string){return hasPaidSubscription(address.trim().toLowerCase())}
+
 async function hasPaidSubscription(email:string){
   return cachedPaidSubscription(email,()=>checkPaidSubscription(email));
 }
@@ -115,6 +118,17 @@ export async function isPacificaOwnerApi(){
   if(!isClerkConfigured())return !isHostedRuntime();
   const access=await getPacificaAccess();
   return access.allowed&&(access.role==="owner"||access.role==="manager");
+}
+
+/** True when the workspace is owned by a Pacifica platform owner. Platform-wide integrations (the lead feed secret,
+ *  lead-source status sync) only ever act on these workspaces, never on a customer's. */
+export async function workspaceBelongsToPlatformOwner(workspaceId:string){
+  if(!isClerkConfigured())return !isHostedRuntime();
+  try{
+    const owner=await clerkUser(workspaceId);
+    const onTeam=String((owner.privateMetadata as {pacificaWorkspaceId?:unknown}).pacificaWorkspaceId||"");
+    return !onTeam&&owner.emailAddresses.some(item=>isPacificaPlatformOwnerEmail(item.emailAddress));
+  }catch{return false}
 }
 
 export function isPacificaPlatformOwnerEmail(email:string){return PACIFICA_PLATFORM_OWNER_EMAILS.has(email.trim().toLowerCase())}

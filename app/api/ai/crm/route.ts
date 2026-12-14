@@ -14,7 +14,7 @@ import {accountAllows} from '../../../lib/account-access-policy';
 import {canOpenArchon} from '../../../lib/archon-owner';
 import {archonSummary, readArchon} from '../../../lib/archon-activity';
 import {answerConnected,connectedIntent} from '../../../lib/connected/assistant';
-import {cleanOpenTab,openTabInstructions} from '../../../lib/workspace-layout';
+import {addressFromUser,cleanOpenTab,openTabInstructions} from '../../../lib/workspace-layout';
 import {cleanContactPatch,contactEditRequest,coveChangeInstructions,coveChangesSchema,coveSettingsContext,planCoveChanges,type ContactPatch,type CoveChange,type CovePlan} from '../../../lib/cove-settings';
 import {workspaceCarriers} from '../../../lib/carrier-portals';
 import {cleanFileSearch,cleanSchedule,fileSearchSchema,scheduleInstructions,scheduleSchema} from '../../../lib/cove-actions';
@@ -161,13 +161,17 @@ Request: ${prompt||"Read the attached image and respond appropriately."}\n\nAssi
     result.actions=contactEditRequest.test(prompt)?result.actions.filter(item=>validIds.has(item.leadId)).slice(0,10).flatMap(item=>{const patch=cleanContactPatch(item.patch);return patch?[{leadId:item.leadId,leadName:clean(item.leadName,140),title:clean(item.title,140)||"Update contact",reason:clean(item.reason,400),patch}]:[]}):[];
     const carriers=workspaceCarriers(profile.carrierPortals);
     result.carrierLogin=typeof result.carrierLogin==="string"&&carriers.some(item=>item.id===result!.carrierLogin)?result.carrierLogin:null;
-    result.openTab=cleanOpenTab(result.openTab);
+    result.openTab=cleanOpenTab(result.openTab,prompt);
     result.schedule=cleanSchedule(result.schedule,validIds,prompt);
     result.fileSearch=cleanFileSearch(result.fileSearch);
     result.followUps=cleanFollowUps(result.followUps,validIds);
     if(result.coveChanges?.length){
       if(access.role!=="owner"){result.coveErrors=["Only the workspace owner can change Pacifica settings."];result.coveChanges=[]}
-      else{const plan=planCoveChanges(profile,result.coveChanges);result.covePlan=plan.ready;result.coveErrors=plan.errors;result.coveChanges=plan.ready.map(item=>item.change)}
+      else{
+        // A web address in a settings change (carrier portal, sidebar site) must be one the owner typed in this message.
+        const typed=result.coveChanges.filter(change=>!change.url||addressFromUser(change.url,prompt));
+        const dropped=result.coveChanges.length-typed.length;result.coveChanges=typed;
+        const plan=planCoveChanges(profile,result.coveChanges);if(dropped)plan.errors=[...plan.errors,"Cove only uses web addresses you type yourself. Type the exact https:// address to change a portal or add a site."];result.covePlan=plan.ready;result.coveErrors=plan.errors;result.coveChanges=plan.ready.map(item=>item.change)}
     }
     if(result.createLead){
       const lead=result.createLead;const normalized:CrmCreateLead={name:clean(lead.name,140),phone:clean(lead.phone,40),email:clean(lead.email,180),city:clean(lead.city,120),state:clean(lead.state,40),product:clean(lead.product,140)||"Service inquiry",line:lead.line==="home-auto"?"home-auto":"life",source:clean(lead.source,100)||"Cove image",notes:clean(lead.notes,600),otherFields:safeOtherFields(lead.otherFields)};

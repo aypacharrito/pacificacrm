@@ -132,12 +132,12 @@ async function callTool(name, args, sessionId) {
 async function signIn(tab, site) {
   const saved = await signInFor(site).catch(() => null);
   if (!saved) return result({error: `No sign-in saved for ${site}. David can add it under Passwords in the Pacifica extension, or sign in himself.`}, true);
-  let filled = await run(tab.id, fillSignIn, [saved.username, saved.password]);
+  let filled = await run(tab.id, fillSignIn, [saved.username, saved.password, saved.site]);
   if (!filled?.ok) return result({error: filled?.error || 'Couldn’t fill the sign-in.'}, true);
   await waitForLoad(tab.id); await new Promise(resolve => setTimeout(resolve, 1200));
   let after = await run(tab.id, signInState, []);
   if (filled.step === 'username' && after?.visiblePassword && !after.captcha) {
-    filled = await run(tab.id, fillSignIn, [saved.username, saved.password]);
+    filled = await run(tab.id, fillSignIn, [saved.username, saved.password, saved.site]);
     await waitForLoad(tab.id); await new Promise(resolve => setTimeout(resolve, 1200));
     after = await run(tab.id, signInState, []);
   }

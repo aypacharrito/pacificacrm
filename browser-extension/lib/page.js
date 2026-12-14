@@ -134,7 +134,11 @@ export function showOverlay(on, text) {
 }
 
 /** Fills a sign-in form with the vault's username and password and presses its button. Returns no secrets. */
-export function fillSignIn(username, password) {
+export function fillSignIn(username, password, site) {
+  // Checked inside the page, at the moment of filling: if the tab moved to another site (a redirect, a look-alike
+  // domain, plain http) the password is never typed there.
+  const host = location.hostname.toLowerCase().replace(/^www\./, '');
+  if (location.protocol !== 'https:' || !site || !(host === site || host.endsWith('.' + site))) return {ok: false, error: `This tab is on ${host}, not ${site}. The saved sign-in was not filled.`};
   const visible = el => { const box = el.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const pass = Array.from(document.querySelectorAll('input[type=password]')).find(visible);
   const setValue = (el, value) => {

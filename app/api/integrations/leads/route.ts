@@ -1,5 +1,6 @@
 import {extraFields} from "../../../lib/provider-quote-fields";
-import { getPacificaAccess, isPacificaOwnerApi } from "../../../lib/clerk-access";
+import { getPacificaAccess, isPacificaOwnerApi, workspaceBelongsToPlatformOwner } from "../../../lib/clerk-access";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { crmFieldsForDisposition, leadLineForProduct } from "../../../lib/lead-priority";
 import { readStoredWorkspace, saveWorkspaceChanges } from "../../../lib/workspace-storage";
 import { after } from "next/server";
@@ -85,7 +86,9 @@ function authorize(request:Request) {
   ].map(value=>String(value||"").trim()).filter(Boolean);
 
   if (!expected.length) return {ok:false,status:503,error:"No lead webhook secret is configured"};
-  if (!expected.includes(suppliedSecret(request).trim())) return {ok:false,status:401,error:"Invalid integration key"};
+  const digest=(value:string)=>createHash("sha256").update(value).digest();
+  const supplied=digest(suppliedSecret(request).trim());
+  if (!expected.some(value=>timingSafeEqual(digest(value),supplied))) return {ok:false,status:401,error:"Invalid integration key"};
   return {ok:true,status:200,error:""};
 }
 
@@ -292,6 +295,9 @@ export async function POST(request:Request) {
     const workspaceId=safeWorkspace(url.searchParams.get("workspace")||"");
 
     if(!workspaceId)return Response.json({error:"A workspace ID is required"},{status:400});
+    // The feed secret is one platform-wide key: it may only deliver into the platform owner's workspace, so a leaked
+    // or vendor-held key can't write into any customer's CRM.
+    if(!await workspaceBelongsToPlatformOwner(workspaceId))return Response.json({error:"This lead feed is not connected to that workspace"},{status:403});
 
     const lead=normalize(await bodyFrom(request),source);
 

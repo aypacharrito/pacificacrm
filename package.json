@@ -40,7 +40,7 @@
     "@telnyx/webrtc": "^2.29.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "drizzle-orm": "0.45.2",
-    "next": "16.2.6",
+    "next": "16.5.1",
     "openai": "^7.5.0",
     "pdfjs-dist": "^5.4.296",
     "react": "19.2.6",
@@ -71,5 +71,8 @@
     "wrangler": "4.92.0"
   },
   "type": "module",
-  "displayName": "Pacifica"
+  "displayName": "Pacifica",
+  "overrides": {
+    "ws": "^8.23.0"
+  }
 }

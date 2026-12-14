@@ -1,6 +1,7 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
+import { withSecurityHeaders } from "../app/lib/request-guard";
 
 interface Env {
   ASSETS: Fetcher;
@@ -33,29 +34,35 @@ interface ExecutionContext {
 // dangerouslyAllowSVG: true in next.config.js and uncomment below:
 // const imageConfig: ImageConfig = { dangerouslyAllowSVG: true };
 
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+
+  if (url.pathname === "/_vinext/image") {
+    if (!env.IMAGES) {
+      // No Cloudflare Images binding on this host: serve the original file, and only from this site.
+      const src = url.searchParams.get("url") || "";
+      if (!src.startsWith("/") || src.startsWith("//") || src.startsWith("/\\")) return new Response("Bad image address", { status: 400 });
+      return env.ASSETS.fetch(new Request(new URL(src, request.url)));
+    }
+    const images = env.IMAGES;
+    const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];
+    return handleImageOptimization(request, {
+      fetchAsset: (path) => env.ASSETS.fetch(new Request(new URL(path, request.url))),
+      transformImage: async (body, { width, format, quality }) => {
+        const result = await images.input(body).transform(width > 0 ? { width } : {}).output({ format, quality });
+        return result.response();
+      },
+    }, allowedWidths);
+  }
+
+  return handler.fetch(request, env, ctx);
+}
+
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(request.url);
-
-    if (url.pathname === "/_vinext/image") {
-      if (!env.IMAGES) {
-        // No Cloudflare Images binding on this host: serve the original file, and only from this site.
-        const src = url.searchParams.get("url") || "";
-        if (!src.startsWith("/") || src.startsWith("//") || src.startsWith("/\\")) return new Response("Bad image address", { status: 400 });
-        return env.ASSETS.fetch(new Request(new URL(src, request.url)));
-      }
-      const images = env.IMAGES;
-      const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];
-      return handleImageOptimization(request, {
-        fetchAsset: (path) => env.ASSETS.fetch(new Request(new URL(path, request.url))),
-        transformImage: async (body, { width, format, quality }) => {
-          const result = await images.input(body).transform(width > 0 ? { width } : {}).output({ format, quality });
-          return result.response();
-        },
-      }, allowedWidths);
-    }
-
-    return handler.fetch(request, env, ctx);
+    const response = await route(request, env, ctx);
+    // Every page and API answer gets HSTS, nosniff, anti-framing and a referrer policy (see request-guard).
+    return response.status === 101 || response.webSocket ? response : withSecurityHeaders(response, new URL(request.url).protocol === "https:");
   },
 
   // Cloudflare's 5-minute trigger keeps connected mail and calendars in sync while every window is closed. Cove's net

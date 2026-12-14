@@ -4,7 +4,16 @@ import { workspaceRedis, workspaceRedisConfig } from "../../lib/workspace-storag
 
 export const runtime="nodejs";
 
-export async function GET(){
+/** The uptime check sees only ready/degraded; which services are configured is shown with the scheduler's secret. */
+function detailed(request:Request){
+  const secret=(process.env.CRON_SECRET||"").trim();
+  const given=(request.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+  if(!secret||given.length!==secret.length)return false;
+  let difference=0;for(let index=0;index<secret.length;index+=1)difference|=secret.charCodeAt(index)^given.charCodeAt(index);
+  return difference===0;
+}
+
+export async function GET(request:Request){
   let storageReachable=false;
   let lastRunAt:string|null=null;
   let lastRunHealthy:boolean|null=null;
@@ -31,6 +40,7 @@ export async function GET(){
   };
   const ready=checks.app&&checks.clerk&&checks.storage;
   const {release,...deployment}=deployInfo();
+  if(!detailed(request))return Response.json({status:ready?"ready":"degraded",ready,time:new Date().toISOString(),release},{headers:{"Cache-Control":"no-store","X-Pacifica-Release":release}});
   return Response.json({
     status:ready?"ready":"degraded",
     ready,

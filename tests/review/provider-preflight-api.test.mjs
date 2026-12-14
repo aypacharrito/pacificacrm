@@ -27,6 +27,15 @@ test('SmartFinancial receives only provider ID and Attempted Contact after a cal
  assert.deepEqual(payloads,[{lead_id:'sf-123',disposition:'Attempted Contact'}]);
  delete process.env.SMARTFINANCIAL_STATUS_URL;delete process.env.SMARTFINANCIAL_API_KEY;
 });
+test('a customer workspace never drives the platform owner’s lead-source account',async()=>{
+ process.env.SMARTFINANCIAL_STATUS_URL='https://example.test/status';process.env.SMARTFINANCIAL_API_KEY='test-only';
+ globalThis.platformOwnerWorkspaces=['someone-else'];
+ globalThis.fetch=async()=>{throw Error('Unexpected external request')};
+ try{
+  const response=await disposition(req({source:'SmartFinancial',vendorId:'sf-1',event:'call-ended',disposition:'Attempted Contact'}));
+  assert.equal((await response.json()).synced,false);
+ }finally{delete globalThis.platformOwnerWorkspaces;delete process.env.SMARTFINANCIAL_STATUS_URL;delete process.env.SMARTFINANCIAL_API_KEY;}
+});
 test('missing SmartFinancial connector is reported as not connected without external requests',async()=>{
  globalThis.fetch=async()=>{throw Error('Unexpected external request')};
  const response=await disposition(req({source:'SmartFinancial',vendorId:'sf-1',event:'call-ended',disposition:'Attempted Contact'}));assert.equal((await response.json()).synced,false);

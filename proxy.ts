@@ -3,6 +3,8 @@ import {accessScope,isSessionApi,scopeAllows} from "./app/lib/account-access-pol
 import { clerkMiddleware, clerkClient, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 import {cachedClerkUser} from "./app/lib/identity-cache";
+import {aiRateLimit,crossSiteWrite,isAiSpendPath} from "./app/lib/request-guard";
+import {workspaceRedis} from "./app/lib/workspace-redis";
 
 const isProtectedRoute=createRouteMatcher([
   "/dashboard(.*)",
@@ -20,7 +22,13 @@ const clerkConfigured=Boolean(
 const clerkHandler=clerkMiddleware(async(auth,request)=>{
   if(isProtectedRoute(request)||isSessionApi(request.nextUrl.pathname,request.method))await auth.protect();
   if(isSessionApi(request.nextUrl.pathname,request.method)){
+    // Signed-in writes must come from a Pacifica page (CSRF defense in depth on top of SameSite cookies).
+    if(crossSiteWrite(request.method,request.url,request.headers.get("origin"),request.headers.get("sec-fetch-site")))return NextResponse.json({error:"This request must come from Pacifica."},{status:403});
     const {userId}=await auth();if(!userId)return NextResponse.json({error:"Sign in required."},{status:401});
+    if(isAiSpendPath(request.nextUrl.pathname)&&request.method!=="GET"){
+      const wait=await aiRateLimit(workspaceRedis,userId);
+      if(wait)return NextResponse.json({error:"Cove is getting a lot of requests from this account. Try again in a moment."},{status:429,headers:{"Retry-After":String(wait)}});
+    }
     const client=await clerkClient(),member=await cachedClerkUser(userId,()=>client.users.getUser(userId));
     const email=member.primaryEmailAddress?.emailAddress||'';
     const owners=['pacificalegalinsurance@gmail.com',...(process.env.PACIFICA_PLATFORM_OWNER_EMAILS||'').split(',')].map(s=>s.trim().toLowerCase());
