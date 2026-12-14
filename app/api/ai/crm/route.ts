@@ -1,7 +1,7 @@
 import {ownerWritingStyle} from "../../../lib/owner-writing-style";
 import {controlCommandsSchema,controlInstructions,selectAiRecords} from "../../../lib/ai-control-schema";
 import {cleanAiControl,applyControlCommands,type ControlCommand} from "../../../lib/ai-control";
-import {aiClient,aiConfigured,aiModel,aiProviderIssue,aiReasoning} from "../../../lib/ai-provider";
+import {aiClient,aiConfigured,aiModel,aiModelsToTry,aiProviderIssue,aiReasoning} from "../../../lib/ai-provider";
 import {getPacificaAccess} from "../../../lib/clerk-access";
 import {businessAiContext,leadAiContext,workspaceContextLine} from "../../../lib/business-context";
 import {defaultWorkspaceProfile} from "../../../lib/workspace-profile";
@@ -14,7 +14,7 @@ import {accountAllows} from '../../../lib/account-access-policy';
 import {canOpenArchon} from '../../../lib/archon-owner';
 import {archonSummary, readArchon} from '../../../lib/archon-activity';
 import {answerConnected,connectedIntent} from '../../../lib/connected/assistant';
-import {addressFromUser,cleanOpenTab,openTabInstructions} from '../../../lib/workspace-layout';
+import {addressFromUser,cleanOpenTab,openTabInstructions,sidebarRequest} from '../../../lib/workspace-layout';
 import {cleanContactPatch,contactEditRequest,coveChangeInstructions,coveChangesSchema,coveSettingsContext,planCoveChanges,type ContactPatch,type CoveChange,type CovePlan} from '../../../lib/cove-settings';
 import {workspaceCarriers} from '../../../lib/carrier-portals';
 import {cleanFileSearch,cleanSchedule,fileSearchSchema,scheduleInstructions,scheduleSchema} from '../../../lib/cove-actions';
@@ -42,6 +42,15 @@ type CrmAnalysis={newStar?:Star|null;stars?:Array<{id:string;name:string;kind:st
 function localAnalysis(leads:Array<Record<string,unknown>>,businessLabel:string,notice="Pacifica Smart Fallback is active while the AI provider reconnects."):CrmAnalysis{
   const ranked=leads.slice(0,5).map((lead,index)=>({leadId:Number(lead.id),leadName:String(lead.name||"Unknown lead"),score:Math.max(55,90-index*7),reason:lead.outcome==="Interested"?"Already showed interest and should receive prompt follow-up.":lead.followUp?"A follow-up is already scheduled and needs attention.":"Open opportunity with no completed next step.",nextStep:lead.followUp?`Follow up on ${String(lead.followUp)}`:"Contact the lead and confirm needs, timing, and the best next step."}));
   return {summary:leads.length?`I reviewed ${leads.length} active contact${leads.length===1?"":"s"} for ${businessLabel}. Start with the highest-ranked open opportunities, then work scheduled follow-ups before returning to untouched leads.`:`Pacifica is ready for ${businessLabel}. Attach an image or ask a CRM question.`,priorities:ranked,actions:[],draft:"",createLead:null,mode:"smart-fallback",notice};
+}
+
+/** Asked for a ranking or a briefing (or nothing typed): the built-in prioritizer is a real answer to that. */
+const priorityRequest=/\b(?:priorit\w*|who (?:should|do) i (?:call|text|contact|follow up)|who(?:['’]s| is) next|(?:my |the )?(?:hot|best|top) (?:leads|contacts)|what should i (?:do|work on|focus on)|where (?:do|should) i start|brief(?:ing)?|plan (?:for )?(?:my|the) day|follow[- ]?ups? (?:today|due))\b/i;
+
+/** The AI is down and the request wasn't for priorities: say so plainly instead of answering something else. */
+function unavailableAnswer(prompt:string,leads:Array<Record<string,unknown>>,businessLabel:string,notice:string):CrmAnalysis{
+  if(!prompt||priorityRequest.test(prompt))return localAnalysis(leads,businessLabel,notice);
+  return {summary:"I couldn’t do that just now because Cove’s AI isn’t answering. Try again in a minute. Things that work without the AI: opening a tab (“open Reports”), sidebar changes (“add Trading to the sidebar”, “hide Miner”), and “who should I call first?”.",priorities:[],actions:[],draft:"",createLead:null,mode:"smart-fallback",notice};
 }
 
 async function workspaceForAccess(userId:string){try{return (await readStoredWorkspace(userId))?.profile||defaultWorkspaceProfile}catch{return defaultWorkspaceProfile}}
@@ -114,9 +123,20 @@ export async function POST(request:Request){
     const review=resolveDraftReview(prompt,(stored?.leads||body.leads||[]) as Parameters<typeof resolveDraftReview>[1],profile,previousDraft);
     const composer={channel:review.channel,audience:review.audience,selectedCount:review.selected.length,eligibleCount:review.available.length,scopeCount:review.scope.length,draft:previousDraft?.text||'',subject:previousDraft?.subject||''};
     const recentCalls=(Array.isArray(body.recentCalls)?body.recentCalls:[]).slice(0,100).map(call=>({name:clean(call.name,100)||"Unknown",startedAt:clean(call.startedAt,50),duration:Math.max(0,Number(call.duration)||0),outcome:clean(call.outcome,80),status:clean(call.status,100),source:clean(call.source,100)}));
-    if(!aiConfigured())return Response.json(localAnalysis(leads as unknown as Array<Record<string,unknown>>,business.businessName,images.length+documents.length?"AI is not configured yet, so Pacifica cannot read the attached files.":"OpenAI is not configured yet. Pacifica kept working with its built-in prioritizer."));
+    // Plain sidebar changes ("add Trading to our sidebar") don't need the AI, so they work even when it's down.
+    const sidebarStep=!images.length&&!documents.length&&!pageContexts.length?sidebarRequest(prompt,profile.sidebarLayout):null;
+    if(sidebarStep){
+      const change:CoveChange={kind:'sidebar',setting:null,value:null,carrierAction:null,carrierId:null,carrierName:null,url:sidebarStep.url,templateAction:null,templateId:null,name:sidebarStep.name,channel:null,subject:null,body:null,sequenceId:null,active:null,stopOnReply:null,layoutAction:sidebarStep.layoutAction,target:sidebarStep.target,position:sidebarStep.position};
+      const empty={priorities:[],actions:[],draft:"",createLead:null,coveChanges:[] as CoveChange[]};
+      if(access.role!=="owner")return Response.json({...empty,summary:"Only the workspace owner can change the sidebar.",coveErrors:["Only the workspace owner can change the sidebar."]},{headers:{"Cache-Control":"no-store"}});
+      const plan=planCoveChanges(profile,[change]);
+      return Response.json({...empty,summary:plan.ready.length?`Here’s the change: ${plan.ready[0].summary}. Press Save to apply it.`:plan.errors[0]||"Cove couldn’t make that sidebar change.",covePlan:plan.ready,coveChanges:plan.ready.map(item=>item.change),coveErrors:plan.ready.length?[]:plan.errors},{headers:{"Cache-Control":"no-store"}});
+    }
+    if(!aiConfigured())return Response.json(unavailableAnswer(images.length+documents.length?prompt||'files':prompt,leads as unknown as Array<Record<string,unknown>>,business.businessName,images.length+documents.length?"AI is not configured yet, so Pacifica cannot read the attached files.":"OpenAI is not configured yet. Pacifica kept working with its built-in prioritizer."));
 
-    const model=process.env.OPENAI_VISION_MODEL?.trim()||aiModel();const client=aiClient();let result:CrmAnalysis|null=null;let lastProviderError="";
+    const client=aiClient();let result:CrmAnalysis|null=null;let lastProviderError="";
+    // A model the key can't use (a renamed or retired OPENAI_MODEL) falls through to Pacifica's known-good models.
+    for(const model of aiModelsToTry(process.env.OPENAI_VISION_MODEL?.trim()||aiModel())){
     try{
       const response=await client.responses.create({
         model,store:false,...aiReasoning(model),
@@ -150,8 +170,10 @@ Request: ${prompt||"Read the attached image and respond appropriately."}\n\nAssi
       });
       if(response.status!=="completed")throw {code:"incomplete_response"};
       result=JSON.parse(response.output_text) as CrmAnalysis;if(typeof result.summary!=="string"||!Array.isArray(result.priorities)||!Array.isArray(result.actions))throw {code:"incomplete_response"};result.mode="ai";
-    }catch(error){const issue=aiProviderIssue(error);lastProviderError=issue.notice;console.error("[pacifica-ai/crm] request failed",{model,code:issue.code})}
-    if(!result)return Response.json(localAnalysis(leads as unknown as Array<Record<string,unknown>>,business.businessName,`${lastProviderError} Pacifica used its built-in prioritizer.`));
+      break;
+    }catch(error){const issue=aiProviderIssue(error);lastProviderError=issue.notice;console.error("[pacifica-ai/crm] request failed",{model,code:issue.code});if(issue.code!=="model_unavailable")break}
+    }
+    if(!result)return Response.json(unavailableAnswer(prompt,leads as unknown as Array<Record<string,unknown>>,business.businessName,priorityRequest.test(prompt)||!prompt?`${lastProviderError} Pacifica used its built-in prioritizer.`:lastProviderError));
 
     const validIds=new Set(leads.map(lead=>lead.id));
     const eligibleIds=new Set(review.available.map(lead=>lead.id));

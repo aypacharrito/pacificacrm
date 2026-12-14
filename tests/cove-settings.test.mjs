@@ -276,3 +276,28 @@ test('A saved sidebar keeps only clean entries, and Cove opens only safe address
   // A new workspace has the usual sidebar.
   assert.deepEqual(shown(profile()), ['Today', 'Dialer', 'Contacts', 'Messages', 'Email', 'Calendar', 'Quoter', 'Miner', 'Clients', 'Reports', 'Industry Tools']);
 });
+
+test('plain sidebar requests become sidebar changes without the AI', async () => {
+  const {sidebarRequest} = await import('../app/lib/workspace-layout.ts');
+  const layout = profile().sidebarLayout;
+  const run = text => sidebarRequest(text, layout);
+  assert.deepEqual(run('Hey Cove, can you add trading to our sidebar?'), {layoutAction:'show', target:'trading', name:null, url:null, position:null});
+  assert.equal(run('put Vyra in the sidebar please').target, 'vyra');
+  assert.equal(run('show arbitrage again').layoutAction, 'show');
+  assert.deepEqual(run('add Instagram to the sidebar'), {layoutAction:'add-app', target:null, name:'Instagram', url:null, position:null});
+  assert.equal(run('add https://agents.example.com/portal to my sidebar').url, 'https://agents.example.com/portal');
+  assert.deepEqual(run('hide Miner from the sidebar'), {layoutAction:'hide', target:'miner', name:null, url:null, position:null});
+  assert.equal(run('remove reports from the menu').target, 'activity');
+  assert.deepEqual(run('Rename Clients to My Book'), {layoutAction:'rename', target:'clients', name:'My Book', url:null, position:null});
+  assert.deepEqual(run('move quoter to the top'), {layoutAction:'move', target:'quoter', name:null, url:null, position:1});
+  assert.equal(run('move Calendar to position 3').position, 3);
+  assert.equal(run('reset the sidebar').layoutAction, 'reset');
+  // Not sidebar requests, or too complex: left to the AI.
+  for (const text of ['add Taylor to my contacts', 'who should I call first?', 'put Quoter first and hide Miner', 'add a note to Taylor', 'add trading', 'rename Taylor to Tay'])
+    assert.equal(run(text), null, text);
+
+  const plan = planCoveChanges(profile(), [change({kind:'sidebar', ...run('add trading to our sidebar')})]);
+  assert.deepEqual(plan.errors, []);
+  assert.equal(plan.ready[0].summary, 'Show AI Trading in the sidebar again');
+  assert.equal(plan.patch.sidebarLayout.items.find(item => item.id === 'trading').hidden, false);
+});

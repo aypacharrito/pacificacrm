@@ -1,6 +1,10 @@
 import OpenAI from "openai";
 
-export function aiModel(){return process.env.OPENAI_MODEL?.trim()||"gpt-5-mini"}
+/** Current models every OpenAI API project can use (older gpt-5-mini snapshots are being retired). */
+export const AI_FALLBACK_MODELS=["gpt-5.4-mini","gpt-5.4"] as const;
+export function aiModel(){return process.env.OPENAI_MODEL?.trim()||AI_FALLBACK_MODELS[0]}
+/** The configured model first, then the known-good ones, so a retired or misspelled OPENAI_MODEL doesn't stop Cove. */
+export function aiModelsToTry(configured:string){return [...new Set([configured.trim()||AI_FALLBACK_MODELS[0],...AI_FALLBACK_MODELS])]}
 export function aiConfigured(){return Boolean(process.env.OPENAI_API_KEY?.trim())}
 export function aiClient(){return new OpenAI({apiKey:process.env.OPENAI_API_KEY?.trim(),timeout:25_000,maxRetries:0})}
 export function aiReasoning(model:string){return /^(gpt-5|gpt-6|o[134])/.test(model)?{reasoning:{effort:"low" as const}}:{}}

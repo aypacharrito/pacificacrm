@@ -154,3 +154,22 @@ test('assistant names persist per authenticated workspace member and reset to de
   if(previousKey === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previousKey;
  }
 });
+test('Cove tries current models when OPENAI_MODEL is unavailable, and never answers an unrelated request with a priority list',async()=>{
+ const previousKey=process.env.OPENAI_API_KEY,previousModel=process.env.OPENAI_MODEL,previousFetch=globalThis.fetch;const models=[];
+ process.env.OPENAI_API_KEY='test-placeholder-not-a-real-key';process.env.OPENAI_MODEL='gpt-retired';globalThis.pacificaTestAccess=true;
+ const leads=[{id:1,name:'Taylor',stage:'New lead',doNotCall:false}];
+ try{
+  globalThis.fetch=async(url,options)=>{const model=JSON.parse(options.body).model;models.push(model);return model==='gpt-5.4-mini'?output(JSON.stringify({summary:'Done.',priorities:[],actions:[],draft:''})):Response.json({error:{code:'model_not_found',message:'no'}},{status:404})};
+  const ok=await (await crm(request({prompt:'Summarize my week',leads}))).json();
+  assert.deepEqual(models,['gpt-retired','gpt-5.4-mini']);assert.equal(ok.mode,'ai');assert.equal(ok.summary,'Done.');
+  models.length=0;globalThis.fetch=async(url,options)=>{models.push(JSON.parse(options.body).model);return Response.json({error:{code:'model_not_found',message:'no'}},{status:404})};
+  const down=await (await crm(request({prompt:'Write a poem about our agency',leads}))).json();
+  assert.deepEqual(models,['gpt-retired','gpt-5.4-mini','gpt-5.4']);assert.equal(down.mode,'smart-fallback');assert.deepEqual(down.priorities,[]);
+  assert.match(down.summary,/couldn’t do that/);assert.match(down.notice,/model is unavailable/);assert.doesNotMatch(down.notice,/prioritizer/);
+  const ranked=await (await crm(request({prompt:'Who should I call first?',leads}))).json();
+  assert.equal(ranked.priorities.length,1);assert.match(ranked.notice,/prioritizer/);
+  models.length=0;
+  const sidebar=await (await crm(request({prompt:'Hey Cove, can you add trading to our sidebar?',leads}))).json();
+  assert.deepEqual(models,[]);assert.deepEqual(sidebar.priorities,[]);assert.match(sidebar.summary,/owner/);
+ }finally{globalThis.fetch=previousFetch;if(previousKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previousKey;if(previousModel===undefined)delete process.env.OPENAI_MODEL;else process.env.OPENAI_MODEL=previousModel}
+});
