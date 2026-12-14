@@ -10,7 +10,7 @@ function authorized(request:Request){
   return Boolean(secret&&request.headers.get("authorization")===`Bearer ${secret}`);
 }
 
-/** Daily: delete call recordings older than a week from Twilio. */
+/** Daily: delete call recordings older than a week from Telnyx. */
 export async function GET(request:Request){
   if(!authorized(request))return Response.json({error:process.env.CRON_SECRET?"Unauthorized":"CRON_SECRET is not configured"},{status:process.env.CRON_SECRET?401:503});
   const deadline=Date.now()+50_000;let deleted=0,failed=0,workspaces=0;

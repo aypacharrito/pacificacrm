@@ -13,7 +13,7 @@ test('what David hands Cove becomes a task with the day and time he said', () =>
   assert.deepEqual(taskIntent('Follow up with Telnyx about the 1-800 number next week', now), {title: 'Follow up with Telnyx about the 1-800 number', due: '2026-12-14', kind: 'task'});
   assert.deepEqual(taskIntent('add a task: renew my E&O by Dec 20', now), {title: 'Renew my E&O', due: '2026-12-20', kind: 'task'});
   assert.deepEqual(taskIntent('todo: email Mercury underwriting', now), {title: 'Email Mercury underwriting', due: '', kind: 'email'});
-  assert.deepEqual(taskIntent('remind me to pay the Twilio bill on 12/15', now), {title: 'Pay the Twilio bill', due: '2026-12-15', kind: 'task'});
+  assert.deepEqual(taskIntent('remind me to pay the Telnyx bill on 12/15', now), {title: 'Pay the Telnyx bill', due: '2026-12-15', kind: 'task'});
   assert.deepEqual(taskIntent('recuérdame llamar a Ana el viernes a las 3', now), {title: 'Llamar a Ana', due: '2026-12-11T15:00', kind: 'task'});
   assert.deepEqual(taskIntent('Monday: remind me to set up the Zoom with Hartford monday', now)?.kind ?? null, null, 'not a task request at the start');
 });

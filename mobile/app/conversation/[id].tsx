@@ -29,7 +29,7 @@ function Conversation({id}:{id:number}){
  const thread=useMemo(()=>merge((lead?.communications||[]).filter(m=>m.channel==="sms"),messages),[lead?.communications,messages]);
  async function send(text=draft,reaction=false){
   if(requestRef.current||!lead||!text.trim())return;requestRef.current=true;setSending(true);setError("");
-  try{if(lead.smsOptOut||lead.doNotCall)throw Error("This contact opted out or is marked Do Not Call.");const jwt=await getToken();if(!jwt)throw Error("Sign in to send.");const result=await crmRequest<{message:Communication}>(jwt,"/api/twilio/messages",{to:lead.phone,body:text,sendMode:"manual"});
+  try{if(lead.smsOptOut||lead.doNotCall)throw Error("This contact opted out or is marked Do Not Call.");const jwt=await getToken();if(!jwt)throw Error("Sign in to send.");const result=await crmRequest<{message:Communication}>(jwt,"/api/phone/messages",{to:lead.phone,body:text,sendMode:"manual"});
    if(alive.current){setMessages(old=>merge(old,[{...result.message,channel:"sms",direction:"outbound"}]));if(!reaction)setDraft("");setReacting("");}void refresh();
   }catch(e){if(alive.current)setError(e instanceof Error?e.message:"Text could not be submitted. Your draft is still here.")}finally{requestRef.current=false;if(alive.current)setSending(false)}
  }

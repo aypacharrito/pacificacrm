@@ -24,7 +24,7 @@ function button(label,doc=document){return [...doc.querySelectorAll('button')].f
 
 test('message history can load while the sending gate stays visibly blocked',async()=>{
  const h=await setup();let ready=false;
- globalThis.fetch=async url=>Response.json(url==='/api/twilio/messages'?{phone:'+18185550000',messages:[],sending:{configured:ready,message:ready?'SMS sending enabled':'Registration recorded, sending paused'}}:{configured:false});
+ globalThis.fetch=async url=>Response.json(url==='/api/phone/messages'?{phone:'+18185550000',messages:[],sending:{configured:ready,message:ready?'SMS sending enabled':'Registration recorded, sending paused'}}:{configured:false});
  try{
   await h.render(React.createElement(MessagesCenter,{workspaceId:'test',profile:defaultWorkspaceProfile,leads:[lead],onPatch(){},onProfileChange(){}}));
   assert.match(document.querySelector('.message-connection').textContent,/SMS needs attention/);
@@ -54,7 +54,7 @@ test('recording errors have a retry path and a subsequent success produces seeka
  URL.createObjectURL=()=> 'blob:sample';URL.revokeObjectURL=url=>freed.push(url);
  globalThis.fetch=async()=>++attempts===1?Response.json({error:'Still processing'},{status:502}):new Response(new Blob(['audio-data'],{type:'audio/mpeg'}));
  try{
-  await h.render(React.createElement(RecordingPlayer,{sid:'RE'+'a'.repeat(32)}));await click(button('Load recording'));
+  await h.render(React.createElement(RecordingPlayer,{sid:'3fa85f64-5717-4562-b3fc-2c963f66afa6'}));await click(button('Load recording'));
   assert.match(document.querySelector('[role="alert"]').textContent,/Still processing/);await click(button('Retry recording'));
   assert.equal(document.querySelector('audio').getAttribute('src'),'blob:sample');assert.equal(attempts,2);
  }finally{await h.cleanup();URL.createObjectURL=original;URL.revokeObjectURL=revoke;assert.deepEqual(freed,['blob:sample'])}
@@ -112,13 +112,13 @@ test('AI ready notification clears when its result is opened and stays cleared w
 
 test('failed SMS shows dated Pacifica guidance even when old provider text is returned',async()=>{
  const h=await setup();
- globalThis.fetch=async url=>Response.json(url==='/api/twilio/messages'?{phone:'+18185550000',sending:{configured:true},messages:[{id:'SM-failed',from:'+18185550000',to:lead.phone,body:'Checking in',direction:'outbound-api',status:'undelivered',sentAt:'2026-09-21T16:00:00Z',errorCode:30003,failureReason:'Unreachable destination handset (Twilio 30003).'}]}:{configured:false});
+ globalThis.fetch=async url=>Response.json(url==='/api/phone/messages'?{phone:'+18185550000',sending:{configured:true},messages:[{id:'SM-failed',from:'+18185550000',to:lead.phone,body:'Checking in',direction:'outbound-api',status:'undelivered',sentAt:'2026-09-21T16:00:00Z',errorCode:40006,failureReason:'Recipient server unavailable (Telnyx 40006).'}]}:{configured:false});
  try{
   await h.render(React.createElement(MessagesCenter,{workspaceId:'test',profile:defaultWorkspaceProfile,leads:[lead],onPatch(){},onProfileChange(){}}));
   const history=document.querySelector('.message-history');
   assert.match(history.textContent,/Delivery failed/);
   assert.match(history.textContent,/Pacifica CRM:.*phone was unreachable/);
-  assert.doesNotMatch(history.textContent,/Twilio|30003/);
+  assert.doesNotMatch(history.textContent,/Telnyx|40006/);
   assert.equal(history.querySelector('time').dateTime,'2026-09-21T16:00:00Z');
  }finally{await h.cleanup()}
 });

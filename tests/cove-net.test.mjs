@@ -15,7 +15,7 @@ import {createLocalFiles, scoreFile, searchTerms} from '../desktop/local-files.m
 const now = Date.parse('2026-12-07T18:00:00Z');
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 const iso = offset => new Date(now + offset).toISOString();
-const sms = (id, direction, body, at, status = 'delivered') => ({id, channel: 'sms', direction, body, sentAt: iso(at), status, provider: 'twilio', providerId: 'SM' + id});
+const sms = (id, direction, body, at, status = 'delivered') => ({id, channel: 'sms', direction, body, sentAt: iso(at), status, provider:'telnyx', providerId: 'SM' + id});
 
 test('unanswered texts are caught on arrival and close once the owner replies', () => {
   const lead = {id: 1, name: 'Ana Ruiz', phone: '+13105550101', communications: [sms('a', 'outbound', 'Hi Ana', -2 * hour), sms('b', 'inbound', 'I was in an accident, call me', -1 * minute)]};

@@ -1,4 +1,4 @@
-import type {AudioProcessor} from '@twilio/voice-sdk';
+import type {AudioProcessor} from './telnyx-device';
 
 /** Gate speaker playback only. The original remote stream remains available to Ava. */
 export function createPilotPlayback(context:AudioContext){

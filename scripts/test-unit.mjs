@@ -5,8 +5,6 @@ import { spawnSync } from "node:child_process";
 const separateSuites = new Set([
   "rendered-html.test.mjs",
   "ai-outreach-server.test.mjs",
-  "call-detection-webhook.test.mjs",
-  "messaging-webhooks.test.mjs",
 ]);
 const files = readdirSync(new URL("../tests/", import.meta.url))
   .filter(name => /\.test\.(mjs|ts)$/.test(name) && !separateSuites.has(name))

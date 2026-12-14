@@ -1,4 +1,4 @@
-import type {Device} from '@twilio/voice-sdk';
+import type {PhoneAudio} from './telnyx-device';
 import type {AudioPreferences} from '../audio-preferences';
 
 function missingDevice(error:unknown){
@@ -15,9 +15,11 @@ export async function openCallMicrophone(preferences:AudioPreferences,getUserMed
 }
 
 /** Resolve stale device IDs before dialing; permission and hardware failures remain visible. */
-export async function configureCallAudio(audio:Device['audio'],preferences:AudioPreferences){
+export async function configureCallAudio(audio:PhoneAudio|undefined,preferences:AudioPreferences){
   const patch:Partial<AudioPreferences>={};
   if(!audio)return patch;
+  await audio.refresh?.();
+  if(!audio.availableInputDevices.size)return patch;
   const input=audio.availableInputDevices.has(preferences.input)?preferences.input:audio.availableInputDevices.has('default')?'default':audio.availableInputDevices.keys().next().value;
   if(!input)throw new Error('No microphone is available. Connect one and retry.');
   await audio.setInputDevice(input);

@@ -2,7 +2,7 @@ import {getPacificaAccess} from "../../../lib/clerk-access";
 import {isClerkConfigured} from "../../../lib/clerk-config";
 import {isHostedRuntime} from "../../../lib/hosted-runtime";
 import {phoneAssignmentForWorkspace,phoneAssignmentStorageConfigured,savePhoneAssignment,telephonyLock,telephonyUnlock} from "../../../lib/phone-assignments";
-import {normalizeTwilioPhone} from "../../../lib/twilio-workspaces";
+import {normalizePhone} from "../../../lib/phone-format";
 import {TelnyxError,cleanAreaCode,orderTelnyxNumber,quoteTelnyxNumber,requireTelnyxSetup,searchTelnyxNumbers,telnyxConfigured} from "../../../lib/telnyx";
 
 export const runtime="nodejs";
@@ -54,7 +54,7 @@ export async function POST(request:Request){
     }
     if(body.action==="buy"){
       if(body.confirmed!==true)return Response.json({error:"Confirm the monthly charge before buying."},{status:400});
-      const phoneNumber=normalizeTwilioPhone(String(body.phoneNumber||""));
+      const phoneNumber=normalizePhone(String(body.phoneNumber||""));
       if(!/^\+1[2-9]\d{9}$/.test(phoneNumber))return Response.json({error:"Choose one of the numbers from the list."},{status:400});
       const existing=await phoneAssignmentForWorkspace(access.userId,access.email);
       if(existing)return Response.json({error:`This workspace already has ${existing.phoneNumber}.`},{status:409});

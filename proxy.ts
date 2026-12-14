@@ -8,8 +8,6 @@ const isProtectedRoute=createRouteMatcher([
   "/dashboard(.*)",
   "/miner-workspace(.*)",
   "/api/ai/(.*)",
-  "/api/twilio/token(.*)",
-  "/api/twilio/messages(.*)",
   "/api/phone/(.*)",
   "/api/admin/(.*)",
 ]);

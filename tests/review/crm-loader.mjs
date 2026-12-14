@@ -12,6 +12,6 @@ registerHooks({resolve(specifier,context,next){
  return next(specifier,context);
 }});
 registerHooks({resolve(specifier,context,next){
- if(specifier==='@twilio/voice-sdk')return {url:'data:text/javascript,export class Device extends globalThis.PacificaTestDevice {}',shortCircuit:true};
+ if(/(^|\/)telnyx-device(\.ts)?$/.test(specifier)&&String(context.parentURL||'').includes('/app/'))return {url:'data:text/javascript,export function createTelnyxDevice(token,callerNumber,options){return new globalThis.PacificaTestDevice(token,{callerNumber,...options})}',shortCircuit:true};
  return next(specifier,context);
 }});

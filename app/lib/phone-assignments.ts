@@ -1,14 +1,14 @@
-import { normalizeTwilioPhone, twilioClientIdentity, twilioNumberWorkspaceMap } from "./twilio-workspaces";
+import { normalizePhone } from "./phone-format";
 
+/** One Telnyx number per workspace. Assignments live in Upstash Redis. */
 export type PhoneAssignment={
-  provider:"twilio"|"telnyx";
+  provider:"telnyx";
   workspaceId:string;
   workspaceEmail:string;
   workspaceName:string;
   phoneNumber:string;
   phoneSid:string;
   smsStatus:"registration-required"|"registered"|"not-capable";
-  messagingServiceSid?:string;
   assignedAt:string;
   assignedBy:string;
 };
@@ -16,8 +16,7 @@ export type PhoneAssignment={
 const version="v1";
 const assignmentSet=`pacifica:${version}:telephony:workspaces`;
 const workspaceKey=(workspaceId:string)=>`pacifica:${version}:telephony:workspace:${workspaceId}`;
-const numberKey=(phoneNumber:string,provider="twilio")=>`pacifica:${version}:telephony:number:${provider}:${normalizeTwilioPhone(phoneNumber).replace(/\D/g,"")}`;
-const clientKey=(workspaceId:string)=>`pacifica:${version}:telephony:client:${twilioClientIdentity(workspaceId)}`;
+const numberKey=(phoneNumber:string)=>`pacifica:${version}:telephony:number:telnyx:${normalizePhone(phoneNumber).replace(/\D/g,"")}`;
 
 function redisConfig(){
   return {
@@ -35,36 +34,23 @@ async function redis(command:Array<string|number>){
   return data.result;
 }
 
+/** Older saved assignments for other providers are ignored, so those workspaces are asked to get a Telnyx number. */
 function parsed(value:unknown):PhoneAssignment|null{
   if(typeof value!=="string")return null;
   try{
-    const item=JSON.parse(value) as Partial<PhoneAssignment>;
-    const phoneNumber=normalizeTwilioPhone(String(item.phoneNumber||""));
-    if(!item.workspaceId||!phoneNumber)return null;
-    return {...item,provider:item.provider==="telnyx"?"telnyx":"twilio",phoneNumber,workspaceEmail:item.workspaceEmail||"",workspaceName:item.workspaceName||item.workspaceEmail||"Pacifica workspace",phoneSid:item.phoneSid||"",smsStatus:item.smsStatus||"registration-required",assignedAt:item.assignedAt||"",assignedBy:item.assignedBy||""} as PhoneAssignment;
+    const item=JSON.parse(value) as Partial<PhoneAssignment>&{provider?:string};
+    const phoneNumber=normalizePhone(String(item.phoneNumber||""));
+    if(!item.workspaceId||!phoneNumber||item.provider!=="telnyx")return null;
+    return {provider:"telnyx",workspaceId:item.workspaceId,phoneNumber,workspaceEmail:item.workspaceEmail||"",workspaceName:item.workspaceName||item.workspaceEmail||"Pacifica workspace",phoneSid:item.phoneSid||"",smsStatus:item.smsStatus||"registration-required",assignedAt:item.assignedAt||"",assignedBy:item.assignedBy||""};
   }catch{return null}
 }
 
-function environmentAssignmentForWorkspace(workspaceId:string,email=""):PhoneAssignment|null{
-  const match=twilioNumberWorkspaceMap().find(([,candidate])=>candidate===workspaceId)?.[0];
-  const defaultWorkspace=(process.env.TWILIO_DEFAULT_WORKSPACE_ID||"").trim();
-  const legacyOwner=email.toLowerCase()==="pacificalegalinsurance@gmail.com";
-  const phoneNumber=match||(workspaceId==="local"||defaultWorkspace===workspaceId||legacyOwner?normalizeTwilioPhone(process.env.TWILIO_PHONE_NUMBER||""):"");
-  return phoneNumber?{provider:"twilio",workspaceId,workspaceEmail:email,workspaceName:email||"Legacy workspace",phoneNumber,phoneSid:"",smsStatus:"registration-required",assignedAt:"",assignedBy:"environment fallback"}:null;
-}
-
-function environmentAssignmentForNumber(phoneNumber:string):PhoneAssignment|null{
-  const phone=normalizeTwilioPhone(phoneNumber);
-  const workspaceId=twilioNumberWorkspaceMap().find(([candidate])=>candidate===phone)?.[1]||(phone===normalizeTwilioPhone(process.env.TWILIO_PHONE_NUMBER||"")?(process.env.TWILIO_DEFAULT_WORKSPACE_ID||"").trim():"");
-  return workspaceId?environmentAssignmentForWorkspace(workspaceId):null;
-}
-
 const telephonyKey=(key:string)=>`pacifica:${version}:telephony:${key}`;
-/** Small key/value helpers for provider setup (Telnyx IDs, browser logins). */
+/** Small key/value helpers for provider setup (Telnyx IDs, browser logins, live calls). */
 export async function telephonyGet(key:string){return redis(["GET",telephonyKey(key)])}
-export async function telephonySet(key:string,value:string){
+export async function telephonySet(key:string,value:string,expiresInSeconds=0){
   if(!phoneAssignmentStorageConfigured())throw new Error("Set the Upstash Redis variables (KV_REST_API_URL and KV_REST_API_TOKEN) in Cloudflare first.");
-  await redis(["SET",telephonyKey(key),value]);
+  await redis(expiresInSeconds>0?["SET",telephonyKey(key),value,"EX",Math.ceil(expiresInSeconds)]:["SET",telephonyKey(key),value]);
 }
 /** True when this caller got the lock; it expires on its own. */
 export async function telephonyLock(key:string,seconds:number){
@@ -75,27 +61,14 @@ export async function telephonyUnlock(key:string){await redis(["DEL",telephonyKe
 
 export function phoneAssignmentStorageConfigured(){const {url,token}=redisConfig();return Boolean(url&&token)}
 
-export async function phoneAssignmentForWorkspace(workspaceId:string,email=""){
-  const stored=parsed(await redis(["GET",workspaceKey(workspaceId)]));
-  return stored||environmentAssignmentForWorkspace(workspaceId,email);
+// The second argument is kept so existing callers that pass the workspace email still compile.
+export async function phoneAssignmentForWorkspace(workspaceId:string,_email=""){
+  void _email;
+  return parsed(await redis(["GET",workspaceKey(workspaceId)]));
 }
 
 export async function phoneAssignmentForNumber(phoneNumber:string){
-  const stored=parsed(await redis(["GET",numberKey(phoneNumber,"twilio")]))||parsed(await redis(["GET",numberKey(phoneNumber,"telnyx")]));
-  return stored||environmentAssignmentForNumber(phoneNumber);
-}
-
-export async function phoneAssignmentForClient(client:string,provider:PhoneAssignment["provider"]="twilio"){
-  const identity=client.replace(/^client:/i,"");
-  const stored=parsed(await redis(["GET",`pacifica:${version}:telephony:client:${identity}`]));
-  if(stored)return stored.provider===provider?stored:null;
-  if(provider!=="twilio")return null;
-  const envMatch=twilioNumberWorkspaceMap().find(([,workspace])=>twilioClientIdentity(workspace)===identity);
-  if(envMatch)return environmentAssignmentForWorkspace(envMatch[1]);
-  const defaultWorkspace=(process.env.TWILIO_DEFAULT_WORKSPACE_ID||"").trim();
-  if(defaultWorkspace&&twilioClientIdentity(defaultWorkspace)===identity)return environmentAssignmentForWorkspace(defaultWorkspace);
-  if(identity===twilioClientIdentity("local"))return environmentAssignmentForWorkspace("local");
-  return null;
+  return parsed(await redis(["GET",numberKey(phoneNumber)]));
 }
 
 export async function listPhoneAssignments(){
@@ -111,19 +84,26 @@ export async function listPhoneAssignments(){
 
 export async function savePhoneAssignment(assignment:PhoneAssignment){
   if(!phoneAssignmentStorageConfigured())throw new Error("Set the Upstash Redis variables (KV_REST_API_URL and KV_REST_API_TOKEN) in Cloudflare before assigning phone numbers.");
-  const normalized={...assignment,phoneNumber:normalizeTwilioPhone(assignment.phoneNumber)};
+  const normalized:PhoneAssignment={...assignment,provider:"telnyx",phoneNumber:normalizePhone(assignment.phoneNumber)};
   const existingWorkspace=parsed(await redis(["GET",workspaceKey(normalized.workspaceId)]));
-  const existingNumber=parsed(await redis(["GET",numberKey(normalized.phoneNumber,normalized.provider)]));
-  if(existingWorkspace&&(existingWorkspace.phoneNumber!==normalized.phoneNumber||existingWorkspace.provider!==normalized.provider))await redis(["DEL",numberKey(existingWorkspace.phoneNumber,existingWorkspace.provider)]);
+  const existingNumber=parsed(await redis(["GET",numberKey(normalized.phoneNumber)]));
+  if(existingWorkspace&&existingWorkspace.phoneNumber!==normalized.phoneNumber)await redis(["DEL",numberKey(existingWorkspace.phoneNumber)]);
   if(existingNumber&&existingNumber.workspaceId!==normalized.workspaceId){
     await redis(["DEL",workspaceKey(existingNumber.workspaceId)]);
-    await redis(["DEL",clientKey(existingNumber.workspaceId)]);
     await redis(["SREM",assignmentSet,existingNumber.workspaceId]);
   }
   const serialized=JSON.stringify(normalized);
   await redis(["SET",workspaceKey(normalized.workspaceId),serialized]);
-  await redis(["SET",numberKey(normalized.phoneNumber,normalized.provider),serialized]);
-  await redis(["SET",clientKey(normalized.workspaceId),serialized]);
+  await redis(["SET",numberKey(normalized.phoneNumber),serialized]);
   await redis(["SADD",assignmentSet,normalized.workspaceId]);
   return normalized;
+}
+
+/** Frees a workspace's number in Pacifica (the number stays in the Telnyx account). */
+export async function removePhoneAssignment(workspaceId:string){
+  const existing=parsed(await redis(["GET",workspaceKey(workspaceId)]));
+  await redis(["DEL",workspaceKey(workspaceId)]);
+  if(existing)await redis(["DEL",numberKey(existing.phoneNumber)]);
+  await redis(["SREM",assignmentSet,workspaceId]);
+  return existing;
 }

@@ -12,7 +12,7 @@ Pacifica should keep the existing Next.js application on Cloudflare Workers as i
 
 ## Release 2 — native business phone
 
-- Use an Expo development build with the Twilio React Native Voice SDK; Expo Go cannot load its native calling code.
+- Use an Expo development build with a Telnyx native calling SDK; Expo Go cannot load its native calling code.
 - Integrate Apple CallKit and Android Telecom so incoming calls appear as real system calls, including on the lock screen.
 - Register APNs and FCM push credentials for incoming-call and CRM alerts.
 - Keep phone-number assignment on the server. A salesperson never pastes provider credentials into the app.

@@ -15,7 +15,7 @@ const live={id:1,name:'Test contact',phone:'8185550101',email:'',city:'Test',sou
 const deleted={...live,deletedAt:'2026-09-09T12:00:00Z',deletionUpdatedAt:'2026-09-09T12:00:00Z'};
 
 test('saved registration and readable history never override the platform sending switch',()=>{
- const assignment={provider:'twilio',phoneNumber:'+18185550101',smsStatus:'registered'};
+ const assignment={provider:'telnyx',phoneNumber:'+18185550101',smsStatus:'registered'};
  assert.equal(smsReadiness(assignment,false).code,'sending_paused');
  assert.equal(smsReadiness(assignment,false).configured,false);
  assert.equal(smsReadiness(assignment,true).configured,true);
@@ -31,10 +31,11 @@ test('billing, bad credentials, missing models and rate limits remain distinct w
  assert.doesNotMatch(JSON.stringify(aiProviderIssue({status:401,message:'sk-secret-value'})),/sk-secret/);
  const original=process.env.OPENAI_MODEL;try{delete process.env.OPENAI_MODEL;assert.equal(aiModel(),'gpt-5-mini');assert.deepEqual(aiReasoning(aiModel()),{reasoning:{effort:'low'}})}finally{if(original===undefined)delete process.env.OPENAI_MODEL;else process.env.OPENAI_MODEL=original}
 });
-test('recordings use the workspace proxy even with a legacy Twilio media URL',()=>{
- const sid='RE'+'a'.repeat(32);
- assert.equal(recordingPlaybackPath(sid),`/api/twilio/recordings?sid=${sid}`);
- assert.equal(recordingPlaybackPath('',`https://api.twilio.com/Accounts/AC123/Recordings/${sid}.mp3`),`/api/twilio/recordings?sid=${sid}`);
+test('recordings always play through the signed-in workspace proxy, even from a saved provider link',()=>{
+ const sid='0a1b2c3d-1111-4222-8333-444455556666';
+ assert.equal(recordingPlaybackPath(sid),`/api/phone/recordings?id=${sid}`);
+ assert.equal(recordingPlaybackPath('',`https://api.telnyx.com/v2/recordings/${sid}`),`/api/phone/recordings?id=${sid}`);
+ assert.equal(recordingPlaybackPath('RE'+'a'.repeat(32)),'');
  assert.equal(recordingPlaybackPath('not-a-sid','https://other.test/recording.mp3'),'');
 });
 test('stale saves and missing client rows cannot resurrect a deleted test contact',()=>{

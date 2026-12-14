@@ -263,7 +263,7 @@ test('Calendar, Messages and Email start in the background after launch and stay
   while(!(document.querySelector('.calendar-page section')&&document.querySelector('.messages-view .messages-center, .messages-view section'))&&Date.now()<end)await act(async()=>new Promise(resolve=>setTimeout(resolve,25)));
   for(const selector of ['.calendar-page','.connected-mail-page','.messages-view'])assert.equal(document.querySelector(selector)?.hidden,true,selector+' is mounted and hidden');
   assert.ok(h.requests.some(request=>request.url==='/api/crm/office'),'calendar data loads in the background');
-  assert.ok(h.requests.some(request=>request.url==='/api/twilio/messages'),'texts load in the background');
+  assert.ok(h.requests.some(request=>request.url==='/api/phone/messages'),'texts load in the background');
   const calendar=[...document.querySelectorAll('.sidebar nav button')].find(button=>button.title==='Calendar');
   await act(async()=>calendar.click());
   assert.equal(document.querySelector('.calendar-page').hidden,false);

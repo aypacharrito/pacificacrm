@@ -5,10 +5,10 @@ import {mergeStoredWorkspace} from '../app/lib/workspace-storage.ts';
 import {defaultWorkspaceProfile} from '../app/lib/workspace-profile.ts';
 import {mergeRecordingUpdates} from '../app/lib/recording-updates.ts';
 
-const sid=n=>'RE'+String(n).repeat(32);
+const sid=n=>`${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-a${String(n).repeat(3)}-${String(n).repeat(12)}`;
 const now=Date.parse('2026-12-07T12:00:00Z');
 const daysAgo=d=>new Date(now-d*86400000).toISOString();
-const log=(id,d,extra={})=>({id,callSid:'CA'+String(id).repeat(32),name:'Ana',phone:'8185550100',startedAt:daysAgo(d),duration:60,outcome:'Completed',status:'completed',campaign:'Pacifica',source:'Dialer',recordingSid:sid(id),recordingStatus:'completed',recordingUrl:`/api/twilio/recordings?sid=${sid(id)}`,...extra});
+const log=(id,d,extra={})=>({id,callSid:'v3:call'+String(id).repeat(12),name:'Ana',phone:'8185550100',startedAt:daysAgo(d),duration:60,outcome:'Completed',status:'completed',campaign:'Pacifica',source:'Dialer',recordingSid:sid(id),recordingStatus:'completed',recordingUrl:`/api/phone/recordings?id=${sid(id)}`,...extra});
 
 test('only recordings older than 7 days expire',()=>{
   assert.equal(RECORDING_RETENTION_DAYS,7);

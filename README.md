@@ -1,14 +1,14 @@
 # Pacifica
 
-Pacifica is a lead-sales command center with a CRM, Twilio auto dialer, quote workspace, lead outcomes, follow-ups, pipeline stages, and live reporting.
+Pacifica is a lead-sales command center with a CRM, auto dialer, quote workspace, lead outcomes, follow-ups, pipeline stages, and live reporting.
 
 ## What is already built
 
-- Browser calling over Wi-Fi with the Twilio Voice SDK
-- Microphone permission preflight, Twilio error codes, and signaling timeouts
+- Browser calling over Wi-Fi with Telnyx WebRTC
+- Microphone permission preflight, Telnyx error codes, and signaling timeouts
 - Microphone, speaker, and ring-device selectors with live tests
 - Persistent call logs with outcome/duration filters and CSV export
-- Local number-health risk signals and Twilio Trust Hub guidance
+- Local number-health risk signals and caller ID guidance
 - Permanent manual keypad with in-call touch tones
 - CSV, TSV, and TXT contact import
 - Camera or drag-and-drop document capture that rotates difficult license and policy photos into a reviewable lead draft
@@ -41,28 +41,15 @@ npm run dev:next
 
 On Windows, copy `.env.example` to `.env.local` manually instead of using the `cp` command.
 
-## Twilio setup
+## Telnyx setup
 
-Create these six environment variables locally and in the hosting dashboard:
-
-```text
-TWILIO_ACCOUNT_SID
-TWILIO_AUTH_TOKEN
-TWILIO_API_KEY_SID
-TWILIO_API_KEY_SECRET
-TWILIO_TWIML_APP_SID
-TWILIO_PHONE_NUMBER
-```
-
-In Twilio, create a TwiML App and set its Voice Request URL to:
+Telnyx is Pacifica's phone provider. Add one secret locally and in Cloudflare:
 
 ```text
-https://YOUR-DOMAIN.com/api/twilio/voice
+TELNYX_API_KEY
 ```
 
-Use HTTP `POST`. The Twilio phone number must use E.164 format, for example `+14174412831`.
-
-`TWILIO_AUTH_TOKEN` is required to validate Twilio signatures, even if outbound requests use API keys. Public webhooks reject requests when it is missing.
+Optional: `TELNYX_PUBLIC_KEY` (checks webhook signatures) and `TELNYX_WEBHOOK_BASE_URL` (only when Pacifica runs on another public address). Then open **Owner Settings → Pacifica Phone Number Center → Set up Telnyx for Pacifica**. That creates the voice profile, the TeXML app (`/api/telnyx/voice`) and the messaging profile (`/api/telnyx/messages`). Workspace owners can then buy a number in **Settings → Calling**. See `PHONE_OPERATIONS.md`.
 
 ## Put this code in GitHub
 
@@ -92,9 +79,9 @@ Pacifica runs on Cloudflare Workers (built with Vinext through `npm run build`; 
 
 1. Deploy the Worker from this repository.
 2. `npm run build` produces the Cloudflare-compatible artifact; no other build settings are needed.
-3. Add all six Twilio environment variables under the Worker's **Settings → Variables and Secrets**.
+3. Add `TELNYX_API_KEY` under the Worker's **Settings → Variables and Secrets**.
 4. Deploy.
-5. Copy the deployed `/api/twilio/voice` URL into the TwiML App Voice Request URL.
+5. Run **Set up Telnyx for Pacifica** in Phone Number Center.
 6. Redeploy after changing environment variables.
 
 ## Activate Stripe subscriptions
@@ -116,7 +103,7 @@ Use a restricted live key with only the permissions required for Checkout, Custo
 https://YOUR-DOMAIN.com/api/stripe/webhook
 ```
 
-Subscribe it to `checkout.session.completed`, `invoice.payment_succeeded`, `invoice.payment_failed`, and `customer.subscription.deleted`. Add the public `/terms` URL to the Stripe business/legal settings, then redeploy. The current webhook verifies and logs lifecycle events; account provisioning and Twilio-number assignment remain manual until a shared user database is connected.
+Subscribe it to `checkout.session.completed`, `invoice.payment_succeeded`, `invoice.payment_failed`, and `customer.subscription.deleted`. Add the public `/terms` URL to the Stripe business/legal settings, then redeploy. The current webhook verifies and logs lifecycle events; account provisioning remains manual until a shared user database is connected.
 
 Stripe Tax is not enabled automatically. Configure registrations and tax behavior with a qualified tax adviser before enabling automatic tax collection.
 
@@ -135,23 +122,21 @@ The key is used only by server-side AI routes and must never be prefixed with `N
 
 ## Activate client renewal and birthday reminders
 
-Open **Clients → Reminder settings**, save the owner mobile number, and choose whether to text the owner, documented client opt-ins, or both. Reminders use the Twilio number assigned to that workspace and the existing daily `/api/cron/follow-ups` job. Production SMS still requires Twilio credentials, an SMS-capable assigned number, `TWILIO_A2P_APPROVED=true`, Redis, and `CRON_SECRET`. Pacifica never sends a client reminder without documented SMS opt-in and never resends the same reminder milestone after successful delivery.
+Open **Clients → Reminder settings**, save the owner mobile number, and choose whether to text the owner, documented client opt-ins, or both. Reminders use the Telnyx number assigned to that workspace and the existing daily `/api/cron/follow-ups` job. Production SMS still requires `TELNYX_API_KEY`, an SMS-capable assigned number marked *Texting approved*, Redis, and `CRON_SECRET`. Pacifica never sends a client reminder without documented SMS opt-in and never resends the same reminder milestone after successful delivery.
 
-### If the dialer stays on “Calling through Twilio”
+### If the dialer can't connect
 
 1. Open **Phone setup** in Pacifica and click **Run device & connection test**.
 2. Allow microphone access in the browser address bar.
-3. Open `/api/twilio/diagnostics` on your deployed domain. All required checks should be `true`.
-4. Confirm the TwiML App Voice Request URL is `https://YOUR-DOMAIN.com/api/twilio/voice` with HTTP `POST`.
-5. Confirm the API key, TwiML App, phone number, and Account SID all belong to the same Twilio account or subaccount.
-6. On a Twilio trial account, verify the destination number before calling it.
-7. Redeploy Production after any environment-variable change. The dialer now shows the actual Twilio code/message instead of hiding it.
+3. Open `/api/health` on your deployed domain. `checks.telnyx` should be `true`.
+4. In Phone Number Center, choose **Re-check** on the workspace's number and **Connect** if it needs it.
+5. Redeploy Production after any environment-variable change. The dialer shows the actual Telnyx code and message.
 
 ## Caller reputation and spam-label remediation
 
 The Reports screen calculates a local behavioral risk signal from short, failed, and timed-out calls. This is not a carrier reputation lookup and cannot guarantee that a number stays unlabelled.
 
-For legitimate consent-based calling, complete Twilio Trust Hub registrations for SHAKEN/STIR, CNAM, Voice Integrity, and optionally Branded Calling. Use Twilio Voice Insights for carrier-confirmed deliverability and blocking data. Keep opt-in records, honor DNC requests, avoid rapid repeat attempts, and never rotate caller IDs to evade spam controls.
+For legitimate consent-based calling, Telnyx signs calls with SHAKEN/STIR; set a CNAM caller name on the number in Telnyx and register the business for texting (10DLC). Keep opt-in records, honor DNC requests, avoid rapid repeat attempts, and never rotate caller IDs to evade spam controls.
 
 ## Connect any lead provider automatically
 
@@ -191,9 +176,10 @@ Inbound leads, CRM edits, and call history are stored in each authenticated user
 
 - `app/CRMClient.tsx` — CRM and dialer interface
 - `app/globals.css` — visual system and responsive layout
-- `app/api/twilio/token/route.ts` — secure browser Voice token
-- `app/api/twilio/voice/route.ts` — outbound TwiML call instructions
-- `app/api/twilio/status/route.ts` — configuration health check
+- `app/api/phone/token/route.ts` — browser calling login (Telnyx)
+- `app/api/telnyx/voice/route.ts` — incoming call instructions (TeXML)
+- `app/api/telnyx/calls/route.ts` — call events, recordings and AI call results
+- `app/api/phone/status/route.ts` — phone setup status
 - `app/api/integrations/smartfinancial/route.ts` — secure real-time lead receiver
 
 ## Development and verification

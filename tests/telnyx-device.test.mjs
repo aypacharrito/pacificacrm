@@ -20,7 +20,7 @@ function fakeCall(id,direction,options={}){
     muteAudio(){this.muted=true},unmuteAudio(){this.muted=false},get isAudioMuted(){return this.muted}};
 }
 
-test('outgoing calls use the workspace number and report ringing, answer and hang-up like Twilio calls',async()=>{
+test('outgoing calls use the workspace number and report ringing, answer and hang-up like ordinary phone calls',async()=>{
   const {state,sdk}=fakeSdk();
   const device=new TelnyxDevice('a.b.c','+17477660422',sdk);
   const call=await device.connect({params:{To:'+18185550100'}});

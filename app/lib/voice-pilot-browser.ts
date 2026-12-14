@@ -1,5 +1,5 @@
 'use client';
-import type {Call,Device} from '@twilio/voice-sdk';
+import type {PhoneCall as Call,PhoneDevice as Device} from './telnyx-device';
 import {callerOptOut,voiceOutcomes,type VoiceOutcome,type VoiceMessageOptions} from './voice-pilot';
 import {voiceFailure} from './voice-failure';
 import {createPilotPlayback} from './voice-pilot-playback';
@@ -97,19 +97,19 @@ export function createVoicePilot(options:PilotOptions){
      void delegatedEvent(data).catch(()=>stop('AI call action failed. Autopilot paused.','error'));
     });
    });void ready.catch(()=>{});
-   const tokenResponse=await fetch('/api/twilio/token',{signal:controller.signal}),token=await tokenResponse.json();if(!tokenResponse.ok)throw Error(token.error||'Twilio is unavailable.');if(token.provider==='telnyx')throw Error('AI calls still need a Twilio number. Your Telnyx number works for your own calls and texts.');assertActive();
+   const tokenResponse=await fetch('/api/phone/token',{signal:controller.signal}),token=await tokenResponse.json();if(!tokenResponse.ok)throw Error(token.error||'Calling is unavailable.');assertActive();
    await peer.setLocalDescription(await peer.createOffer());
    if(peer.iceGatheringState!=='complete')await new Promise<void>((resolve,reject)=>{const timeout=setTimeout(()=>{peer?.removeEventListener('icegatheringstatechange',changed);reject(Error('Audio connection timed out.'))},8000);function changed(){if(peer?.iceGatheringState==='complete'){clearTimeout(timeout);peer.removeEventListener('icegatheringstatechange',changed);resolve()}}peer!.addEventListener('icegatheringstatechange',changed);changed()});assertActive();
    const result=await post({action:'start',requestId:runId,leadId:options.leadId,timezone:options.timezone,queue:options.queue===true,messageOptions:options.messageOptions,sdp:peer.localDescription?.sdp});assertActive();runId=result.runId;
    await peer.setRemoteDescription({type:'answer',sdp:result.sdp});await ready;assertActive();
-   const {Device}=await import('@twilio/voice-sdk');assertActive();
-   device=new Device(token.token,{getUserMedia:()=>Promise.resolve(toPhone!.stream.clone()),logLevel:'error',closeProtection:true,enableImprovedSignalingErrorPrecision:true});device.on('error',error=>{const failure=voiceFailure(error);stop(failure.message,'error',failure.advance)});
+   const {createTelnyxDevice}=await import('./telnyx-device');assertActive();
+   device=await createTelnyxDevice(String(token.token),String(token.phoneNumber||''));device.on('error',(error:Error)=>{const failure=voiceFailure(error);stop(failure.message,'error',failure.advance)});
    if(!device.audio)throw Error('Silent call playback is unavailable.');
    device.audio.incoming(false);device.audio.outgoing(false);device.audio.disconnect(false);
    await device.audio.addProcessor(playback.processor,true);assertActive();
-   options.onStatus(`Calling ${result.name||'contact'}…`);call=await device.connect({params:{To:result.phone,RouteToken:result.routeToken,AiPilot:'true'}});if(stopped){call.disconnect();return}
+   options.onStatus(`Calling ${result.name||'contact'}…`);call=await device.connect({params:{To:result.phone},localStream:toPhone.stream.clone(),clientState:btoa(JSON.stringify({p:'ai-call',r:runId}))});if(stopped){call.disconnect();return}
    const answered=()=>{if(stopped||answeredOnce)return;answeredOnce=true;const remote=call!.getRemoteStream();if(!remote){stop('Caller audio was unavailable.','error');return}context!.createMediaStreamSource(remote).connect(toAI);voice!.gain.value=1;send({type:'session.instructions.append',event_id:crypto.randomUUID(),delegation_id:null,content:result.greeting});options.onConnected?.(Date.now());options.onStatus('Ava is listening · screening, voicemail or caller');};
-   call.on('accept',answered);call.on('disconnect',()=>stop('Call finished.',human?'human-ended':plannedOutcome!=='completed'?plannedOutcome:answeredOnce?'completed':'no-answer'));call.on('cancel',()=>stop('No answer.','no-answer'));call.on('error',error=>{const failure=voiceFailure(error);stop(failure.message,'error',failure.advance)});if(call.status()==='open')answered();
+   call.on('accept',answered);call.on('disconnect',()=>stop('Call finished.',human?'human-ended':plannedOutcome!=='completed'?plannedOutcome:answeredOnce?'completed':'no-answer'));call.on('cancel',()=>stop('No answer.','no-answer'));call.on('error',(error:Error)=>{const failure=voiceFailure(error);stop(failure.message,'error',failure.advance)});if(call.status()==='open')answered();
    timer=setTimeout(()=>stop('Five-minute call limit reached.',human?'human-ended':'completed'),300000);
    lastTick=Date.now();watchdog=setInterval(()=>{const now=Date.now();if(now-lastTick>45000||!navigator.onLine)offline();lastTick=now},5000);
   }catch(error){if(!stopped){const failure=voiceFailure(error);stop(failure.message,'error',failure.advance)}}

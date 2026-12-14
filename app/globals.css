@@ -174,8 +174,8 @@ button{cursor:pointer}
 .provider-options{flex-wrap:wrap}
 }
 
-.twilio-selected{font-size: calc(12px * var(--workspace-text-scale, 1));font-weight:900;letter-spacing:.1em;color:#26785c;background:#e5f8ef;padding:12px 15px;border-radius:20px;white-space:nowrap}
-.twilio-selected i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:6px}
+.provider-selected{font-size: calc(12px * var(--workspace-text-scale, 1));font-weight:900;letter-spacing:.1em;color:#26785c;background:#e5f8ef;padding:12px 15px;border-radius:20px;white-space:nowrap}
+.provider-selected i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:6px}
 .keypad-backdrop{position:fixed;inset:0;background:rgba(7,26,45,.64);backdrop-filter:blur(7px);display:grid;place-items:center;z-index:60;padding:18px}
 .phone-pad{width:350px;max-width:100%;background:#fbfaf6;border:1px solid #ffffff80;border-radius:30px;box-shadow:0 30px 90px #03101d99;padding:20px 24px 24px}
 .phone-pad>header{display:flex;justify-content:space-between;align-items:center;font-size: calc(12px * var(--workspace-text-scale, 1));letter-spacing:.15em;font-weight:900;color:#82909b}
@@ -326,8 +326,8 @@ button{cursor:pointer}
 .round.muted{background:#ffe6e6;color:#b53636}
 .phone-call:disabled{opacity:.45}
 .phone-stat{font-size: calc(18px * var(--workspace-text-scale, 1))!important;margin-top:16px!important}
-.twilio-selected.waiting{color:#8b641d;background:#fff1d5}
-.twilio-selected.waiting i{background:#e9aa36}
+.provider-selected.waiting{color:#8b641d;background:#fff1d5}
+.provider-selected.waiting i{background:#e9aa36}
 
 /* Pacifica — dark lead-sales command center */
 :root{--navy:#08111f;--navy2:#101d2d;--ivory:#09111d;--paper:#111c29;--coral:#ff6b4a;--mint:#24d6a0;--ink:#eef5fa;--muted:#8ea0b2;--line:#243244;--cyan:#22bfd0;--panel:#0d1724;--panel2:#131f2d}
@@ -460,8 +460,8 @@ button,input,select,textarea{font-family:inherit}
 .setup-grid>button>span{background:#172a39;color:#66cfda}
 .setup-grid p,.provider-card p{color:#778d9e}
 .provider-options button{background:#152331;border-color:#2a3d4f;color:#d7e4eb}
-.twilio-selected{color:#57d7ad;background:#12372b}
-.twilio-selected.waiting{color:#e2b65b;background:#362b17}
+.provider-selected{color:#57d7ad;background:#12372b}
+.provider-selected.waiting{color:#e2b65b;background:#362b17}
 .toast{background:#182a39;border:1px solid #355168;color:#eff8fb;box-shadow:0 16px 45px #0008}
 
 .drawer-backdrop{background:#03080dbd}
@@ -1068,7 +1068,7 @@ input,select,textarea,.crm-tools .crm-search-shell,.lead-file-edit select,.lead-
 .live-phone-actions button{min-height:45px;border:1px solid #444b50;background:#25292c;color:#cfd6da;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:5px;font-size: calc(12px * var(--workspace-text-scale, 1));font-weight:900;cursor:pointer}
 .live-phone-actions button svg{width:15px}.live-phone-actions button.active{border-color:#2d777b;background:#173b3e;color:#74dce0}.live-phone-actions button.hangup{border-color:#744249;background:#422329;color:#ff9aa0}
 
-/* Twilio inbox: deliberately plain, dense, and familiar like a working sales console. */
+/* Text inbox: deliberately plain, dense, and familiar like a working sales console. */
 .messages-view{padding-top:24px}.messages-center{max-width:1240px}
 .messages-title{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:18px}.messages-title>div>span{color:#54c7cc;font-size: calc(12px * var(--workspace-text-scale, 1));font-weight:900;letter-spacing:.16em}.messages-title h1{margin:7px 0 5px;color:#f0f3f4;font-size: calc(28px * var(--workspace-text-scale, 1));font-weight:520;letter-spacing:-.03em}.messages-title p{margin:0;color:#8e999f;font-size: calc(12px * var(--workspace-text-scale, 1))}
 .message-connection{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin-top:11px;padding:7px 9px;border:1px solid #394246;border-radius:7px;background:#161b1e;color:#a9b2b6;font-size: calc(12px * var(--workspace-text-scale, 1))}.message-connection i{width:7px;height:7px;border-radius:50%;background:#e0ad45}.message-connection.ready i{background:#3ad3a2;box-shadow:0 0 0 3px #183c32}.message-connection.error{border-color:#6c3b3e;color:#efafb3}.message-connection.error i{background:#e3666d}.message-connection button{margin-left:5px;padding:4px 7px;border:1px solid #415058;border-radius:5px;background:#20272b;color:#d8e0e3;font:inherit;cursor:pointer}.message-connection button:hover{border-color:#4fc5cb;color:#62d2d7}
@@ -2263,7 +2263,7 @@ html[data-theme] .settings-content .health-grid small{margin-top:5px;font-size: 
 html[data-theme] .settings-content .health-grid em{min-width:54px;padding:6px 9px;border-radius:999px;text-align:center;font-size: calc(12px * var(--workspace-text-scale, 1))!important;letter-spacing:.07em}
 
 /* Light mode never inherits the legacy charcoal badges or buttons. */
-html[data-theme="light"] :is(.twilio-selected,.phone-workspace-setup strong.ready,.number-center>header>strong){border:1px solid #a9dbc8!important;border-radius:999px!important;background:#e9f8f1!important;color:#0d765b!important;box-shadow:none!important}
+html[data-theme="light"] :is(.provider-selected,.phone-workspace-setup strong.ready,.number-center>header>strong){border:1px solid #a9dbc8!important;border-radius:999px!important;background:#e9f8f1!important;color:#0d765b!important;box-shadow:none!important}
 html[data-theme="light"] :is(.phone-workspace-setup button,.number-center button,.smart-connect button,.clearvoice-test button){border-color:#a9d8c7!important;background:#edf8f3!important;color:#0d765b!important;box-shadow:none!important}
 html[data-theme="light"] :is(.phone-workspace-setup button,.number-center button,.smart-connect button,.clearvoice-test button):not(:disabled):hover{border-color:#16866d!important;background:#dff4eb!important;color:#09634d!important;box-shadow:0 8px 20px rgba(17,134,109,.1)!important}
 html[data-theme="light"] .number-center>header>strong{padding:7px 10px!important}

@@ -72,9 +72,7 @@
           "photosPermission": "Choose a photo to read contact details with Cove.",
           "microphonePermission": "Pacifica uses the microphone for business calls when you enable calling."
         }
-      ],
-      "@twilio/voice-react-native-sdk",
-      "./plugins/with-pacifica-messaging"
+      ]
     ],
     "experiments": {
       "typedRoutes": true

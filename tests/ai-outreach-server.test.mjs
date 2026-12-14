@@ -1,6 +1,6 @@
 import {test,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
-import {POST as sms} from '../app/api/twilio/messages/route.ts';
+import {POST as sms} from '../app/api/phone/messages/route.ts';
 import {POST as email} from '../app/api/email/messages/route.ts';
 import {assertAutomatedContact} from '../app/lib/automated-contact.ts';
 beforeEach(()=>{globalThis.testWorkspace={leads:[{id:1,name:'Test Person',phone:'8185550100',email:'test@example.com',stage:'New lead',outcome:'Not contacted',smsConsent:true,emailConsent:true}],profile:{businessAddress:'123 Test Street',emailConsentSources:[]}};globalThis.testDeliveries=[]});

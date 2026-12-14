@@ -33,7 +33,7 @@ export async function POST(request:Request){
     const type=mediaType(raw.type||"application/octet-stream").replace('audio/x-m4a','audio/mp4');
     if(channel==="sms"&&!smsTypes.has(type))return Response.json({error:"This file type cannot be sent by MMS. Use MP3, M4A, a photo or PDF, or attach it to an email."},{status:400});
     const maximum=channel==="sms"?(smsLargeMediaTypes.has(type)?4_500_000:450_000):8_000_000;
-    if(raw.size>maximum){const label=channel==="sms"&&!smsLargeMediaTypes.has(type)?"450 KB":"4.5 MB";return Response.json({error:`This file is too large for safe ${channel==="sms"?"Twilio MMS":"message"} delivery. Keep it under ${channel==="email"?"8 MB":label}.`},{status:413})}
+    if(raw.size>maximum){const label=channel==="sms"&&!smsLargeMediaTypes.has(type)?"450 KB":"4.5 MB";return Response.json({error:`This file is too large for safe ${channel==="sms"?"picture message":"message"} delivery. Keep it under ${channel==="email"?"8 MB":label}.`},{status:413})}
     const bytes=Buffer.from(await raw.arrayBuffer());
     const token=`${crypto.randomUUID().replaceAll("-","")}${crypto.randomUUID().replaceAll("-","")}`;
     const name=safeName(raw.name||messageAudioName(type),type);
@@ -41,7 +41,7 @@ export async function POST(request:Request){
     const record={workspaceId:workspace.userId,name,type,size:raw.size,base64:bytes.toString("base64"),expiresAt};
     await workspaceRedis(["SET",`pacifica:message-media:v1:${token}`,JSON.stringify(record),"EX",86400]);
     const requestOrigin=new URL(request.url).origin;
-    const base=(process.env.TWILIO_WEBHOOK_BASE_URL||requestOrigin).trim().replace(/\/$/,"");
+    const base=(process.env.TELNYX_WEBHOOK_BASE_URL||requestOrigin).trim().replace(/\/$/,"");
     if(!/^https:\/\//i.test(base))return Response.json({error:"Attachment delivery requires an HTTPS public base URL."},{status:503});
     return Response.json({ok:true,attachment:{url:`${base}/api/message-media/${token}`,name,type,size:raw.size,expiresAt}});
   }catch(error){return Response.json({error:error instanceof Error?error.message:"Attachment upload failed"},{status:500})}

@@ -5,7 +5,7 @@ export async function archiveMessageFiles(workspaceId:string,files:Array<{path:s
  const output:MessageAttachment[]=[];
  for(const file of files){
   const url=new URL(file.path);const token=url.pathname.match(/^\/api\/message-media\/([a-f0-9]{64})$/i)?.[1];
-  const allowed=new URL(process.env.TWILIO_WEBHOOK_BASE_URL||origin).origin;
+  const allowed=new URL(process.env.TELNYX_WEBHOOK_BASE_URL||origin).origin;
   if(!token||url.origin!==allowed)throw new Error('Attach a file using this workspace’s upload button.');
   const raw=await workspaceRedis(['GET',`pacifica:message-media:v1:${token}`]);
   if(typeof raw!=='string')throw new Error('Attachment expired. Please upload it again.');

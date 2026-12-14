@@ -1,4 +1,4 @@
-/** Local ringback is used only when Twilio reports no carrier early media. */
+/** Local ringback is used only when the carrier sends no carrier early media. */
 export function createRingbackTone(){
   let context:AudioContext|undefined;
   let gain:GainNode|undefined;

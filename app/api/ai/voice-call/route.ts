@@ -3,8 +3,7 @@ import {getPacificaAccess} from '../../../lib/clerk-access';
 import {accountAllows} from '../../../lib/account-access-policy';
 import {readStoredWorkspace,updateStoredWorkspace} from '../../../lib/workspace-storage';
 import {phoneAssignmentForWorkspace} from '../../../lib/phone-assignments';
-import {createVoiceRouteToken} from '../../../lib/voice-route-token';
-import {twilioClientIdentity} from '../../../lib/twilio-workspaces';
+import {telnyxConfigured} from '../../../lib/telnyx';
 import {aiConfigured,aiModel,aiProviderIssue} from '../../../lib/ai-provider';
 import {voiceMessageOptions,voiceCallingHours,voicePhone,voicePilotEligible,voicePilotPrompt,voiceQueue,voiceTools,voiceBackendPrompt,voiceOutcomes,cleanVoiceHistory,type VoiceOutcome,type VoicePilotRun} from '../../../lib/voice-pilot';
 import {reviewSources,type ReviewLead} from '../../../lib/review-sources';
@@ -37,9 +36,9 @@ export async function POST(request:Request){
  }
  if(body.action!=='start'||!Number.isSafeInteger(body.leadId)||typeof body.sdp!=='string'||!body.sdp.startsWith('v=0')||body.sdp.length>64000)return Response.json({error:'Select a saved contact and start from Pacifica.'},{status:400});
  if(typeof body.timezone!=='string'||!voiceCallingHours(body.timezone))return Response.json({error:'Call between 9 AM and 8 PM in the recipient’s time zone.'},{status:400});
- if(!aiConfigured()||!process.env.TWILIO_API_KEY_SECRET||!process.env.TWILIO_TWIML_APP_SID)return Response.json({error:'Connect OpenAI and Twilio in Settings first.'},{status:503});
+ if(!aiConfigured()||!telnyxConfigured())return Response.json({error:'Connect OpenAI and Telnyx in Settings first.'},{status:503});
  const assignment=await phoneAssignmentForWorkspace(access.userId,access.email);
- if(assignment?.provider!=='twilio')return Response.json({error:'Assign a Twilio number to this workspace first.'},{status:409});
+ if(!assignment)return Response.json({error:'Get a business number for this workspace first.'},{status:409});
  const runId:string=typeof body.requestId==='string'&&/^[a-f0-9-]{36}$/i.test(body.requestId)?body.requestId:randomUUID();let run:VoicePilotRun|undefined;
  try{
   request.signal.throwIfAborted();
@@ -62,8 +61,7 @@ export async function POST(request:Request){
   if(!response.ok)throw Object.assign(Error(aiProviderIssue({status:response.status,code:data.error?.code}).notice),{provider:true});
   if(typeof data.transport?.sdp!=='string'||!data.transport.sdp.startsWith('v=0'))throw Error('The voice provider did not return a usable connection. No phone call was placed.');
   await updateStoredWorkspace(access.userId,current=>{if(current.voicePilot?.id!==runId||current.voicePilot.state==='ended')throw Error('This call was stopped.');return {...current,voicePilot:{...current.voicePilot,state:'ready'}}});
-  const routeToken=await createVoiceRouteToken({workspaceId:access.userId,identity:twilioClientIdentity(access.userId),phoneNumber:assignment.phoneNumber,purpose:'ai-call',destination:run.phone,runId},process.env.TWILIO_API_KEY_SECRET,90);
-  return Response.json({runId,phone:run.phone,name:lead.name,sdp:data.transport.sdp,routeToken,greeting:`The phone has connected. Listen for a person, call-screening prompt or voicemail greeting and follow the screening/voicemail instructions. For a person, greet now. Say you are Ava, an AI assistant with ${business}, calling about an auto/home insurance comparison. Explain live transcription and ask permission to continue. Then listen. Once permitted, move directly to the first missing factual qualification question. Never claim a quote request or savings that the CRM does not establish.`},{headers:{'Cache-Control':'no-store'}});
+  return Response.json({runId,phone:run.phone,name:lead.name,sdp:data.transport.sdp,greeting:`The phone has connected. Listen for a person, call-screening prompt or voicemail greeting and follow the screening/voicemail instructions. For a person, greet now. Say you are Ava, an AI assistant with ${business}, calling about an auto/home insurance comparison. Explain live transcription and ask permission to continue. Then listen. Once permitted, move directly to the first missing factual qualification question. Never claim a quote request or savings that the CRM does not establish.`},{headers:{'Cache-Control':'no-store'}});
  }catch(error){
   if(run)await updateStoredWorkspace(access.userId,current=>current.voicePilot?.id===runId?{...current,voicePilot:{...current.voicePilot,state:'ended'},voicePilotHistory:cleanVoiceHistory(current.voicePilotHistory).map(h=>h.id===runId?{...h,outcome:'error',summary:'Voice setup did not complete.'}:h)}:current).catch(()=>{});
   return Response.json({error:error instanceof Error?error.message:'AI calling could not start. No phone call was placed.'},{status:409});

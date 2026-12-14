@@ -28,7 +28,7 @@ export function recordVoiceResult<T extends Workspace>(current:T,run:VoicePilotR
  }
  return {workspace:{...current,callLogs,voicePilotHistory:cleanVoiceHistory(current.voicePilotHistory).map(item=>item.id===run.id?{...item,outcome,summary:note}:item)},outcome,summary:note};
 }
-/** Twilio callbacks can arrive before or after the browser saves its AI result. */
+/** Telnyx call events can arrive before or after the browser saves its AI result. */
 export function reconcileVoiceStatus<T extends Workspace>(current:T,runId:string,callSid:string,phone:string):T{
  const history=cleanVoiceHistory(current.voicePilotHistory),entry=history.find(item=>item.id===runId&&item.phone===phone);
  const logs=current.callLogs as Log[],index=logs.findIndex(item=>item.callSid===callSid);

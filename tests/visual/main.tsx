@@ -112,7 +112,7 @@ window.fetch=async(input,init)=>{
   return Response.json({configured:true,items:reviewTasks,documents:[]});
  }
  if(!init?.method||init.method==='GET'){
-  if(url.pathname==='/api/twilio/messages')return Response.json({phone:'+12025550188',messages:[inboxMessage],sending:{configured:false,message:'Delivery is disabled in this fixture.'}});
+  if(url.pathname==='/api/phone/messages')return Response.json({phone:'+12025550188',messages:[inboxMessage],sending:{configured:false,message:'Delivery is disabled in this fixture.'}});
   if(url.pathname==='/api/email/messages')return Response.json({configured:false,provider:'none',from:'',message:'Delivery is disabled in this fixture.'});
   if(url.pathname==='/api/conversations')return Response.json({messages:[],nextCursor:null,providerCursor:null});
  }

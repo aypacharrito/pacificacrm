@@ -30,7 +30,7 @@ test('cloud sending skips failed numbers, persists every result, and concurrent 
 
 test('reply-interest route validates origin and refuses invented inbound messages',async()=>{
  const {POST}=await import('../../app/api/crm/reply-interest/route.ts');
- globalThis.testWorkspace=fixture();testWorkspace.leads[0].communications=[{id:'reply1',channel:'sms',direction:'inbound',body:'Yes',status:'received',provider:'twilio',sentAt:'2026-10-01T16:00:00Z'}];
+ globalThis.testWorkspace=fixture();testWorkspace.leads[0].communications=[{id:'reply1',channel:'sms',direction:'inbound',body:'Yes',status:'received',provider:'telnyx',sentAt:'2026-10-01T16:00:00Z'}];
  const body={leadId:1,replyId:'reply1',channel:'sms',interested:true};
  const request=(origin,data=body)=>new Request('https://example.test/api/crm/reply-interest',{method:'POST',headers:{'Content-Type':'application/json',origin},body:JSON.stringify(data)});
  assert.equal((await POST(request('https://elsewhere.test'))).status,403);

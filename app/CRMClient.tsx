@@ -40,7 +40,7 @@ import {createWorkspaceSaveQueue} from "./lib/workspace-save-queue";
 import { Activity, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { useDialogFocus } from "./hooks/use-dialog-focus";
-import type { Call, Device } from "@twilio/voice-sdk";
+import type { PhoneCall as Call, PhoneDevice as Device } from "./lib/telnyx-device";
 import WorkspaceLoadGate from "./components/WorkspaceLoadGate";
 import {mergeRecordingUpdates} from "./lib/recording-updates";
 import {desktopOutcomes,desktopWrapDraft} from "./lib/desktop-wrap-up";
@@ -296,7 +296,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [leadSort,setLeadSort]=useState("Newest");
   const [contactPage,setContactPage]=useState({key:"",page:0});
   const [phoneReady,setPhoneReady]=useState(false);
-  const [phoneStatus,setPhoneStatus]=useState("Checking Twilio setup…");
+  const [phoneStatus,setPhoneStatus]=useState("Checking phone setup…");
   const [muted,setMuted]=useState(false);
 
   const [dtmfDisplay,setDtmfDisplay]=useState("");
@@ -305,10 +305,9 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   useEffect(()=>()=>callDigits.clear(),[callDigits]);
   const [keypadOpen,setKeypadOpen]=useState(false);
   useEffect(()=>{if(keypadOpen&&view==="dialer"&&window.innerWidth>760)document.getElementById("manual-dial-number")?.focus({preventScroll:true})},[keypadOpen,view]);
-  const [callerId,setCallerId]=useState("Twilio number");
+  const [callerId,setCallerId]=useState("Business number");
   const [showPhoneSettings,setShowPhoneSettings]=useState(false);
-  const [phoneProvider,setPhoneProvider]=useState<"twilio"|"telnyx">("twilio");
-  const [callLogs,setCallLogs]=useState<CallLog[]>([]);
+    const [callLogs,setCallLogs]=useState<CallLog[]>([]);
   const [activeLine,setActiveLine]=useState<LeadLine>("home-auto");
   const [minerMode,setMinerMode]=useState<MinerMode>("commercial");
   const [dialerScope,setDialerScope]=useState<DialerScope>("crm");
@@ -367,9 +366,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const screeningRef=useRef<ReturnType<typeof createCallScreening>|null>(null);
   const quietCallAudioRef=useRef<ReturnType<typeof attachQuietCallAudio>|null>(null);
   const quietDialingRef=useRef(true);
-  const voiceProviderRef=useRef<"twilio"|"telnyx">("twilio");
   const voiceNumberRef=useRef("");
-  const voiceRouteTokenRef=useRef("");
   const watchdogRef=useRef<number|undefined>(undefined);
   const savedPostCallRef=useRef("");
   const postCallLogIdRef=useRef("");
@@ -541,8 +538,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     setLinkedEvent({source:query.get("connectedEvent")||undefined,day:/^\d{4}-\d{2}-\d{2}$/.test(day)?day:undefined,item:query.get("appointment")||undefined});
     openView("office");
   }
-  useEffect(()=>{if(!workspaceHydrated||!clerkEnabled||view!=="activity")return;let canceled=false;let refreshCount=0;const refresh=()=>{if(document.hidden)return;void (async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});const data=await response.json();if(!canceled&&Array.isArray(data.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,data.callLogs as CallLog[]));refreshCount+=1;if(refreshCount%6!==1)return;const recordingSids=callLogsRef.current.filter(log=>log.recordingSid&&!log.recordingUrl).map(log=>String(log.recordingSid)).slice(0,20);if(!recordingSids.length)return;const syncResponse=await fetch("/api/twilio/recordings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sync",recordingSids})});const synced=await syncResponse.json();if(!canceled&&syncResponse.ok&&Array.isArray(synced.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,synced.callLogs as CallLog[]))})().catch(()=>undefined)};const initial=window.setTimeout(refresh,0);const timer=window.setInterval(refresh,30000);return()=>{canceled=true;window.clearTimeout(initial);window.clearInterval(timer)}},[clerkEnabled,view,workspaceHydrated]);
-  const fetchToken=useCallback(async()=>{const response=await fetch("/api/twilio/token",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Calling is not configured");voiceRouteTokenRef.current=String(data.routeToken||"");voiceProviderRef.current=data.provider==="telnyx"?"telnyx":"twilio";voiceNumberRef.current=String(data.phoneNumber||"");return String(data.token)},[]);
+  useEffect(()=>{if(!workspaceHydrated||!clerkEnabled||view!=="activity")return;let canceled=false;let refreshCount=0;const refresh=()=>{if(document.hidden)return;void (async()=>{const response=await fetch("/api/crm/workspace",{cache:"no-store"});const data=await response.json();if(!canceled&&Array.isArray(data.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,data.callLogs as CallLog[]));refreshCount+=1;if(refreshCount%6!==1)return;const recordingSids=callLogsRef.current.filter(log=>log.recordingSid&&!log.recordingUrl).map(log=>String(log.recordingSid)).slice(0,20);if(!recordingSids.length)return;const syncResponse=await fetch("/api/phone/recordings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sync",recordingSids})});const synced=await syncResponse.json();if(!canceled&&syncResponse.ok&&Array.isArray(synced.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,synced.callLogs as CallLog[]))})().catch(()=>undefined)};const initial=window.setTimeout(refresh,0);const timer=window.setInterval(refresh,30000);return()=>{canceled=true;window.clearTimeout(initial);window.clearInterval(timer)}},[clerkEnabled,view,workspaceHydrated]);
+  const fetchToken=useCallback(async()=>{const response=await fetch("/api/phone/token",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Calling is not configured");voiceNumberRef.current=String(data.phoneNumber||"");return String(data.token)},[]);
   const configureClearVoice=useCallback(async(device:Device)=>{
     const preferences=readAudioPreferences();
     const audio=device.audio;
@@ -573,11 +570,10 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
       const token=await fetchToken();
       let device=deviceRef.current;
       if(!device){
-        if(voiceProviderRef.current==="telnyx")device=await (await import("./lib/telnyx-device")).createTelnyxDevice(token,voiceNumberRef.current) as unknown as Device;
-        else{const sdk=await import("@twilio/voice-sdk");device=new sdk.Device(token,{logLevel:1,closeProtection:true,allowIncomingWhileBusy:true})}
+        device=await (await import("./lib/telnyx-device")).createTelnyxDevice(token,voiceNumberRef.current);
         deviceRef.current=device;
         device.on("tokenWillExpire",async()=>{try{device?.updateToken(await fetchToken())}catch(error){setPhoneStatus(error instanceof Error?error.message:"Token refresh failed")}});
-        device.on("error",error=>{const code="code" in error&&error.code!=null?` ${String(error.code)}`:"";const provider=voiceProviderRef.current==="telnyx"?"Telnyx":"Twilio";setPhoneStatus(`${provider}${code}: ${error.message}`);setToast(`${provider}${code}: ${error.message}`)});
+        device.on("error",error=>{const code="code" in error&&error.code!=null?` ${String(error.code)}`:"";setPhoneStatus(`Telnyx${code}: ${error.message}`);setToast(`Telnyx${code}: ${error.message}`)});
         device.on("registered",()=>{setPhoneAvailable(true);setPhoneStatus("Secure line available")});
         device.on("unregistered",()=>{setPhoneAvailable(false);setPhoneStatus("Inbound calls paused · outbound still ready")});
         device.on("incoming",call=>{
@@ -630,8 +626,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   },[configureClearVoice,fetchToken]);
   const refreshPhoneStatus=useCallback(async()=>{
     try{
-      const response=await fetch("/api/twilio/status",{cache:"no-store"});const data=await response.json();
-      setPhoneReady(Boolean(data.configured));setPhoneProvider(data.provider==="telnyx"?"telnyx":"twilio");if(data.phoneNumber)setCallerId(String(data.phoneNumber));
+      const response=await fetch("/api/phone/status",{cache:"no-store"});const data=await response.json();
+      setPhoneReady(Boolean(data.configured));if(data.phoneNumber)setCallerId(String(data.phoneNumber));
       setPhoneStatus(data.configured?`${data.phoneNumber} ready over Wi-Fi`:data.phoneNumber==="No number assigned"?"Assign this workspace a number in Phone Number Center":"Secure API key still needed");
       if(data.configured&&!deviceRef.current)void ensureDevice().then(async device=>{
         const nativeDesktop=Boolean((window as unknown as {pacificaDesktop?:{isDesktop?:boolean}}).pacificaDesktop?.isDesktop);
@@ -640,7 +636,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
           catch(error){setPhoneAvailable(false);setPhoneStatus(error instanceof Error?error.message:"Incoming-call registration needs attention")}
         }else setPhoneStatus(`${data.phoneNumber} ready · one-click dialing enabled`);
       }).catch(error=>setPhoneStatus(error instanceof Error?error.message:"Phone setup needs attention"));
-    }catch{setPhoneStatus("Unable to check Twilio setup")}
+    }catch{setPhoneStatus("Unable to check phone setup")}
   },[ensureDevice]);
   useEffect(()=>{const timer=window.setTimeout(()=>void refreshPhoneStatus(),0);return()=>{window.clearTimeout(timer);if(nextCallTimerRef.current)window.clearTimeout(nextCallTimerRef.current);if(audioDeviceChangeTimerRef.current)window.clearTimeout(audioDeviceChangeTimerRef.current);audioDeviceChangeTimerRef.current=undefined;deviceRef.current?.destroy();deviceRef.current=null;deviceInitPromiseRef.current=null;clearVoiceProcessorRef.current=null}},[refreshPhoneStatus]);
   function finalizeLog(outcome:string,status:string,errorCode?:string){
@@ -844,8 +840,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
       const clearVoiceActive=await configureClearVoice(device);
       if(attemptId!==callAttemptRef.current||advancingRef.current)return;
       let signalingExpired=false;let signalingTimer:number|undefined;
-      const connectPromise=device.connect({params:{To:number,RouteToken:voiceRouteTokenRef.current,RingTimeout:String(workspaceProfile.dialerRingTimeoutSeconds)}}).then(call=>{if(signalingExpired||attemptId!==callAttemptRef.current||advancingRef.current)call.disconnect();return call});
-      const call=await Promise.race([connectPromise,new Promise<never>((_,reject)=>{signalingTimer=window.setTimeout(()=>{signalingExpired=true;reject(new Error("Twilio signaling timed out after 15 seconds"))},15000)})]).finally(()=>window.clearTimeout(signalingTimer));
+      const connectPromise=device.connect({params:{To:number}}).then(call=>{if(signalingExpired||attemptId!==callAttemptRef.current||advancingRef.current)call.disconnect();return call});
+      const call=await Promise.race([connectPromise,new Promise<never>((_,reject)=>{signalingTimer=window.setTimeout(()=>{signalingExpired=true;reject(new Error("The phone service didn't answer within 15 seconds"))},15000)})]).finally(()=>window.clearTimeout(signalingTimer));
       if(attemptId!==callAttemptRef.current||advancingRef.current){call.disconnect();return}
       callRef.current=call;
       const listenThroughCall=!wasManual&&autoDialRef.current&&workspaceProfile.dialerRingTimeoutSeconds===30;
@@ -869,7 +865,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
       };
       const callScreen=screenThisCall?createCallScreening({
         callSid:()=>String(call.parameters?.CallSid||""),
-        read:async sid=>{const response=await fetch(`/api/twilio/status?callSid=${encodeURIComponent(sid)}`,{cache:"no-store",signal:AbortSignal.timeout(1800)});if(!response.ok)throw new Error("Call screening unavailable");return (await response.json()).result},
+        read:async sid=>{const response=await fetch(`/api/phone/status?callSid=${encodeURIComponent(sid)}`,{cache:"no-store",signal:AbortSignal.timeout(1800)});if(!response.ok)throw new Error("Call screening unavailable");return (await response.json()).result},
         connect:markConnected,
         skip:result=>{if(!isCurrentCall())return;finishCall(wasManual,currentLeadId,`${result} · continuing`,result,undefined,attemptId,true);call.disconnect()},
       }):null;
@@ -899,7 +895,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
           let terminal="";
           for(let check=0;check<8&&sid&&!terminal&&isCurrentCall();check++){
             try{
-              const response=await fetch(`/api/twilio/status?callSid=${encodeURIComponent(sid)}`,{cache:"no-store",signal:AbortSignal.timeout(1800)});
+              const response=await fetch(`/api/phone/status?callSid=${encodeURIComponent(sid)}`,{cache:"no-store",signal:AbortSignal.timeout(1800)});
               if(response.ok){
                 const data=await response.json() as {result?:{detectionStatus?:string}|null};
                 const status=String(data.result?.detectionStatus||"").toLowerCase();
@@ -986,7 +982,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     const sid=callRef.current?.parameters?.CallSid||"";if(!sid||recordingBusy)return;
     if(!recordingSid&&!window.confirm("Confirm that every person on this call has received the legally required recording disclosure and consented. Start recording?"))return;
     setRecordingBusy(true);
-    try{const response=await fetch("/api/twilio/recordings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:recordingSid?"stop":"start",callSid:sid,recordingSid,leadId:currentCallLeadId||0,consentConfirmed:!recordingSid})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Recording request failed");if(recordingSid){if(currentLogRef.current)currentLogRef.current.recordingStatus="processing";setRecordingSid("");setToast("Recording stopped · processing securely for Reports")}else{const nextSid=String(data.recordingSid||"");if(currentLogRef.current){currentLogRef.current.recordingSid=nextSid;currentLogRef.current.recordingStatus="in-progress"}setRecordingSid(nextSid);setToast("Recording started after consent confirmation")}}catch(error){setToast(error instanceof Error?error.message:"Recording request failed")}finally{setRecordingBusy(false)}
+    try{const response=await fetch("/api/phone/recordings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:recordingSid?"stop":"start",callSid:sid,leadId:currentCallLeadId||0,consentConfirmed:!recordingSid})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Recording request failed");if(recordingSid){if(currentLogRef.current)currentLogRef.current.recordingStatus="processing";setRecordingSid("");setToast("Recording stopped · processing securely for Reports")}else{const nextSid=String(data.recordingSid||"");if(currentLogRef.current){currentLogRef.current.recordingSid=nextSid;currentLogRef.current.recordingStatus="in-progress"}setRecordingSid(nextSid);setToast("Recording started after consent confirmation")}}catch(error){setToast(error instanceof Error?error.message:"Recording request failed")}finally{setRecordingBusy(false)}
   }
   function pauseQueue(){resumeAfterWrapRef.current=false;setResumeAfterWrap(false);stopAutoDial("Auto dialing paused — finish the current call or wrap-up safely")}
   function callTypedNumber(){
@@ -1489,7 +1485,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     </aside>
 
     <section className="workspace">
-      <header className="topbar">{view==="cove"?<CoveHeading name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} activity={aiActivity}/>:<div className="workspace-location"><Icon name={nav.find(([id])=>id===view)?.[2]||"gear"}/><span>{t(nav.find(([id])=>id===view)?.[1]||"Settings")}</span></div>}<div className="caller-id"><small>Caller ID</small><b>{callerId}</b></div><div className="lead-line-switch" role="group" aria-label="Lead queue"><button className={activeLine==="life"?"active":""} aria-pressed={activeLine==="life"} disabled={dialing} onClick={()=>switchLine("life")}>{queueLabel("life",workspaceProfile.mode)}</button><button className={activeLine==="home-auto"?"active":""} aria-pressed={activeLine==="home-auto"} disabled={dialing} onClick={()=>switchLine("home-auto")}>{queueLabel("home-auto",workspaceProfile.mode)}</button></div><div className="top-actions"><ReleaseUpdateNotice busy={dialing||Boolean(incomingCall)||Boolean(postCallLeadId)||showNewLead||Boolean(selectedLead)||!/saved|synced/i.test(workspaceSyncStatus)}/>{workspaceHydrated&&workspaceProfile.onboardingCompleted&&<WorkspaceTour workspaceId={workspaceId} canManageAppearance={isOwner} onNavigate={id=>{if(id==="settings")setSettingsSection("workspace");openView(id as View)}}/>}<button className={`inbound-availability ${phoneAvailable?"available":""}`} disabled={!phoneReady||dialing} aria-label={phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} title={!phoneReady?"Assign this workspace a Twilio number first":phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} onClick={()=>void togglePhoneAvailability()}><i/>{phoneAvailable?"Available":"Go available"}</button><span className="workspace-sync" title="Leads, calls, and settings save automatically"><i/>{workspaceSyncStatus}</span><span className="connection" title={provider}><Icon name="wifi"/><span>{provider}</span></span><button className={`notification ${dueLeadCount?"has-alerts":""}`} aria-label={`${dueLeadCount} follow-ups due`} title={`${dueLeadCount} follow-ups due`} onClick={()=>setView("today")}><Icon name="bell"/>{dueLeadCount>0&&<em>{Math.min(99,dueLeadCount)}</em>}</button>{clerkEnabled&&<ClerkTopAuth/>}<input ref={scanInputRef} hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={event=>{const files=Array.from(event.currentTarget.files||[]);event.currentTarget.value="";void scanDocument(files)}}/><input ref={inputRef} hidden type="file" accept=".csv,.txt,.tsv" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";importFile(file)}}/></div></header>
+      <header className="topbar">{view==="cove"?<CoveHeading name={visibleAssistantName} onRename={clerkEnabled?renameAssistant:undefined} activity={aiActivity}/>:<div className="workspace-location"><Icon name={nav.find(([id])=>id===view)?.[2]||"gear"}/><span>{t(nav.find(([id])=>id===view)?.[1]||"Settings")}</span></div>}<div className="caller-id"><small>Caller ID</small><b>{callerId}</b></div><div className="lead-line-switch" role="group" aria-label="Lead queue"><button className={activeLine==="life"?"active":""} aria-pressed={activeLine==="life"} disabled={dialing} onClick={()=>switchLine("life")}>{queueLabel("life",workspaceProfile.mode)}</button><button className={activeLine==="home-auto"?"active":""} aria-pressed={activeLine==="home-auto"} disabled={dialing} onClick={()=>switchLine("home-auto")}>{queueLabel("home-auto",workspaceProfile.mode)}</button></div><div className="top-actions"><ReleaseUpdateNotice busy={dialing||Boolean(incomingCall)||Boolean(postCallLeadId)||showNewLead||Boolean(selectedLead)||!/saved|synced/i.test(workspaceSyncStatus)}/>{workspaceHydrated&&workspaceProfile.onboardingCompleted&&<WorkspaceTour workspaceId={workspaceId} canManageAppearance={isOwner} onNavigate={id=>{if(id==="settings")setSettingsSection("workspace");openView(id as View)}}/>}<button className={`inbound-availability ${phoneAvailable?"available":""}`} disabled={!phoneReady||dialing} aria-label={phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} title={!phoneReady?"Get a business number for this workspace first":phoneAvailable?"Available for incoming calls":"Go available for incoming calls"} onClick={()=>void togglePhoneAvailability()}><i/>{phoneAvailable?"Available":"Go available"}</button><span className="workspace-sync" title="Leads, calls, and settings save automatically"><i/>{workspaceSyncStatus}</span><span className="connection" title={provider}><Icon name="wifi"/><span>{provider}</span></span><button className={`notification ${dueLeadCount?"has-alerts":""}`} aria-label={`${dueLeadCount} follow-ups due`} title={`${dueLeadCount} follow-ups due`} onClick={()=>setView("today")}><Icon name="bell"/>{dueLeadCount>0&&<em>{Math.min(99,dueLeadCount)}</em>}</button>{clerkEnabled&&<ClerkTopAuth/>}<input ref={scanInputRef} hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={event=>{const files=Array.from(event.currentTarget.files||[]);event.currentTarget.value="";void scanDocument(files)}}/><input ref={inputRef} hidden type="file" accept=".csv,.txt,.tsv" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";importFile(file)}}/></div></header>
 
       {folderMounted&&<LocalFolderImport key={`folder:${workspaceId}`} workspaceId={workspaceId} instruction={folderInstruction} expanded={folderOpen} onOpen={()=>openFolder()} onClose={()=>setFolderOpen(false)} onAdd={addFolderContacts}/>}
       {isOwner&&workspaceProfile.mode==="insurance"&&<AiVoicePilot key={`ava:${workspaceId}`} expanded={avaOpen} onOpen={openAva} onClose={()=>setAvaOpen(false)} leads={allLeads} busy={dialing||autoDialing||Boolean(incomingCall)||Boolean(postCallLeadId)} onActive={active=>{aiVoiceActive.current=active}} onState={setAva} onControls={setAvaControls}/>}
@@ -1622,7 +1618,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
             {isPlatformOwner&&settingsSection==="accounts"&&<section className="settings-section"><AccountAccessPanel onFeaturesChange={setEnabledTools}/></section>}
             {settingsSection==="workspace"&&<section className="settings-section"><WorkspaceProfileSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="team"&&<section className="settings-section"><TeamManagement profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
-            {settingsSection==="phone"&&<section className="settings-section"><div className="phone-setup-layout"><PhoneSettings ensureDevice={ensureDevice}/><div className="phone-setup-side"><div className="provider-card"><div><span className="eyebrow">Voice provider</span><h2>{callerId}</h2></div><div className={`twilio-selected ${phoneReady?"":"waiting"}`}><i/> {phoneReady?"CONFIGURED":"NEEDS ATTENTION"}</div></div>{phoneProvider==="telnyx"?<article className="setup-help"><span>Telnyx</span><p>Calls and texts for this number go through Telnyx. Set it up in Phone Number Center below.</p></article>:<article className="setup-help"><span>Twilio voice webhook</span><code>https://pacificacrm.com/api/twilio/voice</code><p>HTTP POST</p><a href="/api/twilio/diagnostics" target="_blank" rel="noreferrer">Diagnostics ↗</a></article>}<PhoneWorkspaceSetup phoneNumber={callerId} workspaceId={workspaceId} onAssigned={()=>void refreshPhoneStatus()}/></div></div>{isPlatformOwner&&<PhoneNumberCenter currentWorkspaceId={workspaceId} onAssignmentChange={()=>void refreshPhoneStatus()}/>}</section>}
+            {settingsSection==="phone"&&<section className="settings-section"><div className="phone-setup-layout"><PhoneSettings ensureDevice={ensureDevice}/><div className="phone-setup-side"><div className="provider-card"><div><span className="eyebrow">Voice provider</span><h2>{callerId}</h2></div><div className={`provider-selected ${phoneReady?"":"waiting"}`}><i/> {phoneReady?"CONFIGURED":"NEEDS ATTENTION"}</div></div><article className="setup-help"><span>Telnyx</span><p>Calls and texts for this number go through Telnyx.{isPlatformOwner?" Set it up in Phone Number Center below.":""}</p></article><PhoneWorkspaceSetup phoneNumber={callerId} workspaceId={workspaceId} onAssigned={()=>void refreshPhoneStatus()}/></div></div>{isPlatformOwner&&<PhoneNumberCenter currentWorkspaceId={workspaceId} onAssignmentChange={()=>void refreshPhoneStatus()}/>}</section>}
             {settingsSection==="integrations"&&<section className="settings-section settings-integrations">{isPlatformOwner&&<ProviderSecretSettings/>}<article className="smart-connect"><header><div><span>Lead delivery</span><h2>Inbound API</h2></div><strong className="connected"><i/> READY</strong></header><dl className="lead-api-details"><div><dt>Posting URL</dt><dd>https://pacificacrm.com/api/integrations/leads?workspace={workspaceId}&amp;source=PROVIDER_NAME</dd></div><div><dt>Method</dt><dd>POST · application/json</dd></div><div><dt>Header name</dt><dd>x-pacifica-webhook-secret</dd></div><div><dt>Header value</dt><dd>LEAD_WEBHOOK_SECRET in the server environment</dd></div></dl><div><button onClick={saveLeadFeedConnection}>Check leads</button><small>{leadFeedStatus}</small></div></article><ConnectedAccounts callback={connectedCallback}/><EmailWorkspaceSetup/><GmailTriagePanel/></section>}
       {settingsSection==="billing"&&<div className="settings-section billing-view"><header className="module-bar"><span className="eyebrow">Plans &amp; billing</span></header><div className="pricing-grid">{(Object.keys(pacificaPlans) as Array<keyof typeof pacificaPlans>).map(key=>{const plan=pacificaPlans[key];return <article key={key} className={key==="team"?"featured":""}>{key==="team"&&<em>Most popular</em>}<span>{plan.name.toUpperCase()}</span><h2>${plan.monthlyPrice}<small>/month</small></h2><p>{plan.description}</p><ul><li>{plan.seats}</li><li>Contacts, calendar and reporting</li><li>Power dialer, SMS and email</li><li>AI drafts and document intake</li><li>Industry workspace settings</li></ul><button disabled={Boolean(checkoutPlan)} onClick={()=>void subscribe(key)}>{checkoutPlan===key?"Opening secure checkout…":`Choose ${plan.name}`}</button></article>})}</div><PlanComparison/><div className="membership-actions"><button onClick={()=>void manageMembership()}>Manage subscription</button><span>Update payment details, download invoices, or manage your plan securely through Stripe.</span></div><section className="billing-compliance"><div><span>RESPONSIBLE OUTREACH, BUILT IN</span><h2>Clear safeguards protect your team and your customers.</h2><p>Every account agrees to follow consent, Do Not Call, calling-hour, licensing, and recording requirements. Pacifica automatically blocks several unsafe actions and may suspend noncompliant campaigns.</p></div><a href="/terms" target="_blank">View compliance terms ↗</a></section><p className="billing-note">Prices exclude communication usage, applicable taxes, and optional carrier-data integrations. Billing and subscription management are securely processed by Stripe.</p></div>}
             {settingsSection==="system"&&<section className="settings-section"><SystemHealthPanel/><ConnectedHealth onSettings={openConnectedSettings}/></section>}

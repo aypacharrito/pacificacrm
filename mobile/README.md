@@ -91,7 +91,7 @@ For iOS:
 npx eas-cli@latest build --profile development --platform ios
 ```
 
-This app intentionally uses a development build because Clerk native UI, push notifications, and later Twilio native Voice work belong in a dev build rather than Expo Go.
+This app intentionally uses a development build because Clerk native UI, push notifications, and later native Telnyx calling belong in a dev build rather than Expo Go.
 
 ## Expo project ID
 
@@ -100,7 +100,7 @@ When you run `eas init` from the `mobile/` directory, select the existing **paci
 
 ## Native phone calling next
 
-This package currently uses the device dialer for outbound calls. The repository roadmap correctly calls for a later native Twilio Voice phase with CallKit/Android Telecom. Do not paste Twilio Account SID/Auth Token into this app. That phase should request short-lived access tokens from Pacifica's server.
+This package currently uses the device dialer for outbound calls. The repository roadmap correctly calls for a later native Telnyx calling phase with CallKit/Android Telecom. Do not paste the Telnyx API key into this app. That phase should request short-lived access tokens from Pacifica's server.
 
 ## Data safety
 
@@ -134,7 +134,7 @@ permissions, signed-in AI extraction and saving still require a device check.
 ## Install without the App Store (1.2.0)
 
 - **Android:** `eas build --platform android --profile preview` makes an APK. Open the build link on the phone and install it.
-- **iPhone:** needs a paid Apple Developer account. Register the phone once with `eas device:create` (scan the QR code on the iPhone), then `eas build --platform ios --profile preview`. The build link installs only on registered iPhones (up to 100 a year). Expo Go cannot run Pacifica because it has native Twilio calling and Clerk sign-in.
+- **iPhone:** needs a paid Apple Developer account. Register the phone once with `eas device:create` (scan the QR code on the iPhone), then `eas build --platform ios --profile preview`. The build link installs only on registered iPhones (up to 100 a year). Expo Go cannot run Pacifica because it has native Clerk sign-in.
 
 ## Over-the-air updates
 

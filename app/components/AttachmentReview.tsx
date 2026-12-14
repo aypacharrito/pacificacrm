@@ -17,7 +17,7 @@ export default function AttachmentReview({leads}:{leads:Contact[]}){
   const check=async()=>{
    if(running.current||document.visibilityState==='hidden')return;
    for(const contact of current.current)for(const message of contact.communications||[])for(const [index,file] of (message.attachments||[]).entries()){
-    if(!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)||!/^\/api\/(message-media|email\/media|twilio\/messages)\//.test(file.url))continue;
+    if(!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)||!/^\/api\/(message-media|email\/media)\//.test(file.url))continue;
     const key=`${contact.id}:${message.id}:${index}:${file.url}`;if(reviewed.current.has(key))continue;
     reviewed.current.add(key);await review({leadId:contact.id,messageId:message.id,index});return;
    }
