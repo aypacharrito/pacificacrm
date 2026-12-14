@@ -19,6 +19,7 @@ function redis(command){
   if(name==='SADD'){const set=new Set(JSON.parse(store.get(key)||'[]'));set.add(rest[0]);store.set(key,JSON.stringify([...set]));return 1}
   if(name==='SREM'){const set=new Set(JSON.parse(store.get(key)||'[]'));set.delete(rest[0]);store.set(key,JSON.stringify([...set]));return 1}
   if(name==='SMEMBERS')return JSON.parse(store.get(key)||'[]');
+  if(name==='SPOP'){const items=JSON.parse(store.get(key)||'[]');const item=items.shift();store.set(key,JSON.stringify(items));return item??null}
   throw new Error(`unexpected redis ${name}`);
 }
 globalThis.fetch=async(input,init={})=>{
@@ -258,4 +259,54 @@ test('auto: only the workspace owner gets a number bought',async()=>{
   globalThis.testAccess={allowed:true,role:'manager',userId:'ws_test',email:'agent@example.com'};
   assert.equal((await post(numbersRoute,{action:'auto'})).status,403);
   assert.equal(telnyxCalls.some(call=>call.path==='/number_orders'),false);
+});
+
+const provisioning=await import('../../app/lib/phone-provisioning.ts');
+
+test('teammates: each gets their own number and calls out on it; the owner keeps the workspace number',async()=>{
+  await connectedWorkspace();
+  const {assignment,created}=await provisioning.provisionWorkspaceNumber({workspaceId:'ws_test',memberId:'user_agent',email:'agent@example.com',name:'Agent'},{phone:'+17477660422'},'auto:teammate');
+  assert.equal(created,true);
+  assert.equal(assignment.memberId,'user_agent');
+  assert.equal((await assignments.phoneAssignmentForWorkspace('ws_test')).phoneNumber,'+17477660422','owner line untouched');
+  assert.equal((await assignments.phoneAssignmentForMember('ws_test','user_agent')).phoneNumber,assignment.phoneNumber);
+  assert.equal((await assignments.phoneAssignmentForMember('ws_test','user_nobody')).phoneNumber,'+17477660422','falls back to the workspace number');
+  assert.equal((await assignments.phoneAssignmentForNumber(assignment.phoneNumber)).workspaceId,'ws_test','texts and calls to it land in the workspace');
+  telnyxReplies['POST /credential_connections']={data:{id:'cc_agent'}};
+  telnyxReplies['POST /telephony_credentials']={data:{id:'cred_agent',sip_username:'agentSIP'}};
+  telnyxReplies['POST /telephony_credentials/cred_agent/token']='aaa.bbb.ccc';
+  globalThis.testAccess={allowed:true,role:'agent',userId:'ws_test',accountUserId:'user_agent',email:'agent@example.com'};
+  const body=await (await tokenRoute.GET(new Request('https://pacifica.test/api/phone/token'))).json();
+  assert.equal(body.phoneNumber,assignment.phoneNumber);
+  assert.equal(telnyxCalls.find(call=>call.path==='/credential_connections').body.outbound.ani_override,assignment.phoneNumber,'caller ID is the teammate\'s own');
+  assert.equal(await telnyx.telnyxWorkspaceForConnection('cc_agent'),'ws_test','call events still belong to the workspace');
+});
+
+test('teammates: a call to their number rings their own login',async()=>{
+  await connectedWorkspace();
+  await assignments.savePhoneAssignment({provider:'telnyx',workspaceId:'ws_test',memberId:'user_agent',workspaceEmail:'agent@example.com',workspaceName:'Agent',phoneNumber:'+17475550101',phoneSid:'num_2',smsStatus:'registration-required',assignedAt:'',assignedBy:'test'});
+  await assignments.telephonySet('telnyx:login:ws_test',JSON.stringify({workspaceId:'ws_test',phoneNumber:'+17477660422',connectionId:'cc_1',credentialId:'cred_1',sipUsername:'ownerSIP'}));
+  const secret=await telnyx.telnyxUrlSecret('voice');
+  const call=to=>voiceRoute.POST(new Request(`https://pacifica.test/api/telnyx/voice?k=${secret}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({CallSid:'v3:abc',From:'+18185550100',To:to}).toString()}));
+  assert.match(await (await call('+17475550101')).text(),/sip:ownerSIP@/,'rings the workspace until the teammate has signed in once');
+  await assignments.telephonySet('telnyx:login:ws_test_user_agent',JSON.stringify({workspaceId:'ws_test',phoneNumber:'+17475550101',connectionId:'cc_agent',credentialId:'cred_agent',sipUsername:'agentSIP'}));
+  assert.match(await (await call('+17475550101')).text(),/sip:agentSIP@/);
+  assert.match(await (await call('+17477660422')).text(),/sip:ownerSIP@/);
+});
+
+test('teammates: a removed teammate\'s number is reused for the next one instead of buying another',async()=>{
+  await connectedWorkspace();
+  const first=(await provisioning.provisionWorkspaceNumber({workspaceId:'ws_test',memberId:'user_a',email:'a@example.com'},{},'auto:teammate')).assignment;
+  await assignments.retireMemberLine('ws_test','user_a');
+  assert.equal(await assignments.phoneAssignmentForLine('ws_test','user_a'),null);
+  const second=await provisioning.provisionWorkspaceNumber({workspaceId:'ws_test',memberId:'user_b',email:'b@example.com'},{},'auto:teammate');
+  assert.equal(second.assignment.phoneNumber,first.phoneNumber);
+  assert.equal(telnyxCalls.filter(call=>call.path==='/number_orders').length,1,'only one number ever bought');
+});
+
+test('teammates: texts they send by hand go out from their own number',async()=>{
+  await connectedWorkspace('registered');
+  await assignments.savePhoneAssignment({provider:'telnyx',workspaceId:'ws_test',memberId:'user_agent',workspaceEmail:'agent@example.com',workspaceName:'Agent',phoneNumber:'+17475550101',phoneSid:'num_2',smsStatus:'registered',assignedAt:'',assignedBy:'test'});
+  assert.equal((await outbound.outboundSmsStatus('ws_test','','user_agent')).from,'+17475550101');
+  assert.equal((await outbound.outboundSmsStatus('ws_test')).from,'+17477660422');
 });

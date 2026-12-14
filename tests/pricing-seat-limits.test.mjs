@@ -19,3 +19,9 @@ test("Member creation and reactivation both check capacity",()=>{
   assert.ok(text.includes("if(!replacing?.active)"));
   assert.ok(text.includes("if(active&&!member.active)"));
 });
+test("Teammate numbers follow seats: bought after the seat check, returned as spares when a seat frees up",()=>{
+  const text=readFileSync(new URL("../app/api/team/members/route.ts",import.meta.url),"utf8");
+  assert.ok(text.indexOf("seatCapacityError(access.userId,roster)")<text.indexOf("await giveTeammateNumber(access.userId,member)"),"a number is only bought once the seat is allowed");
+  assert.match(text,/retireMemberLine\(access\.userId,member\.userId\)/);
+  assert.match(text,/Upgrade in Settings → Plans & Billing/);
+});

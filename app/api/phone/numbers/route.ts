@@ -1,7 +1,7 @@
 import {getPacificaAccess} from "../../../lib/clerk-access";
 import {isClerkConfigured} from "../../../lib/clerk-config";
 import {isHostedRuntime} from "../../../lib/hosted-runtime";
-import {phoneAssignmentForWorkspace} from "../../../lib/phone-assignments";
+import {phoneAssignmentForMember,phoneAssignmentForWorkspace,teammateId} from "../../../lib/phone-assignments";
 import {normalizePhone} from "../../../lib/phone-format";
 import {MAX_MONTHLY_USD,MAX_UPFRONT_USD,NumberAlreadyAssigned,NumberBusy,buyNumberForWorkspace,ordinaryLocalNumber,provisionWorkspaceNumber,provisioningAvailable} from "../../../lib/phone-provisioning";
 import {TelnyxError,cleanAreaCode,quoteTelnyxNumber,searchTelnyxNumbers} from "../../../lib/telnyx";
@@ -19,7 +19,7 @@ const money=(value:string)=>{const amount=Number(value);return Number.isFinite(a
 export async function GET(){
   const access=await workspaceOwner();
   if(!access)return Response.json({error:"An active Pacifica subscription is required."},{status:403});
-  const assignment=await phoneAssignmentForWorkspace(access.userId,access.email).catch(()=>null);
+  const assignment=await phoneAssignmentForMember(access.userId,teammateId(access)).catch(()=>null);
   const canManage=access.role==="owner";
   const available=provisioningAvailable();
   return Response.json({

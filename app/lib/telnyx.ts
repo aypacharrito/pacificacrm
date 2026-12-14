@@ -241,15 +241,17 @@ function parsedLogin(value:unknown):TelnyxLogin|null{
   try{const item=JSON.parse(value) as TelnyxLogin;return item.credentialId&&item.connectionId&&item.sipUsername?item:null}catch{return null}
 }
 
-export async function telnyxLoginForWorkspace(workspaceId:string){return parsedLogin(await telephonyGet(loginKey(workspaceId)))}
+/** The browser login of one phone line (the workspace ID, or lineId(workspace, teammate)). */
+export async function telnyxLoginForWorkspace(line:string){return parsedLogin(await telephonyGet(loginKey(line)))}
 
 /**
- * Each workspace gets its own credential connection whose caller ID is locked
- * to that workspace's number, so one agency can never call out as another.
+ * Each phone line gets its own credential connection whose caller ID is locked to that line's number, so one agency
+ * can never call out as another and each teammate calls out on their own number. `line` is the workspace ID for the
+ * owner's line or lineId(workspace, teammate); call events always resolve to `workspaceId`.
  */
-export async function ensureTelnyxLogin(workspaceId:string,phoneNumber:string,setup:TelnyxSetup){
+export async function ensureTelnyxLogin(line:string,phoneNumber:string,setup:TelnyxSetup,workspaceId=line){
   const normalized=normalizePhone(phoneNumber);
-  const existing=await telnyxLoginForWorkspace(workspaceId);
+  const existing=await telnyxLoginForWorkspace(line);
   const outbound={outbound_voice_profile_id:setup.outboundVoiceProfileId,ani_override:normalized,ani_override_type:"always"};
   const eventsUrl=await telnyxWebhookUrl("calls");
   // Call events (answered, hung up, recording saved) come back to Pacifica. Calls are never parked.
@@ -258,24 +260,24 @@ export async function ensureTelnyxLogin(workspaceId:string,phoneNumber:string,se
     if(existing.phoneNumber!==normalized||existing.events!==eventsUrl){
       await telnyxRequest(`/credential_connections/${encodeURIComponent(existing.connectionId)}`,{method:"PATCH",body:{outbound,...events}});
       const updated={...existing,phoneNumber:normalized,events:eventsUrl};
-      await telephonySet(loginKey(workspaceId),JSON.stringify(updated));
+      await telephonySet(loginKey(line),JSON.stringify(updated));
       await telephonySet(connectionKey(existing.connectionId),workspaceId);
       return updated;
     }
     return existing;
   }
-  if(!await telephonyLock(`${loginKey(workspaceId)}:creating`,60))throw new TelnyxError("Calling is being set up. Try again in a few seconds.");
+  if(!await telephonyLock(`${loginKey(line)}:creating`,60))throw new TelnyxError("Calling is being set up. Try again in a few seconds.");
   const connection=await telnyxRequest<{data:{id:string}}>("/credential_connections",{method:"POST",body:{
-    connection_name:`Pacifica ${workspaceId.slice(-12)}`,
+    connection_name:`Pacifica ${line.slice(-12)}`,
     user_name:`pac${randomText(20)}`,
     password:randomText(32,"abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"),
     sip_uri_calling_preference:"internal",
     outbound,
     ...events,
   }});
-  const credential=await telnyxRequest<{data:{id:string;sip_username:string}}>("/telephony_credentials",{method:"POST",body:{connection_id:connection.data.id,name:`pacifica-${workspaceId}`.slice(0,64)}});
+  const credential=await telnyxRequest<{data:{id:string;sip_username:string}}>("/telephony_credentials",{method:"POST",body:{connection_id:connection.data.id,name:`pacifica-${line}`.slice(0,64)}});
   const login:TelnyxLogin={workspaceId,phoneNumber:normalized,connectionId:connection.data.id,credentialId:credential.data.id,sipUsername:credential.data.sip_username,events:eventsUrl};
-  await telephonySet(loginKey(workspaceId),JSON.stringify(login));
+  await telephonySet(loginKey(line),JSON.stringify(login));
   await telephonySet(connectionKey(connection.data.id),workspaceId);
   return login;
 }

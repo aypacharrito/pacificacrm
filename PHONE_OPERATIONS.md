@@ -42,3 +42,17 @@ Telnyx is Pacifica's only phone provider.
 - **AI calls:** Ava's browser call goes out on the workspace's Telnyx login with the AI audio as its microphone, tagged in `client_state` so the call events update the run.
 - **Texting:** `sendOutboundSms` sends through `POST /v2/messages`; delivery and incoming texts arrive at `/api/telnyx/messages`. The Messages inbox (`/api/phone/messages`) is built from the texts saved on each contact.
 - **Not yet on Telnyx:** calling from inside the phone app (it uses the phone's own dialer). Recordings made on Twilio before the switch can no longer be played.
+
+## A number for each teammate
+
+- Adding a teammate (Settings → Team & routing) first checks the plan's seats (Solo 1, Team 5, Agency 10, counting the
+  owner). A full plan refuses the add and points to Plans & Billing. Within the plan, the teammate gets their own
+  number right away, near the workspace's number.
+- Each number is its own line (`lineId(workspace, teammate)` in `phone-assignments.ts`). The teammate's browser phone
+  calls out with that number as caller ID, calls to it ring their login (the workspace's until they've signed in
+  once), and texts they send by hand go out from it. Automations still send from the workspace number. Calls and
+  texts to any line land in the same workspace.
+- Pausing or removing a teammate keeps their number as a spare for the workspace; the next teammate gets it instead of
+  a new purchase. Nothing is released in Telnyx automatically.
+- Each new number still needs to be added to the workspace's 10DLC campaign before it can text cell phones (Customer
+  numbers → *Mark texting approved*).

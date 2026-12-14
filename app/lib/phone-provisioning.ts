@@ -1,4 +1,4 @@
-import {phoneAssignmentForWorkspace,phoneAssignmentStorageConfigured,savePhoneAssignment,telephonyLock,telephonyUnlock,type PhoneAssignment} from "./phone-assignments";
+import {lineId,phoneAssignmentForLine,phoneAssignmentStorageConfigured,savePhoneAssignment,takeSpareNumber,telephonyLock,telephonyUnlock,type PhoneAssignment} from "./phone-assignments";
 import {normalizePhone} from "./phone-format";
 import {TelnyxError,cleanAreaCode,orderTelnyxNumber,requireTelnyxSetup,searchTelnyxNumbers,telnyxConfigured,type TelnyxAvailableNumber} from "./telnyx";
 
@@ -17,7 +17,8 @@ export function ordinaryLocalNumber(item:Pick<TelnyxAvailableNumber,"monthlyCost
 
 export function provisioningAvailable(){return telnyxConfigured()&&phoneAssignmentStorageConfigured()}
 
-export type Workspace={workspaceId:string;email:string;name?:string};
+/** A phone line: the workspace owner's (no memberId) or one teammate's. email/name describe whoever the line rings. */
+export type Workspace={workspaceId:string;email:string;name?:string;memberId?:string};
 export type LocationHint={areaCode?:string;phone?:string;city?:string;state?:string};
 
 export class NumberAlreadyAssigned extends Error{constructor(readonly assignment:PhoneAssignment){super(`This workspace already has ${assignment.phoneNumber}.`);this.name="NumberAlreadyAssigned"}}
@@ -28,16 +29,16 @@ export class NumberBusy extends Error{constructor(){super("A number is already b
  * is never left unassigned. Telnyx's calling and texting setup is created on the first purchase.
  */
 export async function buyNumberForWorkspace(workspace:Workspace,phoneNumber:string,assignedBy:string){
-  const existing=await phoneAssignmentForWorkspace(workspace.workspaceId,workspace.email);
+  const existing=await phoneAssignmentForLine(workspace.workspaceId,workspace.memberId);
   if(existing)throw new NumberAlreadyAssigned(existing);
-  const lock=`buy-number:${workspace.workspaceId}`;
+  const lock=`buy-number:${lineId(workspace.workspaceId,workspace.memberId)}`;
   if(!await telephonyLock(lock,120))throw new NumberBusy();
   try{
     const setup=await requireTelnyxSetup();
     const order=await orderTelnyxNumber(phoneNumber,workspace.workspaceId,setup);
     if(order.status==="failure"||order.numberStatus==="failure")throw new TelnyxError("Telnyx couldn't sell that number. You weren't charged for it. Pick another.",409);
     try{
-      const assignment=await savePhoneAssignment({provider:"telnyx",workspaceId:workspace.workspaceId,workspaceEmail:workspace.email,workspaceName:workspace.name||workspace.email,phoneNumber:order.phoneNumber,phoneSid:order.id,smsStatus:"registration-required",assignedAt:new Date().toISOString(),assignedBy});
+      const assignment=await savePhoneAssignment({provider:"telnyx",workspaceId:workspace.workspaceId,memberId:workspace.memberId,workspaceEmail:workspace.email,workspaceName:workspace.name||workspace.email,phoneNumber:order.phoneNumber,phoneSid:order.id,smsStatus:"registration-required",assignedAt:new Date().toISOString(),assignedBy});
       console.info("[phone] number bought",{workspaceIdLast6:workspace.workspaceId.slice(-6),numberLast4:order.phoneNumber.slice(-4),status:order.status,by:assignedBy.split(":")[0]});
       return {assignment,order};
     }catch(error){
@@ -70,13 +71,19 @@ async function candidates(hint:LocationHint){
 }
 
 /**
- * Gives a workspace its number with no choices to make: used when someone subscribes, and again when the owner
- * opens Pacifica without one (for accounts that started before this, or if the first try failed).
+ * Gives a line its number with no choices to make: when someone subscribes, when the owner opens Pacifica without one,
+ * and when the owner adds a teammate (within the plan's seats).
  * Returns the existing assignment when the workspace already has a number.
  */
 export async function provisionWorkspaceNumber(workspace:Workspace,hint:LocationHint={},assignedBy="auto"){
-  const existing=await phoneAssignmentForWorkspace(workspace.workspaceId,workspace.email);
+  const existing=await phoneAssignmentForLine(workspace.workspaceId,workspace.memberId);
   if(existing)return {assignment:existing,created:false};
+  // A number a former teammate left behind is reused before anything new is bought.
+  const spare=await takeSpareNumber(workspace.workspaceId);
+  if(spare){
+    const assignment=await savePhoneAssignment({provider:"telnyx",workspaceId:workspace.workspaceId,memberId:workspace.memberId,workspaceEmail:workspace.email,workspaceName:workspace.name||workspace.email,phoneNumber:spare.phoneNumber,phoneSid:spare.phoneSid,smsStatus:spare.smsStatus,assignedAt:new Date().toISOString(),assignedBy:`${assignedBy}:spare`});
+    return {assignment,created:false};
+  }
   const found=await candidates(hint);
   if(!found.length)throw new TelnyxError("No local numbers are available right now. Try again in a few minutes.",503);
   let lastError:unknown=null;

@@ -7,7 +7,7 @@ import { blocksAiText } from "../../../lib/ai-sms-recipients";
 import { hasContactPermission } from "../../../lib/contact-permission";
 import { getPacificaAccess } from "../../../lib/clerk-access";
 import { isClerkConfigured } from "../../../lib/clerk-config";
-import { phoneAssignmentForWorkspace } from "../../../lib/phone-assignments";
+import { phoneAssignmentForWorkspace, teammateId } from "../../../lib/phone-assignments";
 import { outboundSmsStatus, sendOutboundSms } from "../../../lib/outbound-sms";
 import {
   readStoredWorkspace,
@@ -231,6 +231,7 @@ export async function POST(request: Request) {
     const attachments=mediaUrls.length?await archiveMessageFiles(access.userId,mediaUrls.map(path=>({path,filename:"Attachment",contentType:""})),new URL(request.url).origin):[];
     const result = await sendOutboundSms({
       workspaceId: access.userId,
+      memberId: teammateId(access),
       workspaceEmail: access.email,
       to,
       body: text,

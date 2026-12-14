@@ -1,7 +1,7 @@
 import { isHostedRuntime } from "../../../lib/hosted-runtime";
 import { getPacificaAccess } from "../../../lib/clerk-access";
 import { isClerkConfigured } from "../../../lib/clerk-config";
-import { phoneAssignmentForWorkspace } from "../../../lib/phone-assignments";
+import { phoneAssignmentForMember, teammateId } from "../../../lib/phone-assignments";
 import { telnyxConfigured, telnyxLiveCall, validCallControlId } from "../../../lib/telnyx";
 
 export const runtime = "nodejs";
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       : null;
     return Response.json({ result }, { headers: { "Cache-Control": "no-store" } });
   }
-  const assignment = await phoneAssignmentForWorkspace(access.userId).catch(() => null);
+  const assignment = await phoneAssignmentForMember(access.userId, teammateId(access)).catch(() => null);
   const phoneNumber = assignment?.phoneNumber || "";
   return Response.json(
     {

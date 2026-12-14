@@ -1,9 +1,14 @@
 import { normalizePhone } from "./phone-format";
 
-/** One Telnyx number per workspace. Assignments live in Upstash Redis. */
+/**
+ * One Telnyx number per line. The workspace owner's line is keyed by the workspace ID; each teammate with their own
+ * number has a line keyed by workspace and member (see lineId). Assignments live in Upstash Redis.
+ */
 export type PhoneAssignment={
   provider:"telnyx";
   workspaceId:string;
+  /** The teammate this number rings. Empty for the workspace owner's line. */
+  memberId?:string;
   workspaceEmail:string;
   workspaceName:string;
   phoneNumber:string;
@@ -15,6 +20,13 @@ export type PhoneAssignment={
 
 const version="v1";
 const assignmentSet=`pacifica:${version}:telephony:workspaces`;
+/** The signed-in teammate, when they aren't the workspace owner. */
+export function teammateId(access:{userId?:string;accountUserId?:string}){const own=String(access.accountUserId||"");return own&&own!==access.userId?own:""}
+
+/** The key for one phone line: the workspace itself, or one teammate in it. */
+export function lineId(workspaceId:string,memberId=""){return memberId&&memberId!==workspaceId?`${workspaceId}~${memberId}`:workspaceId}
+export const assignmentLine=(assignment:Pick<PhoneAssignment,"workspaceId"|"memberId">)=>lineId(assignment.workspaceId,assignment.memberId||"");
+const spareKey=(workspaceId:string)=>`pacifica:${version}:telephony:spare:${workspaceId}`;
 const workspaceKey=(workspaceId:string)=>`pacifica:${version}:telephony:workspace:${workspaceId}`;
 const numberKey=(phoneNumber:string)=>`pacifica:${version}:telephony:number:telnyx:${normalizePhone(phoneNumber).replace(/\D/g,"")}`;
 
@@ -41,7 +53,7 @@ function parsed(value:unknown):PhoneAssignment|null{
     const item=JSON.parse(value) as Partial<PhoneAssignment>&{provider?:string};
     const phoneNumber=normalizePhone(String(item.phoneNumber||""));
     if(!item.workspaceId||!phoneNumber||item.provider!=="telnyx")return null;
-    return {provider:"telnyx",workspaceId:item.workspaceId,phoneNumber,workspaceEmail:item.workspaceEmail||"",workspaceName:item.workspaceName||item.workspaceEmail||"Pacifica workspace",phoneSid:item.phoneSid||"",smsStatus:item.smsStatus||"registration-required",assignedAt:item.assignedAt||"",assignedBy:item.assignedBy||""};
+    return {provider:"telnyx",workspaceId:item.workspaceId,...(item.memberId?{memberId:item.memberId}:{}),phoneNumber,workspaceEmail:item.workspaceEmail||"",workspaceName:item.workspaceName||item.workspaceEmail||"Pacifica workspace",phoneSid:item.phoneSid||"",smsStatus:item.smsStatus||"registration-required",assignedAt:item.assignedAt||"",assignedBy:item.assignedBy||""};
   }catch{return null}
 }
 
@@ -67,16 +79,27 @@ export async function phoneAssignmentForWorkspace(workspaceId:string,_email=""){
   return parsed(await redis(["GET",workspaceKey(workspaceId)]));
 }
 
+/** A teammate's own number, or the workspace number when they don't have one. */
+export async function phoneAssignmentForMember(workspaceId:string,memberId=""){
+  const own=memberId&&memberId!==workspaceId?parsed(await redis(["GET",workspaceKey(lineId(workspaceId,memberId))])):null;
+  return own||phoneAssignmentForWorkspace(workspaceId);
+}
+
+/** Only the teammate's own line (no fallback to the workspace number). */
+export async function phoneAssignmentForLine(workspaceId:string,memberId=""){
+  return parsed(await redis(["GET",workspaceKey(lineId(workspaceId,memberId))]));
+}
+
 export async function phoneAssignmentForNumber(phoneNumber:string){
   return parsed(await redis(["GET",numberKey(phoneNumber)]));
 }
 
 export async function listPhoneAssignments(){
-  const workspaceIds=await redis(["SMEMBERS",assignmentSet]);
-  if(!Array.isArray(workspaceIds))return [];
+  const lines=await redis(["SMEMBERS",assignmentSet]);
+  if(!Array.isArray(lines))return [];
   const assignments:PhoneAssignment[]=[];
-  for(const workspaceId of workspaceIds.slice(0,500)){
-    const assignment=parsed(await redis(["GET",workspaceKey(String(workspaceId))]));
+  for(const line of lines.slice(0,500)){
+    const assignment=parsed(await redis(["GET",workspaceKey(String(line))]));
     if(assignment)assignments.push(assignment);
   }
   return assignments.sort((left,right)=>right.assignedAt.localeCompare(left.assignedAt));
@@ -84,26 +107,51 @@ export async function listPhoneAssignments(){
 
 export async function savePhoneAssignment(assignment:PhoneAssignment){
   if(!phoneAssignmentStorageConfigured())throw new Error("Set the Upstash Redis variables (KV_REST_API_URL and KV_REST_API_TOKEN) in Cloudflare before assigning phone numbers.");
-  const normalized:PhoneAssignment={...assignment,provider:"telnyx",phoneNumber:normalizePhone(assignment.phoneNumber)};
-  const existingWorkspace=parsed(await redis(["GET",workspaceKey(normalized.workspaceId)]));
+  const {memberId,...rest}=assignment;
+  const normalized:PhoneAssignment={...rest,...(memberId&&memberId!==assignment.workspaceId?{memberId}:{}),provider:"telnyx",phoneNumber:normalizePhone(assignment.phoneNumber)};
+  const line=assignmentLine(normalized);
+  const existingLine=parsed(await redis(["GET",workspaceKey(line)]));
   const existingNumber=parsed(await redis(["GET",numberKey(normalized.phoneNumber)]));
-  if(existingWorkspace&&existingWorkspace.phoneNumber!==normalized.phoneNumber)await redis(["DEL",numberKey(existingWorkspace.phoneNumber)]);
-  if(existingNumber&&existingNumber.workspaceId!==normalized.workspaceId){
-    await redis(["DEL",workspaceKey(existingNumber.workspaceId)]);
-    await redis(["SREM",assignmentSet,existingNumber.workspaceId]);
+  if(existingLine&&existingLine.phoneNumber!==normalized.phoneNumber)await redis(["DEL",numberKey(existingLine.phoneNumber)]);
+  if(existingNumber&&assignmentLine(existingNumber)!==line){
+    await redis(["DEL",workspaceKey(assignmentLine(existingNumber))]);
+    await redis(["SREM",assignmentSet,assignmentLine(existingNumber)]);
   }
   const serialized=JSON.stringify(normalized);
-  await redis(["SET",workspaceKey(normalized.workspaceId),serialized]);
+  await redis(["SET",workspaceKey(line),serialized]);
   await redis(["SET",numberKey(normalized.phoneNumber),serialized]);
-  await redis(["SADD",assignmentSet,normalized.workspaceId]);
+  await redis(["SADD",assignmentSet,line]);
   return normalized;
 }
 
-/** Frees a workspace's number in Pacifica (the number stays in the Telnyx account). */
-export async function removePhoneAssignment(workspaceId:string){
-  const existing=parsed(await redis(["GET",workspaceKey(workspaceId)]));
-  await redis(["DEL",workspaceKey(workspaceId)]);
+/** Frees a line's number in Pacifica (the number stays in the Telnyx account). */
+export async function removePhoneAssignment(workspaceId:string,memberId=""){
+  const line=lineId(workspaceId,memberId);
+  const existing=parsed(await redis(["GET",workspaceKey(line)]));
+  await redis(["DEL",workspaceKey(line)]);
   if(existing)await redis(["DEL",numberKey(existing.phoneNumber)]);
-  await redis(["SREM",assignmentSet,workspaceId]);
+  await redis(["SREM",assignmentSet,line]);
   return existing;
+}
+
+/**
+ * When a teammate leaves, their number stays with the workspace as a spare, so the next teammate gets it instead of
+ * Pacifica buying (and billing) another one. Nothing is released in Telnyx.
+ */
+export async function retireMemberLine(workspaceId:string,memberId:string){
+  if(!memberId||memberId===workspaceId)return null;
+  const existing=await removePhoneAssignment(workspaceId,memberId);
+  if(existing)await redis(["SADD",spareKey(workspaceId),JSON.stringify({phoneNumber:existing.phoneNumber,phoneSid:existing.phoneSid,smsStatus:existing.smsStatus})]);
+  return existing;
+}
+
+/** Takes one spare number of this workspace, if it has any. */
+export async function takeSpareNumber(workspaceId:string){
+  const value=await redis(["SPOP",spareKey(workspaceId)]);
+  if(typeof value!=="string")return null;
+  try{
+    const item=JSON.parse(value) as {phoneNumber?:string;phoneSid?:string;smsStatus?:PhoneAssignment["smsStatus"]};
+    const phoneNumber=normalizePhone(String(item.phoneNumber||""));
+    return phoneNumber?{phoneNumber,phoneSid:String(item.phoneSid||""),smsStatus:item.smsStatus||"registration-required" as const}:null;
+  }catch{return null}
 }

@@ -8,6 +8,8 @@ import {isClerkConfigured} from "../../../lib/clerk-config";
 import {readStoredWorkspace,saveWorkspaceChanges} from "../../../lib/workspace-storage";
 import {defaultWorkspaceProfile,type WorkspaceTeamMember} from "../../../lib/workspace-profile";
 import {forgetClerkUser} from "../../../lib/identity-cache";
+import {phoneAssignmentForLine,phoneAssignmentForWorkspace,retireMemberLine} from "../../../lib/phone-assignments";
+import {provisionWorkspaceNumber,provisioningAvailable} from "../../../lib/phone-provisioning";
 
 export const runtime="nodejs";
 
@@ -70,15 +72,46 @@ async function seatCapacityError(workspaceId:string,roster:WorkspaceTeamMember[]
   const current=1+roster.filter(item=>item.active).length;
   if(current<limit)return null;
   return Response.json({
-    error:`This workspace includes up to ${limit} users (including the owner). Contact us for more seats and custom agency pricing: pacificalegalinsurance@gmail.com.`,
+    error:`Your plan includes ${limit} user${limit===1?"":"s"}, including you. Upgrade in Settings → Plans & Billing to add more.`,
+    upgrade:true,
     seatLimit:limit,
     seatsInUse:current,
   },{status:409});
 }
 
+/**
+ * Each active teammate gets their own number: a spare one the workspace already has, otherwise a new local number near
+ * the workspace's own. Best effort: a teammate without one keeps using the workspace number until it works.
+ */
+async function giveTeammateNumber(workspaceId:string,member:WorkspaceTeamMember){
+  if(!provisioningAvailable()||workspaceId==="local")return "";
+  try{
+    const owner=await phoneAssignmentForWorkspace(workspaceId).catch(()=>null);
+    const {assignment}=await provisionWorkspaceNumber({workspaceId,memberId:member.userId,email:member.email,name:member.name},{phone:owner?.phoneNumber||""},`auto:teammate`);
+    return assignment.phoneNumber;
+  }catch(error){
+    console.error("[team/members] teammate number not ready",{memberLast6:member.userId.slice(-6),error:error instanceof Error?error.message:"unknown"});
+    return "";
+  }
+}
+
+async function teammateNumbers(workspaceId:string,roster:WorkspaceTeamMember[],fillMissing:boolean){
+  const numbers:Record<string,string>={};
+  let attempts=0;
+  for(const member of roster.filter(item=>item.active)){
+    const own=await phoneAssignmentForLine(workspaceId,member.userId).catch(()=>null);
+    if(own){numbers[member.userId]=own.phoneNumber;continue}
+    // Fills in teammates whose number didn't come through when they were added (a few at a time).
+    if(fillMissing&&attempts<3){attempts++;const phone=await giveTeammateNumber(workspaceId,member);if(phone)numbers[member.userId]=phone}
+  }
+  return numbers;
+}
+
 export async function GET(){
   const access=await manager();if(!access)return Response.json({error:"Workspace-manager access required"},{status:403});
-  const workspace=await readStoredWorkspace(access.userId);return Response.json({members:workspace?.profile.teamRoster||[]},{headers:{"Cache-Control":"no-store"}});
+  const workspace=await readStoredWorkspace(access.userId);const members=workspace?.profile.teamRoster||[];
+  const [seatLimit,numbers]=await Promise.all([workspaceSeatLimit(access.userId).catch(()=>0),teammateNumbers(access.userId,members,access.role==="owner")]);
+  return Response.json({members,numbers,seatLimit,seatsInUse:1+members.filter(item=>item.active).length},{headers:{"Cache-Control":"no-store"}});
 }
 
 export async function POST(request:Request){
@@ -110,6 +143,11 @@ export async function POST(request:Request){
       }
     }
     const profile={...workspace.profile,teamRoster:roster,teamMembers:roster.filter(item=>item.active).map(item=>item.name)};await saveWorkspaceChanges(access.userId,workspace,{...workspace,profile});
-    return Response.json({ok:true,members:roster});
+    // Numbers follow seats: a paused or removed teammate's number goes back to the workspace as a spare.
+    const before=new Map(workspace.profile.teamRoster.map(item=>[item.userId,item.active]));
+    for(const member of workspace.profile.teamRoster)if(member.active&&!roster.some(item=>item.userId===member.userId&&item.active))await retireMemberLine(access.userId,member.userId).catch(()=>null);
+    for(const member of roster)if(member.active&&!before.get(member.userId))await giveTeammateNumber(access.userId,member);
+    const numbers=await teammateNumbers(access.userId,roster,false);
+    return Response.json({ok:true,members:roster,numbers,seatLimit:await workspaceSeatLimit(access.userId).catch(()=>0),seatsInUse:1+roster.filter(item=>item.active).length});
   }catch(error){return Response.json({error:error instanceof Error?error.message:"Unable to update team"},{status:500})}
 }
