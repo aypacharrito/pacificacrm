@@ -32,9 +32,9 @@
 }
 .page :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;margin:0!important;resize:vertical;font-variant-numeric:tabular-nums;outline:none!important}
 .page :is(input:not([type=checkbox]),textarea,select):focus{background:var(--a-select)!important}
-.page input[type=checkbox]{appearance:none;flex:0 0 36px;width:36px;height:22px;padding:2px!important;margin:0;background:color-mix(in srgb,currentColor 22%,transparent)!important;border:0!important;border-radius:20px!important;cursor:pointer}
+:global(html[data-theme] body .app-shell[data-pacifica-workspace]) .page input[type=checkbox]{appearance:none!important;flex:0 0 36px;width:36px;height:22px;padding:2px!important;margin:0;background:color-mix(in srgb,var(--a-label) 24%,transparent)!important;border:0!important;border-radius:20px!important;cursor:pointer}
 .page input[type=checkbox]::before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002}
-.page input[type=checkbox]:checked{background:var(--a-blue)!important}
+:global(html[data-theme] body .app-shell[data-pacifica-workspace]) .page input[type=checkbox]:checked{background:var(--a-blue)!important}
 .page input[type=checkbox]:checked::before{transform:translateX(14px)}
 .page label:has(input[type=checkbox]:focus-visible){color:var(--a-blue)}
 .page input::file-selector-button{border:none;background:transparent;color:var(--a-blue);font-weight:600;cursor:pointer}
