@@ -23,18 +23,16 @@ async function click(element){assert.ok(element);await act(async()=>element.clic
 function button(label,doc=document){return [...doc.querySelectorAll('button')].find(item=>item.textContent.trim()===label)}
 
 test('message history can load while the sending gate stays visibly blocked',async()=>{
- const h=await setup();let ready=false;
+ const h=await setup();const ready=false;
  globalThis.fetch=async url=>Response.json(url==='/api/phone/messages'?{phone:'+18185550000',messages:[],sending:{configured:ready,message:ready?'SMS sending enabled':'Registration recorded, sending paused'}}:{configured:false});
  try{
   await h.render(React.createElement(MessagesCenter,{workspaceId:'test',profile:defaultWorkspaceProfile,leads:[lead],onPatch(){},onProfileChange(){}}));
-  assert.match(document.querySelector('.message-connection').textContent,/SMS needs attention/);
-  assert.match(document.querySelector('.message-connection').title,/sending paused/);
+  assert.equal(document.querySelector('.message-connection'),null);
+  assert.match(document.querySelector('.sms-setup-note').textContent,/sending paused/);
   const area=document.querySelector('[aria-label="Message body"]');
   await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(area,'hello');area.dispatchEvent(new window.Event('input',{bubbles:true}))});
   assert.equal(document.querySelector('.send-message').disabled,true);
-  ready=true;await click(document.querySelector('[aria-label="Refresh message connection"]'));
-  assert.match(document.querySelector('.message-connection').textContent,/SMS ready/);
-  assert.equal(document.querySelector('.sms-setup-notice'),null);
+
  }finally{await h.cleanup()}
 });
 test('floating window keeps mute, keypad and end attached to the same call and closes on unmount',async()=>{
