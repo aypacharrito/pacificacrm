@@ -73,6 +73,7 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
         <section className="day-tools" aria-label="Contact actions">
           <button type="button" onClick={onAdd}><span><Icon name="plus"/></span>{t("New lead")}</button>
           <button type="button" onClick={onImport}><span><Icon name="upload"/></span>{t("Import contacts")}</button>
+          <AttachmentReview leads={leads}/>
         </section>
         <section className="day-sources" aria-labelledby="day-sources-title">
           <header className="day-section-heading"><h2 id="day-sources-title">{t("Lead sources")}</h2></header>
@@ -82,7 +83,6 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
           </article>)}
           {!sources.length&&<p className="day-empty">{t("Sources appear when you add a lead.")}</p>}
         </section>
-        <AttachmentReview leads={leads}/>
         {isOwner&&<GmailTriagePanel today/>}
       </aside>
     </div>

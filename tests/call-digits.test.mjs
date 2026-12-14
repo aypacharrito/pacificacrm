@@ -35,3 +35,29 @@ test('a transport failure stops the remainder and reports a retryable error',t=>
  t.mock.timers.enable({apis:['setTimeout']});const h=harness();h.call.sendDigits=()=>{throw new Error('transport')};
  h.queue.send(h.call,'57',h.feedback);t.mock.timers.tick(1000);assert.equal(h.errors.length,1);assert.deepEqual(h.sent,[]);
 });
+
+test("keypad reads the top-row digits and the number pad, with Num Lock on or off", async () => {
+  const { keypadCharFromKey } = await import("../app/lib/call-digits.ts");
+  assert.equal(keypadCharFromKey("7", "Digit7"), "7");
+  assert.equal(keypadCharFromKey("7", "Numpad7"), "7");
+  assert.equal(keypadCharFromKey("Home", "Numpad7"), "7");
+  assert.equal(keypadCharFromKey("Insert", "Numpad0"), "0");
+  assert.equal(keypadCharFromKey("*", "NumpadMultiply"), "*");
+  assert.equal(keypadCharFromKey("#", "Digit3"), "#");
+  assert.equal(keypadCharFromKey("+", "NumpadAdd"), "+");
+  assert.equal(keypadCharFromKey("a", "KeyA"), null);
+  assert.equal(keypadCharFromKey(".", "NumpadDecimal"), null);
+});
+
+test("keypad leaves keys alone while a text field, select or editor has focus", async () => {
+  const { isTypingTarget } = await import("../app/lib/call-digits.ts");
+  assert.equal(isTypingTarget(null), false);
+  assert.equal(isTypingTarget({ tagName: "BODY" }), false);
+  assert.equal(isTypingTarget({ tagName: "BUTTON" }), false);
+  assert.equal(isTypingTarget({ tagName: "INPUT", type: "checkbox" }), false);
+  assert.equal(isTypingTarget({ tagName: "INPUT", type: "text" }), true);
+  assert.equal(isTypingTarget({ tagName: "INPUT", type: "tel" }), true);
+  assert.equal(isTypingTarget({ tagName: "TEXTAREA" }), true);
+  assert.equal(isTypingTarget({ tagName: "SELECT" }), true);
+  assert.equal(isTypingTarget({ tagName: "DIV", isContentEditable: true }), true);
+});

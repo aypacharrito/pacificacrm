@@ -57,7 +57,7 @@ export function DialerLayout({workspaceId, theme, keypadOpen, onKeypadChange, pr
   }, [layout, loadedKey, key, keypadOpen]);
   useEffect(() => {
     const node = host.current; if (!node) return;
-    const update = () => { const next = Math.round(node.clientWidth); if (next > 0) setWidth(next); const top=node.querySelector(".dialer-canvas")?.getBoundingClientRect().top??node.getBoundingClientRect().top;setHeight(Math.max(300,Math.floor(window.innerHeight-top-16))); };
+    const update = () => { const next = Math.round(node.clientWidth); if (next > 0) setWidth(next); const top=node.querySelector(".dialer-canvas")?.getBoundingClientRect().top??node.getBoundingClientRect().top;const scroller=node.closest<HTMLElement>(".dialer-view");const limit=scroller?scroller.getBoundingClientRect().bottom-(parseFloat(window.getComputedStyle?.(scroller).paddingBottom??"")||0):window.innerHeight-16;setHeight(Math.max(300,Math.floor(limit-top))); };
     update();
     let frame = 0;
     const schedule = () => { if (!frame) frame=requestAnimationFrame(()=>{frame=0;update();}); };

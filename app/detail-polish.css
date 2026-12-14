@@ -1,15 +1,15 @@
 /* ---------- Detail pass (Dec 2026): quieter scrollbars, aligned tables, tidy cards, cheaper long lists ---------- */
 /* Loaded last among the workspace layers, so these win over older rules with the same selector. */
 
-/* Scrollbars: a 6 px lane with a 4 px rounded thumb that only shows while the pointer is over the area, widening a
-   little while you hold or hover it. No track, no arrows, no corner square. */
+/* Scrollbars: a hairline. A 4 px lane with a 2 px rounded thumb that only shows while the pointer is over the area and
+   fills the lane while you hover or drag it. No track, no arrows, no corner square. */
 @supports selector(::-webkit-scrollbar) {
-  html[data-theme] ::-webkit-scrollbar { width:6px; height:6px; background:transparent; }
-  html[data-theme] ::-webkit-scrollbar-thumb { min-height:32px; min-width:32px; border-radius:6px; border:1px solid transparent; background-clip:padding-box; background-color:rgb(128 128 128 / .38); }
-  html[data-theme] ::-webkit-scrollbar-thumb:hover,html[data-theme] ::-webkit-scrollbar-thumb:active { border-width:0; background-color:rgb(128 128 128 / .62); }
+  html[data-theme] ::-webkit-scrollbar { width:4px; height:4px; background:transparent; }
+  html[data-theme] ::-webkit-scrollbar-thumb { min-height:28px; min-width:28px; border-radius:4px; border:1px solid transparent; background-clip:padding-box; background-color:rgb(128 128 128 / .3); }
+  html[data-theme] ::-webkit-scrollbar-thumb:hover,html[data-theme] ::-webkit-scrollbar-thumb:active { border-width:0; background-color:rgb(128 128 128 / .55); }
   html[data-theme] body :not(:hover)::-webkit-scrollbar-thumb { background-color:transparent; }
-  /* The sidebar and the window itself scroll rarely: keep their bars out of sight until the pointer is right there. */
-  html[data-theme] .app-shell>.sidebar ::-webkit-scrollbar,html[data-theme] .app-shell>.sidebar::-webkit-scrollbar { width:4px; height:4px; }
+  /* The sidebar scrolls rarely: an even thinner lane there. */
+  html[data-theme] .app-shell>.sidebar ::-webkit-scrollbar,html[data-theme] .app-shell>.sidebar::-webkit-scrollbar { width:3px; height:3px; }
 }
 @supports not selector(::-webkit-scrollbar) {
   html[data-theme] * { scrollbar-width:thin; scrollbar-color:rgb(128 128 128 / .38) transparent; }
@@ -129,7 +129,89 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view>.
 html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout>.message-contacts { overflow-x:hidden!important; overflow-y:auto!important; overscroll-behavior:contain; }
 /* Wide tables scroll sideways inside their card on narrow windows instead of being cut off. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .table-card:is(.client-table,.crm-table) { overflow-x:auto!important; overflow-y:hidden; }
-/* Scroll areas that used to hide their bar entirely (Dialer widgets, the Dialer page) get the same small bar. */
+/* Scroll areas that used to hide their bar entirely (Dialer widgets, the Dialer page) get the same hairline bar. */
 @supports selector(::-webkit-scrollbar) {
-  html[data-theme] :is(.dialer-widget-content,.workspace>.conversation-workspace)::-webkit-scrollbar { display:block!important; width:6px!important; height:6px!important; }
+  html[data-theme] :is(.dialer-widget-content,.workspace>.conversation-workspace)::-webkit-scrollbar { display:block!important; width:4px!important; height:4px!important; }
 }
+
+/* Startup ("Opening your workspace"): one seamless surface. The dialog-sheet rule above used to paint the card grey on
+   the black window, which looked like a stray square. The backdrop matches the app's own window colour. */
+html[data-theme] body .app-shell .workspace-load-backdrop { background:#000!important; }
+html[data-theme="light"] body .app-shell .workspace-load-backdrop { background:var(--ps-bg,#f5f5f7)!important; }
+html[data-theme] body .app-shell .workspace-load-card { background:transparent!important; box-shadow:none!important; border:0!important; -webkit-backdrop-filter:none!important; backdrop-filter:none!important; padding:0!important; overflow:visible!important; height:auto!important; max-height:none!important; }
+
+
+/* ---------- Settings: one layout for every page (Dec 13) ----------
+   Each page used its own edges (text started at 506, 519, 522, 526, 530 or 534 px), some panels were cards, some
+   outlined boxes, some bare, and titles ran from 14 to 30 px. Now: every top-level panel is the same grey card with
+   24 px padding, 16 px apart, full width; titles are 20 px with a small grey label above. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section { gap:16px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section > :is(.workspace-profile-settings,.workspace-appearance-controls,.dialer-scene-settings,.provider-secret-settings,.smart-connect,[class*="Connected_accounts"],.workspace-health,[class*="Connected_health"],.account-access-panel,.billing-compliance,.phone-setup-layout>.phone-config) ,
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-setup-layout > .phone-config,
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-setup-side > :is(.provider-card,.setup-help,.phone-workspace-setup) {
+  background-color:var(--a-group)!important; border:0!important; border-radius:16px!important; box-shadow:none!important;
+  padding:24px!important; margin:0!important; width:auto!important; max-width:none!important; box-sizing:border-box;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-setup-layout, html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-setup-side { gap:16px!important; }
+/* Page titles: same size everywhere. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section :is(.provider-secret-settings>h2,.smart-connect>header h2,.workspace-health>header h2,.account-access-panel>header>h2,.team-management>header h2,.email-workspace-setup>header h2,.number-center>header h2,.phone-config>header b) {
+  font-size:calc(20px * var(--workspace-text-scale,1))!important; line-height:1.25!important; font-weight:650!important; letter-spacing:-.01em!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .account-access-panel>header>p { max-width:none!important; }
+/* Calling: header, connection test, ClearVoice and headset rows share one left edge. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config>header { padding:0 0 16px!important; border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config>header span { font-size:calc(13px * var(--workspace-text-scale,1))!important; color:var(--a-label-2,#8e8e93)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .network-test { margin:0 0 16px!important; width:100%!important; box-sizing:border-box; border-radius:14px!important; padding:0 16px!important; min-height:56px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .network-test em { justify-self:end; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .clearvoice-card { margin:0 0 16px!important; padding:16px!important; border:1px solid var(--a-sep)!important; border-radius:14px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .clearvoice-card>* { padding-left:0!important; padding-right:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .clearvoice-card .clearvoice-head { padding-top:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .clearvoice-card .clearvoice-live-monitor { padding:10px 12px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .config-section { margin:0!important; padding:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .config-section>span:first-child { display:block; margin:0 0 4px!important; font-weight:600; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .config-section>label:not(.check-row),
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .config-section .volume-row { grid-template-columns:140px minmax(0,1fr) auto auto!important; column-gap:12px!important; align-items:center; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .config-section>label:not(.check-row) { grid-template-columns:140px minmax(0,1fr)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .config-section .check-row { display:flex!important; align-items:center; gap:10px!important; padding-left:152px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-config .config-section .check-row input { flex:none; width:16px!important; height:16px!important; margin:0!important; }
+/* Phone number center: same inner edge as the cards above. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .number-center { background-color:var(--a-group)!important; border-radius:16px!important; overflow:hidden; border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .number-center>header, html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .number-center>.number-center-toolbar, html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .number-center>.number-center-message, html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .number-center>footer { padding-left:24px!important; padding-right:24px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .number-center>header { padding-top:24px!important; }
+/* Email card: the Connection details button sat on the card's edge. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .email-workspace-setup>:is(header,p,footer) { padding-left:24px!important; padding-right:24px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .email-workspace-setup>details.integration-details { margin:0 24px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .phone-workspace-setup details.integration-details { margin:0!important; }
+/* Accounts & trials: full width, switches on the right edge. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .account-access-panel .developer-tools-settings { max-width:none!important; width:auto!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .account-access-panel .developer-tools-settings>label { display:flex!important; justify-content:space-between; align-items:center; gap:16px; }
+/* Plans: the lone "Plans & billing" label left a 40 px hole above the plans. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section.billing-view>header.module-bar { padding-bottom:0!important; min-height:0!important; height:auto!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section.billing-view .billing-note { padding:0!important; margin:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .account-access-panel>* { margin:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .account-access-panel .developer-tools-settings { padding:0!important; }
+/* Section titles that were 12-15 px on Appearance and Integrations. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section :is(.workspace-appearance-controls>.workspace-appearance-setting:first-child>div:first-child>:first-child,.dialer-scene-heading>b,[class*="Connected_moduleHeader"]>div>:first-child) {
+  font-size:calc(20px * var(--workspace-text-scale,1))!important; line-height:1.25!important; font-weight:650!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section .dialer-scene-heading { align-items:center; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-section.settings-section.settings-section.settings-section.settings-section.billing-view>header.module-bar .eyebrow { font-size:calc(20px * var(--workspace-text-scale,1))!important; font-weight:650!important; color:var(--a-label,#f5f5f7)!important; }
+
+/* ---------- Today (Dec 13) ----------
+   "Pictures & documents" was a lone pill under Lead sources. It is now the third row of the New lead / Import card,
+   styled like the rows above it, and opens in place. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search { margin:0!important; padding:0!important; border:0!important; background:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search>summary {
+  display:flex!important; align-items:center; gap:10px; width:100%; box-sizing:border-box; min-height:52px; padding:0 14px!important;
+  border-radius:16px!important; background:transparent!important; color:inherit!important; font-size:15px!important; font-weight:500!important; cursor:pointer; list-style:none;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search>summary::-webkit-details-marker { display:none; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search>summary::marker { content:""; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search>summary:hover { background:var(--a-group-hover,rgb(58 58 64 / .6))!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search>summary>span {
+  display:grid; place-items:center; width:35px; height:35px; flex:none; border-radius:12px; background:color-mix(in srgb,var(--a-blue,#0a84ff) 22%,transparent); color:var(--a-blue,#0a84ff);
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search>summary>span svg { width:18px; height:18px; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search[open]>:not(summary) { margin-left:14px!important; margin-right:14px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search[open] { padding-bottom:12px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search { box-shadow:inset 0 .5px 0 var(--a-sep,rgb(84 84 88 / .5))!important; border-radius:0!important; }
