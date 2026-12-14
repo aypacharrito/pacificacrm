@@ -2,6 +2,7 @@ import {cleanWarming,defaultWarming,type WarmingSettings} from "./lead-warming-p
 import {cleanDisplayScale, displayScaleLimits} from "./display-scale";
 import {cleanAccent,cleanColorPalette,type ColorPalette} from "./color-palettes";
 import {cleanCarrierOverrides,type CarrierOverride} from "./carrier-portals";
+import {cleanSidebarLayout,defaultSidebarLayout,type SidebarLayout} from "./workspace-layout";
 /** Longest "Standing instructions for Cove" kept (about 3,000 tokens per Cove request). */
 export const COVE_INSTRUCTIONS_MAX=12000;
 
@@ -95,6 +96,8 @@ export type WorkspaceProfile={
   expoPushToken:string;
   /** Carrier website addresses the owner changed, and carriers the owner added to the Quoter. */
   carrierPortals:CarrierOverride[];
+  /** The sidebar as Cove arranged it: order, names, hidden tabs and added websites. Only Cove changes it. */
+  sidebarLayout:SidebarLayout;
 };
 
 export const defaultWorkspaceProfile:WorkspaceProfile={
@@ -153,6 +156,7 @@ export const defaultWorkspaceProfile:WorkspaceProfile={
   dialerRuns:{life:null,"home-auto":null},
   expoPushToken:"",
   carrierPortals:[],
+  sidebarLayout:defaultSidebarLayout,
 };
 
 function cleanSequence(raw:unknown,index:number):AutomationSequence|null{
@@ -279,6 +283,7 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
     dialerRuns:{life:cleanDialerRun(rawDialerRuns.life),"home-auto":cleanDialerRun(rawDialerRuns["home-auto"])},
     expoPushToken:/^ExponentPushToken\[[^\]]+\]$/.test(String(profile.expoPushToken||""))?String(profile.expoPushToken):"",
     carrierPortals:cleanCarrierOverrides(profile.carrierPortals),
+    sidebarLayout:cleanSidebarLayout(profile.sidebarLayout),
   };
 }
 

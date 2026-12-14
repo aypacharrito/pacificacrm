@@ -50,7 +50,9 @@ const callLogs=leads.slice(0,2).map((l,i)=>({id:'review-call-'+i,name:l.name,pho
 localStorage.setItem(`pacifica:${workspaceId}:call-logs`,JSON.stringify(callLogs));
 // Reproduce the cramped pre-update arrangement without reading private storage.
 if(new URLSearchParams(location.search).has('cramped'))localStorage.setItem(`pacifica:dialer-layout:v3:${workspaceId}`,JSON.stringify({version:2,hidden:['calls','conversations','phone','queue'],collapsed:[],panels:{contact:{x:0,y:0,width:300,height:260},mode:{x:0,y:310,width:280,height:86},keypad:{x:320,y:0,width:250,height:460}},showQueueLabel:true}));
-localStorage.setItem(`pacifica:${workspaceId}:profile`,JSON.stringify({appearance:new URLSearchParams(location.search).get('theme')==='light'?'light':'dark',displaySize:new URLSearchParams(location.search).get('size')==='extra-large'?'extra-large':'comfortable',onboardingCompleted:true,mode:'insurance'}));
+// ?layout=demo: a sidebar Cove arranged (Instagram and Facebook added, Quoter first, Contacts renamed, Reports hidden).
+const sidebarLayout=new URLSearchParams(location.search).get('layout')==='demo'?{items:[{id:'quoter',label:'',hidden:false},{id:'today',label:'',hidden:false},{id:'dialer',label:'',hidden:false},{id:'leads',label:'Leads',hidden:false},{id:'app-instagram',label:'',hidden:false},{id:'app-facebook',label:'',hidden:false},{id:'activity',label:'',hidden:true}],apps:[{id:'app-instagram',name:'Instagram',url:'https://www.instagram.com/'},{id:'app-facebook',name:'Facebook',url:'https://www.facebook.com/'}]}:undefined;
+localStorage.setItem(`pacifica:${workspaceId}:profile`,JSON.stringify({sidebarLayout,appearance:new URLSearchParams(location.search).get('theme')==='light'?'light':'dark',displaySize:new URLSearchParams(location.search).get('size')==='extra-large'?'extra-large':'comfortable',onboardingCompleted:true,mode:'insurance'}));
 const options=new URLSearchParams(location.search);
 if(document.documentElement.dataset.designRole==='owner')options.set('tools','1');
 const dueAt=new Date(Date.now()-3600000).toISOString();
@@ -116,7 +118,16 @@ window.fetch=async(input,init)=>{
   if(url.pathname==='/api/email/messages')return Response.json({configured:false,provider:'none',from:'',message:'Delivery is disabled in this fixture.'});
   if(url.pathname==='/api/conversations')return Response.json({messages:[],nextCursor:null,providerCursor:null});
  }
- if(url.pathname.includes('workspace'))return Response.json({leads,callLogs,profile:{appearance:'dark',displaySize:'comfortable'}});
+ // Cove proposes a sidebar change (the real planner checks it, as the server does).
+ if(url.pathname==='/api/ai/crm'){
+  const {planCoveChanges}=await import('../../app/lib/cove-settings');
+  const {cleanWorkspaceProfile}=await import('../../app/lib/workspace-profile');
+  const none={setting:null,value:null,carrierAction:null,carrierId:null,carrierName:null,url:null,templateAction:null,templateId:null,name:null,channel:null,subject:null,body:null,sequenceId:null,active:null,stopOnReply:null,layoutAction:null,target:null,position:null};
+  const changes=[{...none,kind:'sidebar' as const,layoutAction:'add-app' as const,name:'Instagram',position:2},{...none,kind:'sidebar' as const,layoutAction:'hide' as const,target:'Miner'}];
+  const plan=planCoveChanges(cleanWorkspaceProfile(JSON.parse(localStorage.getItem(`pacifica:${workspaceId}:profile`)||'{}')),changes);
+  return Response.json({summary:'Here’s your new sidebar. Press Save and it changes right away; Undo puts it back.',priorities:[],actions:[],draft:'',subject:'',channel:'sms',recipientIds:[],createLead:null,coveChanges:plan.ready.map(item=>item.change),covePlan:plan.ready,coveErrors:plan.errors,mode:'ai'});
+ }
+ if(url.pathname.includes('workspace'))return Response.json({leads,callLogs,profile:{appearance:'dark',displaySize:'comfortable',sidebarLayout}});
  return Response.json({configured:false,items:[],numbers:[],error:'Disabled in local design review'},{status:404});
 };
 createRoot(document.getElementById('root')!).render(<LanguageProvider><AppleMenus/><GlassLight/><CRMClient workspaceId={workspaceId} isOwner={options.get("role")!=="agent"} isPlatformOwner={options.has("tools")&&options.get("role")!=="agent"} featureAccess={{miner:options.has("tools"),industryTools:options.has("tools")}} memberId={options.get("member")||"design-review"} currentUserName="Design review"/></LanguageProvider>);

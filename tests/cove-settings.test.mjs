@@ -210,3 +210,69 @@ test('desktop: carrier sites follow dark mode and repaint when shown again', asy
   // Every page also gets the hairline scrollbar (no wide grey bar with arrows), in light and dark mode.
   assert.equal(inserted.filter(css => /::-webkit-scrollbar-button\{display:none/.test(css)).length, 1);
 });
+
+/* ---- The sidebar: only Cove arranges it ---- */
+import {cleanSidebarLayout, findTab, openTabIntent, sidebarTabs, cleanOpenTab} from '../app/lib/workspace-layout.ts';
+const side = value => change({kind:'sidebar', layoutAction:null, target:null, position:null, ...value});
+const shown = p => sidebarTabs(p.sidebarLayout).filter(tab => !tab.hidden).map(tab => tab.label);
+
+test('Cove adds Instagram to the sidebar by name, and it opens like any tab', () => {
+  const start = profile();
+  const plan = planCoveChanges(start, [side({layoutAction:'add-app', name:'Instagram', position:2})]);
+  assert.deepEqual(plan.errors, []);
+  assert.match(plan.ready[0].summary, /Add Instagram to the sidebar \(position 2\) · instagram\.com/);
+  const saved = cleanWorkspaceProfile({...start, ...plan.patch});
+  assert.deepEqual(shown(saved).slice(0, 3), ['Today', 'Instagram', 'Dialer']);
+  const tabs = sidebarTabs(saved.sidebarLayout);
+  assert.equal(tabs[1].app.url, 'https://www.instagram.com/');
+  assert.equal(findTab('my instagram', tabs), tabs[1].id);
+  assert.equal(openTabIntent('open Instagram', tabs), tabs[1].id);
+  assert.match(planCoveChanges(saved, [side({layoutAction:'add-app', name:'IG'})]).errors[0], /already in your sidebar/);
+  // Unknown sites need the exact address; Cove never invents one.
+  assert.match(planCoveChanges(start, [side({layoutAction:'add-app', name:'My agency portal'})]).errors[0], /exact https/);
+  assert.match(planCoveChanges(start, [side({layoutAction:'add-app', name:'Portal', url:'http://portal.example.com'})]).errors[0], /exact https/);
+  const removed = planCoveChanges(saved, [side({layoutAction:'remove-app', target:'Instagram'})]);
+  assert.deepEqual(cleanWorkspaceProfile({...saved, ...removed.patch}).sidebarLayout.apps, []);
+});
+
+test('Cove hides, renames, moves and brings back Pacifica tabs, and can reset the sidebar', () => {
+  const start = profile();
+  const plan = planCoveChanges(start, [
+    side({layoutAction:'hide', target:'Miner'}),
+    side({layoutAction:'rename', target:'contacts', name:'Leads'}),
+    side({layoutAction:'move', target:'Quoter', position:1}),
+  ]);
+  assert.deepEqual(plan.errors, []);
+  const saved = cleanWorkspaceProfile({...start, ...plan.patch});
+  assert.deepEqual(shown(saved), ['Quoter', 'Today', 'Dialer', 'Leads', 'Messages', 'Email', 'Calendar', 'Clients', 'Reports', 'Industry Tools']);
+  assert.match(plan.ready[0].warning, /Nothing is deleted/);
+  // Hidden tabs still open when asked.
+  assert.equal(openTabIntent('go to the miner tab', sidebarTabs(saved.sidebarLayout)), 'miner');
+  assert.equal(openTabIntent('open reports', sidebarTabs(saved.sidebarLayout)), 'activity');
+  assert.equal(openTabIntent('open settings', sidebarTabs(saved.sidebarLayout)), 'settings');
+  assert.equal(openTabIntent('show me leads who never answered', sidebarTabs(saved.sidebarLayout)), null);
+  assert.match(planCoveChanges(saved, [side({layoutAction:'hide', target:'Miner'})]).errors[0], /already hidden/);
+  const back = planCoveChanges(saved, [side({layoutAction:'show', target:'miner'}), side({layoutAction:'rename', target:'Leads', name:'Contacts'})]);
+  const restored = cleanWorkspaceProfile({...saved, ...back.patch});
+  assert.ok(shown(restored).includes('Miner') && shown(restored).includes('Contacts'));
+  assert.equal(restored.sidebarLayout.items.find(item => item.id === 'leads').label, '');
+  const reset = planCoveChanges(saved, [side({layoutAction:'reset'})]);
+  assert.deepEqual(reset.patch.sidebarLayout, {items:[], apps:[]});
+  assert.match(planCoveChanges(start, [side({layoutAction:'reset'})]).errors[0], /already has/);
+  assert.match(planCoveChanges(start, [side({layoutAction:'hide', target:'Facebook'})]).errors[0], /no “Facebook” tab/);
+});
+
+test('A saved sidebar keeps only clean entries, and Cove opens only safe addresses', () => {
+  const layout = cleanSidebarLayout({items:[{id:'today', hidden:true}, {id:'evil', label:'x'}, {id:'app-ig', label:'<b>IG</b>'}, {id:'today'}],
+    apps:[{id:'app-ig', name:'Instagram', url:'https://www.instagram.com/'}, {id:'app-bad', name:'Bad', url:'javascript:alert(1)'}, {id:'nope', name:'X', url:'https://x.com'}]});
+  assert.deepEqual(layout.apps.map(app => app.id), ['app-ig']);
+  assert.deepEqual(layout.items, [{id:'today', label:'', hidden:true}, {id:'app-ig', label:'bIG/b', hidden:false}]);
+  assert.equal(cleanOpenTab('https://user:pw@evil.com'), null);
+  assert.equal(cleanOpenTab('http://example.com'), null);
+  assert.equal(cleanOpenTab('https://www.facebook.com/business'), 'https://www.facebook.com/business');
+  assert.equal(cleanOpenTab('Instagram'), 'Instagram');
+  assert.equal(openTabIntent('open https://www.example.com/portal', []), 'https://www.example.com/portal');
+  assert.equal(openTabIntent('open facebook', []), 'Facebook');
+  // A new workspace has the usual sidebar.
+  assert.deepEqual(shown(profile()), ['Today', 'Dialer', 'Contacts', 'Messages', 'Email', 'Calendar', 'Quoter', 'Miner', 'Clients', 'Reports', 'Industry Tools']);
+});

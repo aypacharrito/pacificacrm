@@ -1,4 +1,5 @@
 import {COVE_INSTRUCTIONS_MAX, type WorkspaceProfile, type CommunicationTemplate, type AutomationSequence} from './workspace-profile';
+import {planLayoutChange,sidebarContext,type LayoutAction} from './workspace-layout';
 import {carrierNamed, carrierPortals, cleanCarrierOverrides, cleanPortalUrl, customCarrierId, onDomains, siteOf, workspaceCarriers, type CarrierPortal} from './carrier-portals';
 
 /* Cove's settings tools. Cove only *proposes* these changes; the owner presses Save in Cove before anything
@@ -36,22 +37,24 @@ export type CoveSettingKey = keyof typeof coveSettings;
 export const coveSettingKeys = Object.keys(coveSettings) as CoveSettingKey[];
 
 export type CoveChange = {
-  kind:'setting'|'carrier'|'template'|'sequence';
+  kind:'setting'|'carrier'|'template'|'sequence'|'sidebar';
   setting:CoveSettingKey|null; value:string|null;
   carrierAction:'set-url'|'reset'|'add'|'remove'|null; carrierId:string|null; carrierName:string|null; url:string|null;
   templateAction:'create'|'edit'|'delete'|null; templateId:string|null; name:string|null; channel:'sms'|'email'|null; subject:string|null; body:string|null;
   sequenceId:string|null; active:boolean|null; stopOnReply:boolean|null;
+  layoutAction?:LayoutAction|null; target?:string|null; position?:number|null;
 };
 export type CovePlan = {change:CoveChange; summary:string; warning:string};
 
 const nullable = (type:string) => ({type:[type,'null']});
 const changeProperties = {
-  kind:{type:'string', enum:['setting','carrier','template','sequence']},
+  kind:{type:'string', enum:['setting','carrier','template','sequence','sidebar']},
   setting:{type:['string','null'], enum:[...coveSettingKeys, null]}, value:nullable('string'),
   carrierAction:{type:['string','null'], enum:['set-url','reset','add','remove',null]}, carrierId:nullable('string'), carrierName:nullable('string'), url:nullable('string'),
   templateAction:{type:['string','null'], enum:['create','edit','delete',null]}, templateId:nullable('string'), name:nullable('string'),
   channel:{type:['string','null'], enum:['sms','email',null]}, subject:nullable('string'), body:nullable('string'),
   sequenceId:nullable('string'), active:nullable('boolean'), stopOnReply:nullable('boolean'),
+  layoutAction:{type:['string','null'], enum:['add-app','remove-app','rename','hide','show','move','reset',null]}, target:nullable('string'), position:nullable('integer'),
 };
 export const coveChangesSchema = {type:'array', items:{type:'object', additionalProperties:false, properties:changeProperties, required:Object.keys(changeProperties)}};
 
@@ -60,6 +63,7 @@ export const coveChangeInstructions = `Settings tools (coveChanges): when the US
 - kind=carrier: carrierAction=set-url with carrierId and the exact https url the user gave changes a carrier's website in the Quoter; reset puts back Pacifica's default address; add needs carrierName and url and adds a new carrier to the Quoter; remove deletes a carrier the owner added (built-in carriers can only be reset). If the user wants a new address but didn't give it, ask for the exact address and leave coveChanges empty. Never invent an address.
 - kind=template: templateAction=create (name, channel, body, subject for email), edit (templateId plus only the fields to change), delete (templateId).
 - kind=sequence: sequenceId with active and/or stopOnReply.
+- kind=sidebar: the owner's sidebar is customized only through you (there are no buttons for it), so when the USER asks to add, remove, hide, bring back, rename, move or reorder sidebar tabs, or to put a website or app in the sidebar, do it here. layoutAction add-app: name (and url: the exact https address the user gave; for well-known sites like Instagram, Facebook, TikTok, LinkedIn, YouTube, X, WhatsApp, Google Business, Yelp, Gmail, Canva, Pinterest or Nextdoor url may be null and Pacifica fills it in; never invent other addresses), optional position (1 = top). remove-app removes an added website (target); for Pacifica's own tabs use hide (nothing is deleted) and show to bring one back. rename: target and name. move: target and position (1 = top, counting visible tabs). reset puts back Pacifica's usual sidebar. target is the tab's id or name from the sidebar list below. Several steps (for example "put Quoter first and hide Miner") are several changes in order. To "combine" two tabs, explain that each tab keeps its own page and offer to rename one and move them next to each other.
 Carrier usernames and passwords: never ask for them, never repeat or store them in your answer. When the user wants to save, change or fix a carrier sign-in, set carrierLogin to that carrier's id: Pacifica then shows a secure form whose password goes straight into this computer's encrypted storage, never to you. Pacifica also saves a sign-in by itself the first time the user signs in inside a Quoter tab.
 Contacts: when the USER explicitly asks to change a named contact (name, phone, email, city, state, product, stage, outcome, follow-up date, or a note to add), return one actions item per contact with only those patch fields set and the rest null; the owner presses Apply. Stage is one of New lead, Follow-up, Appointment, Quoted, Closed. Follow-up is YYYY-MM-DDTHH:MM in the workspace time zone. Never change consent, opt-out or do-not-call; tell the user to do that on the contact.
 No tool can change billing, team access, API keys, connected-account sign-ins or code; for those, tell the user where in Settings to go.`;
@@ -161,6 +165,10 @@ export function planCoveChange(profile:WorkspaceProfile, change:CoveChange, now 
     }
     throw Error('Choose a template change.');
   }
+  if (change.kind === 'sidebar') {
+    const step = planLayoutChange(profile.sidebarLayout, {layoutAction:change.layoutAction ?? null, target:change.target ?? null, name:change.name, url:change.url, position:change.position ?? null});
+    return {patch:{sidebarLayout:step.layout}, summary:step.summary, warning:step.warning};
+  }
   if (change.kind === 'sequence') {
     const sequences = profile.automationSequences;
     const old = sequences.find(item => item.id === change.sequenceId) || sequences.find(item => change.name && item.name.toLowerCase() === change.name.toLowerCase());
@@ -197,6 +205,7 @@ export function coveSettingsContext(profile:WorkspaceProfile) {
     carriers:workspaceCarriers(profile.carrierPortals).map(carrier => ({id:carrier.id, name:carrier.name, url:carrier.url, addedByOwner:Boolean(carrier.custom), addressChanged:Boolean(carrier.changed)})),
     templates:profile.communicationTemplates.slice(0, 60).map(item => ({id:item.id, name:item.name, channel:item.channel})),
     sequences:profile.automationSequences.map(item => ({id:item.id, name:item.name, trigger:item.trigger, active:item.active, stopOnReply:item.stopOnReply})),
+    sidebar:sidebarContext(profile.sidebarLayout),
   };
 }
 
