@@ -1,0 +1,236 @@
+/* The sidebar is the workspace's own: Cove can reorder, rename, hide and bring back Pacifica's tabs, and add any
+ * website (Instagram, Facebook, a carrier's agent portal…) as a tab that opens inside Pacifica. People don't get
+ * buttons for this; they ask Cove, and Cove's change is checked here and saved with the workspace. */
+
+export const builtInTabs = [
+  {id:'today', label:'Today', icon:'spark', aliases:['home', 'dashboard', 'hoy']},
+  {id:'dialer', label:'Dialer', icon:'dial', aliases:['phone', 'calls', 'calling', 'keypad']},
+  {id:'leads', label:'Contacts', icon:'users', aliases:['leads', 'contact list', 'people', 'contactos']},
+  {id:'messages', label:'Messages', icon:'chat', aliases:['texts', 'sms', 'text messages', 'mensajes']},
+  {id:'connected-mail', label:'Email', icon:'mail', aliases:['emails', 'mail', 'inbox', 'correo']},
+  {id:'office', label:'Calendar', icon:'calendar', aliases:['schedule', 'appointments', 'agenda', 'calendario']},
+  {id:'quoter', label:'Quoter', icon:'list', aliases:['quotes', 'quote', 'quoting', 'carriers', 'carrier tabs']},
+  {id:'miner', label:'Miner', icon:'pickaxe', aliases:['lead miner', 'prospects']},
+  {id:'clients', label:'Clients', icon:'shield', aliases:['policies', 'book of business', 'clientes']},
+  {id:'activity', label:'Reports', icon:'chart', aliases:['report', 'call log', 'stats', 'reportes']},
+  {id:'quotes', label:'Industry Tools', icon:'shield', aliases:['tools', 'industry tool']},
+] as const;
+export type BuiltInTabId = (typeof builtInTabs)[number]['id'];
+const builtInIds = new Set<string>(builtInTabs.map(tab => tab.id));
+/** Places that aren't sidebar rows but Cove can still open. */
+const otherPlaces = [{id:'settings', aliases:['settings', 'preferences', 'integrations', 'configuracion']}, {id:'cove', aliases:['cove', 'assistant', 'ai']}] as const;
+
+export type SidebarApp = {id:string; name:string; url:string};
+export type SidebarEntry = {id:string; label:string; hidden:boolean};
+export type SidebarLayout = {items:SidebarEntry[]; apps:SidebarApp[]};
+export const defaultSidebarLayout:SidebarLayout = {items:[], apps:[]};
+export const SIDEBAR_APPS_MAX = 20;
+
+/** Well-known sites Cove can add by name alone. Anything else needs the exact address from the user. */
+export const knownApps:Array<{name:string; url:string; match:RegExp}> = [
+  {name:'Instagram', url:'https://www.instagram.com/', match:/^(?:instagram|insta|ig)$/},
+  {name:'Facebook', url:'https://www.facebook.com/', match:/^(?:facebook|fb)$/},
+  {name:'Meta Business Suite', url:'https://business.facebook.com/', match:/^(?:meta business(?: suite)?|business suite|facebook business(?: suite)?)$/},
+  {name:'TikTok', url:'https://www.tiktok.com/', match:/^tik ?tok$/},
+  {name:'LinkedIn', url:'https://www.linkedin.com/', match:/^linked ?in$/},
+  {name:'YouTube', url:'https://www.youtube.com/', match:/^you ?tube$/},
+  {name:'X', url:'https://x.com/', match:/^(?:x|twitter)$/},
+  {name:'WhatsApp', url:'https://web.whatsapp.com/', match:/^(?:whats ?app|whatsapp web)$/},
+  {name:'Google Business', url:'https://business.google.com/', match:/^google (?:business(?: profile)?|my business)$/},
+  {name:'Yelp for Business', url:'https://biz.yelp.com/', match:/^yelp(?: for business| business)?$/},
+  {name:'Gmail', url:'https://mail.google.com/', match:/^gmail$/},
+  {name:'Google Drive', url:'https://drive.google.com/', match:/^(?:google )?drive$/},
+  {name:'Canva', url:'https://www.canva.com/', match:/^canva$/},
+  {name:'Pinterest', url:'https://www.pinterest.com/', match:/^pinterest$/},
+  {name:'Nextdoor', url:'https://nextdoor.com/', match:/^next ?door$/},
+];
+
+const words = (value:unknown) => String(value ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const text = (value:unknown, max:number) => String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** https only, a real public host name, no sign-in details or port. Same rules as the desktop page panel. */
+export function cleanAppUrl(value:unknown):string {
+  try {
+    let raw = String(value ?? '').trim().slice(0, 500);
+    if (raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = 'https://' + raw;
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ||
+      /^[\d.]+$/.test(host) || /\.(?:local|localhost|internal)$/.test(host)) return '';
+    url.hash = '';
+    return url.href;
+  } catch { return ''; }
+}
+export function knownApp(name:unknown) { const key = words(name); return key ? knownApps.find(app => app.match.test(key)) ?? null : null; }
+export function appId(name:string) { const slug = words(name).replace(/ /g, '-').slice(0, 40).replace(/-+$/, ''); return slug ? 'app-' + slug : ''; }
+const hostOf = (url:string) => new URL(url).hostname.replace(/^www\./, '');
+
+export function cleanSidebarLayout(raw:unknown):SidebarLayout {
+  const value = raw && typeof raw === 'object' ? raw as Partial<SidebarLayout> : {};
+  const apps:SidebarApp[] = [];
+  for (const item of Array.isArray(value.apps) ? value.apps.slice(0, SIDEBAR_APPS_MAX * 2) : []) {
+    if (!item || typeof item !== 'object') continue;
+    const name = text(item.name, 40), url = cleanAppUrl(item.url), id = String(item.id || '');
+    if (!name || !url || !/^app-[a-z0-9-]{1,40}$/.test(id) || apps.some(app => app.id === id)) continue;
+    apps.push({id, name, url});
+    if (apps.length >= SIDEBAR_APPS_MAX) break;
+  }
+  const appIds = new Set(apps.map(app => app.id));
+  const items:SidebarEntry[] = [];
+  for (const item of Array.isArray(value.items) ? value.items.slice(0, 80) : []) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id || '');
+    if ((!builtInIds.has(id) && !appIds.has(id)) || items.some(entry => entry.id === id)) continue;
+    items.push({id, label:text(item.label, 40), hidden:item.hidden === true});
+  }
+  return {items, apps};
+}
+
+export type SidebarTab = {id:string; label:string; defaultLabel:string; icon:string; hidden:boolean; app:SidebarApp|null};
+
+/** Every tab in sidebar order, hidden ones included. `available` limits built-in tabs (Miner, Industry Tools are
+ *  plan features); tabs the layout doesn't mention keep their usual place at the end, so new Pacifica tabs show up. */
+export function sidebarTabs(rawLayout:unknown, available:(id:string)=>boolean = () => true):SidebarTab[] {
+  const layout = cleanSidebarLayout(rawLayout);
+  const tab = (id:string, entry?:SidebarEntry):SidebarTab|null => {
+    const base = builtInTabs.find(item => item.id === id);
+    if (base) return available(id) ? {id, label:entry?.label || base.label, defaultLabel:base.label, icon:base.icon, hidden:Boolean(entry?.hidden), app:null} : null;
+    const app = layout.apps.find(item => item.id === id);
+    return app ? {id, label:entry?.label || app.name, defaultLabel:app.name, icon:'window', hidden:Boolean(entry?.hidden), app} : null;
+  };
+  const listed = layout.items.map(entry => tab(entry.id, entry));
+  const rest = [...builtInTabs.map(item => item.id), ...layout.apps.map(app => app.id)].filter(id => !layout.items.some(entry => entry.id === id)).map(id => tab(id));
+  return [...listed, ...rest].filter((item):item is SidebarTab => Boolean(item));
+}
+
+/** A tab, a place (Settings, Cove) or a sidebar website by its id, current name, usual name or a common word for it. */
+export function findTab(target:unknown, tabs:SidebarTab[]):string|null {
+  const raw = String(target ?? '').trim();
+  if (!raw) return null;
+  if (tabs.some(tab => tab.id === raw) || otherPlaces.some(place => place.id === raw)) return raw;
+  const key = words(raw).replace(/^(?:my|the|mi|mis|el|la) /, '').replace(/ (?:tab|page|section|pestana|pagina)$/, '');
+  if (!key) return null;
+  const exact = tabs.find(tab => words(tab.label) === key || words(tab.defaultLabel) === key);
+  if (exact) return exact.id;
+  const alias = builtInTabs.find(item => (item.aliases as readonly string[]).includes(key) && tabs.some(tab => tab.id === item.id));
+  if (alias) return alias.id;
+  const place = otherPlaces.find(item => (item.aliases as readonly string[]).includes(key));
+  if (place) return place.id;
+  const known = knownApp(key);
+  const app = known && tabs.find(tab => tab.app && hostOf(tab.app.url) === hostOf(known.url));
+  return app ? app.id : null;
+}
+
+/** "Open Reports", "go to my Instagram", "show me the calendar tab": opened right away, without asking the AI. */
+export function openTabIntent(request:string, tabs:SidebarTab[]):string|null {
+  const value = words(request).replace(/^(?:hey |ok )?cove /, '').replace(/ (?:please|for me|now|real quick)$/, '');
+  const match = /^(?:please )?(?:open(?: up)?|go to|show(?: me)?|switch to|take me to|bring up|pull up|abre|ve a|muestrame)(?: up)? (.+)$/.exec(value);
+  if (!match) return null;
+  const tab = findTab(match[1], tabs);
+  if (tab) return tab;
+  const address = /\bhttps:\/\/\S+/i.exec(request)?.[0];
+  if (address && match[1].replace(/ /g, '').length <= words(address).replace(/ /g, '').length + 4) return cleanAppUrl(address.replace(/[.,!?)]+$/, '')) || null;
+  const site = knownApp(match[1].replace(/^(?:my|the) /, '').replace(/ (?:tab|page|account|app)$/, ''));
+  return site ? site.name : null;
+}
+
+/** A website Cove may open as a tab: a known site by name, or an exact https address. */
+export function openableSite(target:unknown):SidebarApp|null {
+  const known = knownApp(target);
+  if (known) return {id:appId(known.name), name:known.name, url:known.url};
+  if (!/^https:\/\//i.test(String(target ?? '').trim())) return null;
+  const url = cleanAppUrl(target);
+  return url ? {id:appId(hostOf(url).split('.')[0] || 'site') || 'app-site', name:hostOf(url), url} : null;
+}
+
+export type LayoutAction = 'add-app'|'remove-app'|'rename'|'hide'|'show'|'move'|'reset';
+export type LayoutChange = {layoutAction:LayoutAction|null; target:string|null; name:string|null; url:string|null; position:number|null};
+
+/** Check one sidebar change and return the new layout and a plain-English line. Throws a message for the owner. */
+export function planLayoutChange(rawLayout:unknown, change:LayoutChange):{layout:SidebarLayout; summary:string; warning:string} {
+  const layout = cleanSidebarLayout(rawLayout);
+  const all = sidebarTabs(layout);
+  const entries = ():SidebarEntry[] => all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden}));
+  const pick = () => {
+    const id = findTab(change.target, all);
+    const tab = id ? all.find(item => item.id === id) : null;
+    if (!tab) throw Error(`There’s no “${text(change.target, 40) || 'that'}” tab in your sidebar.`);
+    return tab;
+  };
+  if (change.layoutAction === 'add-app') {
+    const known = knownApp(change.name) || knownApp(change.target);
+    const url = cleanAppUrl(change.url) || known?.url || '';
+    const name = text(change.name, 40) || known?.name || '';
+    if (!url) throw Error(name ? `Give Cove the exact https:// address for ${name}.` : 'Give Cove the website’s exact https:// address.');
+    const label = name || hostOf(url);
+    if (layout.apps.length >= SIDEBAR_APPS_MAX) throw Error('Remove a website from the sidebar before adding another.');
+    const same = layout.apps.find(app => hostOf(app.url) === hostOf(url) && new URL(app.url).pathname === new URL(url).pathname);
+    if (same) throw Error(`${same.name} is already in your sidebar.`);
+    let id = appId(label) || 'app-site';
+    for (let n = 2; layout.apps.some(app => app.id === id); n++) id = (appId(label) || 'app-site').slice(0, 40) + '-' + n;
+    const app = {id, name:label, url};
+    const next = [...entries(), {id, label:'', hidden:false}];
+    const at = change.position ? Math.max(1, Math.min(next.length, Math.round(change.position))) - 1 : next.length - 1;
+    next.splice(at, 0, next.pop()!);
+    return {layout:{items:next, apps:[...layout.apps, app]}, summary:`Add ${label} to the sidebar${change.position ? ` (position ${at + 1})` : ''} · ${hostOf(url)}`,
+      warning:`${label} opens inside Pacifica in the desktop app; sign in there once and it stays signed in on this computer. In a web browser it opens in a new tab.`};
+  }
+  if (change.layoutAction === 'reset') {
+    if (!layout.items.length && !layout.apps.length) throw Error('The sidebar already has Pacifica’s usual tabs.');
+    return {layout:defaultSidebarLayout, summary:'Put the sidebar back to Pacifica’s usual tabs' + (layout.apps.length ? ` (removes ${layout.apps.map(app => app.name).join(', ')})` : ''), warning:''};
+  }
+  const tab = pick();
+  if (change.layoutAction === 'remove-app' || change.layoutAction === 'hide') {
+    if (tab.app && change.layoutAction === 'remove-app') {
+      return {layout:{items:entries().filter(item => item.id !== tab.id), apps:layout.apps.filter(app => app.id !== tab.id)}, summary:`Remove ${tab.label} from the sidebar`,
+        warning:'Its sign-in stays on this computer until you sign out of it.'};
+    }
+    if (tab.hidden) throw Error(`${tab.label} is already hidden.`);
+    if (all.filter(item => !item.hidden && item.id !== tab.id).length < 1) throw Error('Keep at least one tab in the sidebar.');
+    return {layout:{items:entries().map(item => item.id === tab.id ? {...item, hidden:true} : item), apps:layout.apps},
+      summary:`Hide ${tab.label} from the sidebar`, warning:tab.app ? '' : `Nothing is deleted. Ask Cove to “open ${tab.label}” or “show ${tab.label} again” any time.`};
+  }
+  if (change.layoutAction === 'show') {
+    if (!tab.hidden) throw Error(`${tab.label} is already in the sidebar.`);
+    return {layout:{items:entries().map(item => item.id === tab.id ? {...item, hidden:false} : item), apps:layout.apps}, summary:`Show ${tab.label} in the sidebar again`, warning:''};
+  }
+  if (change.layoutAction === 'rename') {
+    const name = text(change.name, 40);
+    if (!name) throw Error(`Say what to call ${tab.label}.`);
+    if (name === tab.label) throw Error(`It’s already called ${name}.`);
+    return {layout:{items:entries().map(item => item.id === tab.id ? {...item, label:name === tab.defaultLabel ? '' : name} : item), apps:layout.apps},
+      summary:`Rename ${tab.label} to ${name}`, warning:''};
+  }
+  if (change.layoutAction === 'move') {
+    const position = Math.round(Number(change.position));
+    if (!Number.isFinite(position) || position < 1) throw Error(`Say where ${tab.label} should go (1 is the top).`);
+    const next = entries();
+    const from = next.findIndex(item => item.id === tab.id);
+    const [moved] = next.splice(from, 1);
+    // Positions count the tabs people see, so "3" means third in the visible sidebar.
+    const visible = next.filter(item => !item.hidden);
+    const before = visible[Math.min(position, visible.length + 1) - 1];
+    const at = before ? next.indexOf(before) : next.length;
+    next.splice(at, 0, moved);
+    if (next.every((item, index) => item.id === entries()[index].id)) throw Error(`${tab.label} is already there.`);
+    const place = next.filter(item => !item.hidden).findIndex(item => item.id === tab.id) + 1;
+    return {layout:{items:next, apps:layout.apps}, summary:`Move ${tab.label} to ${place === 1 ? 'the top' : 'position ' + place} of the sidebar`, warning:''};
+  }
+  throw Error('Choose a sidebar change.');
+}
+
+/** What Cove sees: the sidebar as it is, with ids. */
+export function sidebarContext(rawLayout:unknown, available?:(id:string)=>boolean) {
+  return sidebarTabs(rawLayout, available).map((tab, index) => ({id:tab.id, name:tab.label, ...(tab.label !== tab.defaultLabel ? {usualName:tab.defaultLabel} : {}), position:index + 1,
+    ...(tab.hidden ? {hidden:true} : {}), ...(tab.app ? {website:tab.app.url} : {})}));
+}
+
+export const openTabInstructions = 'Opening tabs (openTab): when the USER asks you to open, go to, show or switch to a Pacifica tab (one of the sidebar tabs listed with the settings, or "settings") or a website or app (Instagram, Facebook, a portal…), set openTab to that tab\'s id, a well-known site\'s name (for example "Instagram"), or the exact https address the user gave. Pacifica opens it right away inside Pacifica, where the user signs in on the site themselves; say it is open in one short line. Never invent addresses, and never ask for or repeat passwords. Otherwise openTab is null.';
+
+/** The model's openTab, kept only when Pacifica can open it. */
+export function cleanOpenTab(raw:unknown):string|null {
+  const value = String(raw ?? '').trim().slice(0, 500);
+  if (!value) return null;
+  if (/^https:\/\//i.test(value)) return cleanAppUrl(value) || null;
+  return /^[\p{L}\p{N} &.'_-]{1,60}$/u.test(value) ? value : null;
+}
