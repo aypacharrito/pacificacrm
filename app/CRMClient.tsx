@@ -172,7 +172,9 @@ function warmViews(){
 type LeadLine = "life" | "home-auto";
 type DialerScope="crm"|"miner-personal-auto"|"miner-home"|"miner-commercial";
 type Lead = ContactCallDetection & { backupReplyDisabled?:boolean; notesUpdatedAt?:string; replyReviews?:import("./lib/reply-interest").ReplyReviews;workflowUpdatedAt?:string; quoteRequests?:QuoteRequestEvidence[];quoteDetailsUpdatedAt?:string; deletedAt?:string;deletionUpdatedAt?:string;id:number; name:string; phone:string; city:string; status:string; email:string; stage:string; outcome:string; notes:string; followUp:string; followUpUtc?:string; doNotCall:boolean; lastContact:string; line:LeadLine; queueOverride?:boolean; source:string; leadCost:number; product:string; sourceDisposition:string; importedAt:string; vendorId?:string; sourceSyncStatus?:string; providerUpdatedAt?:string; address?:string; state?:string; zip?:string; territory?:string; brand?:string; profileName?:string; received?:string; returnStatus?:string; employeeCount?:string; searchPro?:string; extraFields?:Record<string,string>; csvFileName?:string; csvUpdatedAt?:string; importedFields?:Record<string,string>; smsConsent?:boolean; smsOptOut?:boolean; lastSmsAt?:string; emailConsent?:boolean; emailOptOut?:boolean; lastEmailAt?:string; communications?:StoredCommunication[]; attempts?:number; lastAttemptAt?:string; lastConnectedAt?:string; priorityOverride?:"auto"|"high"|"low"; assignedTo?:string; estimatedValue?:number; closedRevenue?:number; closedAt?:string; automationEnabled?:boolean; automationSequenceId?:string; automationStep?:number; automationNextAt?:string; automationStatus?:string; automationDeliveryFailures?:number; automationLastError?:string; automationDeadLetterAt?:string; automationUpdatedAt?:string; lastInboundAt?:string; clientStatus?:"active"|"inactive"; dateOfBirth?:string; policyNumber?:string; policyEffectiveDate?:string; policyExpirationDate?:string; renewalDate?:string; policyPremium?:number; policyTermMonths?:number; clientReminderKeys?:string[]; licenseNumber?:string; licenseState?:string; licenseExpiration?:string; vin?:string; vehicle?:string };
-type View = "cove" | "office" | "today" | "dialer" | "leads" | "miner" | "messages" | "connected-mail" | "quoter" | "quotes" | "clients" | "activity" | "settings" | "app";
+const MemberStudio=dynamic(()=>import("./components/MemberStudio"),{ssr:false});
+const Vyra=dynamic(()=>import("./components/InstagramWorkspace"),{ssr:false});
+type View = "vyra" | "arbitrage" | "trading" | "cove" | "office" | "today" | "dialer" | "leads" | "miner" | "messages" | "connected-mail" | "quoter" | "quotes" | "clients" | "activity" | "settings" | "app";
 type SettingsSection = "accounts" | "billing" | "workspace" | "appearance" | "team" | "phone" | "integrations" | "system";
 type NewLeadDraft={name:string;phone:string;email:string;city:string;address:string;state:string;zip:string;product:string;source:string;leadCost:string;dateOfBirth:string;licenseNumber:string;licenseState:string;licenseExpiration:string;policyNumber:string;policyEffectiveDate:string;policyExpirationDate:string;policyPremium:string;policyTermMonths:string;vin:string;vehicle:string;documentType:string;documentFields:Record<string,string>};
 const emptyNewLead:NewLeadDraft={name:"",phone:"",email:"",city:"",address:"",state:"",zip:"",product:"",source:"Manual",leadCost:"",dateOfBirth:"",licenseNumber:"",licenseState:"",licenseExpiration:"",policyNumber:"",policyEffectiveDate:"",policyExpirationDate:"",policyPremium:"",policyTermMonths:"",vin:"",vehicle:"",documentType:"",documentFields:{}};
@@ -210,7 +212,7 @@ function normalizeSavedLeads(value:unknown):Lead[]{
 
 
 
-export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,archonOwner=false,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;isPlatformOwner?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
+export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,archonOwner=false,privateStudio,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;privateStudio?:string;isPlatformOwner?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
   const [view,setView]=useState<View>("today");
   const [messagesVisited,setMessagesVisited]=useState(false);
   useEffect(()=>{if(view==="messages")setMessagesVisited(true)},[view]);
@@ -473,7 +475,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         if(canceled)return;
         setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);profileBaseRef.current=localProfile;
         const query=new URLSearchParams(window.location.search);
-        if(query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
+        if(query.has("instagram")){setView("vyra");setToast(query.get("instagram")==="connected"?"Instagram connected":"Instagram connection was not completed")}else if(query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")||"");setSettingsSection("integrations");setView("settings");
         }else if(query.has("quoter")){
           setQuoterMounted(true);setView("quoter");
@@ -535,11 +537,13 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   useEffect(()=>{if(!workspaceHydrated||!clerkEnabled)return;let canceled=false;let refreshing=false;let previousSnapshot:unknown=null;const seenKey=`pacifica:${workspaceId}:messages-seen`;const refresh=()=>{if(refreshing)return;refreshing=true;void loadWorkspaceSnapshot(workspaceId).then(data=>{if(canceled||data===previousSnapshot)return;previousSnapshot=data;if(Array.isArray(data.callLogs))setCallLogs(current=>mergeRecordingUpdates(current,data.callLogs as CallLog[]));const remoteLeads=normalizeSavedLeads(data.leads);setLeads(current=>mergeIncomingContacts(current,remoteLeads));let seen=0;try{seen=Number(localStorage.getItem(seenKey))||0}catch{}const inbound=remoteLeads.flatMap(item=>(item.communications||[]).filter(comm=>String(comm.direction||"").toLowerCase().includes("in")).map(comm=>({lead:item,time:new Date(String(comm.sentAt||"")).getTime()||0,body:String(comm.body||comm.subject||"New message"),channel:comm.channel==="email"?"email" as const:"sms" as const,id:String(comm.providerId||comm.id)}))).filter(item=>item.time>seen).sort((a,b)=>b.time-a.time);setMessageUnreadCount(inbound.length);const latest=inbound[0];if(latest&&latest.time>latestInboundRef.current){if(latestInboundRef.current){for(const item of inbound.filter(x=>x.time>latestInboundRef.current).slice(0,10).reverse()){const desktop=desktopNotifications();if(desktop?.notifyMessage)desktop.notifyMessage({id:item.id,leadId:item.lead.id,name:item.lead.name,body:item.body,channel:item.channel,theme:document.documentElement.dataset.theme||"light"});else if(typeof Notification!=="undefined"&&Notification.permission==="granted")new Notification(`New message from ${item.lead.name}`,{body:item.body,icon:"/pacifica-icon-192.png"})}}latestInboundRef.current=latest.time}if(!latestInboundRef.current)latestInboundRef.current=Date.now()}).catch(()=>undefined).finally(()=>{refreshing=false})};let lastRefresh=0;const awake=()=>{const now=Date.now();if(document.hidden&&now-lastRefresh<120000)return;lastRefresh=now;refresh()};const initial=window.setTimeout(awake,1500);const timer=window.setInterval(awake,30000);window.addEventListener("focus",awake);document.addEventListener("visibilitychange",awake);return()=>{canceled=true;window.clearTimeout(initial);window.clearInterval(timer);window.removeEventListener("focus",awake);document.removeEventListener("visibilitychange",awake)}},[clerkEnabled,workspaceHydrated,workspaceId]);
   const [appTab,setAppTab]=useState<SidebarApp|null>(null);
   /** Opens a sidebar tab, Settings, Cove, a website in the sidebar, or (for Cove) any known site or https address. */
-  function openTab(target:string):boolean{
+  const [vyraBrief,setVyraBrief]=useState("");
+  function openTab(target:string,request=""):boolean{
     const id=findTab(target,sidebar);
     const app=id?sidebar.find(tab=>tab.id===id)?.app:null;
     if(app){setWallpaperOpen(false);setGrowthLeadId(null);setSelectedLead(null);setAppTab(app);setView("app");return true}
     if(id==="settings"){if(isOwner)openView("settings");else if(clerkEnabled)openConnectedSettings();else return false;return true}
+    if(id==="vyra")setVyraBrief(/\bmarketing studio\b/i.test(request)?"Marketing Studio":"");
     if(id){openView(id as View);return true}
     const site=openableSite(target);
     if(!site)return false;
@@ -1623,6 +1627,8 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
 
 
+      {view==="vyra"&&<div className="page-view"><Vyra scope={JSON.stringify([workspaceId,memberId])} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief}/></div>}
+      {(view==="trading"||view==="arbitrage")&&<div className="page-view"><MemberStudio key={view} area={view} brief="" privateStudio={archonOwner?privateStudio:undefined}/></div>}
       {!isOwner&&view==="settings"&&<div className="page-view settings-page"><section className="settings-section"><h1>Settings</h1><h2>Integrations</h2><ConnectedAccounts callback={connectedCallback}/></section></div>}
       {isOwner&&view==="settings"&&<div className="page-view settings-page">
         <SettingsHeading>

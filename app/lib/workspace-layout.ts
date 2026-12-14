@@ -14,6 +14,9 @@ export const builtInTabs = [
   {id:'clients', label:'Clients', icon:'shield', aliases:['policies', 'book of business', 'clientes']},
   {id:'activity', label:'Reports', icon:'chart', aliases:['report', 'call log', 'stats', 'reportes']},
   {id:'quotes', label:'Industry Tools', icon:'shield', aliases:['tools', 'industry tool']},
+  {id:'vyra', label:'Vyra', icon:'film', aliases:['vira','marketing studio','trial reels']},
+  {id:'trading', label:'AI Trading', icon:'money', aliases:['trading','paper trading']},
+  {id:'arbitrage', label:'AI Arbitrage', icon:'exchange', aliases:['arbitrage']},
 ] as const;
 export type BuiltInTabId = (typeof builtInTabs)[number]['id'];
 const builtInIds = new Set<string>(builtInTabs.map(tab => tab.id));
@@ -94,7 +97,7 @@ export function sidebarTabs(rawLayout:unknown, available:(id:string)=>boolean = 
   const layout = cleanSidebarLayout(rawLayout);
   const tab = (id:string, entry?:SidebarEntry):SidebarTab|null => {
     const base = builtInTabs.find(item => item.id === id);
-    if (base) return available(id) ? {id, label:entry?.label || base.label, defaultLabel:base.label, icon:base.icon, hidden:Boolean(entry?.hidden), app:null} : null;
+    if (base) return available(id) ? {id, label:entry?.label || base.label, defaultLabel:base.label, icon:base.icon, hidden:entry?.hidden ?? ['vyra','trading','arbitrage'].includes(id), app:null} : null;
     const app = layout.apps.find(item => item.id === id);
     return app ? {id, label:entry?.label || app.name, defaultLabel:app.name, icon:'window', hidden:Boolean(entry?.hidden), app} : null;
   };
@@ -124,6 +127,7 @@ export function findTab(target:unknown, tabs:SidebarTab[]):string|null {
 /** "Open Reports", "go to my Instagram", "show me the calendar tab": opened right away, without asking the AI. */
 export function openTabIntent(request:string, tabs:SidebarTab[]):string|null {
   const value = words(request).replace(/^(?:hey |ok )?cove /, '').replace(/ (?:please|for me|now|real quick)$/, '');
+  if(/^(?:(?:please|can you|could you) )*(?:post|publish|prepare|create|make|edit|upload) (?:a |my |this )?trial (?:reels?|rules?)$/.test(value))return 'vyra';
   const match = /^(?:please )?(?:open(?: up)?|go to|show(?: me)?|switch to|take me to|bring up|pull up|abre|ve a|muestrame)(?: up)? (.+)$/.exec(value);
   if (!match) return null;
   const tab = findTab(match[1], tabs);

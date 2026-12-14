@@ -1,0 +1,9 @@
+.editor{display:flex;gap:18px;flex-wrap:wrap;align-items:center;max-width:100%;padding-block:12px}
+.editor canvas{display:block;width:min(216px,100%);aspect-ratio:9/16;height:auto;background:#131619;border-radius:14px}
+.editor>div{flex:1 1 205px;min-width:0;display:grid;gap:10px}
+.editor label{display:grid;gap:4px}
+.editor input,.editor button{font:inherit;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);border:0;border-radius:10px;padding:10px;min-width:0;max-width:100%}
+.editor button{cursor:pointer}
+.editor button:last-of-type{color:white;background:var(--a-blue)}
+.editor button:disabled{opacity:.55;cursor:default}
+.editor p{font-size:13px;margin:0}
