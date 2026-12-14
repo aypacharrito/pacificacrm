@@ -29,7 +29,7 @@ test('billing, bad credentials, missing models and rate limits remain distinct w
  assert.equal(aiProviderIssue({status:401,message:'sk-secret-value'}).code,'key_invalid');
  assert.equal(aiProviderIssue({status:404}).code,'model_unavailable');
  assert.doesNotMatch(JSON.stringify(aiProviderIssue({status:401,message:'sk-secret-value'})),/sk-secret/);
- const original=process.env.OPENAI_MODEL;try{delete process.env.OPENAI_MODEL;assert.equal(aiModel(),'gpt-5-mini');assert.deepEqual(aiReasoning(aiModel()),{reasoning:{effort:'low'}})}finally{if(original===undefined)delete process.env.OPENAI_MODEL;else process.env.OPENAI_MODEL=original}
+ const original=process.env.OPENAI_MODEL;try{delete process.env.OPENAI_MODEL;assert.equal(aiModel(),'gpt-5.4-mini');assert.deepEqual(aiReasoning(aiModel()),{reasoning:{effort:'low'}})}finally{if(original===undefined)delete process.env.OPENAI_MODEL;else process.env.OPENAI_MODEL=original}
 });
 test('recordings always play through the signed-in workspace proxy, even from a saved provider link',()=>{
  const sid='0a1b2c3d-1111-4222-8333-444455556666';

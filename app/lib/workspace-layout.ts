@@ -257,3 +257,60 @@ export function cleanOpenTab(raw:unknown, request?:unknown):string|null {
   if (/^https:\/\//i.test(value)) return request === undefined || addressFromUser(value, request) ? cleanAppUrl(value) || null : null;
   return /^[\p{L}\p{N} &.'_-]{1,60}$/u.test(value) ? value : null;
 }
+
+const SIDEBAR_WORD = '(?:side ?bar|side menu|menu|nav(?:igation)?(?: bar)?|tabs?(?: list)?|barra lateral|menu lateral)';
+const OWNER = '(?:the|our|my|el|la|mi|nuestra?) ';
+
+/**
+ * One plain sidebar change in the owner's own words ("add trading to our sidebar", "hide Miner from the sidebar",
+ * "rename Clients to Policies", "move Quoter to the top", "reset the sidebar"). Handled without the AI so it works even
+ * when the AI provider is down. Anything longer or less clear returns null and goes to the AI as before.
+ */
+export function sidebarRequest(request:string, rawLayout:unknown):LayoutChange|null {
+  const value = words(request)
+    .replace(/^(?:(?:hey|ok|okay|hi|yo) )?(?:cove )?/, '')
+    .replace(/^(?:(?:please|can you|could you|would you|will you|can we|could we|i want to|i d like to|i would like to|lets|let s|go ahead and|puedes|podrias|por favor) )+/, '')
+    .replace(/ (?:please|for me|now|real quick|thanks|thank you|por favor)$/, '');
+  if (!value || value.split(' ').length > 14 || / and | then | y /.test(value)) return null;
+  const tabs = sidebarTabs(rawLayout);
+  const typed = /\bhttps:\/\/\S+/i.exec(request)?.[0]?.replace(/[.,!?)]+$/, '') || null;
+  const target = (raw:string) => raw.replace(/^(?:a |an |the |my |our |mi |el |la )/, '').replace(/ (?:tab|page|section|app|website|site|account|pestana|pagina)s?$/, '').replace(/ (?:back|again|de nuevo)$/, '').trim();
+  if (new RegExp(`^(?:reset|restore|put back|undo changes to|go back to the usual|restablece) ${OWNER}?${SIDEBAR_WORD}(?: to (?:normal|default|the default|pacifica s usual tabs))?$`).test(value))
+    return {layoutAction:'reset', target:null, name:null, url:null, position:null};
+  let match = new RegExp(`^(?:add|put|bring back|bring|show|unhide|restore|include|pin|agrega|anade|pon|muestra) (.+?) (?:back )?(?:to|in|on|into|onto|en|a) ${OWNER}?${SIDEBAR_WORD}(?: again| de nuevo)?$`).exec(value)
+    || new RegExp(`^(?:show|unhide|bring back|restore|muestra) (.+?)(?: tab)? (?:again|de nuevo)$`).exec(value);
+  if (match) {
+    const name = target(match[1]);
+    const id = findTab(name, tabs);
+    const tab = id ? tabs.find(item => item.id === id) : null;
+    if (tab) return {layoutAction:'show', target:tab.id, name:null, url:null, position:null};
+    if (typed) return {layoutAction:'add-app', target:null, name:null, url:typed, position:null};
+    const known = knownApp(name);
+    if (known) return {layoutAction:'add-app', target:null, name:known.name, url:null, position:null};
+    return null;
+  }
+  match = new RegExp(`^(?:hide|remove|take|drop|delete|get rid of|oculta|quita|elimina) (.+?)(?: off| out)? (?:from|off|of|out of|de|del) ${OWNER}?${SIDEBAR_WORD}$`).exec(value)
+    || /^(?:hide|oculta) (.+?)(?: tab)?$/.exec(value);
+  if (match) {
+    const id = findTab(target(match[1]), tabs);
+    const tab = id ? tabs.find(item => item.id === id) : null;
+    return tab ? {layoutAction:tab.app ? 'remove-app' : 'hide', target:tab.id, name:null, url:null, position:null} : null;
+  }
+  match = new RegExp(`^(?:rename|call|change the name of|cambia el nombre de|renombra) (.+?)(?: tab)? (?:to|as|a) (.+?)(?: in ${OWNER}?${SIDEBAR_WORD})?$`).exec(value);
+  if (match) {
+    const id = findTab(target(match[1]), tabs);
+    // Keep the owner's own spelling and capitals for the new name.
+    const said = new RegExp(`\\b(?:to|as|a)\\s+["“']?([^"”']+?)["”']?(?:\\s+in\\s+(?:the|our|my)\\s+\\S+)?[.!?]*\\s*$`, 'i').exec(request)?.[1]?.trim();
+    return id && said ? {layoutAction:'rename', target:id, name:said, url:null, position:null} : null;
+  }
+  match = new RegExp(`^(?:move|put|mueve) (.+?) (?:to |at )?(?:the )?(top|first|bottom|last|position (\\d{1,2})|(\\d{1,2})(?:st|nd|rd|th)?(?: place| spot| position)?)(?: of ${OWNER}?${SIDEBAR_WORD}| in ${OWNER}?${SIDEBAR_WORD})?$`).exec(value);
+  if (match) {
+    const id = findTab(target(match[1]), tabs);
+    if (!id) return null;
+    const visible = tabs.filter(tab => !tab.hidden).length;
+    const where = match[2];
+    const position = /^(?:top|first)$/.test(where) ? 1 : /^(?:bottom|last)$/.test(where) ? visible : Number(match[3] || match[4]);
+    return position ? {layoutAction:'move', target:id, name:null, url:null, position} : null;
+  }
+  return null;
+}
