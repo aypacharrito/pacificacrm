@@ -4,7 +4,7 @@ import {runLeadWarming} from '../../app/lib/lead-warming-engine.ts';import {defa
 const OriginalDate=Date;let clock=Date.parse('2026-10-22T18:00:00Z');
 class Clock extends OriginalDate{constructor(...args){super(...(args.length?args:[clock]))}static now(){return clock}}
 function setup(lead={}){clock=Date.parse('2026-10-22T18:00:00Z');globalThis.Date=Clock;globalThis.warmingDeliveries=[];globalThis.warmingEmails=[];globalThis.warmingIntent=null;globalThis.warmingFail=false;globalThis.warmingError=null;globalThis.warmingWorkspace={leads:[{id:1,name:'Alex',phone:'8185550100',email:'alex@example.test',source:'Test',stage:'New lead',outcome:'Not contacted',smsConsent:true,emailConsent:true,importedAt:new Date(clock-600000).toISOString(),...lead}],callLogs:[],profile:{...defaultWorkspaceProfile,businessName:'Pacifica',agentName:'Alejandro',businessAddress:'123 Test St',serverAutomationEnabled:true}};}
-function inbound(body,id='reply'){return {id,providerId:id,channel:'sms',direction:'inbound',body,status:'received',sentAt:new Date(clock-1000).toISOString(),provider:'twilio'}}
+function inbound(body,id='reply'){return {id,providerId:id,channel:'sms',direction:'inbound',body,status:'received',sentAt:new Date(clock-1000).toISOString(),provider:'telnyx'}}
 test('fresh lead receives a bounded text, a later touch, then useful email instead of endless SMS',async()=>{
  setup();try{await runLeadWarming();await runLeadWarming();assert.equal(warmingDeliveries.length,1);clock+=4*86400000;await runLeadWarming();assert.equal(warmingDeliveries.length,2);clock+=4*86400000;await runLeadWarming();assert.equal(warmingDeliveries.length,2);assert.equal(warmingEmails.length,1);assert.match(warmingEmails[0].text,/deductibles/);}finally{globalThis.Date=OriginalDate}
 });

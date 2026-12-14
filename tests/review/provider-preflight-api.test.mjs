@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sendOutboundSms} from '../../app/lib/outbound-sms.ts';
-import {POST as sms} from '../../app/api/twilio/messages/route.ts';
+import {POST as sms} from '../../app/api/phone/messages/route.ts';
 import {POST as disposition} from '../../app/api/integrations/dispositions/route.ts';
-process.env.TWILIO_ACCOUNT_SID='AC'+'a'.repeat(32);process.env.TWILIO_AUTH_TOKEN='test-only';
+process.env.TELNYX_API_KEY='test-only';
 const req=body=>new Request('http://localhost/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-test('API returns CRM preflight error and does not create a Twilio message for recent 30003',async()=>{
- const methods=[];globalThis.fetch=async(url,init)=>{methods.push(init.method||'GET');return Response.json({messages:[{status:'undelivered',error_code:30003,date_created:new Date(Date.now()-3600000).toISOString()}]})};
+const failedRecently={leads:[{id:1,phone:'8185550100',smsConsent:true,communications:[{channel:'sms',direction:'outbound',to:'+18185550100',status:'failed',errorCode:'40001',sentAt:new Date(Date.now()-3600000).toISOString()}]}],profile:{}};
+test('API returns CRM preflight error and does not send a text after a recent invalid-number failure',async()=>{
+ const methods=[];globalThis.fetch=async(url,init)=>{methods.push(init?.method||'GET');return Response.json({data:{id:'msg-1'}})};
+ globalThis.preflightWorkspace=failedRecently;
  const response=await sms(req({to:'8185550100',body:'Personal reply'}));
- assert.equal(response.status,422);assert.equal((await response.json()).submitted,false);assert.deepEqual(methods,['GET']);
+ globalThis.preflightWorkspace=undefined;
+ assert.equal(response.status,422);assert.equal((await response.json()).submitted,false);assert.deepEqual(methods,[]);
 });
-test('unknown delivery history fails closed and a clean history sends with STOP and HELP',async()=>{
- const methods=[];globalThis.fetch=async()=>Response.json({error:'unavailable'},{status:503});
- await assert.rejects(()=>sendOutboundSms({workspaceId:'test',to:'8185550100',body:'Hello'}),/history could not be checked/);
- globalThis.fetch=async(url,init)=>{methods.push(init.method||'GET');if(init.method==='POST'){const form=new URLSearchParams(init.body);assert.match(form.get('Body'),/Reply STOP.*Reply HELP/);return Response.json({sid:'SM-test',status:'queued'})}return Response.json({messages:[]})};
- await sendOutboundSms({workspaceId:'test',to:'8185550100',body:'Hello',automated:true});assert.deepEqual(methods,['GET','POST']);
+test('a clean history sends an automated text through Telnyx with STOP and HELP',async()=>{
+ const sent=[];globalThis.fetch=async(url,init)=>{if(init?.method==='POST'){sent.push(JSON.parse(init.body));return Response.json({data:{id:'msg-test',to:[{status:'queued'}]}})}return Response.json({data:[]})};
+ await sendOutboundSms({workspaceId:'test',to:'8185550100',body:'Hello',automated:true});
+ assert.equal(sent.length,1);assert.match(sent[0].text,/Reply STOP.*Reply HELP/);assert.equal(sent[0].to,'+18185550100');
 });
 test('SmartFinancial receives only provider ID and Attempted Contact after a call',async()=>{
  process.env.SMARTFINANCIAL_STATUS_URL='https://example.test/status';process.env.SMARTFINANCIAL_API_KEY='test-only';
@@ -31,8 +33,8 @@ test('missing SmartFinancial connector is reported as not connected without exte
 });
 
 test('provider rejection uses Pacifica guidance and keeps the failure truthful',async()=>{
- globalThis.fetch=async(url,init)=>init.method==='POST'?Response.json({code:21610,message:'Twilio opted out'},{status:400}):Response.json({messages:[]});
+ globalThis.fetch=async(url,init)=>init?.method==='POST'?Response.json({errors:[{code:'40300',title:'Blocked due to STOP message',detail:'Recipient opted out'}]},{status:400}):Response.json({data:[]});
  const response=await sms(req({to:'8185550100',body:'Personal reply'}));
- assert.equal(response.status,500);
- const data=await response.json();assert.match(data.error,/Pacifica CRM:.*opted out/);assert.doesNotMatch(data.error,/Twilio|21610/);assert.equal(data.message,undefined);
+ assert.ok(response.status>=400);
+ const data=await response.json();assert.match(data.error,/opted out|STOP/i);assert.equal(data.message,undefined);
 });

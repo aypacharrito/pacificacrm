@@ -3,17 +3,14 @@
 ## Required Cloudflare Worker variables
 
 - `CRON_SECRET`: long random secret used to authenticate the scheduled automation worker.
-- `TWILIO_A2P_APPROVED`: keep `false` until the messaging campaign is approved; then change to `true` and redeploy.
 - Email: no email provider variables. Pacifica sends from the workspace owner's Google account connected in **Settings → Integrations → Connected accounts** (with "Allow explicit mailbox actions"). See `docs/connected-accounts.md` for the `PACIFICA_CONNECTED_*` settings.
 - `OPENAI_API_KEY`: AI drafting, CRM analysis, transcription, and call summaries.
 
-Existing Clerk, Upstash Redis, Twilio, Stripe, and lead webhook variables remain required. The Cloudflare Worker's five-minute scheduled trigger (`worker/index.ts`) keeps connected accounts in sync while all browsers are closed; saved follow-up automation joins it when `PACIFICA_SCHEDULE_FOLLOW_UPS` is `true`. CRON_SECRET is required. The existing browser check remains a supplementary trigger; the server lease and per-action claims prevent duplicate delivery. After changing environment variables, redeploy Production.
+Existing Clerk, Upstash Redis, Telnyx (`TELNYX_API_KEY`), Stripe, and lead webhook variables remain required. The Cloudflare Worker's five-minute scheduled trigger (`worker/index.ts`) keeps connected accounts in sync while all browsers are closed; saved follow-up automation joins it when `PACIFICA_SCHEDULE_FOLLOW_UPS` is `true`. CRON_SECRET is required. The existing browser check remains a supplementary trigger; the server lease and per-action claims prevent duplicate delivery. After changing environment variables, redeploy Production.
 
 ## Provider callbacks
 
-- Twilio Voice application: `https://pacificacrm.com/api/twilio/voice` using `POST`.
-- Twilio number Messaging webhook: `https://pacificacrm.com/api/twilio/inbound` using `POST`. Assigning or repairing a number through Phone Number Center applies this automatically.
-- Twilio outbound delivery callbacks are attached automatically at `https://pacificacrm.com/api/twilio/messages/status`.
+- Telnyx is set up from Phone Number Center → *Set up Telnyx for Pacifica*: calls go to `https://pacificacrm.com/api/telnyx/voice`, call events to `/api/telnyx/calls`, texts to `/api/telnyx/messages`.
 - Google OAuth redirect: `https://pacificacrm.com/api/connected/oauth/google`.
 
 ## Turn on a customer workspace

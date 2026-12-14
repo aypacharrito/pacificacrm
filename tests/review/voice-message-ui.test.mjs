@@ -33,18 +33,18 @@ test('voice recording is reviewed, attached and sent as audio-only MMS; contact 
   if(options?.method==='POST'){
    calls.push({url:String(url),options});
    if(url==='/api/message-media'){uploaded=options.body.get('file');return Response.json({attachment:{url:fileUrl,name:uploaded.name,type:uploaded.type,size:uploaded.size,expiresAt:Date.now()+86400000}})}
-   if(url==='/api/twilio/messages')return Response.json({message:{id:'SM'+'1'.repeat(32),body:'',status:'queued',sentAt:new Date().toISOString(),direction:'outbound',from:'+18185559999',to:'+18185550100',attachments:[{url:'/api/message-media/a?history=1',name:'Voice-message.mp3',type:'audio/mpeg'}]}});
+   if(url==='/api/phone/messages')return Response.json({message:{id:'SM'+'1'.repeat(32),body:'',status:'queued',sentAt:new Date().toISOString(),direction:'outbound',from:'+18185559999',to:'+18185550100',attachments:[{url:'/api/message-media/a?history=1',name:'Voice-message.mp3',type:'audio/mpeg'}]}});
    assert.fail('Unexpected POST: '+url);
   }
-  return String(url).includes('twilio/messages')?Response.json({messages:[],phone:'+18185559999',sending:{configured:true}}):Response.json({messages:[],configured:false,leads:[]});
+  return String(url).includes('phone/messages')?Response.json({messages:[],phone:'+18185559999',sending:{configured:true}}):Response.json({messages:[],configured:false,leads:[]});
  };
  const leads=[1,2].map(id=>({id,name:id===1?'Alpha':'Bravo',phone:id===1?'8185550100':'8185550200',email:'',stage:'New lead',outcome:'Not contacted',notes:'',product:'Home',city:'',line:'home-auto',followUp:'',importedAt:'',lastContact:'',sourceDisposition:'',doNotCall:false,smsConsent:true}));
  const h=await mount(React.createElement(MessagesCenter,{workspaceId:'test',profile:defaultWorkspaceProfile,leads,initialLeadId:1,onPatch(){},onProfileChange(){},onOpenContact(){},onCloseLead(){}}));const mic=microphone();
  try{
   await until(()=>document.body.textContent.includes('SMS ready'));await click(button('Record voice message'));assert.equal(button('Send').disabled,true);assert.equal(button('Voice input').disabled,true);await click(button('Stop ·'));
   await until(()=>Boolean(button('Attach voice message')));assert.equal(calls.length,0,'Recording/preview must not upload or send');assert.ok(document.querySelector('.voice-message-recorder audio'));
-  await click(button('Attach voice message'));assert.equal(uploaded.type,'audio/mpeg');assert.equal(document.querySelector('textarea').value,'');assert.ok(document.querySelector('.voice-attachment audio'));assert.equal(calls.filter(call=>call.url==='/api/twilio/messages').length,0);
-  await click(button('Send'));const sent=JSON.parse(calls.find(call=>call.url==='/api/twilio/messages').options.body);assert.equal(sent.body,'');assert.deepEqual(sent.mediaUrls,[fileUrl]);assert.equal(sent.sendMode,'manual');assert.ok(document.querySelector('.message-history .outgoing audio'));assert.equal(document.querySelector('.voice-attachment'),null);
-  await click(button('Record voice message'));const before=mic.stops;await click([...document.querySelectorAll('.message-contacts>button')].find(item=>item.textContent.includes('Bravo')));assert.ok(mic.stops>before);assert.ok(button('Record voice message'));assert.equal(calls.filter(call=>call.url==='/api/twilio/messages').length,1);
+  await click(button('Attach voice message'));assert.equal(uploaded.type,'audio/mpeg');assert.equal(document.querySelector('textarea').value,'');assert.ok(document.querySelector('.voice-attachment audio'));assert.equal(calls.filter(call=>call.url==='/api/phone/messages').length,0);
+  await click(button('Send'));const sent=JSON.parse(calls.find(call=>call.url==='/api/phone/messages').options.body);assert.equal(sent.body,'');assert.deepEqual(sent.mediaUrls,[fileUrl]);assert.equal(sent.sendMode,'manual');assert.ok(document.querySelector('.message-history .outgoing audio'));assert.equal(document.querySelector('.voice-attachment'),null);
+  await click(button('Record voice message'));const before=mic.stops;await click([...document.querySelectorAll('.message-contacts>button')].find(item=>item.textContent.includes('Bravo')));assert.ok(mic.stops>before);assert.ok(button('Record voice message'));assert.equal(calls.filter(call=>call.url==='/api/phone/messages').length,1);
  }finally{await h.close();Object.assign(globalThis,original);delete globalThis.MediaRecorder}
 });

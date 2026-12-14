@@ -23,7 +23,7 @@ export const crmComparison=[
  {feature:"Online quote intake",pacifica:"available",detail:"Shareable quote intake links that bring customer submissions into the workspace.",agencyZoom:"Confirm with vendor",betterAgency:"Confirm with vendor",highLevel:"Confirm form scope"},
 
  {feature:"Contacts, lead sources and sales reporting",pacifica:"available",detail:"Contact history, source costs, outcomes and book premium.",agencyZoom:"Listed",betterAgency:"Listed",highLevel:"Listed"},
- {feature:"Two-way SMS and email",pacifica:"setup",detail:"Twilio SMS/MMS and connected email; saved history and attachments.",agencyZoom:"Plan dependent",betterAgency:"Listed",highLevel:"Usage charges"},
+ {feature:"Two-way SMS and email",pacifica:"setup",detail:"Telnyx SMS/MMS and connected email; saved history and attachments.",agencyZoom:"Plan dependent",betterAgency:"Listed",highLevel:"Usage charges"},
  {feature:"Staff tasks and follow-through",pacifica:"available",detail:"Today turns call notes into an evidence-linked checklist; Done, snooze and Undo. AI connection required.",agencyZoom:"Listed",betterAgency:"Listed",highLevel:"Workflows"},
  {feature:"Cloud follow-up automation",pacifica:"setup",detail:"Daily audience rules, opt-out controls and failed-number handling; scheduled cloud runs.",agencyZoom:"Listed",betterAgency:"Listed",highLevel:"Listed"},
  {feature:"Renewal tracking",pacifica:"setup",detail:"Saved policy dates, reminders and conversation date extraction. Carrier renewal feeds require provider access.",agencyZoom:"Plan dependent",betterAgency:"Listed",highLevel:"Configurable workflows"},

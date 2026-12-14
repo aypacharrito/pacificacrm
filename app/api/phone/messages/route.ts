@@ -3,11 +3,6 @@ import {archiveMessageFiles} from "../../../lib/message-media-archive";
 import {isMessageAudio} from '../../../lib/message-audio';
 import {smsFailureMessage} from "../../../lib/sms-delivery";
 import {SmsPreflightError} from "../../../lib/sms-preflight";
-import {
-  twilioAccountConfig,
-  twilioApiRequest,
-  type TwilioApiError,
-} from "../../../lib/twilio-rest";
 import { blocksAiText } from "../../../lib/ai-sms-recipients";
 import { hasContactPermission } from "../../../lib/contact-permission";
 import { getPacificaAccess } from "../../../lib/clerk-access";
@@ -21,7 +16,7 @@ import {
 
 export const runtime = "nodejs";
 
-type TwilioMessage = {
+type ProviderMessage = {
   sid: string;
   num_media?: string;
   direction: string;
@@ -32,9 +27,7 @@ type TwilioMessage = {
   date_sent?: string;
   date_created?: string;
   error_code?: number | null;
-  error_message?: string | null;
 };
-type TwilioError = TwilioApiError;
 
 async function workspaceAccess() {
   const access = isClerkConfigured()
@@ -56,7 +49,7 @@ async function workspacePhone() {
     throw new Error(
       "This Pacifica workspace does not have a phone number yet.",
     );
-  return { phone, workspaceId: access.userId, email: access.email, provider: assignment?.provider || "twilio" };
+  return { phone, workspaceId: access.userId, email: access.email };
 }
 
 
@@ -68,7 +61,7 @@ function normalized(value: string) {
   return "";
 }
 
-function safe(message: TwilioMessage) {
+function safe(message: ProviderMessage) {
   const failed =
     message.status === "failed" || message.status === "undelivered";
   return {
@@ -86,8 +79,8 @@ function safe(message: TwilioMessage) {
   };
 }
 
-/** Telnyx has no message list to read back, so the inbox comes from what Pacifica saved on each contact. */
-async function telnyxHistory(phone: string, workspaceId: string, email: string) {
+/** The inbox comes from what Pacifica saved on each contact (Telnyx has no message list to read back). */
+async function history(phone: string, workspaceId: string, email: string) {
   const [sending, workspace] = await Promise.all([
     outboundSmsStatus(workspaceId, email),
     readStoredWorkspace(workspaceId),
@@ -119,70 +112,25 @@ async function telnyxHistory(phone: string, workspaceId: string, email: string) 
     .sort((left, right) => Date.parse(right.sentAt) - Date.parse(left.sentAt))
     .slice(0, 500);
   return Response.json(
-    { configured: sending.configured, historyAvailable: true, sending, phone, messages, credential: "telnyx" },
+    { configured: sending.configured, historyAvailable: true, sending, phone, messages },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
 
 export async function GET() {
   try {
-    const { phone, workspaceId, email, provider } = await workspacePhone();
-    if (provider === "telnyx") return telnyxHistory(phone, workspaceId, email);
-    const { accountSid, credentials } = twilioAccountConfig();
-    const sending = await outboundSmsStatus(workspaceId, email);
-    const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
-    const [outbound, inbound] = (await Promise.all([
-      twilioApiRequest<{ messages?: TwilioMessage[] } & TwilioError>(
-        `${endpoint}?${new URLSearchParams({ From: phone, PageSize: "250" })}`,
-        { cache: "no-store" },
-        credentials,
-      ),
-      twilioApiRequest<{ messages?: TwilioMessage[] } & TwilioError>(
-        `${endpoint}?${new URLSearchParams({ To: phone, PageSize: "250" })}`,
-        { cache: "no-store" },
-        credentials,
-      ),
-    ])) as Array<{
-      response: Response;
-      data: { messages?: TwilioMessage[] } & TwilioError;
-      credential: string;
-    }>;
-    if (!outbound.response.ok) throw new Error(smsFailureMessage(outbound.data.code));
-    if (!inbound.response.ok) throw new Error(smsFailureMessage(inbound.data.code));
-    const unique = new Map<string, TwilioMessage>();
-    for (const message of [
-      ...(outbound.data.messages || []),
-      ...(inbound.data.messages || []),
-    ])
-      unique.set(message.sid, message);
-    const messages = Array.from(unique.values())
-      .sort(
-        (left, right) =>
-          new Date(right.date_sent || right.date_created || 0).getTime() -
-          new Date(left.date_sent || left.date_created || 0).getTime(),
-      )
-      .map(safe);
-    return Response.json(
-      {
-        configured: sending.configured,
-        historyAvailable: true,
-        sending,
-        phone,
-        messages,
-        credential: outbound.credential || inbound.credential,
-      },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    const { phone, workspaceId, email } = await workspacePhone();
+    return await history(phone, workspaceId, email);
   } catch (error) {
     console.error(
-      "[twilio/messages] load failed",
+      "[phone/messages] load failed",
       error instanceof Error ? error.message : "unknown",
     );
     return Response.json(
       {
         configured: false,
         error:
-          "Pacifica CRM: Messages could not be loaded. Refresh or check Settings → Integrations.",
+          "Pacifica CRM: Messages could not be loaded. Refresh or check Settings → Calling.",
       },
       { status: 500 },
     );
@@ -290,7 +238,7 @@ export async function POST(request: Request) {
       authorship: body.sendMode === "ai" ? "automation" : "owner",
       mediaUrls,attachments,
     });
-    const message: TwilioMessage = {
+    const message: ProviderMessage = {
       sid: result.id,
       num_media: String(mediaUrls.length),
       direction: "outbound-api",
@@ -302,22 +250,21 @@ export async function POST(request: Request) {
       status: result.status,
       date_created: new Date().toISOString(),
     };
-    console.log("[twilio/messages] sent", {
-      sid: result.id,
+    console.log("[phone/messages] sent", {
+      id: result.id,
       toLast4: to.slice(-4),
-      credential: "tenant SMS adapter",
     });
     return Response.json({ ok: true, historySaved:result.historySaved,message: {...safe(message),body:result.communication?.body||message.body,attachments} });
   } catch (error) {
     if(error instanceof SmsPreflightError)return Response.json({error:error.message,code:error.code,submitted:false},{status:422});
     console.error(
-      "[twilio/messages] send failed",
+      "[phone/messages] send failed",
       error instanceof Error ? error.message : "unknown",
     );
     return Response.json(
       {
         error:
-          error instanceof Error && !/twilio/i.test(error.message) ? error.message : "Pacifica CRM: This text could not be submitted. Check Settings → Integrations before trying again.",
+          error instanceof Error ? error.message : "Pacifica CRM: This text could not be submitted. Check Settings → Calling before trying again.",
       },
       { status: 500 },
     );

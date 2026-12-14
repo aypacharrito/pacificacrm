@@ -49,10 +49,10 @@ async function setup(leads=[base],options={}){
  const requests=[];
  globalThis.fetch=async(url,requestOptions)=>{
   requests.push({url,options:requestOptions});
-  if(url==='/api/twilio/status')return Response.json({configured:true,phoneNumber:'+18185550999'});
-  if(String(url).startsWith('/api/twilio/status?')&&options.statusFailure)return new Response('Unavailable',{status:503});
-  if(String(url).startsWith('/api/twilio/status?'))return Response.json({result:{callSid:'CA-test',detectionStatus:options.confirmNoAnswer&&FakeDevice.calls.at(-1)?.state==='closed'?'no-answer':FakeDevice.calls.at(-1)?.state==='open'?'in-progress':'ringing'}});
-  if(url==='/api/twilio/token')return Response.json({token:'test-token',routeToken:'test-route'});
+  if(url==='/api/phone/status')return Response.json({configured:true,phoneNumber:'+18185550999'});
+  if(String(url).startsWith('/api/phone/status?')&&options.statusFailure)return new Response('Unavailable',{status:503});
+  if(String(url).startsWith('/api/phone/status?'))return Response.json({result:{callSid:'CA-test',detectionStatus:options.confirmNoAnswer&&FakeDevice.calls.at(-1)?.state==='closed'?'no-answer':FakeDevice.calls.at(-1)?.state==='open'?'in-progress':'ringing'}});
+  if(url==='/api/phone/token')return Response.json({token:'test-token',routeToken:'test-route'});
   if(url==='/api/integrations/dispositions')return Response.json({synced:false,message:'Saved locally'});
   return Response.json({configured:false,leads:[]});
  };
@@ -191,7 +191,6 @@ test('answering an incoming call preserves the outgoing log and ignores its late
  const h=await setup([base],{statusFailure:true});try{
   await h.nav('Dialer');await click(document.querySelector('.start-call'));const old=FakeDevice.calls[0];
   await act(async()=>old.answer());await click(document.querySelector('[aria-label="Mute"]'));
-  assert.equal(FakeDevice.instance.options.allowIncomingWhileBusy,true);
   const incoming=new FakeCall();incoming.parameters={CallSid:'CA-incoming',From:'+18185550123'};
   await act(async()=>FakeDevice.instance.emit('incoming',incoming));
   await click(byText('.incoming-call-card button','End current & answer'));

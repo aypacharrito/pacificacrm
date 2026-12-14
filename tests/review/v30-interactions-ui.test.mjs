@@ -4,7 +4,7 @@ import MessageReactions from '../../app/components/MessageReactions.tsx';
 import MessagesCenter from '../../app/components/MessagesCenter.tsx';
 import ReminderInspector from './reminder-inspector.mjs';
 import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
-const message={id:'reply1',channel:'sms',direction:'inbound',body:'Please call tomorrow',sentAt:'2026-10-01T16:00:00Z',status:'received',provider:'twilio'};
+const message={id:'reply1',channel:'sms',direction:'inbound',body:'Please call tomorrow',sentAt:'2026-10-01T16:00:00Z',status:'received',provider:'telnyx'};
 async function mount(component){
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test',pretendToBeVisual:true});
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,localStorage:dom.window.localStorage,Element:dom.window.Element,HTMLElement:dom.window.HTMLElement,Node:dom.window.Node,Event:dom.window.Event,HTMLTextAreaElement:dom.window.HTMLTextAreaElement,IS_REACT_ACT_ENVIRONMENT:true,requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window)});
@@ -27,7 +27,7 @@ test('Interested contact can receive a manual reaction without consuming draft o
  const original=globalThis.fetch,posts=[];
  globalThis.fetch=async(url,options)=>{
   if(String(url)==='/api/message-media')return Response.json({attachment:{url:'https://example.test/quote.pdf',name:'quote.pdf',type:'application/pdf',size:100,expiresAt:Date.now()+100000}});
-  if(String(url)==='/api/twilio/messages'&&options?.method==='POST'){posts.push(JSON.parse(options.body));return Response.json({message:{id:'sent1',from:'+18185559999',to:'+18185550100',direction:'outbound-api',body:posts.at(-1).body,sentAt:new Date().toISOString(),status:'queued'}})}
+  if(String(url)==='/api/phone/messages'&&options?.method==='POST'){posts.push(JSON.parse(options.body));return Response.json({message:{id:'sent1',from:'+18185559999',to:'+18185550100',direction:'outbound-api',body:posts.at(-1).body,sentAt:new Date().toISOString(),status:'queued'}})}
   return Response.json({messages:[],sending:{configured:true},configured:true,phone:'+18185559999',leads:[],patches:[]});
  };
  const close=await mount(React.createElement(MessagesCenter,{workspaceId:'test',profile:defaultWorkspaceProfile,leads:[lead],onPatch(){},onProfileChange(){},onOpenContact(){},onCloseLead(){}}));

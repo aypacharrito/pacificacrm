@@ -1,19 +1,19 @@
-// Call recordings live in Twilio's recording storage (not in Pacifica's database).
-// Pacifica keeps the audio for a week, then deletes it from Twilio. The transcript
+// Call recordings live in Telnyx's recording storage (not in Pacifica's database).
+// Pacifica keeps the audio for a week, then deletes it from Telnyx. The transcript
 // and Cove's call review stay on the call log and the contact.
 
 export const RECORDING_RETENTION_DAYS=7;
 const dayMs=24*60*60*1000;
 
 type Log=Record<string,unknown>;
-const sidPattern=/^RE[a-f0-9]{32}$/i;
+const sidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function startedMs(log:Log){
   const value=Date.parse(String(log.startedAt||""));
   return Number.isFinite(value)?value:NaN;
 }
 
-/** Recordings older than the retention window that still have audio in Twilio. */
+/** Recordings older than the retention window that still have audio in Telnyx. */
 export function expiredRecordingSids(callLogs:unknown[],now=Date.now(),days=RECORDING_RETENTION_DAYS){
   const cutoff=now-days*dayMs;const sids:string[]=[];
   for(const raw of callLogs){

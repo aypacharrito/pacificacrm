@@ -58,13 +58,13 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Pacifica CRM | Every Lead Worked",
-    description: "Import leads, call and text through Twilio, and manage every follow-up from one focused workspace.",
+    description: "Import leads, call and text from your business number, and manage every follow-up from one focused workspace.",
     type: "website",
   },
   twitter: {
     card: "summary",
     title: "Pacifica CRM | Every Lead Worked",
-    description: "Import leads, call and text through Twilio, and manage every follow-up from one focused workspace.",
+    description: "Import leads, call and text from your business number, and manage every follow-up from one focused workspace.",
   },
 };
 

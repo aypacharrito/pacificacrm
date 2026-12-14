@@ -1,5 +1,7 @@
-/** Always use the authenticated workspace proxy, including recordings saved with legacy URLs. */
-export function recordingPlaybackPath(sid?:string,url?:string){
-  const match=/^RE[a-f0-9]{32}$/i.test(sid||"")?sid:String(url||"").match(/\bRE[a-f0-9]{32}\b/i)?.[0];
-  return match?`/api/twilio/recordings?sid=${encodeURIComponent(match)}`:"";
+const recordingId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Always use the signed-in workspace's proxy. Recordings without a Telnyx recording ID have no audio to play. */
+export function recordingPlaybackPath(id?:string,url?:string){
+  const match=recordingId.test(id||"")?id:String(url||"").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
+  return match?`/api/phone/recordings?id=${encodeURIComponent(match.toLowerCase())}`:"";
 }

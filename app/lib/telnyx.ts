@@ -3,15 +3,17 @@
  * TeXML app for incoming calls, outbound voice profile), browser-calling logins,
  * texting and webhook signatures. Server-only; the API key never leaves Cloudflare.
  */
-import {normalizeTwilioPhone} from "./twilio-workspaces";
+import {normalizePhone} from "./phone-format";
 import {telephonyGet,telephonySet,telephonyLock} from "./phone-assignments";
 
 const API="https://api.telnyx.com/v2";
 const setupKey="telnyx:setup";
+const connectionKey=(connectionId:string)=>`telnyx:connection:${connectionId.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,80)}`;
+const callKey=(callControlId:string)=>`telnyx:call:${callControlId.replace(/[^a-zA-Z0-9_:-]/g,"_").slice(0,200)}`;
 const loginKey=(workspaceId:string)=>`telnyx:login:${workspaceId.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,160)}`;
 
 export type TelnyxSetup={messagingProfileId:string;texmlAppId:string;outboundVoiceProfileId:string;updatedAt:string};
-export type TelnyxLogin={workspaceId:string;phoneNumber:string;connectionId:string;credentialId:string;sipUsername:string};
+export type TelnyxLogin={workspaceId:string;phoneNumber:string;connectionId:string;credentialId:string;sipUsername:string;events?:string};
 export type TelnyxAvailableNumber={phoneNumber:string;locality:string;region:string;monthlyCost:string;upfrontCost:string;currency:string;sms:boolean;voice:boolean};
 export type TelnyxOwnedNumber={id:string;phone_number:string;status?:string;connection_id?:string|null;connection_name?:string|null;messaging_profile_id?:string|null;messaging_profile_name?:string|null};
 type TelnyxErrorBody={errors?:Array<{code?:string;title?:string;detail?:string}>};
@@ -23,7 +25,7 @@ export class TelnyxError extends Error{
 export function telnyxConfigured(){return Boolean((process.env.TELNYX_API_KEY||"").trim())}
 
 export function telnyxBaseUrl(){
-  return (process.env.TELNYX_WEBHOOK_BASE_URL||process.env.TWILIO_WEBHOOK_BASE_URL||"https://pacificacrm.com").trim().replace(/\/$/,"");
+  return (process.env.TELNYX_WEBHOOK_BASE_URL||"https://pacificacrm.com").trim().replace(/\/$/,"");
 }
 
 function apiKey(){
@@ -64,7 +66,9 @@ export async function telnyxUrlSecret(purpose:string){
   return Array.from(signature.slice(0,16),byte=>byte.toString(16).padStart(2,"0")).join("");
 }
 
-export async function telnyxWebhookUrl(kind:"voice"|"messages"){
+export type TelnyxWebhookKind="voice"|"messages"|"calls";
+
+export async function telnyxWebhookUrl(kind:TelnyxWebhookKind){
   return `${telnyxBaseUrl()}/api/telnyx/${kind}?k=${await telnyxUrlSecret(kind)}`;
 }
 
@@ -86,7 +90,7 @@ export async function verifyTelnyxSignature(rawBody:string,headers:Headers,publi
 }
 
 /** A webhook is accepted when its Ed25519 signature checks out, or when it carries the URL secret Pacifica set. */
-export async function trustedTelnyxWebhook(request:Request,rawBody:string,kind:"voice"|"messages"){
+export async function trustedTelnyxWebhook(request:Request,rawBody:string,kind:TelnyxWebhookKind){
   if(await verifyTelnyxSignature(rawBody,request.headers))return true;
   const given=new URL(request.url).searchParams.get("k")||"";
   if(!given||!telnyxConfigured())return false;
@@ -172,20 +176,20 @@ export async function searchTelnyxNumbers(input:{areaCode?:string;city?:string;s
   return (result.data||[]).map(item=>{
     const region=(type:string)=>item.region_information?.find(part=>part.region_type===type)?.region_name||"";
     const features=new Set((item.features||[]).map(feature=>String(feature.name||"").toLowerCase()));
-    return {phoneNumber:normalizeTwilioPhone(item.phone_number),locality:region("rate_center")||region("location"),region:region("state"),monthlyCost:item.cost_information?.monthly_cost||"",upfrontCost:item.cost_information?.upfront_cost||"",currency:item.cost_information?.currency||"USD",sms:features.has("sms"),voice:features.has("voice")};
+    return {phoneNumber:normalizePhone(item.phone_number),locality:region("rate_center")||region("location"),region:region("state"),monthlyCost:item.cost_information?.monthly_cost||"",upfrontCost:item.cost_information?.upfront_cost||"",currency:item.cost_information?.currency||"USD",sms:features.has("sms"),voice:features.has("voice")};
   }).filter(item=>/^\+1\d{10}$/.test(item.phoneNumber));
 }
 
 /** Re-checks the exact number right before buying, so the price shown is the price charged. */
 export async function quoteTelnyxNumber(phoneNumber:string){
-  const normalized=normalizeTwilioPhone(phoneNumber);
+  const normalized=normalizePhone(phoneNumber);
   const matches=await searchTelnyxNumbers({areaCode:normalized.slice(2,5),limit:20}).catch(()=>[]);
   const exact=matches.find(item=>item.phoneNumber===normalized);
   if(exact)return exact;
   const query=new URLSearchParams({"filter[phone_number][starts_with]":normalized.slice(2),"filter[country_code]":"US","filter[limit]":"1"});
   type Result={data?:Array<{phone_number:string;cost_information?:{monthly_cost?:string;upfront_cost?:string;currency?:string}}>};
   const result=await telnyxRequest<Result>(`/available_phone_numbers?${query}`);
-  const item=(result.data||[]).find(entry=>normalizeTwilioPhone(entry.phone_number)===normalized);
+  const item=(result.data||[]).find(entry=>normalizePhone(entry.phone_number)===normalized);
   if(!item)return null;
   return {phoneNumber:normalized,locality:"",region:"",monthlyCost:item.cost_information?.monthly_cost||"",upfrontCost:item.cost_information?.upfront_cost||"",currency:item.cost_information?.currency||"USD",sms:true,voice:true} as TelnyxAvailableNumber;
 }
@@ -194,17 +198,17 @@ export type TelnyxOrder={id:string;status:string;phoneNumber:string;numberStatus
 
 /** Buys one number, already pointed at Pacifica's calling app and messaging profile. */
 export async function orderTelnyxNumber(phoneNumber:string,workspaceId:string,setup:TelnyxSetup):Promise<TelnyxOrder>{
-  const normalized=normalizeTwilioPhone(phoneNumber);
+  const normalized=normalizePhone(phoneNumber);
   type Result={data:{id:string;status:string;requirements_met?:boolean;phone_numbers?:Array<{phone_number:string;status?:string;requirements_met?:boolean}>}};
   const result=await telnyxRequest<Result>("/number_orders",{method:"POST",body:{phone_numbers:[{phone_number:normalized}],connection_id:setup.texmlAppId,messaging_profile_id:setup.messagingProfileId,customer_reference:`pacifica:${workspaceId}`.slice(0,64)}});
   const line=result.data.phone_numbers?.[0];
-  return {id:result.data.id,status:result.data.status,phoneNumber:normalizeTwilioPhone(line?.phone_number||normalized),numberStatus:line?.status||result.data.status,requirementsMet:result.data.requirements_met!==false};
+  return {id:result.data.id,status:result.data.status,phoneNumber:normalizePhone(line?.phone_number||normalized),numberStatus:line?.status||result.data.status,requirementsMet:result.data.requirements_met!==false};
 }
 
 export async function findTelnyxNumber(phoneNumber:string){
-  const normalized=normalizeTwilioPhone(phoneNumber);
+  const normalized=normalizePhone(phoneNumber);
   const result=await telnyxRequest<{data?:TelnyxOwnedNumber[]}>(`/phone_numbers?${new URLSearchParams({"filter[phone_number]":normalized,"page[size]":"5"})}`);
-  return (result.data||[]).find(item=>normalizeTwilioPhone(item.phone_number)===normalized)||null;
+  return (result.data||[]).find(item=>normalizePhone(item.phone_number)===normalized)||null;
 }
 
 export async function listTelnyxNumbers(){
@@ -244,14 +248,18 @@ export async function telnyxLoginForWorkspace(workspaceId:string){return parsedL
  * to that workspace's number, so one agency can never call out as another.
  */
 export async function ensureTelnyxLogin(workspaceId:string,phoneNumber:string,setup:TelnyxSetup){
-  const normalized=normalizeTwilioPhone(phoneNumber);
+  const normalized=normalizePhone(phoneNumber);
   const existing=await telnyxLoginForWorkspace(workspaceId);
   const outbound={outbound_voice_profile_id:setup.outboundVoiceProfileId,ani_override:normalized,ani_override_type:"always"};
+  const eventsUrl=await telnyxWebhookUrl("calls");
+  // Call events (answered, hung up, recording saved) come back to Pacifica. Calls are never parked.
+  const events={webhook_event_url:eventsUrl,webhook_api_version:"2",webhook_timeout_secs:25};
   if(existing){
-    if(existing.phoneNumber!==normalized){
-      await telnyxRequest(`/credential_connections/${encodeURIComponent(existing.connectionId)}`,{method:"PATCH",body:{outbound}});
-      const updated={...existing,phoneNumber:normalized};
+    if(existing.phoneNumber!==normalized||existing.events!==eventsUrl){
+      await telnyxRequest(`/credential_connections/${encodeURIComponent(existing.connectionId)}`,{method:"PATCH",body:{outbound,...events}});
+      const updated={...existing,phoneNumber:normalized,events:eventsUrl};
       await telephonySet(loginKey(workspaceId),JSON.stringify(updated));
+      await telephonySet(connectionKey(existing.connectionId),workspaceId);
       return updated;
     }
     return existing;
@@ -263,11 +271,19 @@ export async function ensureTelnyxLogin(workspaceId:string,phoneNumber:string,se
     password:randomText(32,"abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"),
     sip_uri_calling_preference:"internal",
     outbound,
+    ...events,
   }});
   const credential=await telnyxRequest<{data:{id:string;sip_username:string}}>("/telephony_credentials",{method:"POST",body:{connection_id:connection.data.id,name:`pacifica-${workspaceId}`.slice(0,64)}});
-  const login:TelnyxLogin={workspaceId,phoneNumber:normalized,connectionId:connection.data.id,credentialId:credential.data.id,sipUsername:credential.data.sip_username};
+  const login:TelnyxLogin={workspaceId,phoneNumber:normalized,connectionId:connection.data.id,credentialId:credential.data.id,sipUsername:credential.data.sip_username,events:eventsUrl};
   await telephonySet(loginKey(workspaceId),JSON.stringify(login));
+  await telephonySet(connectionKey(connection.data.id),workspaceId);
   return login;
+}
+
+/** The workspace whose browser login owns a credential connection. */
+export async function telnyxWorkspaceForConnection(connectionId:string){
+  const value=connectionId?await telephonyGet(connectionKey(connectionId)):null;
+  return typeof value==="string"&&value?value:"";
 }
 
 /** Short-lived (24 h) JWT for the browser's Telnyx WebRTC client. */
@@ -293,7 +309,7 @@ export async function sendTelnyxMessage(input:{from:string;to:string;text:string
   return {id:result.data.id,status:telnyxMessageStatus(result.data.to?.[0]?.status||"queued"),...(Number.isFinite(amount)&&amount>0?{costCents:Math.ceil(amount*100)}:{})};
 }
 
-/** Telnyx delivery words, translated to the statuses Pacifica already shows for Twilio. */
+/** Telnyx delivery words, translated to the delivery statuses Pacifica shows. */
 export function telnyxMessageStatus(status:string){
   const value=status.toLowerCase();
   if(value==="delivery_failed"||value==="sending_failed")return "failed";
@@ -304,4 +320,112 @@ export function telnyxMessageStatus(status:string){
 
 export function xmlEscape(value:string){
   return value.replace(/[<>&'"]/g,character=>({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&apos;","\"":"&quot;"})[character]||character);
+}
+
+/* ---------- Live calls and recordings (Call Control on each workspace's browser login) ---------- */
+
+/** What Pacifica remembers about a live browser call, from Telnyx call events. Kept 12 hours. */
+export type TelnyxLiveCall={callControlId:string;workspaceId:string;direction:"incoming"|"outgoing";from:string;to:string;startedAt:string;answeredAt?:string;endedAt?:string;hangupCause?:string;detectionStatus?:string;recordingId?:string};
+
+export function validCallControlId(value:string){return /^[A-Za-z0-9:_-]{10,300}$/.test(value)?value:""}
+
+export async function telnyxLiveCall(callControlId:string):Promise<TelnyxLiveCall|null>{
+  const id=validCallControlId(callControlId);if(!id)return null;
+  const value=await telephonyGet(callKey(id));
+  if(typeof value!=="string")return null;
+  try{return JSON.parse(value) as TelnyxLiveCall}catch{return null}
+}
+
+export async function saveTelnyxLiveCall(call:TelnyxLiveCall){
+  await telephonySet(callKey(call.callControlId),JSON.stringify(call),12*60*60);
+  return call;
+}
+
+/** Telnyx hangup causes in the words the dialer already uses for unanswered calls. */
+export function telnyxDetectionStatus(cause:string,answered:boolean){
+  const value=cause.toLowerCase();
+  if(answered)return "completed";
+  if(["timeout","no_answer","originator_cancel_timeout","recovery_on_timer_expire","no_user_response"].includes(value))return "no-answer";
+  if(["user_busy","busy"].includes(value))return "busy";
+  if(["originator_cancel","normal_clearing"].includes(value))return "canceled";
+  return value?"failed":"";
+}
+
+export function encodeClientState(value:Record<string,unknown>){
+  const bytes=new TextEncoder().encode(JSON.stringify(value));
+  let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+export function decodeClientState(value:unknown):Record<string,unknown>{
+  if(typeof value!=="string"||!value)return {};
+  try{
+    const binary=atob(value);
+    const parsed=JSON.parse(new TextDecoder().decode(Uint8Array.from(binary,character=>character.charCodeAt(0))));
+    return parsed&&typeof parsed==="object"?parsed as Record<string,unknown>:{};
+  }catch{return {}}
+}
+
+/** Starts a two-channel MP3 recording. Telnyx reports it with call.recording.saved when it stops or the call ends. */
+export async function startTelnyxRecording(callControlId:string,state:{workspaceId:string;leadId:number}){
+  const id=validCallControlId(callControlId);if(!id)throw new TelnyxError("This call can't be recorded.");
+  await telnyxRequest(`/calls/${encodeURIComponent(id)}/actions/record_start`,{method:"POST",body:{format:"mp3",channels:"dual",play_beep:true,client_state:encodeClientState({w:state.workspaceId,l:state.leadId,p:"recording"}),command_id:`record-${id}`.slice(0,200)}});
+}
+
+export async function stopTelnyxRecording(callControlId:string){
+  const id=validCallControlId(callControlId);if(!id)throw new TelnyxError("This call can't be recorded.");
+  await telnyxRequest(`/calls/${encodeURIComponent(id)}/actions/record_stop`,{method:"POST",body:{}});
+}
+
+export function validRecordingId(value:string){return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)?value.toLowerCase():""}
+
+type TelnyxRecording={id?:string;status?:string;call_control_id?:string;download_urls?:{mp3?:string;wav?:string}};
+
+export async function telnyxRecording(recordingId:string){
+  const id=validRecordingId(recordingId);if(!id)throw new TelnyxError("Recording not found.");
+  const result=await telnyxRequest<{data?:TelnyxRecording}>(`/recordings/${encodeURIComponent(id)}`);
+  return result.data||{};
+}
+
+/** Recordings Telnyx saved for one call leg, newest first. */
+export async function telnyxRecordingsForCall(callControlId:string){
+  const id=validCallControlId(callControlId);if(!id)return [];
+  const result=await telnyxRequest<{data?:TelnyxRecording[]}>(`/recordings?${new URLSearchParams({"filter[call_control_id]":id,"page[size]":"5"})}`);
+  return (result.data||[]).filter(item=>validRecordingId(String(item.id||"")));
+}
+
+/** The MP3 itself. Download links from Telnyx expire after a few minutes, so a fresh one is asked for each time. */
+export async function telnyxRecordingAudio(recordingId:string){
+  const recording=await telnyxRecording(recordingId);
+  const url=recording.download_urls?.mp3||"";
+  if(!/^https:\/\//i.test(url))throw new TelnyxError("Telnyx doesn't have this recording's audio.");
+  const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(30_000)});
+  if(!response.ok||!response.body)throw new TelnyxError("Telnyx couldn't send the recording audio.",response.status);
+  return response;
+}
+
+/** A recording that is already gone counts as deleted. */
+export async function deleteTelnyxRecording(recordingId:string){
+  const id=validRecordingId(recordingId);if(!id)return true;
+  try{await telnyxRequest(`/recordings/${encodeURIComponent(id)}`,{method:"DELETE"});return true}
+  catch(error){if(error instanceof TelnyxError&&error.status===404)return true;throw error}
+}
+
+/* ---------- Recent calls per workspace (for Cove's missed-call net) ---------- */
+
+export type TelnyxCallRecord={sid:string;from:string;to:string;status:string;direction:"inbound"|"outbound-dial";startedAt:number;durationSeconds:number};
+const historyKey=(workspaceId:string)=>`telnyx:history:${workspaceId.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,160)}`;
+const historyWindowMs=2*86_400_000;
+
+export async function telnyxCallHistory(workspaceId:string,now=Date.now()):Promise<TelnyxCallRecord[]>{
+  const value=await telephonyGet(historyKey(workspaceId));
+  if(typeof value!=="string")return [];
+  try{return (JSON.parse(value) as TelnyxCallRecord[]).filter(call=>call&&typeof call.sid==="string"&&now-call.startedAt<historyWindowMs)}catch{return []}
+}
+
+/** Keeps the last two days of calls; a later report for the same call replaces the earlier one. */
+export async function recordTelnyxCall(workspaceId:string,call:TelnyxCallRecord,now=Date.now()){
+  const calls=(await telnyxCallHistory(workspaceId,now)).filter(item=>item.sid!==call.sid);
+  calls.push(call);
+  await telephonySet(historyKey(workspaceId),JSON.stringify(calls.sort((a,b)=>a.startedAt-b.startedAt).slice(-300)),historyWindowMs/1000);
 }

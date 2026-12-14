@@ -1,6 +1,6 @@
 # Pacifica Desktop
 
-This is the native desktop shell for the existing Pacifica web CRM. It does not duplicate CRM data or OpenAI/Twilio credentials on the machine.
+This is the native desktop shell for the existing Pacifica web CRM. It does not duplicate CRM data or OpenAI/Telnyx credentials on the machine.
 
 ## Development
 

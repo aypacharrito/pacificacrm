@@ -26,7 +26,7 @@ async function fixture(t, {send, upload} = {}) {
       return Response.json({attachment: {name: file.name, size: file.size, type: file.type,
         url: "https://crm.test/media/" + file.name, expiresAt: Date.now() + 86400000}});
     }
-    if (options.method === "POST" && url === "/api/twilio/messages") {
+    if (options.method === "POST" && url === "/api/phone/messages") {
       const payload = JSON.parse(options.body);
       sent.push(payload);
       if (send) return send(payload);

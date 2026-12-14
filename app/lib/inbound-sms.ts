@@ -12,7 +12,7 @@ const help = /^\s*(help|info)\s*[.!]?\s*$/i;
 const digits = (value: string) => value.replace(/\D/g, "").slice(-10);
 
 /** Saves one incoming text on the matching lead (or a new lead), for any provider. */
-export async function saveInboundSms(input:{workspaceId:string;workspace:StoredWorkspace;from:string;to:string;body:string;sid:string;optOutType?:string;mediaCount:number;attachments?:MessageAttachment[];provider:"twilio"|"telnyx"}){
+export async function saveInboundSms(input:{workspaceId:string;workspace:StoredWorkspace;from:string;to:string;body:string;sid:string;optOutType?:string;mediaCount:number;attachments?:MessageAttachment[];provider:"telnyx"}){
   const {from,to,body,sid,mediaCount,provider,workspace}=input;
   const attachments=input.attachments||[];
   const assignment={workspaceId:input.workspaceId};

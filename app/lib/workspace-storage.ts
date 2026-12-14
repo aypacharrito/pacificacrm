@@ -273,13 +273,15 @@ export function mergeStoredWorkspace(
       matchedServerLogIds.add(String(previous.id));
       // Audio deleted by the 7-day retention sweep must not come back from an older client copy.
       const audioDeleted = Boolean(previous.recordingDeletedAt || client.recordingDeletedAt);
+      // A recording Telnyx already saved wins over the browser's "still recording" copy.
+      const savedRecording = Boolean(previous.recordingUrl && !client.recordingUrl);
       return mergeAiCallResult({
         ...previous,
         ...client,
         ...mergeCallDetection(client, previous),
-        recordingSid: client.recordingSid || previous.recordingSid,
+        recordingSid: savedRecording ? previous.recordingSid : client.recordingSid || previous.recordingSid,
         recordingUrl: audioDeleted ? undefined : client.recordingUrl || previous.recordingUrl,
-        recordingStatus: audioDeleted ? "deleted" : client.recordingStatus || previous.recordingStatus,
+        recordingStatus: audioDeleted ? "deleted" : savedRecording ? previous.recordingStatus : client.recordingStatus || previous.recordingStatus,
         recordingDeletedAt: previous.recordingDeletedAt || client.recordingDeletedAt,
         transcript: client.transcript || previous.transcript,
         aiSummary: typeof client.aiSummary === 'string' && client.aiSummary ? client.aiSummary : typeof previous.aiSummary === 'string' ? previous.aiSummary : undefined,

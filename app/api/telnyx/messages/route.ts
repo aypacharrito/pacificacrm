@@ -2,7 +2,8 @@ import {phoneAssignmentForNumber} from "../../../lib/phone-assignments";
 import {logError,logEvent} from "../../../lib/observability";
 import {readStoredWorkspace,updateStoredWorkspace} from "../../../lib/workspace-storage";
 import {saveInboundSms} from "../../../lib/inbound-sms";
-import {nextSmsDeliveryStatus} from "../../../lib/sms-delivery";
+import {archiveInboundSmsMedia} from "../../../lib/incoming-message-media";
+import {nextSmsDeliveryStatus,smsFailureMessage} from "../../../lib/sms-delivery";
 import {settleSms} from "../../../lib/sms-budget";
 import {telnyxMessageStatus,trustedTelnyxWebhook} from "../../../lib/telnyx";
 
@@ -33,7 +34,9 @@ async function received(payload:TelnyxMessagePayload){
   if(!workspace)return {saved:false};
   const body=String(payload.text||"").trim().slice(0,10000);
   // Telnyx answers STOP/HELP keywords itself; Pacifica records the opt-out on the lead.
-  const result=await saveInboundSms({workspaceId:assignment.workspaceId,workspace,from,to,body,sid,mediaCount:Math.min(10,payload.media?.length||0),provider:"telnyx"});
+  const media=payload.media||[];
+  const attachments=media.length?await archiveInboundSmsMedia(assignment.workspaceId,sid,media).catch(error=>{logError("inbound_media_archive_failed",error,{workspaceId:assignment.workspaceId});return []}):[];
+  const result=await saveInboundSms({workspaceId:assignment.workspaceId,workspace,from,to,body,sid,mediaCount:Math.min(10,media.length),attachments,provider:"telnyx"});
   return {saved:result.saved};
 }
 
@@ -56,7 +59,8 @@ async function delivery(workspaceId:string,payload:TelnyxMessagePayload){
         const next=nextSmsDeliveryStatus(String(entry.status||""),status);
         if(next===entry.status)return entry;
         changed=true;
-        return {...entry,status:next,failureReason:status==="failed"?(error?.detail||error?.title||`Telnyx ${error?.code||raw}`):undefined};
+        const errorCode=Number(error?.code)||undefined;
+        return {...entry,status:next,...(status==="failed"?{errorCode,failureReason:smsFailureMessage(errorCode)}:{failureReason:undefined})};
       });
       return changed?{...lead,communications}:lead;
     });

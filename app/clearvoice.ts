@@ -1,4 +1,4 @@
-import type { AudioProcessor } from "@twilio/voice-sdk";
+import type { AudioProcessor } from "./lib/telnyx-device";
 
 export type ClearVoiceMode = "natural" | "balanced" | "focus";
 export type ClearVoiceEngine = "speex" | "rnnoise" | "gtcrn" | "adaptive";

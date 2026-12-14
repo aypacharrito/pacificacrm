@@ -14,7 +14,7 @@ The Windows workflow uses the desktop lockfile and publishes the installer, late
 
 The manual sender immediately invokes the provider. Submitted/Carrier accepted are distinct from Delivered. Inbox refreshes accelerate after a send, without overlapping loads, and timers are cleared on unmount.
 
-Correlate `sms_provider_accepted` and `sms_delivery_received` by `providerId`. The first records request time and API elapsed milliseconds; the second records callback receipt time, provider status, and error code. Callback timestamps reflect receipt at Pacifica, not an independently measured handset arrival. Logs omit bodies and full phone numbers. Check the matching SID in Twilio to investigate actual carrier queue/delivery delays.
+Correlate `sms_provider_accepted` and `sms_delivery_received` by `providerId`. The first records request time and API elapsed milliseconds; the second records callback receipt time, provider status, and error code. Callback timestamps reflect receipt at Pacifica, not an independently measured handset arrival. Logs omit bodies and full phone numbers. Check the matching message ID in Telnyx to investigate actual carrier queue/delivery delays.
 
 ## Historical cleanup failure
 

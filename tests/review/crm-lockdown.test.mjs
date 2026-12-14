@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 
 process.env.PACIFICA_ADMIN_EMAILS='admin-owner@example.test';
 const {getPacificaAccess,hasPacificaWorkspaceApiAccess,isPacificaOwnerApi}=await import('../../app/lib/clerk-access.ts');
-const {GET:diagnostics}=await import('../../app/api/twilio/diagnostics/route.ts');
 const {GET:quoteStatus}=await import('../../app/api/quotes/status/route.ts');
 
 const person=(id,email,metadata={})=>({id,primaryEmailAddress:{emailAddress:email},emailAddresses:[],privateMetadata:metadata});
@@ -20,7 +19,6 @@ test('signed-out visitors get nothing',async()=>{
   assert.equal(access.allowed,false);assert.equal(access.role,'signed-out');
   assert.equal(await hasPacificaWorkspaceApiAccess(),false);
   assert.equal((await quoteStatus()).status,403);
-  assert.equal((await diagnostics()).status,403);
 });
 
 test('a signed-in account without a plan or trial is turned away',async()=>{
@@ -61,14 +59,6 @@ test('team members of a Pacifica admin workspace keep access without Stripe',asy
   reset();globalThis.workspaceOwner=person('owner-id','admin-owner@example.test');globalThis.identity=agent('manager');
   const access=await getPacificaAccess();
   assert.equal(access.allowed,true);assert.equal(access.role,'manager');
-});
-
-test('Twilio diagnostics are for the platform owner only, even for paying customers',async()=>{
-  reset();globalThis.paid=true;globalThis.identity=owner();globalThis.workspaceOwner=globalThis.identity;
-  assert.equal((await getPacificaAccess()).allowed,true);
-  const response=await diagnostics();
-  assert.equal(response.status,403);
-  assert.equal(JSON.stringify(await response.json()).includes('phoneNumber'),false);
 });
 
 test('Life rate lookup requires access, guards cross-origin writes and returns no price for an absent table',async()=>{

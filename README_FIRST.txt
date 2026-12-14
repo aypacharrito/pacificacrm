@@ -17,6 +17,6 @@ WHAT THIS PASS DOES
 - Restyles the contact drawer from a dark conflicting panel into a clean single sheet.
 - Gives quote workspace a proper backdrop, modal boundary, close control, scroll region, and sticky actions.
 - Keeps the stable saved Dialer run behavior from the previous upgrade.
-- Leaves CRM data, Twilio calling, dispositions, messaging, and provider integrations intact.
+- Leaves CRM data, Telnyx calling, dispositions, messaging, and provider integrations intact.
 
 This patch is additive and is applied after the stable-dialer patch during dev/build/tests.

@@ -1,5 +1,5 @@
 import {createRingbackTone} from "./ringback-tone";
-import type { Call } from "@twilio/voice-sdk";
+import type { PhoneCall as Call } from "./telnyx-device";
 
 /** Silence only outbound playback before answer. Microphone mute is independent. */
 export function attachQuietCallAudio(call: Call, initiallyQuiet: boolean, ringback = createRingbackTone()) {

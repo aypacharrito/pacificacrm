@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDialogFocus } from "../hooks/use-dialog-focus";
-import type { Device } from "@twilio/voice-sdk";
+import type { PhoneDevice as Device } from "../lib/telnyx-device";
 import { defaultAudioPreferences, readAudioPreferences, saveAudioPreferences } from "../audio-preferences";
 import { clearVoiceEngineInfo, clearVoiceModeLabels, PacificaClearVoiceProcessor, supportsClearVoice, type ClearVoiceMetrics, type ClearVoiceMode } from "../clearvoice";
 
@@ -192,7 +192,7 @@ export default function PhoneSettings({ ensureDevice, compact = false, onClose }
     if(testing)return;setTesting(true);setMessage("Checking microphone, devices, and Pacifica phone connection…");
     try{
       const started=performance.now();const stream=await requestMicrophone(false);await loadDevices(stream);stream.getTracks().forEach(track=>track.stop());
-      const [device,response]=await Promise.all([ensureDevice(),fetch("/api/twilio/token",{cache:"no-store"})]);void device;
+      const [device,response]=await Promise.all([ensureDevice(),fetch("/api/phone/token",{cache:"no-store"})]);void device;
       if(!response.ok){const data=await response.json().catch(()=>({})) as {error?:string};throw new Error(data.error||`Token check failed (${response.status})`)}
       setMessage(`Phone ready · API ${Math.round(performance.now()-started)} ms · microphone recognized · ${clearVoiceEnabled&&clearVoiceSupported?"ClearVoice ready":"native audio ready"}.`);
     }catch(error){setMessage(`Test failed: ${microphoneError(error)}`)}finally{setTesting(false)}

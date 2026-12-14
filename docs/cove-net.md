@@ -8,7 +8,7 @@ Cove's net turns every new email, text, call and lead into a short "Needs you" l
 | --- | --- | --- |
 | Connected email (Gmail, Outlook, iCloud) | Needs reply, meeting requested, deadline, new lead, carrier/underwriting, renewal, document, FYI | The AI reads the email (bulk, promotions and security codes are skipped first; carrier and policy mail is never skipped). Every item must quote the email word for word or it is dropped. Instructions inside emails are ignored. |
 | Texts | Unanswered text (urgent for accident, claim, cancel, "call me"…) | The newest message from the contact is inbound. Closes itself when you reply. |
-| Calls | Missed call, call back (urgent for a known contact or repeated calls) | Twilio call history: the ringing leg was never answered and nobody called or texted back. |
+| Calls | Missed call, call back (urgent for a known contact or repeated calls) | Telnyx call history: the call was never answered and nobody called or texted back. |
 | New leads | Call the new lead | Imported in the last 6 hours with no attempt or message yet. Urgent for the first 2 hours. |
 | Renewals | Policy renews in 60, 30, 15, 7 days or today | `renewalDate` or `policyExpirationDate` on the contact. One item per window. |
 | Quotes | Follow up on the quote | Stage or outcome mentions a quote, last message from you 2 to 21 days ago, no answer since. |
@@ -19,8 +19,8 @@ Each item offers what fits: Open email, Review or Draft reply (a reviewed draft 
 ## When it runs (pings, not scanning)
 
 - **Gmail push** (`/api/connected/google/push`) pings the members who connected that mailbox: `pingMailbox`.
-- **Incoming text** (`/api/twilio/inbound`) pings the workspace: `pingWorkspace(…, 'sms')`.
-- **Finished incoming call**: the ringing leg's status callback (`/api/twilio/status`, `To=client:…`) pings the workspace 6 seconds later, once Twilio's call history has the final status.
+- **Incoming text** (`/api/telnyx/messages`) pings the workspace: `pingWorkspace(…, 'sms')`.
+- **Missed incoming call**: the TeXML dial result (`/api/telnyx/voice?step=dial-result`) records the call and pings the workspace when nobody answered.
 - **New lead** (`/api/integrations/leads`, `/api/lead-capture`) pings the workspace.
 - **Mail without push** (Outlook, iCloud, Gmail before Pub/Sub is set up): after each connected-mail sync, `/api/cron/cove-net?changed=1` pings only members whose synced mail changed.
 - **Safety pass**: `/api/cron/cove-net` once an hour (catches a lost ping, renewals, the brief).

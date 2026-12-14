@@ -19,7 +19,6 @@
     "@clerk/expo": "^4.6.4",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/slider": "5.2.0",
-    "@twilio/voice-react-native-sdk": "1.8.1",
     "expo": "~57.0.9",
     "expo-application": "~57.0.3",
     "expo-blur": "~57.0.3",

@@ -43,7 +43,9 @@ const telnyx=await import('../../app/lib/telnyx.ts');
 const numbersRoute=await import('../../app/api/phone/numbers/route.ts');
 const messagesRoute=await import('../../app/api/telnyx/messages/route.ts');
 const voiceRoute=await import('../../app/api/telnyx/voice/route.ts');
-const tokenRoute=await import('../../app/api/twilio/token/route.ts');
+const tokenRoute=await import('../../app/api/phone/token/route.ts');
+const callsRoute=await import('../../app/api/telnyx/calls/route.ts');
+const recordingsRoute=await import('../../app/api/phone/recordings/route.ts');
 const outbound=await import('../../app/lib/outbound-sms.ts');
 const assignments=await import('../../app/lib/phone-assignments.ts');
 
@@ -175,7 +177,7 @@ test('browser login: one credential connection per workspace with caller ID lock
   telnyxReplies['POST /credential_connections']={data:{id:'cc_1'}};
   telnyxReplies['POST /telephony_credentials']={data:{id:'cred_1',sip_username:'gencredABC123'}};
   telnyxReplies['POST /telephony_credentials/cred_1/token']='aaa.bbb.ccc';
-  const response=await tokenRoute.GET(new Request('https://pacifica.test/api/twilio/token'));
+  const response=await tokenRoute.GET(new Request('https://pacifica.test/api/phone/token'));
   const body=await response.json();
   assert.equal(response.status,200,body.error);
   assert.equal(body.provider,'telnyx');
@@ -185,7 +187,7 @@ test('browser login: one credential connection per workspace with caller ID lock
   assert.equal(connection.body.outbound.ani_override,'+17477660422');
   assert.equal(connection.body.outbound.ani_override_type,'always');
   assert.equal(connection.body.outbound.outbound_voice_profile_id,'ovp_1');
-  await tokenRoute.GET(new Request('https://pacifica.test/api/twilio/token'));
+  await tokenRoute.GET(new Request('https://pacifica.test/api/phone/token'));
   assert.equal(telnyxCalls.filter(call=>call.path==='/credential_connections').length,1,'reuses the login');
 });
 
@@ -212,4 +214,28 @@ test('connecting an existing number fixes "Forward Only" and the missing messagi
   assert.deepEqual(telnyx.telnyxNumberProblems(fixed,setup),[]);
   assert.equal(telnyxCalls.find(call=>call.path==='/phone_numbers/num_1').body.connection_id,'texml_1');
   assert.equal(telnyxCalls.find(call=>call.path==='/phone_numbers/num_1/messaging').body.messaging_profile_id,'mp_1');
+});
+
+test('recording: only a live call of this workspace records, and the saved recording lands on the call log',async()=>{
+  reset();globalThis.testWorkspace.callLogs=[{id:'log1',callSid:'v3:call_abc123456',name:'Ana',phone:'+18185550100',startedAt:new Date().toISOString(),duration:0}];
+  const json=body=>new Request('https://pacifica.test/api/phone/recordings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await recordingsRoute.POST(json({action:'start',callSid:'v3:call_abc123456',leadId:1,consentConfirmed:true}))).status,409);
+  await telnyx.saveTelnyxLiveCall({callControlId:'v3:call_abc123456',workspaceId:'other_ws',direction:'outgoing',from:'+17477660422',to:'+18185550100',startedAt:new Date().toISOString()});
+  assert.equal((await recordingsRoute.POST(json({action:'start',callSid:'v3:call_abc123456',leadId:1,consentConfirmed:true}))).status,403);
+  await telnyx.saveTelnyxLiveCall({callControlId:'v3:call_abc123456',workspaceId:'ws_test',direction:'outgoing',from:'+17477660422',to:'+18185550100',startedAt:new Date().toISOString()});
+  assert.equal((await recordingsRoute.POST(json({action:'start',callSid:'v3:call_abc123456',leadId:1}))).status,400);
+  telnyxReplies['POST /calls/v3%3Acall_abc123456/actions/record_start']={data:{result:'ok'}};
+  const started=await recordingsRoute.POST(json({action:'start',callSid:'v3:call_abc123456',leadId:1,consentConfirmed:true}));
+  assert.equal(started.status,200);
+  const start=telnyxCalls.find(call=>call.path.endsWith('/actions/record_start'));
+  assert.equal(start.body.format,'mp3');assert.equal(start.body.play_beep,true);
+  const recordingId='3fa85f64-5717-4562-b3fc-2c963f66afa6';
+  const event={data:{event_type:'call.recording.saved',payload:{call_control_id:'v3:call_abc123456',recording_id:recordingId,client_state:start.body.client_state}}};
+  const forged=await callsRoute.POST(new Request('https://pacifica.test/api/telnyx/calls',{method:'POST',body:JSON.stringify(event)}));
+  assert.equal(forged.status,403);
+  const secret=await telnyx.telnyxUrlSecret('calls');
+  globalThis.testAfterResponseJobs=[];
+  assert.equal((await callsRoute.POST(new Request(`https://pacifica.test/api/telnyx/calls?k=${secret}`,{method:'POST',body:JSON.stringify(event)}))).status,200);
+  const log=globalThis.testWorkspace.callLogs.find(item=>item.callSid==='v3:call_abc123456');
+  assert.equal(log.recordingSid,recordingId);assert.equal(log.recordingStatus,'completed');assert.equal(log.recordingUrl,`/api/phone/recordings?id=${recordingId}`);
 });

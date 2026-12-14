@@ -4,7 +4,7 @@ import LandingClient from "./LandingClient";
 
 export const metadata:Metadata={
   title:"Pacifica | Producer CRM and Browser Dialer",
-  description:"Organize Life, Home, and Auto leads, call through Twilio, and manage every follow-up—starting at $25 per month.",
+  description:"Organize Life, Home, and Auto leads, call and text from your business number, and manage every follow-up—starting at $25 per month.",
 };
 
 export default function LandingPage(){return <LandingClient clerkEnabled={isClerkConfigured()}/>}

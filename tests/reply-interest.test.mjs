@@ -3,7 +3,7 @@ import {pendingReplyReview,reviewReply} from '../app/lib/reply-interest.ts';
 import {mergeCloudContact} from '../app/lib/contact-sync.ts';
 import {applyCandidates,thread} from '../app/lib/conversation-calendar.ts';
 import {clearDetailOverlap,constrainPanel,overlaps} from '../app/lib/dialer-layout.ts';
-const reply={id:'r1',providerId:'SM1',channel:'sms',direction:'inbound',body:'Yes',status:'received',sentAt:'2026-10-01T16:00:00Z',provider:'twilio'};
+const reply={id:'r1',providerId:'SM1',channel:'sms',direction:'inbound',body:'Yes',status:'received',sentAt:'2026-10-01T16:00:00Z',provider:'telnyx'};
 const lead={id:1,name:'Test Contact',phone:'8185550100',email:'example@example.test',outcome:'Completed',stage:'Follow-up',automationEnabled:true,communications:[reply]};
 test('opening a new reply prompts once; Yes locks all copies of that contact',()=>{
  assert.equal(pendingReplyReview(lead,[reply],'sms'),reply);

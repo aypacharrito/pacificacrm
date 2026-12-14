@@ -11,15 +11,15 @@ test('permanent and time-limited grants keep pause and expiry authoritative',()=
  assert.equal(managedAccessState({pacificaManaged:true,pacificaTrialEndsAt:'2099-01-01'}),'trial');
 });
 test('limited scopes protect writes, calling, billing-adjacent admin and OAuth actions',()=>{
- for(const path of ['/api/crm/workspace','/api/email/messages','/api/twilio/token','/api/team/members','/api/admin/accounts','/api/calendar/google'])assert.equal(scopeAllows('miner-only',path,'POST'),false,path);
+ for(const path of ['/api/crm/workspace','/api/email/messages','/api/phone/token','/api/team/members','/api/admin/accounts','/api/calendar/google'])assert.equal(scopeAllows('miner-only',path,'POST'),false,path);
  assert.equal(scopeAllows('miner-only','/api/miner/prospects','POST','import'),true);
  for(const action of ['import','save-search','run-search','csv-import'])assert.equal(scopeAllows('read-only','/api/miner/prospects','POST',action),false);
  for(const action of ['search','analyze','csv-preview'])assert.equal(scopeAllows('read-only','/api/miner/prospects','POST',action),true);
  assert.equal(scopeAllows('read-only','/api/calendar/google/callback','GET'),false);
- assert.equal(scopeAllows('read-only','/api/twilio/token','GET'),false);
+ assert.equal(scopeAllows('read-only','/api/phone/token','GET'),false);
  assert.equal(accountAllows({accessMetadata:{pacificaAccessScope:'full'},memberMetadata:{pacificaAccessScope:'read-only'}},'/api/miner/campaigns','POST'),false);
- for(const path of ['/api/lead-capture','/api/quote-intake','/api/twilio/messages/status','/api/email/webhook','/api/message-media/token','/api/email/media/token'])assert.equal(isSessionApi(path),false,path);
- assert.equal(isSessionApi('/api/twilio/status','POST'),false);assert.equal(isSessionApi('/api/integrations/leads','POST'),false);assert.equal(isSessionApi('/api/integrations/dispositions','POST'),true);
+ for(const path of ['/api/lead-capture','/api/quote-intake','/api/telnyx/messages','/api/email/webhook','/api/message-media/token','/api/email/media/token'])assert.equal(isSessionApi(path),false,path);
+ assert.equal(isSessionApi('/api/telnyx/calls','POST'),false);assert.equal(isSessionApi('/api/integrations/leads','POST'),false);assert.equal(isSessionApi('/api/integrations/dispositions','POST'),true);
  for(const path of ['/api/miner/prospects','/api/crm/workspace','/api/admin/accounts'])assert.equal(isSessionApi(path),true,path);
 });
 test('inquiries require usable contact information and explicit response permission',()=>{
