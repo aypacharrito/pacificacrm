@@ -1,4 +1,4 @@
-// Published vendor capabilities, reviewed October 15, 2026; not performance benchmarks.
+// Published vendor capabilities, reviewed December 14, 2026; not performance benchmarks.
 export const comparisonSources=[
  {name:"AgencyZoom platform",url:"https://www.agencyzoom.com/"},
  {name:"HighLevel pipelines",url:"https://help.gohighlevel.com/support/solutions/articles/155000001982-understanding-pipelines"},
@@ -9,10 +9,10 @@ export const comparisonSources=[
  {name:"HighLevel pricing",url:"https://www.gohighlevel.com/pricing"},
 ];
 export const competitorPricing=[
- {name:"Pacifica",price:"$25 / $100 / $200",users:"1 / 5 / 10",note:"One workspace. Larger agencies: contact us for custom seats. Provider usage is separate."},
- {name:"AgencyZoom",price:"$149 / $199 / $349",users:"7 included",note:"Independent-agency monthly plans; contact sales for additional seats."},
- {name:"InsuredMine Lite",price:"$219 (billed annually)",users:"Up to 10",note:"Flat tier; higher tiers and integration allowances differ."},
- {name:"Better Agency",price:"$59 solo / $89 team",users:"1 / 2; +$49 per additional team seat",note:"Same published feature set across seat plans."},
+ {name:"Pacifica",price:"$79 / $299 / $499",users:"1 / 5 / 10",note:"A business number plus 1,000 call minutes and 500 texts per user each month. Extra usage and AI call answering are separate. Larger agencies: contact us for custom seats."},
+ {name:"AgencyZoom",price:"$99 to $349",users:"Up to 7",note:"Independent-agency monthly plans; contact sales for additional seats. No calling minutes listed."},
+ {name:"InsuredMine Lite",price:"$219 (billed annually)",users:"Up to 10",note:"Flat tier; 500 two-way texts a month, no click-to-call on Lite."},
+ {name:"Better Agency",price:"$149 solo / $179 team",users:"1 / 2; +$49 per additional team seat",note:"Same published feature set across seat plans; message costs may apply."},
  {name:"HighLevel",price:"$97 / $297 / $497",users:"Unlimited",note:"Sub-account limits and add-ons vary; usage is separate."},
 ];
 export const crmComparison=[

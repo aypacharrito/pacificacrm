@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {pacificaPlans,planSeatLimit,planAmountInCents} from "../app/lib/plans.ts";
+import {pacificaPlans,planSeatLimit,planAmountInCents,planFromMonthlyAmount} from "../app/lib/plans.ts";
 
-test("Public plan amounts stay unchanged while seats are tiered",()=>{
-  assert.deepEqual(Object.values(pacificaPlans).map(p=>[p.monthlyPrice,p.seatLimit]),[[25,1],[100,5],[200,10]]);
-  assert.equal(planAmountInCents("agency"),20000);
+test("Public plan amounts and seat tiers",()=>{
+  assert.deepEqual(Object.values(pacificaPlans).map(p=>[p.monthlyPrice,p.seatLimit]),[[79,1],[299,5],[499,10]]);
+  assert.equal(planAmountInCents("agency"),49900);
   assert.equal(planSeatLimit("team"),5);
 });
 test("Agency contact CTA is present without unlimited-user marketing",()=>{
@@ -18,4 +18,14 @@ test("Member creation and reactivation both check capacity",()=>{
   const text=readFileSync(new URL("../app/api/team/members/route.ts",import.meta.url),"utf8");
   assert.ok(text.includes("if(!replacing?.active)"));
   assert.ok(text.includes("if(active&&!member.active)"));
+});
+test("Subscriptions at old and new prices map to the right plan",()=>{
+  assert.equal(planFromMonthlyAmount(2500),"solo");
+  assert.equal(planFromMonthlyAmount(10000),"team");
+  assert.equal(planFromMonthlyAmount(20000),"agency");
+  assert.equal(planFromMonthlyAmount(7900),"solo");
+  assert.equal(planFromMonthlyAmount(29900),"team");
+  assert.equal(planFromMonthlyAmount(49900),"agency");
+  assert.equal(planFromMonthlyAmount(1234),null);
+  assert.equal(planFromMonthlyAmount(null),null);
 });
