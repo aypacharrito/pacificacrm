@@ -132,3 +132,19 @@
 .tools button.quiet:hover{color:var(--desk-accent)}
 .coveNote{font-size:.85rem;color:var(--desk-muted);padding-inline:6px;display:inline-flex;align-items:center;gap:7px}
 .coveNote::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--a-blue,var(--desk-accent));flex:none}
+
+/* Carrier portal open (Dec 14): the site sits right under the tabs and one slim bar, and fills the rest of the window
+   (it used to start ~200 px down in a 64%-high box). The page view's own padding still frames it. */
+.workspace[data-portal=open]{display:flex;flex-direction:column;box-sizing:border-box;height:100%;min-height:420px;max-width:none;padding:0!important;margin:0!important}
+.workspace[data-portal=open]>.tabs{flex:none;align-self:flex-start;margin:0 0 8px!important}
+.workspace[data-portal=open]>.portal{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.workspace[data-portal=open] .portal>p{margin:0 0 6px;font-size:.85rem}
+.workspace[data-portal=open] .tools{flex:none;flex-wrap:nowrap;gap:6px;margin:0 0 8px;min-width:0}
+.workspace[data-portal=open] .tools button{min-height:30px;padding:4px 11px}
+.where{display:flex;align-items:baseline;gap:8px;min-width:0;margin-inline-start:8px;overflow:hidden;white-space:nowrap}
+.workspace .where h2{font-size:1rem;letter-spacing:-.01em}
+.where>span{font-size:.8rem;color:var(--desk-muted);overflow:hidden;text-overflow:ellipsis}
+.workspace[data-portal=open] .signIn{flex-wrap:nowrap;white-space:nowrap}
+.signIn>a{font-size:.85rem;padding:6px 8px;text-decoration:none}
+.workspace[data-portal=open] .viewport{flex:1 1 auto;height:auto;min-height:300px;margin:0;border-radius:12px;overflow:hidden}
+@media(max-width:900px){.workspace[data-portal=open] .tools{flex-wrap:wrap}.workspace[data-portal=open] .signIn{flex-wrap:wrap}}

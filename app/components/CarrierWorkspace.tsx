@@ -146,7 +146,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   },[cove,active,bridge]);
   // Only what the owner should look at: boxes Cove just filled, or the premium the portal shows.
   const coveNote=cove?.mode==='auto' ? (cove.premiums.length ? `${carrier?.name} shows $${cove.premiums[0].amount.toLocaleString()} · ${cove.premiums[0].label}` : cove.message) : '';
-  return <section className={styles.workspace} aria-label="Quoter">
+  return <section className={styles.workspace} aria-label="Quoter" data-portal={bridge&&carrier?'open':undefined}>
     <header className={styles.header}><h1>Quoter</h1></header>
     {tabs.length>0&&<nav className={styles.tabs} aria-label="Quoter tabs">
       <button type="button" aria-current={!active?'page':undefined} onClick={()=>setActive('')}>Quote</button>
@@ -156,16 +156,18 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     {seen.life&&<div hidden={Boolean(active)||line!=='life'}><AutoQuoteWorksheet line="life" carriers={carrierPortals} contacts={contacts} requestedContact={line==='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={line==='life'?onDraft:undefined}/></div>}
     {seen.auto&&<div hidden={Boolean(active)||line==='life'}><AutoQuoteWorksheet line={line===undefined?undefined:'home-auto'} carriers={carrierPortals} contacts={contacts} requestedContact={line!=='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={line!=='life'?onDraft:undefined}/></div>}
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
-      <header><div><h2>{carrier.name}{state?.hop&&state.hop!==carrier.name?<small> · {state.hop}</small>:null}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
       {bridge ? <>
+        {/* One slim bar (Dec 14): the carrier's site starts right under it and takes the rest of the window. */}
         <div className={styles.tools}>
           <button type="button" disabled={!state?.back} onClick={()=>void bridge.action(active,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
           <button type="button" onClick={()=>void bridge.action(active,'reload').catch(()=>setError('Reload is unavailable.'))}>Reload</button>
+          <span className={styles.where}><h2>{carrier.name}{state?.hop&&state.hop!==carrier.name?<small> · {state.hop}</small>:null}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></span>
           {coveNote&&<span className={styles.coveNote} role="status">{coveNote}</span>}
           <span className={styles.signIn}>
             {state?.saved&&<><span className={styles.saved}>Signed in as {state.saved}</span>
               <button type="button" className={styles.quiet} onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}
             <button type="button" className={styles.quiet} onClick={()=>closeTab(active,true)}>Forget sign-in</button>
+            <a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a>
           </span></div>
         {state?.ask&&<div className={styles.cove} role="alert" aria-label="New website">
           <span>{carrier.name} is sending you to <b>{state.ask.host}</b>. Allow it and Pacifica follows {carrier.name} there from now on.</span>
@@ -174,8 +176,9 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
         {outdated&&<p role="status">Update Pacifica for Windows (Settings → Updates) to open {carrier.name} at its new address here. Until then use Open in browser.</p>}
         {(state?.error||error||state?.loading||state?.notice)&&<p role="status">{state?.error||error||(state?.loading?'Loading carrier portal…':state?.notice)}</p>}
         <div className={styles.viewport} ref={frame}/>
-      </> : <div className={styles.handoff}><Icon name="shield"/><h3>Continue to {carrier.service}</h3><p>Sign in on the carrier’s website and enter any phone code there. The updated Windows app opens this website inside Pacifica.</p>
-        <a className={styles.primary} target="_blank" rel="noopener noreferrer" href={carrier.url}>Open {carrier.name} ↗</a><a href="/desktop">Get the Windows app</a></div>}
+      </> : <><header><div><h2>{carrier.name}</h2><span>{new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
+      <div className={styles.handoff}><Icon name="shield"/><h3>Continue to {carrier.service}</h3><p>Sign in on the carrier’s website and enter any phone code there. The updated Windows app opens this website inside Pacifica.</p>
+        <a className={styles.primary} target="_blank" rel="noopener noreferrer" href={carrier.url}>Open {carrier.name} ↗</a><a href="/desktop">Get the Windows app</a></div></>}
     </section>}
   </section>;
 }
