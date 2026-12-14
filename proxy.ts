@@ -3,7 +3,7 @@ import {accessScope,isSessionApi,scopeAllows} from "./app/lib/account-access-pol
 import { clerkMiddleware, clerkClient, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 import {cachedClerkUser} from "./app/lib/identity-cache";
-import {aiRateLimit,crossSiteWrite,isAiSpendPath} from "./app/lib/request-guard";
+import {aiRateLimit,crossSiteWrite,isAiSpendPath,publicWriteLimit} from "./app/lib/request-guard";
 import {workspaceRedis} from "./app/lib/workspace-redis";
 
 const isProtectedRoute=createRouteMatcher([
@@ -19,7 +19,14 @@ const clerkConfigured=Boolean(
   process.env.CLERK_SECRET_KEY?.trim().startsWith("sk_"),
 );
 
+/** Per-visitor hourly cap on the public forms and checkout (see request-guard). Cloudflare sets cf-connecting-ip. */
+async function publicLimit(request:NextRequest){
+  const wait=await publicWriteLimit(workspaceRedis,request.nextUrl.pathname,request.method,request.headers.get("cf-connecting-ip")||"");
+  return wait?NextResponse.json({error:"Too many requests from this connection. Try again later."},{status:429,headers:{"Retry-After":String(wait)}}):null;
+}
+
 const clerkHandler=clerkMiddleware(async(auth,request)=>{
+  const limited=await publicLimit(request);if(limited)return limited;
   if(isProtectedRoute(request)||isSessionApi(request.nextUrl.pathname,request.method))await auth.protect();
   if(isSessionApi(request.nextUrl.pathname,request.method)){
     // Signed-in writes must come from a Pacifica page (CSRF defense in depth on top of SameSite cookies).
@@ -46,7 +53,8 @@ const clerkHandler=clerkMiddleware(async(auth,request)=>{
   }
 });
 
-function missingClerkHandler(request:NextRequest){
+async function missingClerkHandler(request:NextRequest){
+  const limited=await publicLimit(request);if(limited)return limited;
   if(!isProtectedRoute(request)&&!isSessionApi(request.nextUrl.pathname,request.method))return NextResponse.next();
   // ChatGPT Sites supplies its own authenticated-user headers. Let the page
   // validate those when Clerk is intentionally unavailable in that runtime.

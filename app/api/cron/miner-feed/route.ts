@@ -1,3 +1,4 @@
+import {bearerMatches} from "../../../lib/request-guard";
 import {runAllSavedSearches} from "../../../lib/miner-discovery";
 import {runMinerAutoFeedAll} from "../../../lib/miner-auto-feed";
 import {logError} from "../../../lib/observability";
@@ -7,7 +8,7 @@ export const maxDuration=60;
 
 function authorized(request:Request){
   const secret=(process.env.CRON_SECRET||"").trim();
-  return Boolean(secret&&request.headers.get("authorization")===`Bearer ${secret}`);
+  return bearerMatches(request.headers.get("authorization"),secret);
 }
 
 export async function GET(request:Request){

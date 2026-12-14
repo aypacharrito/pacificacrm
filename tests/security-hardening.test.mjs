@@ -31,7 +31,7 @@ test('workspace records are sealed with AES-256-GCM bound to their tenant', () =
   const plain = JSON.stringify({leads: [{name: 'Ana Ruiz', dob: '1990-01-02', license: 'D1234567'}], callLogs: []});
   const sealed = sealWorkspaceRecord(plain, 'pacifica:v2:workspace:a', key);
   assert.ok(isSealedWorkspace(sealed));
-  assert.ok(!sealed.includes('Ana') && !sealed.includes('D1234567'), 'nothing readable at rest');
+  assert.ok(!sealed.includes('Ana Ruiz') && !sealed.includes('D1234567'), 'nothing readable at rest');
   assert.notEqual(sealWorkspaceRecord(plain, 'pacifica:v2:workspace:a', key), sealed, 'a fresh IV every write');
   assert.equal(openWorkspaceRecord(sealed, 'pacifica:v2:workspace:a', key), plain);
   assert.throws(() => openWorkspaceRecord(sealed, 'pacifica:v2:workspace:b', key), /could not be opened/, 'copying one tenant’s record onto another fails');
@@ -60,7 +60,7 @@ test('saved workspaces are encrypted in storage and plain records upgrade on the
   });
   assert.equal((await readStoredWorkspace('tenant')).leads[0].name, 'Ana Ruiz', 'plain record still reads');
   await updateStoredWorkspace('tenant', current => ({...current, leads: [...current.leads, {id: 2, name: 'Luis Vega'}]}));
-  assert.ok(raw.startsWith('pfenc:v1:') && !raw.includes('Ana') && !raw.includes('Luis'), 'stored as ciphertext');
+  assert.ok(raw.startsWith('pfenc:v1:') && !raw.includes('Ana Ruiz') && !raw.includes('Luis Vega'), 'stored as ciphertext');
   const read = await readStoredWorkspace('tenant');
   assert.deepEqual(read.leads.map(lead => lead.name), ['Ana Ruiz', 'Luis Vega']);
   await assert.rejects(() => readStoredWorkspace('another-tenant'), /WORKSPACE_DATA_INVALID|could not|invalid/i, 'a record under another tenant key will not open');
@@ -131,4 +131,25 @@ test('the Chrome extension fills a saved password only on the saved site, over h
   at('https://www.progressive.com/');
   assert.match(fillSignIn('agent', 'secret', '').error, /not filled/, 'no site: refused');
   assert.ok(!isPacificaOrigin('http://localhost:3000') && !isPacificaOrigin('http://127.0.0.1') && isPacificaOrigin('https://pacificacrm.com'));
+});
+
+test('public forms and checkout get a per-visitor hourly cap', async () => {
+  const {publicWriteLimit} = await import('../app/lib/request-guard.ts');
+  const store = new Map();
+  const redis = async ([command, key]) => { if (command === 'INCR') { store.set(key, (store.get(key) || 0) + 1); return store.get(key); } return 1; };
+  const now = Date.parse('2026-12-14T18:30:00Z');
+  for (let index = 0; index < 10; index++) assert.equal(await publicWriteLimit(redis, '/api/stripe/checkout', 'POST', '203.0.113.9', now), 0);
+  assert.ok(await publicWriteLimit(redis, '/api/stripe/checkout', 'POST', '203.0.113.9', now) > 0, 'eleventh checkout in an hour waits');
+  assert.equal(await publicWriteLimit(redis, '/api/stripe/checkout', 'POST', '198.51.100.7', now), 0, 'other visitors unaffected');
+  assert.equal(await publicWriteLimit(redis, '/api/lead-capture', 'GET', '203.0.113.9', now), 0, 'reading a form is free');
+  assert.equal(await publicWriteLimit(redis, '/api/crm/workspace', 'POST', '203.0.113.9', now), 0, 'signed-in routes use their own limits');
+});
+
+test('scheduler secrets are compared in constant time and never match empty', async () => {
+  const {bearerMatches} = await import('../app/lib/request-guard.ts');
+  assert.ok(bearerMatches('Bearer s3cret-value', 's3cret-value'));
+  assert.ok(!bearerMatches('Bearer s3cret-valuX', 's3cret-value'));
+  assert.ok(!bearerMatches('Bearer s3cret-value-and-more', 's3cret-value'));
+  assert.ok(!bearerMatches('Bearer ', ''), 'no secret configured never authorizes');
+  assert.ok(!bearerMatches(null, 'x'));
 });

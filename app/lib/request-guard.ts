@@ -84,3 +84,39 @@ export function withSecurityHeaders(response: Response, secure = true): Response
   }
   return response;
 }
+
+/**
+ * Public forms and checkout anyone can post to without signing in. Each visitor address gets a small hourly budget, so
+ * a script can't flood a workspace with fake leads (and the texts they trigger), test stolen cards against checkout or
+ * mass-create Stripe sessions.
+ */
+export const PUBLIC_WRITE_LIMITS: Record<string, number> = {
+  "/api/lead-capture": 20,
+  "/api/quote-intake": 20,
+  "/api/stripe/checkout": 10,
+  "/api/desktop/sign-in": 30,
+};
+
+export async function publicWriteLimit(redis: Redis, path: string, method: string, address: string, now = Date.now()) {
+  const limit = PUBLIC_WRITE_LIMITS[path];
+  if (!limit || method.toUpperCase() !== "POST") return 0;
+  const who = address.replace(/[^0-9a-fA-F:.]/g, "").slice(0, 64) || "unknown";
+  const hour = Math.floor(now / 3_600_000);
+  const key = `pacifica:ratelimit:public:${path.slice(5).replace(/\//g, "-")}:${who}:${hour}`;
+  try {
+    const count = Number(await redis(["INCR", key]));
+    if (count === 1) await redis(["EXPIRE", key, 3_700]);
+    if (count > limit) return Math.ceil(((hour + 1) * 3_600_000 - now) / 1000);
+  } catch { /* fail open */ }
+  return 0;
+}
+
+/** Constant-time check of an `Authorization: Bearer <secret>` header (scheduler and integration secrets). */
+export function bearerMatches(header: string | null, secret: string | undefined) {
+  const wanted = (secret || "").trim();
+  if (!wanted) return false;
+  const given = header || "", expected = `Bearer ${wanted}`;
+  let difference = given.length ^ expected.length;
+  for (let index = 0; index < expected.length; index += 1) difference |= (given.charCodeAt(index) || 0) ^ expected.charCodeAt(index);
+  return difference === 0;
+}

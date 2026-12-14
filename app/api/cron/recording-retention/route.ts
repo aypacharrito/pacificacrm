@@ -1,3 +1,4 @@
+import {bearerMatches} from "../../../lib/request-guard";
 import {logError} from "../../../lib/observability";
 import {sweepWorkspaceRecordings} from "../../../lib/recording-retention-sweep";
 import {listStoredWorkspaces} from "../../../lib/workspace-storage";
@@ -7,7 +8,7 @@ export const maxDuration=60;
 
 function authorized(request:Request){
   const secret=(process.env.CRON_SECRET||"").trim();
-  return Boolean(secret&&request.headers.get("authorization")===`Bearer ${secret}`);
+  return bearerMatches(request.headers.get("authorization"),secret);
 }
 
 /** Daily: delete call recordings older than a week from Telnyx. */
