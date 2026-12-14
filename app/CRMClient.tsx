@@ -353,6 +353,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [loadedLeadId,setLoadedLeadId]=useState<number|null>(null);
   const [recordingSid,setRecordingSid]=useState("");
   const [recordingBusy,setRecordingBusy]=useState(false);
+  const autoRecordedCallRef=useRef("");
   const inputRef=useRef<HTMLInputElement>(null);
 
   const scanInputRef=useRef<HTMLInputElement>(null);
@@ -517,6 +518,13 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const resolvedAppearance=useWorkspaceAppearance(workspaceProfile,workspaceHydrated);
   useEffect(()=>{leadsRef.current=allLeads},[allLeads]);
   useEffect(()=>{dialerRunsRef.current=workspaceProfile.dialerRuns},[workspaceProfile.dialerRuns]);
+  // Record every call automatically when recording is turned on in Settings (Telnyx plays a beep when it starts).
+  useEffect(()=>{
+    if(!connected||!workspaceProfile.callRecordingEnabled||recordingSid)return;
+    const sid=callRef.current?.parameters?.CallSid||"";if(!sid||autoRecordedCallRef.current===sid)return;
+    autoRecordedCallRef.current=sid;void toggleRecording(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[connected,workspaceProfile.callRecordingEnabled,recordingSid]);
   useEffect(()=>{dialerScopeRef.current=dialerScope},[dialerScope]);
   useEffect(()=>{minerRunIdsRef.current=minerRunIds},[minerRunIds]);
   useEffect(()=>{callLogsRef.current=callLogs},[callLogs]);
@@ -978,11 +986,13 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     });
   }
   function toggleMute(){const call=callRef.current;if(!call)return;const next=!call.isMuted();call.mute(next);setMuted(next)}
-  async function toggleRecording(){
+  async function toggleRecording(automatic=false){
     const sid=callRef.current?.parameters?.CallSid||"";if(!sid||recordingBusy)return;
-    if(!recordingSid&&!window.confirm("Confirm that every person on this call has received the legally required recording disclosure and consented. Start recording?"))return;
+    if(!automatic&&!recordingSid&&!window.confirm("Confirm that every person on this call has received the legally required recording disclosure and consented. Start recording?"))return;
     setRecordingBusy(true);
-    try{const response=await fetch("/api/phone/recordings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:recordingSid?"stop":"start",callSid:sid,leadId:currentCallLeadId||0,consentConfirmed:!recordingSid})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Recording request failed");if(recordingSid){if(currentLogRef.current)currentLogRef.current.recordingStatus="processing";setRecordingSid("");setToast("Recording stopped · processing securely for Reports")}else{const nextSid=String(data.recordingSid||"");if(currentLogRef.current){currentLogRef.current.recordingSid=nextSid;currentLogRef.current.recordingStatus="in-progress"}setRecordingSid(nextSid);setToast("Recording started after consent confirmation")}}catch(error){setToast(error instanceof Error?error.message:"Recording request failed")}finally{setRecordingBusy(false)}
+    // With automatic recording, Telnyx can report the call a moment after it connects: retry a few times.
+    const request=async()=>{for(let attempt=0;;attempt++){const response=await fetch("/api/phone/recordings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:recordingSid?"stop":"start",callSid:sid,leadId:currentCallLeadId||0,consentConfirmed:!recordingSid})});if(response.status!==409||recordingSid||attempt>=5||callRef.current?.parameters?.CallSid!==sid)return response;await new Promise(resolve=>setTimeout(resolve,1500))}};
+    try{const response=await request();const data=await response.json();if(!response.ok)throw new Error(data.error||"Recording request failed");if(recordingSid){if(currentLogRef.current)currentLogRef.current.recordingStatus="processing";setRecordingSid("");setToast("Recording stopped · processing securely for Reports")}else{const nextSid=String(data.recordingSid||"");if(currentLogRef.current){currentLogRef.current.recordingSid=nextSid;currentLogRef.current.recordingStatus="in-progress"}setRecordingSid(nextSid);setToast(automatic?"Recording this call":"Recording started after consent confirmation")}}catch(error){setToast(error instanceof Error?error.message:"Recording request failed")}finally{setRecordingBusy(false)}
   }
   function pauseQueue(){resumeAfterWrapRef.current=false;setResumeAfterWrap(false);stopAutoDial("Auto dialing paused — finish the current call or wrap-up safely")}
   function callTypedNumber(){

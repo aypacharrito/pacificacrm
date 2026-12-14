@@ -53,6 +53,7 @@ async function setup(leads=[base],options={}){
   if(String(url).startsWith('/api/phone/status?')&&options.statusFailure)return new Response('Unavailable',{status:503});
   if(String(url).startsWith('/api/phone/status?'))return Response.json({result:{callSid:'CA-test',detectionStatus:options.confirmNoAnswer&&FakeDevice.calls.at(-1)?.state==='closed'?'no-answer':FakeDevice.calls.at(-1)?.state==='open'?'in-progress':'ringing'}});
   if(url==='/api/phone/token')return Response.json({token:'test-token',routeToken:'test-route'});
+  if(url==='/api/phone/recordings'){const tries=(globalThis.recordingTries=(globalThis.recordingTries||0)+1);return tries<=(options.recordingNotReady||0)?Response.json({error:"This call isn't ready to record yet."},{status:409}):Response.json({ok:true,recordingSid:'CA-test',status:'in-progress'})}
   if(url==='/api/integrations/dispositions')return Response.json({synced:false,message:'Saved locally'});
   return Response.json({configured:false,leads:[]});
  };
@@ -184,6 +185,25 @@ test('a call already open when connect resolves is initialized as connected',asy
   await h.nav('Dialer');await click(document.querySelector('.start-call'));
   assert.equal(FakeDevice.calls[0].isMuted(),false);
   assert.ok(document.querySelector('.contact-card .timer'));
+ }finally{await h.cleanup()}
+});
+
+test('with Record every call on, a connected call starts recording without asking, retrying until Telnyx reports the call',async()=>{
+ globalThis.recordingTries=0;
+ const h=await setup([base],{profile:{callRecordingEnabled:true},recordingNotReady:1});try{
+  let asked=0;h.dom.window.confirm=()=>{asked++;return true};
+  await h.nav('Dialer');await click(document.querySelector('.start-call'));
+  await act(async()=>FakeDevice.calls[0].answer());await pause(1700);
+  const starts=h.requests.filter(request=>request.url==='/api/phone/recordings').map(request=>JSON.parse(request.options.body));
+  assert.equal(asked,0);assert.equal(starts.length,2);assert.equal(starts[1].action,'start');assert.equal(starts[1].callSid,'CA-test');assert.equal(starts[1].consentConfirmed,true);
+  assert.ok(document.querySelector('[aria-label="Stop recording"]'));
+ }finally{await h.cleanup()}
+});
+test('with Record every call off, nothing is recorded unless Record is pressed',async()=>{
+ const h=await setup([base]);try{
+  await h.nav('Dialer');await click(document.querySelector('.start-call'));
+  await act(async()=>FakeDevice.calls[0].answer());await pause(100);
+  assert.equal(h.requests.filter(request=>request.url==='/api/phone/recordings').length,0);
  }finally{await h.cleanup()}
 });
 
