@@ -126,3 +126,9 @@
 .rateSource {margin-top:10px;line-height:1.45}
 .rateNote {display:block;line-height:1.4;margin:6px 0}
 .quoteForm .fieldPairs>label {align-content:start}
+/* 2026-12-13: Cove works in the background; the carrier toolbar is navigation and the saved sign-in only. */
+.tools .signIn{display:flex;align-items:center;gap:2px;margin-inline-start:auto;flex-wrap:wrap}
+.tools button.quiet{background:transparent;color:var(--desk-muted);font-size:.85rem;padding:6px 8px}
+.tools button.quiet:hover{color:var(--desk-accent)}
+.coveNote{font-size:.85rem;color:var(--desk-muted);padding-inline:6px;display:inline-flex;align-items:center;gap:7px}
+.coveNote::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--a-blue,var(--desk-accent));flex:none}

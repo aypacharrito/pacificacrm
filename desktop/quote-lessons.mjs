@@ -266,6 +266,8 @@ export function createLessonStore({file, crypto, max = 300}) {
     available,
     list:carrier => load().lessons.filter(l => !carrier || l.carrier === carrier),
     add(lesson) { load().lessons.push(lesson); data.lessons = data.lessons.slice(-max); write(); },
+    // Cove's own lesson for the quote it is watching: saved again (same id) as the quote goes on.
+    put(lesson) { load(); const at = data.lessons.findIndex(l => l.id === lesson.id); if (at >= 0) data.lessons[at] = lesson; else data.lessons.push(lesson); data.lessons = data.lessons.slice(-max); write(); },
     forget(carrier) { load(); data.lessons = data.lessons.filter(l => l.carrier !== carrier); delete data.maps[carrier]; write(); },
     // Cove's map of a carrier's quote (quote-map.mjs): pages, boxes, buttons and page outlines, no typed values.
     map:carrier => load().maps[carrier] || null,
@@ -282,7 +284,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     const s = get(id);
     let lessons = 0;
     try { lessons = store.list(carrier).length; } catch { /* locked store */ }
-    return {mode:s?.mode || '', steps:s?.steps?.length || 0, lessons, filled:s?.filled || 0,
+    return {mode:s?.mode || '', auto:s?.mode === 'auto', steps:s?.steps?.length || 0, lessons, filled:s?.filled || 0,
       unknown:(s?.unknown || []).map(({selector, label, kind, options}) => ({selector, label, kind, options})),
       premiums:s?.premiums || [], message:s?.message || '', canTeach:store.available()};
   }
@@ -314,13 +316,24 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
   function observe(id, payload) {
     const s = get(id);
     if (!s || !payload || typeof payload !== 'object') return;
-    if (payload.type === 'premiums') { const p = cleanPremiums(payload.items); if (p.length) { s.premiums = p; if (s.mode === 'fill') s.message = `${s.carrier} shows $${p[0].amount} (${p[0].label}). Review it in the portal.`; onChange(id); } return; }
-    if (s.mode === 'teach' && payload.type === 'step') {
+    if (payload.type === 'premiums') { const p = cleanPremiums(payload.items); if (p.length) { s.premiums = p; if (s.mode === 'fill') s.message = `${s.carrier} shows $${p[0].amount} (${p[0].label}). Review it in the portal.`; if (s.mode === 'auto') save(id); onChange(id); } return; }
+    if ((s.mode === 'teach' || s.mode === 'auto') && payload.type === 'step') {
       // A second check here: a step that looks private loses its value before it is stored, even in memory.
       const step = cleanStep(payload.step);
       if (!step) return;
       if (step.kind !== 'click' && (step.sensitive || sensitiveField(step) || sensitiveValue(step.value, s.client))) { step.value = ''; step.sensitive = true; }
       if (s.steps.length < LIMIT) s.steps.push(step);
+      onChange(id);
+      return;
+    }
+    if (s.mode === 'auto' && payload.type === 'filled') {
+      const filled = Math.max(0, Math.min(200, Number(payload.filled) || 0));
+      s.filled += filled;
+      // OpenAI is asked about new boxes only on pages Cove learned from a quote, never on search, billing or document pages.
+      s.unknown = (Array.isArray(payload.unknown) ? payload.unknown : []).filter(u => s.lessonPages.has(text(u?.page, 200))).slice(0, 25).map(u => ({
+        selector:text(u?.selector, 200), page:text(u?.page, 200), label:text(u?.label, 120), kind:KINDS.has(u?.kind) ? u.kind : 'text',
+        options:Array.isArray(u?.options) ? u.options.slice(0, 30).map(o => text(o, 80)).filter(Boolean) : []})).filter(u => u.selector && u.label && !sensitiveField(u));
+      if (filled) s.message = `Cove filled ${filled} box${filled === 1 ? '' : 'es'} here. Check them before you continue.`;
       onChange(id);
       return;
     }
@@ -350,6 +363,18 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
   }
   function fillPage(id, page, wc) {
     const s = get(id);
+    if (s?.mode === 'auto') {
+      let map = null;
+      try { map = store.map?.(s.carrier) || null; } catch { map = null; }
+      let recipe;
+      try { recipe = recipeFor(store.list(s.carrier), s.carrier, map); } catch { return; }
+      const learned = recipe.pages[page];
+      if (learned && !learned.mapped && Object.keys(learned.fields).length) s.lessonPages.add(page);
+      const plan = fillPlan(recipe, page, s.client);
+      // Background filling: empty boxes only, and never a button. The owner presses Next himself.
+      if (plan.fields.length) send(wc, 'pacifica:carrier-quote-fill', {fields:plan.fields, advance:null, background:true});
+      return;
+    }
     if (!s || s.mode !== 'fill') return;
     if (++s.pages > MAX_RUN_PAGES) { s.message = 'Stopped after ' + MAX_RUN_PAGES + ' pages. Continue in the portal.'; s.auto = false; onChange(id); return; }
     let map = null;
@@ -370,6 +395,21 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
   // Filling: keep going only while the owner asked for "fill and continue".
   function navigated(id, page, wc, hop = '') {
     const s = get(id);
+    if (s?.mode === 'auto') {
+      send(wc, 'pacifica:carrier-teach', {on:true});
+      if (s.visited.at(-1)?.page !== page) {
+        if (s.visited.length < 120) s.visited.push({page, hop});
+        s.message = '';
+        save(id);
+      }
+      // did-stop-loading and in-page navigation can both report the same page: fill it once.
+      const now = Date.now();
+      if (now - (s.recent.get(page) || 0) < 3000) return;
+      s.recent.set(page, now);
+      fillPage(id, page, wc);
+      onChange(id);
+      return;
+    }
     if (s?.mode === 'teach') {
       send(wc, 'pacifica:carrier-teach', {on:true});
       if (s.visited.at(-1)?.page !== page && s.visited.length < 120) s.visited.push({page, hop});
@@ -379,7 +419,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
   }
   function learn(id, mappings, wc, page) {
     const s = get(id);
-    if (!s || s.mode !== 'fill') throw Error('Start a fill first.');
+    if (!s || (s.mode !== 'fill' && s.mode !== 'auto')) throw Error('Start a fill first.');
     const steps = cleanMappings(mappings, s.unknown);
     if (!steps.length) return 0;
     store.add({id:randomUUID(), carrier:s.carrier, at:new Date().toISOString(), source:'ai', steps, coverages:{}, premiums:[]});
@@ -389,7 +429,35 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     return steps.length;
   }
   function forget(id, carrier) { sessions.delete(id); store.forget(carrier); onChange(id); }
-  return {teach, stop, observe, fill, navigated, learn, forget, status, end:id => sessions.delete(id), clientFor:id => get(id)?.client || null};
+  // Cove on its own (2026-12-13, no buttons): while a client's quote is open in the Quoter, Cove watches the carrier
+  // tab and learns which box gets which detail, fills the boxes it already knows on each page (empty ones only,
+  // never Next, bind, pay or submit) and keeps its lesson for this quote saved as the quote goes on.
+  // Same privacy rules as Teach Cove: typed values never reach the store, private boxes are never recorded.
+  function save(id) {
+    const s = get(id);
+    if (!s || s.mode !== 'auto' || !s.steps.length) return 0;
+    const lesson = {...lessonFromSteps({carrier:s.carrier, steps:s.steps, client:s.client, premiums:s.premiums, pages:s.visited, source:'auto'}), id:s.lessonId};
+    // Boxes it couldn't match to the client teach nothing; a lesson of only those isn't kept.
+    if (!lesson.steps.some(x => x.source === 'client' || x.source === 'choice')) return 0;
+    try { store.put(lesson); } catch { return 0; }
+    return lesson.steps.length;
+  }
+  function end(id) { save(id); sessions.delete(id); }
+  // client: the Quoter's open quote (null when none). target/page: the tab's page when it has loaded one.
+  function auto(id, carrier, client, target = null, page = '', hop = '') {
+    const s = get(id);
+    if (s && s.mode !== 'auto') return; // a Teach Cove or Fill run from an older Pacifica page keeps going
+    const name = text(client?.name, 180);
+    if (s && s.carrier === carrier && name && text(s.client?.name, 180) === name) { s.client = {...client}; return; }
+    if (s) { end(id); send(target, 'pacifica:carrier-teach', {on:false}); for (const frame of frames(id)) send(frame, 'pacifica:carrier-teach', {on:false}); }
+    if (!name || !store.available()) { onChange(id); return; }
+    sessions.set(id, {mode:'auto', carrier, client:{...client}, lessonId:randomUUID(), steps:[], premiums:[], visited:[], filled:0, unknown:[],
+      lessonPages:new Set(), recent:new Map(), message:''});
+    for (const frame of frames(id)) send(frame, 'pacifica:carrier-teach', {on:true});
+    if (target && page) navigated(id, page, target, hop);
+    onChange(id);
+  }
+  return {teach, stop, observe, fill, navigated, learn, forget, status, auto, save, end, mode:id => get(id)?.mode || '', clientFor:id => get(id)?.client || null};
 }
 
 // Mercury and the others get the same pages in the same order, so a path with ids in it is the same page.

@@ -238,3 +238,22 @@ test('in the portal page: Cove fills empty boxes only, picks options and never p
   await wait(1200);
   assert.deepEqual([nextClicks, bindClicks], [1, 0]);
 });
+
+test('in the portal page: Cove filling by itself tops up a started page and leaves its checkboxes alone', async () => {
+  const html = `<label for="fn">First Name</label><input id="fn" value="Ana"><label for="zip">ZIP</label><input id="zip">
+    <input type="checkbox" id="tow" aria-label="Towing"><button id="next">Next</button>`;
+  const plan = {fields:[{selector:'#fn', kind:'text', value:'Ben'}, {selector:'#zip', kind:'text', value:'90401'}, {selector:'#tow', kind:'checkbox', value:'checked'}], advance:null, background:true};
+  const started = portal(html);
+  let nextClicks = 0;
+  started.window.document.getElementById('next').addEventListener('click', () => nextClicks++);
+  started.emit('pacifica:carrier-quote-fill', plan);
+  await wait(800);
+  const doc = started.window.document;
+  assert.deepEqual([doc.getElementById('fn').value, doc.getElementById('zip').value, doc.getElementById('tow').checked, nextClicks], ['Ana', '90401', false, 0]);
+  // A fresh page gets every box, the checkbox too.
+  const fresh = portal(html.replace(' value="Ana"', ''));
+  fresh.emit('pacifica:carrier-quote-fill', plan);
+  await wait(800);
+  const page2 = fresh.window.document;
+  assert.deepEqual([page2.getElementById('fn').value, page2.getElementById('tow').checked], ['Ben', true]);
+});

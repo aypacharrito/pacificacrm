@@ -81,7 +81,7 @@ const BLOCKED = {
   code:name => name + ' sent a verification code. Enter it to finish signing in.',
 };
 export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null, lessons = null,
-  flows = null, exportDir = '', openPath = null}) {
+  flows = null, exportDir = '', openPath = null, autoMapMs = 1500}) {
   const tabs = new Map();
   // Where a tab may go: the carrier's own websites, its flow (Farmers → Apex → Alta), the ones allowed from the tab.
   const flowFor = tab => carrierFlow(tab.carrier, {learned:[...(flows?.list(tab.carrier.id) || []), ...tab.sessionSites]});
@@ -127,6 +127,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const tab = tabs.get(id);
     if (!tab) return;
     tabs.delete(id);
+    clearTimeout(tab.mapTimer);
     coach?.end(id);
     mapper?.end(id);
     if (active === id) active = '';
@@ -208,12 +209,14 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     });
     wc.on('did-create-window', child => guardPopup(tab, child));
     for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
-    // Cove's "fill and continue" picks up each new page of the quote.
+    // Each new page of the carrier's flow: Cove learns, fills what it knows and maps the page on its own.
     const onPage = () => {
       const place = onFlow(tab, wc.getURL());
       if (!place.allowed) return;
-      coach?.navigated(id, pageKey(wc.getURL()), wc, place.name);
+      if (coach && tab.client?.name && !coach.mode(id)) coach.auto(id, tab.carrier.id, tab.client, wc, pageKey(wc.getURL()), place.name);
+      else coach?.navigated(id, pageKey(wc.getURL()), wc, place.name);
       mapper?.navigated(id);
+      autoMap(id, tab);
     };
     wc.on('did-stop-loading', onPage);
     wc.on('did-navigate-in-page', (_event, _url, main) => { if (main !== false) onPage(); });
@@ -224,6 +227,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
       if (!frame || !onFlow(tab, frame.url).allowed || !onFlow(tab, wc.getURL()).allowed) return;
       coach.navigated(id, pageKey(frame.url), frame, onFlow(tab, frame.url).name);
       mapper?.navigated(id);
+      autoMap(id, tab);
     });
     // Moving on in the portal drops an unanswered "Allow for <carrier>" question.
     wc.on('did-navigate', () => { tab.ask = null; });
@@ -504,6 +508,24 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     publish();
     return savedSignIn(id, scope, portal);
   }
+  // Cove maps every page the owner opens, once it has settled: boxes, buttons and layout, never typed values
+  // (quote-map.mjs). It only reads the page; it never presses anything. The same page is looked at again after a minute.
+  function autoMap(id, tab) {
+    if (!mapper || !autoMapMs || !lessons?.available?.()) return;
+    clearTimeout(tab.mapTimer);
+    tab.mapTimer = setTimeout(() => {
+      const wc = tab.view.webContents;
+      if (tabs.get(id) !== tab || wc.isDestroyed() || wc.isLoading() || mapper.busy(id)) return;
+      const url = wc.getURL();
+      if (!onFlow(tab, url).allowed) return;
+      const key = pageKey(url), now = Date.now();
+      tab.mappedAt ||= new Map();
+      if (now - (tab.mappedAt.get(key) || 0) < 60000) return;
+      tab.mappedAt.set(key, now);
+      try { mapper.start(id, tab.carrier.id, tab.carrier.name, 'page', {quiet:true}); } catch { /* store locked: try on the next page */ }
+    }, autoMapMs);
+    tab.mapTimer?.unref?.();
+  }
   // Teach Cove / fill a quote. The client's worksheet comes from the Quoter page; it stays in memory
   // for this run only and is never written as typed text (see quote-lessons.mjs).
   function quote(id, name, value) {
@@ -514,6 +536,12 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const page = place.allowed ? pageKey(wc.getURL()) : '';
     if ((name === 'teach' || name === 'fill' || name === 'map') && !page) throw Error('Wait for the ' + tab.carrier.name + ' page to load.');
     const client = value?.client && typeof value.client === 'object' ? value.client : null;
+    // The Quoter tells each carrier tab which client's quote is open (or none). Cove takes it from there.
+    if (name === 'auto') {
+      tab.client = client?.name ? {...client} : null;
+      coach.auto(id, tab.carrier.id, tab.client, page ? wc : null, page, place.name);
+      return state();
+    }
     tab.error = '';
     if (name === 'teach') { if (mapper.active(id)) throw Error('Stop mapping before teaching.'); coach.teach(id, tab.carrier.id, client, wc); coach.navigated(id, page, wc, place.name); }
     else if (name === 'fill') { if (mapper.active(id)) throw Error('Stop mapping before Cove fills a quote.'); coach.fill(id, tab.carrier.id, client, Boolean(value?.auto), wc, page); }
