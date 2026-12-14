@@ -1,5 +1,5 @@
 import { isHostedRuntime } from "../../../lib/hosted-runtime";
-import {getPacificaAccess} from "../../../lib/clerk-access";
+import {getPacificaAccess,workspaceBelongsToPlatformOwner} from "../../../lib/clerk-access";
 import { isClerkConfigured } from "../../../lib/clerk-config";
 
 export const runtime="nodejs";
@@ -89,7 +89,8 @@ export async function POST(request:Request){
 
     const smartFinancial=sourceKey(body.source).includes("smartfinancial");
     if(smartFinancial&&raw.event!=="call-ended")return Response.json({ok:true,synced:false,message:"Saved in Pacifica · SmartFinancial updates after an outbound call"});
-    const connector=connectorFor(body.source);
+    // Lead-source connectors use the platform owner's own vendor accounts; other workspaces never drive them.
+    const connector=await workspaceBelongsToPlatformOwner(userId)?connectorFor(body.source):undefined;
     if(!connector)return Response.json({ok:true,synced:false,message:`Saved in Pacifica · ${body.source} status sync not connected`});
     if(!body.vendorId)return Response.json({ok:true,synced:false,message:"Saved in Pacifica · source lead ID unavailable"});
 

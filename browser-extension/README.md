@@ -9,7 +9,7 @@ Lets Cove (Pacifica's assistant) read your Chrome tabs and work in them, like Cl
 4. Pin the Pacifica button: it opens the side panel (pause switch, Stop, activity).
 
 ## How it works
-- Pacifica's page talks to the extension through `bridge.js`, which only runs on pacificacrm.com and localhost.
+- Pacifica's page talks to the extension through `bridge.js`, which only runs on https://pacificacrm.com (never on localhost or plain http).
 - Cove asks the server for the next step (`/api/ai/browser`), the extension runs it in your tab, and the result goes back.
 - Reading tabs is free. On sites you haven't trusted, the first click or typing waits for your OK in Pacifica, and
   anything that submits, pays, signs, binds, books or sends needs your OK every time.

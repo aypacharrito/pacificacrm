@@ -227,10 +227,29 @@ export function sidebarContext(rawLayout:unknown, available?:(id:string)=>boolea
 
 export const openTabInstructions = 'Opening tabs (openTab): when the USER asks you to open, go to, show or switch to a Pacifica tab (one of the sidebar tabs listed with the settings, or "settings") or a website or app (Instagram, Facebook, a portal…), set openTab to that tab\'s id, a well-known site\'s name (for example "Instagram"), or the exact https address the user gave. Pacifica opens it right away inside Pacifica, where the user signs in on the site themselves; say it is open in one short line. Never invent addresses, and never ask for or repeat passwords. Otherwise openTab is null.';
 
-/** The model's openTab, kept only when Pacifica can open it. */
-export function cleanOpenTab(raw:unknown):string|null {
+/**
+ * True when the owner typed this web address (its site name) in their own message. Cove reads emails, texts, notes and
+ * web pages that strangers write; a planted "open https://…" there must never open a look-alike site inside Pacifica,
+ * change a carrier portal (where saved passwords are filled) or add a sidebar site.
+ */
+export function addressFromUser(url:unknown, request:unknown):boolean {
+  const clean = cleanAppUrl(url);
+  if (!clean) return false;
+  const host = new URL(clean).hostname.toLowerCase().replace(/^www\./, '');
+  const said = String(request ?? '').toLowerCase();
+  const at = said.indexOf(host);
+  if (at < 0) return false;
+  // The host must stand on its own: "evil-progressive.com" does not count as "progressive.com".
+  const before = said[at - 1] ?? ' ', after = said.slice(at + host.length, at + host.length + 2);
+  if (/[a-z0-9-]/.test(before) || /^[a-z0-9-]/.test(after)) return false;
+  // "progressive.com.evil.io" is another site: a dot followed by more name is not the end of the host.
+  return !/^\.[a-z0-9]/.test(after);
+}
+
+/** The model's openTab, kept only when Pacifica can open it (and, for a web address, when the owner typed it). */
+export function cleanOpenTab(raw:unknown, request?:unknown):string|null {
   const value = String(raw ?? '').trim().slice(0, 500);
   if (!value) return null;
-  if (/^https:\/\//i.test(value)) return cleanAppUrl(value) || null;
+  if (/^https:\/\//i.test(value)) return request === undefined || addressFromUser(value, request) ? cleanAppUrl(value) || null : null;
   return /^[\p{L}\p{N} &.'_-]{1,60}$/u.test(value) ? value : null;
 }

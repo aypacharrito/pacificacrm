@@ -20,6 +20,7 @@ import {
 import { applyWorkspaceChanges } from "./workspace-changes";
 import {WorkspaceLoadError} from "./workspace-load";
 import { archiveWorkspaceConversations } from "./conversation-history";
+import { openWorkspaceRecord, sealWorkspaceRecord } from "./workspace-crypto";
 import { workspaceRedis, workspaceRedisConfig } from "./workspace-redis";
 
 export { workspaceRedis, workspaceRedisConfig };
@@ -52,6 +53,13 @@ export const workspaceKey = (userId: string) =>
   `pacifica:${workspaceVersion}:workspace:${userId}`;
 export const workspaceDatabaseId = (userId: string) =>
   `${workspaceVersion}:${userId}`;
+
+/** Serialized workspace as stored: sealed with AES-256-GCM when WORKSPACE_ENCRYPTION_KEY is set (see workspace-crypto). */
+export const sealStoredWorkspace = (userId: string, serialized: string) => sealWorkspaceRecord(serialized, workspaceKey(userId));
+const openStored = (userId: string, raw: string) => {
+  try { return openWorkspaceRecord(raw, workspaceKey(userId)); }
+  catch { throw new WorkspaceLoadError("WORKSPACE_DATA_INVALID", 500); }
+};
 
 export function cleanWorkspacePayload(value: unknown): StoredWorkspace {
   const body =
@@ -351,7 +359,7 @@ async function workspaceD1() {
 export async function readStoredWorkspace(userId: string) {
   const stored = await workspaceRedis(["GET", workspaceKey(userId)]);
   if (typeof stored === "string")
-    return parseStoredWorkspace(stored);
+    return parseStoredWorkspace(openStored(userId, stored));
   if(stored!==null)throw new WorkspaceLoadError("WORKSPACE_DATA_INVALID",500);
   if (workspaceRedisConfig().url) return null;
   const db = await workspaceD1();
@@ -362,7 +370,7 @@ export async function readStoredWorkspace(userId: string) {
     .bind(workspaceDatabaseId(userId))
     .first()) as { workspaceJson?: string } | null;
   return result?.workspaceJson
-    ? parseStoredWorkspace(result.workspaceJson)
+    ? parseStoredWorkspace(openStored(userId, result.workspaceJson))
     : null;
 }
 
@@ -379,13 +387,13 @@ export async function readStoredWorkspaceUnlessUnchanged(userId:string,knownSha:
     if(result===null)return {workspace:null,sha:"",unchanged:false};
     if(Array.isArray(result)&&typeof result[0]==="string"){
       if(result.length===1)return {workspace:null,sha:result[0],unchanged:true};
-      if(typeof result[1]==="string")return {workspace:parseStoredWorkspace(result[1]),sha:result[0],unchanged:false};
+      if(typeof result[1]==="string")return {workspace:parseStoredWorkspace(openStored(userId,result[1])),sha:result[0],unchanged:false};
     }
   }
   const stored=await workspaceRedis(["GET",workspaceKey(userId)]);
   if(typeof stored==="string"){
     const {createHash}=await import("node:crypto");
-    return {workspace:parseStoredWorkspace(stored),sha:createHash("sha1").update(stored).digest("hex"),unchanged:false};
+    return {workspace:parseStoredWorkspace(openStored(userId,stored)),sha:createHash("sha1").update(stored).digest("hex"),unchanged:false};
   }
   if(stored!==null)throw new WorkspaceLoadError("WORKSPACE_DATA_INVALID",500);
   return {workspace:null,sha:"",unchanged:false};
@@ -410,7 +418,7 @@ export async function migrateLegacyStoredWorkspace(userId: string) {
     .bind(userId)
     .first()) as { workspaceJson?: string } | null;
   if (!result?.workspaceJson) return null;
-  const workspace = cleanWorkspacePayload(JSON.parse(result.workspaceJson));
+  const workspace = cleanWorkspacePayload(JSON.parse(openStored(userId, result.workspaceJson)));
   await writeStoredWorkspace(userId, workspace);
   return workspace;
 }
@@ -419,7 +427,7 @@ export async function writeStoredWorkspace(
   userId: string,
   workspace: StoredWorkspace,
 ) {
-  const serialized = JSON.stringify(await archiveWorkspaceConversations(userId,cleanWorkspacePayload(workspace)));
+  const serialized = sealStoredWorkspace(userId, JSON.stringify(await archiveWorkspaceConversations(userId,cleanWorkspacePayload(workspace))));
   const saved = await workspaceRedis(["SET", workspaceKey(userId), serialized]);
   if (saved !== null) return;
   const db = await workspaceD1();
@@ -457,12 +465,13 @@ export async function listStoredWorkspaces(
       for (let index = 0; index < keys.length; index++) {
         const stored = values[index];
         if (typeof stored !== "string") continue;
-        records.push({
-          workspaceId: keys[index].slice(
-            `pacifica:${workspaceVersion}:workspace:`.length,
-          ),
-          workspace: cleanWorkspacePayload(JSON.parse(stored)),
-        });
+        const workspaceId = keys[index].slice(
+          `pacifica:${workspaceVersion}:workspace:`.length,
+        );
+        let workspace: StoredWorkspace;
+        try { workspace = cleanWorkspacePayload(JSON.parse(openStored(workspaceId, stored))); }
+        catch { continue; } // one unreadable record must not stop every other workspace's background work
+        records.push({ workspaceId, workspace });
         if (records.length >= limit) return records;
       }
       passes++;
@@ -478,10 +487,11 @@ export async function listStoredWorkspaces(
     .all();
   return (
     result.results as Array<{ userId: string; workspaceJson: string }>
-  ).map((row) => ({
-    workspaceId: row.userId.replace(/^v2:/, ""),
-    workspace: cleanWorkspacePayload(JSON.parse(row.workspaceJson)),
-  }));
+  ).flatMap((row) => {
+    const workspaceId = row.userId.replace(/^v2:/, "");
+    try { return [{ workspaceId, workspace: cleanWorkspacePayload(JSON.parse(openStored(workspaceId, row.workspaceJson))) }]; }
+    catch { return []; }
+  });
 }
 
 /** A targeted run must load that tenant directly, not filter a truncated scan. */
@@ -508,7 +518,7 @@ export async function updateStoredWorkspace(
       if (typeof raw !== "string" && !options.create)
         throw new Error("Workspace not found");
       const current = cleanWorkspacePayload(
-        typeof raw === "string" ? JSON.parse(raw) : {},
+        typeof raw === "string" ? JSON.parse(openStored(userId, raw)) : {},
       );
       const updated = update(current);
       if (updated === current) return current;
@@ -519,7 +529,7 @@ export async function updateStoredWorkspace(
         1,
         workspaceKey(userId),
         typeof raw === "string" ? raw : "",
-        JSON.stringify(next),
+        sealStoredWorkspace(userId, JSON.stringify(next)),
         typeof raw === "string" ? "update" : "create",
       ]);
       if (saved === 1) return next;
@@ -532,7 +542,7 @@ export async function updateStoredWorkspace(
         .bind(workspaceDatabaseId(userId))
         .first()) as { value: string } | null;
       if (!row && !options.create) throw new Error("Workspace not found");
-      const current = cleanWorkspacePayload(row ? JSON.parse(row.value) : {});
+      const current = cleanWorkspacePayload(row ? JSON.parse(openStored(userId, row.value)) : {});
       const updated = update(current);
       if (updated === current) return current;
       const next = await archiveWorkspaceConversations(userId,cleanWorkspacePayload(updated),current);
@@ -542,7 +552,7 @@ export async function updateStoredWorkspace(
               "UPDATE crm_workspaces SET workspace_json=?,updated_at=? WHERE user_id=? AND workspace_json=?",
             )
             .bind(
-              JSON.stringify(next),
+              sealStoredWorkspace(userId, JSON.stringify(next)),
               new Date().toISOString(),
               workspaceDatabaseId(userId),
               row.value,
@@ -554,7 +564,7 @@ export async function updateStoredWorkspace(
             )
             .bind(
               workspaceDatabaseId(userId),
-              JSON.stringify(next),
+              sealStoredWorkspace(userId, JSON.stringify(next)),
               new Date().toISOString(),
             )
             .run();

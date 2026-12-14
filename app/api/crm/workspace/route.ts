@@ -11,6 +11,7 @@ import {
   mergeStoredWorkspace,
   migrateLegacyStoredWorkspace,
   readStoredWorkspaceUnlessUnchanged,
+  sealStoredWorkspace,
   workspaceKey,
   workspaceRedis,
   workspaceRedisConfig,
@@ -97,7 +98,7 @@ export async function GET(request:Request) {
           `pacifica:workspace:${owner.userId}`,
         ]);
         if (typeof legacy === "string") {
-          await workspaceRedis(["SET", workspaceKey(owner.userId), legacy]);
+          await workspaceRedis(["SET", workspaceKey(owner.userId), sealStoredWorkspace(owner.userId, legacy)]);
           return Response.json(
             { found: true, ...cleanPayload(JSON.parse(legacy)) },
             { headers: { "Cache-Control": "no-store" } },
@@ -147,10 +148,14 @@ export async function PUT(request: Request) {
     await updateStoredWorkspace(
       owner.userId,
       (current) => {
+        // The team roster binds sign-ins to this workspace, so only the team route (with its checks) changes it.
+        const roster = current?.profile ? current.profile.teamRoster : [];
         const protectedPayload =
           owner.role === "agent"
             ? { ...payload, profile: current.profile }
-            : current?.profile ? { ...payload, profile: rebaseProfile(current.profile, payload.profile, base) } : payload;
+            : current?.profile
+              ? { ...payload, profile: { ...rebaseProfile(current.profile, payload.profile, base), teamRoster: roster } }
+              : { ...payload, profile: { ...payload.profile, teamRoster: roster } };
         return mergeStoredWorkspace(current, protectedPayload);
       },
       { create: true },

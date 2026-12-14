@@ -32,7 +32,7 @@ export function seal(value: unknown, context: string) {
 }
 export function unseal<T>(value: string, context: string): T {
   const data = Buffer.from(value, 'base64url');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), data.subarray(0, 12));
+  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), data.subarray(0, 12), {authTagLength: 16});
   decipher.setAAD(Buffer.from(prefix + context));
   decipher.setAuthTag(data.subarray(12, 28));
   return JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8')) as T;

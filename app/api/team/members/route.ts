@@ -1,6 +1,7 @@
 import { isHostedRuntime } from "../../../lib/hosted-runtime";
 import {clerkClient} from "@clerk/nextjs/server";
-import {getPacificaAccess,isPacificaPlatformOwnerEmail} from "../../../lib/clerk-access";
+import {PACIFICA_ADMIN_EMAILS,emailHasPaidSubscription,getPacificaAccess,isPacificaPlatformOwnerEmail} from "../../../lib/clerk-access";
+import {bindingBelongsTo,teamBindingRefusal} from "../../../lib/team-binding";
 import {getStripe,stripePlanPrices} from "../../../lib/stripe";
 import {pacificaPlans,planSeatLimit,type PacificaPlan} from "../../../lib/plans";
 import type Stripe from "stripe";
@@ -20,6 +21,22 @@ async function manager(){
 
 
 const paidStatuses=new Set(["active","trialing"]);
+
+type ClerkUser=Awaited<ReturnType<Awaited<ReturnType<typeof clerkClient>>["users"]["getUser"]>>;
+/** Refuses to bind an account that is on another team, runs its own workspace or is a Pacifica admin. */
+async function bindingRefusal(user:ClerkUser,workspaceId:string){
+  const addresses=user.emailAddresses.map(item=>item.emailAddress.trim().toLowerCase());
+  const primary=(user.primaryEmailAddress?.emailAddress||addresses[0]||"").toLowerCase();
+  const current=String((user.privateMetadata as {pacificaWorkspaceId?:unknown}).pacificaWorkspaceId||"");
+  const here=bindingBelongsTo(current,workspaceId);
+  const own=here?null:await readStoredWorkspace(user.id).catch(()=>null);
+  return teamBindingRefusal({
+    workspaceId,targetId:user.id,currentWorkspace:current,
+    protectedAccount:addresses.some(address=>isPacificaPlatformOwnerEmail(address)||PACIFICA_ADMIN_EMAILS.has(address)),
+    ownsData:Boolean(own&&(own.leads.length||own.callLogs.length)),
+    pays:!here&&Boolean(primary)&&await emailHasPaidSubscription(primary),
+  });
+}
 
 /**
  * The owner uses one seat. Determine plan from Checkout subscription metadata,
@@ -124,6 +141,7 @@ export async function POST(request:Request){
       const client=await clerkClient();const result=await client.users.getUserList({emailAddress:[email],limit:1});const user=result.data[0];
       if(!user)return Response.json({error:"That person must create their Pacifica sign-in first, then add the same email here."},{status:404});
       if(user.id===access.accountUserId)return Response.json({error:"The workspace owner is already included."},{status:400});
+      const refusal=await bindingRefusal(user,access.userId);if(refusal)return Response.json({error:refusal},{status:409});
       const replacing=roster.find(item=>item.userId===user.id||item.email===email);
       if(!replacing?.active){const full=await seatCapacityError(access.userId,roster);if(full)return full;}
       const role=body.role==="manager"?"manager" as const:"agent" as const;
@@ -133,10 +151,14 @@ export async function POST(request:Request){
     }else{
       const member=roster.find(item=>item.userId===body.userId);if(!member)return Response.json({error:"Team member not found"},{status:404});
       const client=await clerkClient();const user=await client.users.getUser(member.userId);
+      const boundHere=bindingBelongsTo((user.privateMetadata as {pacificaWorkspaceId?:unknown}).pacificaWorkspaceId,access.userId);
       if(action==="remove"){
-        await client.users.updateUserMetadata(member.userId,{privateMetadata:{...user.privateMetadata,pacificaWorkspaceId:"",pacificaRole:"",pacificaOwnerEmail:""}});forgetClerkUser(member.userId);roster=roster.filter(item=>item.userId!==member.userId);
+        if(boundHere){await client.users.updateUserMetadata(member.userId,{privateMetadata:{...user.privateMetadata,pacificaWorkspaceId:"",pacificaRole:"",pacificaOwnerEmail:""}});forgetClerkUser(member.userId);}
+        roster=roster.filter(item=>item.userId!==member.userId);
       }else{
         const role=body.role==="manager"?"manager" as const:"agent" as const;const active=body.active!==false;
+        if(active){const refusal=await bindingRefusal(user,access.userId);if(refusal)return Response.json({error:refusal},{status:409});}
+        else if(!boundHere)return Response.json({error:"That person has left this team."},{status:409});
         if(active&&!member.active){const full=await seatCapacityError(access.userId,roster);if(full)return full;}
         await client.users.updateUserMetadata(member.userId,{privateMetadata:{...user.privateMetadata,pacificaWorkspaceId:active?access.userId:"",pacificaRole:active?role:"",pacificaOwnerEmail:active?access.email:""}});forgetClerkUser(member.userId);
         roster=roster.map(item=>item.userId===member.userId?{...item,role,active}:item);

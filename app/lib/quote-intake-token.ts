@@ -14,7 +14,7 @@ export function createQuoteToken(workspaceId:string,linkId:string,link?:QuoteLin
 export function readQuoteToken(token:string):QuoteCredentials{
  if(!/^[A-Za-z0-9_-]{40,1000}$/.test(token))throw Error('This quote link is invalid or expired.');
  try{
-  const bytes=Buffer.from(token,'base64url'),cipher=createDecipheriv('aes-256-gcm',key(),bytes.subarray(0,12));cipher.setAuthTag(bytes.subarray(12,28));
+  const bytes=Buffer.from(token,'base64url'),cipher=createDecipheriv('aes-256-gcm',key(),bytes.subarray(0,12),{authTagLength:16});cipher.setAuthTag(bytes.subarray(12,28));
   const value=JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString('utf8'));
   if(typeof value.workspaceId!=='string'||typeof value.linkId!=='string')throw Error('Invalid payload');return value;
  }catch{throw Error('This quote link is invalid or expired.')}

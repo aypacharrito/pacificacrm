@@ -40,11 +40,11 @@
     "@telnyx/webrtc": "^2.29.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "drizzle-orm": "0.45.2",
-    "next": "16.2.6",
+    "next": "16.5.1",
     "openai": "^7.5.0",
     "pdfjs-dist": "^5.4.296",
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
     "standardwebhooks": "^1.0.0",
     "stripe": "^22.4.0",
     "tesseract.js": "^7.0.0",
@@ -62,7 +62,7 @@
     "eslint-config-next": "16.2.6",
     "fake-indexeddb": "6.2.5",
     "jsdom": "^26.1.0",
-    "react-server-dom-webpack": "19.2.6",
+    "react-server-dom-webpack": "19.2.9",
     "tailwindcss": "4.2.1",
     "tsx": "^4.20.0",
     "typescript": "5.9.3",
@@ -71,5 +71,8 @@
     "wrangler": "4.92.0"
   },
   "type": "module",
-  "displayName": "Pacifica"
+  "displayName": "Pacifica",
+  "overrides": {
+    "ws": "^8.23.0"
+  }
 }
