@@ -206,5 +206,7 @@ test('desktop: carrier sites follow dark mode and repaint when shown again', asy
   await new Promise(resolve => setImmediate(resolve));
   wc.emit('did-navigate'); wc.emit('dom-ready');
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(inserted.length, 3);
+  assert.equal(inserted.filter(css => /invert/.test(css)).length, 3);
+  // Every page also gets the hairline scrollbar (no wide grey bar with arrows), in light and dark mode.
+  assert.equal(inserted.filter(css => /::-webkit-scrollbar-button\{display:none/.test(css)).length, 1);
 });

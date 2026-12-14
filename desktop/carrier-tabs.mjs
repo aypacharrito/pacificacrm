@@ -66,6 +66,13 @@ export function signInKey(scope, carrier) {
 export const DARK_CSS = 'html{filter:invert(.92) hue-rotate(180deg)!important;background:#fff!important}' +
   'img,video,picture,canvas,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
 const BACKGROUND = {dark:'#161618', light:'#ffffff'};
+// Carrier sites draw Windows' wide grey scrollbar with arrows, which looked out of place inside Pacifica.
+// A hairline scrollbar like the rest of the app instead: thin, faint, no track or arrows.
+export const SCROLLBAR_CSS = '::-webkit-scrollbar{width:6px!important;height:6px!important;background:transparent!important}' +
+  '::-webkit-scrollbar-track,::-webkit-scrollbar-corner,::-webkit-scrollbar-track-piece{background:transparent!important;border:0!important;box-shadow:none!important}' +
+  '::-webkit-scrollbar-button{display:none!important;width:0!important;height:0!important}' +
+  '::-webkit-scrollbar-thumb{min-height:28px;border-radius:6px!important;border:1px solid transparent!important;background-clip:padding-box!important;background-color:rgb(128 128 128 / .38)!important;box-shadow:none!important}' +
+  '::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{border-width:0!important;background-color:rgb(128 128 128 / .6)!important}';
 
 // Carrier windows have no page capture or host bridge. Their only preload is
 // carrier-preload.cjs (isolated world): it reports submitted sign-ins and fills saved ones.
@@ -233,7 +240,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     wc.on('did-navigate', () => { tab.ask = null; });
     // Each new page needs the dark style again, and a repaint so it never shows as an empty box.
     wc.on('did-navigate', () => { tab.darkCss = null; tab.darkAuto = null; });
-    wc.on('dom-ready', () => void paintTheme(tab));
+    wc.on('dom-ready', () => { void paintTheme(tab); Promise.resolve().then(() => wc.insertCSS(SCROLLBAR_CSS, {cssOrigin:'user'})).catch(() => {}); });
     wc.on('did-stop-loading', () => { if (tab.shown && !wc.isDestroyed()) wc.invalidate?.(); });
     wc.on('did-fail-load', (_event, code, _message, _url, main) => {
       if (main && code !== -3) { tab.error = 'Portal unavailable. Retry or open it in your browser.'; notify(); }
