@@ -1,0 +1,69 @@
+.frame{display:flex;flex-direction:column;min-height:0;height:100%}
+.page,.frame,.marketing{color:var(--a-label);font:400 14px/1.45 var(--font-pacifica);letter-spacing:-.012em;min-width:0}
+.page{box-sizing:border-box;height:100%;overflow:auto;overscroll-behavior:contain;padding:var(--g-gap,16px);container-type:inline-size}
+.page *{box-sizing:border-box;min-width:0}
+.page .grid,.fields{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);align-items:start;gap:var(--g-gap,16px)}
+.page .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin:16px 0}
+.page .fields label{margin:0}
+.page .grid>section,.rail>section,.page .account,.page>section{
+ background:var(--a-group)!important;backdrop-filter:var(--g-blur);padding:var(--g-pad,20px)!important;
+ border-radius:var(--g-radius,22px)!important;border:none!important;box-shadow:var(--g-shadow)!important;overflow-wrap:anywhere
+}
+.rail{position:sticky;top:0;min-width:0}
+.rail .saved{margin-top:var(--g-gap,16px)}
+.page header,.page .account{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.page>header,.page .account{margin-bottom:var(--g-gap,16px)}
+.page .account p{margin:2px 0 0}
+.page :is(h2,h3){margin:0!important;line-height:1.25!important;letter-spacing:-.025em!important;color:var(--a-label)!important}
+.page h2{font-size:19px!important;font-weight:650!important}
+.page h3{font-size:16px!important}
+.page :is(p,small){color:var(--a-label-2)!important;line-height:1.5;white-space:pre-wrap;margin:7px 0 12px;font-size:13px}
+.page :is(p,small):last-child{margin-bottom:0}
+.page :empty:is(p,div[role=status]){display:none}
+.page fieldset,.page form,.page article{border:0!important;box-shadow:none!important;background:none!important;margin:0;padding:0;min-inline-size:0}
+.page article{padding-top:18px}
+.page fieldset>h2:not(:first-child){margin-top:24px!important}
+.page label{display:grid;gap:6px;margin:15px 0;color:var(--a-label);font-weight:550;font-size:13px}
+.page label:has(input[type=checkbox]){display:flex;gap:10px;align-items:center;font-weight:400}
+.page :is(input:not([type=checkbox]),textarea,select),.page button,.page a,.frame>div>button{
+ border:0!important;box-shadow:none!important;background:var(--a-fill)!important;color:var(--a-label)!important;
+ border-radius:var(--a-radius,12px)!important;padding:10px 13px!important;min-height:38px;font:400 14px/1.35 var(--font-pacifica)!important;
+ text-decoration:none!important;max-width:100%;transition:background .16s var(--a-ease)
+}
+.page :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;margin:0!important;resize:vertical;font-variant-numeric:tabular-nums;outline:none!important}
+.page :is(input:not([type=checkbox]),textarea,select):focus{background:var(--a-select)!important}
+.page input[type=checkbox]{appearance:none;flex:0 0 36px;width:36px;height:22px;padding:2px!important;margin:0;background:color-mix(in srgb,currentColor 22%,transparent)!important;border:0!important;border-radius:20px!important;cursor:pointer}
+.page input[type=checkbox]::before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002}
+.page input[type=checkbox]:checked{background:var(--a-blue)!important}
+.page input[type=checkbox]:checked::before{transform:translateX(14px)}
+.page label:has(input[type=checkbox]:focus-visible){color:var(--a-blue)}
+.page input::file-selector-button{border:none;background:transparent;color:var(--a-blue);font-weight:600;cursor:pointer}
+.page textarea{min-height:78px}
+.page button,.page a,.frame>div>button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--a-blue)!important;font-weight:600!important;margin:4px 8px 4px 0}
+.page :is(button,a):hover{background:var(--a-fill-hover)!important}
+.page button.primary,.page a{background:var(--a-blue)!important;color:var(--a-on-blue)!important}
+.page button:disabled{opacity:.45;cursor:default}
+.page .segment{width:fit-content;max-width:100%;display:flex;gap:2px;padding:3px;background:var(--a-fill);border-radius:12px;margin:0}
+.page fieldset>.segment{margin-top:16px}
+.page .segment button{margin:0;flex:1 1 auto;background:transparent!important;color:var(--a-label)!important;font-size:13px!important;border-radius:9px!important;min-height:31px;padding:6px 16px!important}
+.page .segment button[aria-pressed=true]{background:var(--a-glass)!important;box-shadow:0 1px 4px #0002!important}
+.page video{max-width:100%;max-height:380px;border-radius:var(--a-radius)}
+.page ul{padding-left:18px;color:var(--a-label-2);font-size:13px;line-height:1.65}
+.page [role=status],.frame [role=alert]{color:var(--a-label);font-size:14px}
+.page .marketing{height:auto}
+@container(max-width:760px){.page .grid{grid-template-columns:1fr}.rail{position:static}}
+@container(max-width:480px){.page .fields{grid-template-columns:1fr}.page .segment button{padding:6px 8px!important}.page .segment{width:100%}.page .grid>section,.rail>section,.page .account{padding:15px!important}}
+@media(prefers-reduced-motion:reduce){.page *{transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.page .grid>section,.rail>section,.page .account{background:var(--a-group-hover)!important;backdrop-filter:none}}
+
+.page small{display:block;margin-block:10px}
+.page .metrics{display:grid;grid-template-columns:1fr auto;gap:12px;margin:18px 0}
+.metrics dt{color:var(--a-label-2)}
+.metrics dd{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;margin:0}
+.next{margin-block:20px}
+.page .segment+div{margin-top:12px}
+:global(html[data-theme] body .app-shell[data-pacifica-workspace]) .page :is(input:not([type=checkbox]),textarea,select){
+ background-color:var(--a-fill)!important;color:var(--a-label)!important;border:0!important;border-radius:var(--a-radius)!important;box-shadow:none!important;outline:0!important;resize:none!important;padding:10px 13px!important
+}
+:global(html[data-theme] body .app-shell[data-pacifica-workspace]) .page :is(input:not([type=checkbox]),textarea,select):focus{background-color:var(--a-select)!important}
+.page :is(input,textarea)::placeholder{color:var(--a-label-2)!important;font-weight:400!important}

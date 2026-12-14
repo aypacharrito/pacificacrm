@@ -1,0 +1,1 @@
+export type Reel={id:string,account:string,hash:string,size:number,caption:string,created:number,state:'upload'|'creating'|'processing'|'ready'|'publishing'|'published'|'cancelled'|'failed'|'check Instagram',container?:string,media?:string,published?:number,metrics?:Record<string,number|null>,measured?:number};

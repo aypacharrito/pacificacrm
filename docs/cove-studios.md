@@ -1,0 +1,24 @@
+# Cove and the optional Pacifica pages
+
+## Navigation
+
+Ask Cove to open Vyra, prepare a Trial Reel, open Marketing Studio, open AI Trading or open AI Arbitrage. Marketing Studio opens inside Vyra. Opening Instagram still opens the website. The three new pages start hidden. Use the existing Cove sidebar settings to show, hide, rename or reorder them. Private tools remain restricted to the owner.
+
+## Instagram and Vyra
+
+1. Configure the existing authenticated workspace, Redis and 64-character hex connected encryption key. Keep existing keys. Set PACIFICA_INSTAGRAM_APP_ID and PACIFICA_INSTAGRAM_APP_SECRET through the existing server secret manager. Register the exact HTTPS origin followed by /api/instagram/callback in the Instagram Login application. Production uses https://pacificacrm.com/api/instagram/callback. Configure the preview origin separately.
+2. Confirm app review/access for instagram_business_basic, instagram_business_content_publish and instagram_business_manage_insights. Use a professional Instagram account and confirm native Trial availability. Each user connects individually. The local Vyra vault is never used as the shared account. Reconnect on expiry. Disconnect deletes Pacifica's stored authorization. Review app authorization in Instagram to revoke provider-side access.
+3. Follow [private staging](instagram-stage.md). Test a signed PUT from the exact preview origin. Confirm private access and expiration. No permanent public video URL is required. Draft metadata persists separately from the short-lived video.
+4. Open Vyra and choose a clip. Preview the vertical crop, trim, and optional opening text. Use edited MP4 commits that selection. Check its audio and timing. The browser encoder uses real time and may drift. H.264/AAC support is browser dependent. An original MP4 is also accepted. The limit is 128 MiB.
+5. Prepare a Trial Reel only for authorized media. This uploads the file and creates a manual-graduation trial container. Check processing. Publish requires an explicit click and confirmation for the account, caption and video fingerprint. Only do this for an approved post. No ordinary Reel fallback. Verify uncertain attempts in Instagram before creating a new draft. Cancel before publishing. Refresh Insights on demand. Missing observations are unavailable. No scheduled unattended posting. Native Instagram handles manual graduation.
+6. Marketing Studio saves campaign briefs and copy. Draft with Cove invokes the existing hosted provider. Use as Reel caption transfers the text without posting. Existing protected marketing tools are available to the configured owner when the Archon URL is configured. The owner's experiment history remains private.
+
+## Trading and Arbitrage
+
+Trading supports paper simulations, user-entered prices and fees, and a saved journal. No brokerage or live market-data connection. Arbitrage supports service leads, supplier evidence, cost and margin checks and saved snapshots. No outreach, orders or payments. Cove's optional reviews receive the submitted brief, without tools. Identical prompts in one member and area reuse a sealed result for up to 24 hours. Verify assumptions independently. Keep confidential customer details outside these briefs.
+
+## Verification and rollback
+
+Run the Instagram account test with the access-policy loader. Run the mounted page, Cove composer and paper trade UI tests with the CRM loader. Use node --import tsx --test with tests/review/instagram-reels.test.mjs, instagram-stage.test.mjs, studio-handler.test.mjs, paper-trade.test.mjs and arbitrage-offer.test.mjs. The video export test is tests/instagram-browser.test.mjs. Real provider calls, storage CORS and production authentication require separate checks.
+
+No SQL migration. Encrypted Redis namespaces include pacifica:instagram:v1, pacifica:instagram:reels:v1 and pacifica:studio:v1. Roll back the application release while retaining encrypted receipts, media cleanup policy and connection revocation access.

@@ -1,6 +1,9 @@
 import type {ReactNode} from "react";
 
 const paths:Record<string, ReactNode> = {
+  money:<path d="M12 2v20M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H7"/>,
+  exchange:<path d="M3 7h17l-4-4M21 17H4l4 4"/>,
+  film:<><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 9 5 3-5 3Z"/></>,
   search:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
   sendUp:<path d="M12 20V4m-7 7 7-7 7 7"/>,
   back:<path d="m15 4-8 8 8 8"/>,
