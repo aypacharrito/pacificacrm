@@ -12,13 +12,7 @@ function ListInput({values,onChange,placeholder}:{values:string[];onChange:(valu
 export default function WorkspaceProfileSettings({profile,onChange}:{profile:WorkspaceProfile;onChange:(profile:WorkspaceProfile)=>void}){
   function update(patch:Partial<WorkspaceProfile>){onChange({...profile,...patch})}
   return <section className="workspace-profile-settings">
-    <header><div><span>Workspace</span><h2>Account profile</h2></div><strong>{(profile.businessTypeLabel||industryLabels[profile.industry]).toUpperCase()}</strong></header>
-
-    <article className="locked-business-profile">
-      <div><span>Business profile</span><h3>{profile.businessName||"Pacifica workspace"}</h3><p>{profile.businessDescription||"Business details were set during account creation."}</p></div>
-      <strong>Locked to this account</strong>
-      <small>Business type and core services are set during account creation.</small>
-    </article>
+    <header><div><span>{profile.businessTypeLabel||industryLabels[profile.industry]}</span><h2>{profile.businessName||"Account profile"}</h2></div></header>
 
     <div className="workspace-profile-fields">
       <label>Representative name<input value={profile.agentName} onChange={event=>update({agentName:event.target.value})} placeholder="David"/></label>
@@ -32,7 +26,7 @@ export default function WorkspaceProfileSettings({profile,onChange}:{profile:Wor
       <label>Max automatic outreach / lead / day<input type="number" min="1" max="3" value={profile.maxAutomatedTouchesPerLeadPerDay} onChange={event=>update({maxAutomatedTouchesPerLeadPerDay:Math.min(3,Math.max(1,Number(event.target.value)||1))})}/></label>
     </div>
 
-    <section className="lead-form-permissions" aria-label="Lead-form permissions"><h3>Lead-form permissions</h3><p>Reuse permission already collected on your lead forms. STOP, unsubscribe, and Do Not Call always block outreach.</p><div className="workspace-profile-fields"><label>Sources with SMS consent<ListInput values={profile.smsConsentSources||[]} onChange={values=>update({smsConsentSources:values,smsConsentPolicyVersion:1})} placeholder="SmartFinancial, Website"/></label><label>Sources with email permission<ListInput values={profile.emailConsentSources||[]} onChange={values=>update({emailConsentSources:values})} placeholder="SmartFinancial, Website"/></label></div></section>
+    <section className="lead-form-permissions" aria-label="Lead-form permissions"><h3>Lead-form permissions</h3><div className="workspace-profile-fields"><label>Sources with SMS consent<ListInput values={profile.smsConsentSources||[]} onChange={values=>update({smsConsentSources:values,smsConsentPolicyVersion:1})} placeholder="SmartFinancial, Website"/></label><label>Sources with email permission<ListInput values={profile.emailConsentSources||[]} onChange={values=>update({emailConsentSources:values})} placeholder="SmartFinancial, Website"/></label></div></section>
 
     <label className="server-automation-toggle"><input type="checkbox" checked={profile.aiPersonalizationEnabled} onChange={event=>update({aiPersonalizationEnabled:event.target.checked})}/><span><b>Personalize automatic follow-ups</b><small>Uses your business profile and each contact&apos;s details.</small></span></label>
     <label className="server-automation-toggle"><input type="checkbox" checked={profile.serverAutomationEnabled} onChange={event=>update({serverAutomationEnabled:event.target.checked})}/><span><b>Background follow-ups</b><small>Runs your saved outreach sequences while Pacifica is closed.</small></span></label>
@@ -40,6 +34,6 @@ export default function WorkspaceProfileSettings({profile,onChange}:{profile:Wor
 
 
 
-    <div className="workspace-safety-toggles"><label><input type="checkbox" checked={profile.callRecordingEnabled} onChange={event=>update({callRecordingEnabled:event.target.checked,callAiSummaryEnabled:event.target.checked?profile.callAiSummaryEnabled:false})}/><span><b>Recording reminders</b></span></label><label><input type="checkbox" checked={profile.callAiSummaryEnabled} disabled={!profile.callRecordingEnabled} onChange={event=>update({callAiSummaryEnabled:event.target.checked})}/><span><b>AI transcript and call summary</b><small>After a consent-confirmed recording, Pacifica transcribes the call, checks it against your notes for anything missed, and emails you the review. Audio is deleted after 7 days; transcripts stay.</small></span></label></div>
+    <div className="workspace-safety-toggles"><label><input type="checkbox" checked={profile.callRecordingEnabled} onChange={event=>update({callRecordingEnabled:event.target.checked,callAiSummaryEnabled:event.target.checked?profile.callAiSummaryEnabled:false})}/><span><b>Recording reminders</b></span></label><label><input type="checkbox" checked={profile.callAiSummaryEnabled} disabled={!profile.callRecordingEnabled} onChange={event=>update({callAiSummaryEnabled:event.target.checked})}/><span><b>AI transcript and call summary</b><small>Emails you a review after each recorded call.</small></span></label></div>
   </section>;
 }

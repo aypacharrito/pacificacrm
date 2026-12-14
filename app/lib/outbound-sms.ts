@@ -21,7 +21,7 @@ function normalized(value:string){
 export async function outboundSmsStatus(workspaceId:string,email=""){
   const assignment=await phoneAssignmentForWorkspace(workspaceId,email);
   let credentialError="";
-  if(!(process.env.TELNYX_API_KEY||"").trim())credentialError="Texting needs TELNYX_API_KEY in Cloudflare."
+  if(!(process.env.TELNYX_API_KEY||"").trim())credentialError="Texting isn’t available right now."
   const sendingEnabled=process.env.PACIFICA_SMS_SENDING_ENABLED!=="false";
   return smsReadiness(assignment,sendingEnabled,credentialError);
 }

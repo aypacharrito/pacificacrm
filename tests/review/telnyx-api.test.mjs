@@ -239,3 +239,23 @@ test('recording: only a live call of this workspace records, and the saved recor
   const log=globalThis.testWorkspace.callLogs.find(item=>item.callSid==='v3:call_abc123456');
   assert.equal(log.recordingSid,recordingId);assert.equal(log.recordingStatus,'completed');assert.equal(log.recordingUrl,`/api/phone/recordings?id=${recordingId}`);
 });
+
+test('auto: a workspace without a number gets one ordinary local number, assigned at once, never a second',async()=>{
+  reset();
+  const response=await post(numbersRoute,{action:'auto',areaCode:'747'});
+  const body=await response.json();
+  assert.equal(response.status,200,body.error);
+  assert.equal(body.created,true);
+  assert.equal(body.phoneNumber,'+17475550101','skips the $25 number and the one that can\'t text');
+  assert.equal((await assignments.phoneAssignmentForWorkspace('ws_test')).phoneNumber,'+17475550101');
+  const again=await (await post(numbersRoute,{action:'auto'})).json();
+  assert.equal(again.created,false);
+  assert.equal(telnyxCalls.filter(call=>call.path==='/number_orders').length,1);
+});
+
+test('auto: only the workspace owner gets a number bought',async()=>{
+  reset();
+  globalThis.testAccess={allowed:true,role:'manager',userId:'ws_test',email:'agent@example.com'};
+  assert.equal((await post(numbersRoute,{action:'auto'})).status,403);
+  assert.equal(telnyxCalls.some(call=>call.path==='/number_orders'),false);
+});

@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       mode: "Browser / Wi-Fi",
       assignmentSource: assignment?.assignedBy || "none",
       smsStatus: assignment?.smsStatus || "unassigned",
-      error: !telnyxConfigured() ? "Calling needs TELNYX_API_KEY in Cloudflare." : undefined,
+      error: !telnyxConfigured() ? "Calling isn’t available right now." : undefined,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

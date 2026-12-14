@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 
 type Available={phoneNumber:string;locality:string;region:string;monthlyCost:string;upfrontCost:string;currency:string};
 type NumberStatus={phoneNumber:string;provider:string;smsStatus:string;canBuy:boolean;canManage:boolean;available:boolean;reason:string};
@@ -11,10 +11,19 @@ function formatted(phone:string){
 }
 const dollars=(value:string)=>{const amount=Number(value);return Number.isFinite(amount)?`$${amount.toFixed(2)}`:"—"};
 
-/** Settings → Calling: shows the workspace number, or lets the owner pick and buy one in three steps. */
-export default function PhoneWorkspaceSetup({phoneNumber,workspaceId,onAssigned}:{phoneNumber:string;workspaceId:string;onAssigned?:()=>void}){
+async function post(body:Record<string,unknown>){
+  const response=await fetch("/api/phone/numbers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const data=await response.json().catch(()=>({})) as {error?:string;numbers?:Available[];message?:string;phoneNumber?:string;quote?:Available};
+  if(!response.ok)throw Object.assign(new Error(data.error||"Something went wrong."),{quote:data.quote});
+  return data;
+}
+
+/**
+ * Settings → Calling: the workspace's number. A workspace without one gets one automatically; picking an area code
+ * by hand is only offered if that fails.
+ */
+export default function PhoneWorkspaceSetup({phoneNumber,areaCodeHint="",onAssigned}:{phoneNumber:string;areaCodeHint?:string;onAssigned?:()=>void}){
   const assigned=phoneNumber.startsWith("+");
-  const [copyStatus,setCopyStatus]=useState("");
   const [status,setStatus]=useState<NumberStatus|null>(null);
   const [areaCode,setAreaCode]=useState("");
   const [results,setResults]=useState<Available[]|null>(null);
@@ -22,25 +31,22 @@ export default function PhoneWorkspaceSetup({phoneNumber,workspaceId,onAssigned}
   const [busy,setBusy]=useState<""|"search"|"buy">("");
   const [message,setMessage]=useState("");
   const [bought,setBought]=useState("");
+  const [autoState,setAutoState]=useState<"idle"|"working"|"failed">("idle");
 
   useEffect(()=>{
-    if(assigned)return;
     let canceled=false;
     void fetch("/api/phone/numbers",{cache:"no-store"}).then(response=>response.ok?response.json():null).then(data=>{if(!canceled&&data)setStatus(data as NumberStatus)}).catch(()=>undefined);
     return()=>{canceled=true};
   },[assigned]);
 
-  async function copyWorkspace(){
-    try{await navigator.clipboard.writeText(workspaceId);setCopyStatus("Workspace ID copied")}
-    catch{setCopyStatus("Could not copy. Select the workspace ID below and copy it manually.")}
-  }
-
-  async function post(body:Record<string,unknown>){
-    const response=await fetch("/api/phone/numbers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    const data=await response.json().catch(()=>({})) as {error?:string;numbers?:Available[];message?:string;phoneNumber?:string;quote?:Available};
-    if(!response.ok)throw Object.assign(new Error(data.error||"Something went wrong."),{quote:data.quote});
-    return data;
-  }
+  // No number yet: get one without asking. The area-code picker below is only the fallback.
+  const autoStarted=useRef(false);
+  useEffect(()=>{
+    if(assigned||!status?.canBuy||autoStarted.current)return;
+    autoStarted.current=true;
+    queueMicrotask(()=>setAutoState("working"));
+    void post({action:"auto",areaCode:areaCodeHint}).then(data=>{setBought(data.phoneNumber||"");setAutoState("idle");onAssigned?.()}).catch(()=>setAutoState("failed"));
+  },[assigned,status,areaCodeHint,onAssigned]);
 
   async function search(event?:{preventDefault():void}){
     event?.preventDefault();
@@ -66,11 +72,13 @@ export default function PhoneWorkspaceSetup({phoneNumber,workspaceId,onAssigned}
   }
 
   const shown=bought||(assigned?phoneNumber:"");
+  const texting=status?.smsStatus==="registered";
   return <section className="phone-workspace-setup">
-    <header><div><span>Workspace number</span><h2>{shown?formatted(shown):"Get a business number"}</h2></div><strong className={shown?"ready":"waiting"}>{shown?"YOURS":"SETUP NEEDED"}</strong></header>
-    {!shown&&status&&!status.canBuy&&<p>{status.reason||"Ask the Pacifica owner to set up a number for this workspace."}</p>}
-    {!shown&&status?.canBuy&&<div className="get-number">
-      <p>Pick a local number for calling and texting your clients from Pacifica.</p>
+    <header><div><span>Your number</span><h2>{shown?formatted(shown):autoState==="working"?"Getting your number…":"No number yet"}</h2></div>{shown&&<strong className={texting?"ready":"waiting"}>{texting?"TEXTING ON":"TEXTING PENDING"}</strong>}</header>
+    {shown&&!texting&&<p>Calls work now. Texting to cell phones turns on once carrier registration is approved.</p>}
+    {!shown&&status&&!status.canBuy&&status.available&&!status.canManage&&<p>Your workspace owner’s number is used for calls.</p>}
+    {!shown&&status?.canBuy&&autoState==="failed"&&<div className="get-number">
+      <p>Pick an area code for your number.</p>
       <form className="get-number-search" onSubmit={event=>void search(event)}>
         <label><span>Area code</span><input inputMode="numeric" maxLength={3} placeholder="818" value={areaCode} onChange={event=>setAreaCode(event.target.value.replace(/\D/g,"").slice(0,3))}/></label>
         <button type="submit" disabled={busy!==""}>{busy==="search"?"Searching…":"Find numbers"}</button>
@@ -83,6 +91,5 @@ export default function PhoneWorkspaceSetup({phoneNumber,workspaceId,onAssigned}
       </div>}
     </div>}
     {message&&<p role="status">{message}</p>}
-    <details className="integration-details"><summary>Workspace details</summary><div className="workspace-copy-row"><code>{workspaceId}</code><button type="button" onClick={()=>void copyWorkspace()}>Copy workspace ID</button></div><p role="status">{copyStatus}</p></details>
   </section>;
 }
