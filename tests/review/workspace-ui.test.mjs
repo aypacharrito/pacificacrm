@@ -144,12 +144,13 @@ test('dialer contact, keypad and queue are independently editable siblings',asyn
  assert.equal(document.activeElement.id,'manual-dial-number');
  await h.cleanup();
 });
-test('the owner switches hide Trading and Arbitrage from the sidebar',async()=>{
- const h=await setup(false,'insurance',{features:{miner:false,industryTools:false,trading:false,arbitrage:true},profile:{sidebarLayout:{items:[{id:'trading',label:'',hidden:false},{id:'arbitrage',label:'Arbitrage',hidden:false}],apps:[]}}});
+test('the owner switches hide Trading, Arbitrage and Vyra from the sidebar',async()=>{
+ const h=await setup(false,'insurance',{features:{miner:false,industryTools:false,trading:false,arbitrage:true,vyra:false,finance:true},profile:{sidebarLayout:{items:[{id:'trading',label:'',hidden:false},{id:'arbitrage',label:'Arbitrage',hidden:false},{id:'vyra',label:'',hidden:false}],apps:[]}}});
  try{
   const labels=[...document.querySelectorAll('.sidebar nav button')].map(b=>b.getAttribute('aria-label')||b.textContent);
   assert.equal(labels.some(l=>/Trading/.test(l)),false,'Trading is hidden when switched off');
   assert.equal(labels.some(l=>/Arbitrage/.test(l)),true,'Arbitrage stays when switched on');
+  assert.equal(labels.some(l=>/Vyra/.test(l)),false,'Vyra is hidden when switched off');
  }finally{await h.cleanup()}
 });
 test('video navigation merges quote preparation into Industry Tools and billing into Settings',async()=>{

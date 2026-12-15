@@ -3,7 +3,7 @@ import {useLanguage,LanguageSelect} from "./components/LanguageProvider";
 import {loadWorkspaceSnapshot} from "./lib/workspace-snapshot";
 import {useWorkspaceAppearance} from "./hooks/use-workspace-appearance";
 import LeadCampaignPanel from "./components/LeadCampaignPanel";
-import {defaultPlatformFeatures,type PlatformFeatures} from "./lib/platform-features";
+import {defaultPlatformFeatures,platformToolOn,type PlatformFeatures} from "./lib/platform-features";
 import {fetchWorkspaceSnapshot,workspaceLoadFailure,type WorkspaceLoadError} from "./lib/workspace-load";
 import {applyContactRemoval, planContactRemoval, undoContactRemoval, type ContactRemoval} from "./lib/contact-removal";
 import {moveContactRows} from "./lib/contact-list-motion";
@@ -257,7 +257,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [connectedCallback,setConnectedCallback]=useState("");
 
   const [enabledTools,setEnabledTools]=useState(featureAccess);
-  useEffect(()=>{if((view==="miner"&&!enabledTools.miner)||(view==="quotes"&&!enabledTools.industryTools)||(view==="trading"&&!enabledTools.trading)||(view==="arbitrage"&&!enabledTools.arbitrage))setView("leads")},[view,enabledTools.miner,enabledTools.industryTools,enabledTools.trading,enabledTools.arbitrage]);
+  useEffect(()=>{if(!platformToolOn(view,enabledTools,isPlatformOwner))setView("leads")},[view,enabledTools,isPlatformOwner]);
   const [quoteRequestLeadId,setQuoteRequestLeadId]=useState<number|null>(null);
   const [settingsSection,setSettingsSection]=useState<SettingsSection>("workspace");
   const [allLeads,setLeads]=useState<Lead[]>(starterLeads);
@@ -554,7 +554,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     if(!site)return false;
     setWallpaperOpen(false);setGrowthLeadId(null);setSelectedLead(null);setAppTab(site);setView("app");return true;
   }
-  function openView(id:View){if(id==="quoter")setQuoterMounted(true);setWallpaperOpen(false);if(id==="miner"&&(!isPlatformOwner||!enabledTools.miner)||id==="quotes"&&!enabledTools.industryTools||id==="trading"&&!enabledTools.trading||id==="arbitrage"&&!enabledTools.arbitrage)return;if(id==="dialer"){dialerScopeRef.current="crm";setDialerScope("crm");minerRunIdsRef.current=[];setMinerRunIds([])}if(id==="messages"){try{localStorage.setItem(`pacifica:${workspaceId}:messages-seen`,String(Date.now()))}catch{}setMessageUnreadCount(0);if(!desktopNotifications()?.isDesktop&&typeof Notification!=="undefined"&&Notification.permission==="default")void Notification.requestPermission()}setGrowthLeadId(null);setSelectedLead(null);setView(id)}
+  function openView(id:View){if(id==="quoter")setQuoterMounted(true);setWallpaperOpen(false);if(!platformToolOn(id,enabledTools,isPlatformOwner))return;if(id==="dialer"){dialerScopeRef.current="crm";setDialerScope("crm");minerRunIdsRef.current=[];setMinerRunIds([])}if(id==="messages"){try{localStorage.setItem(`pacifica:${workspaceId}:messages-seen`,String(Date.now()))}catch{}setMessageUnreadCount(0);if(!desktopNotifications()?.isDesktop&&typeof Notification!=="undefined"&&Notification.permission==="default")void Notification.requestPermission()}setGrowthLeadId(null);setSelectedLead(null);setView(id)}
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{if(event.key!=="Escape")return;if(growthLeadId!==null){setGrowthLeadId(null);return}if(selectedLead!==null){setSelectedLead(null);return}if(showNewLead)setShowNewLead(false)};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown)},[growthLeadId,selectedLead,showNewLead]);
   useEffect(()=>{if(!workspaceHydrated||workspaceProfile.assignmentStrategy!=="round-robin")return;const members=workspaceProfile.teamRoster.filter(member=>member.active);if(!members.length)return;const initial=window.setTimeout(()=>setLeads(list=>{const counts=new Map(members.map(member=>[member.name,list.filter(lead=>lead.assignedTo===member.name&&lead.stage!=="Closed").length]));let changed=false;const next=list.map(lead=>{if(lead.assignedTo||lead.stage==="Closed"||lead.doNotCall)return lead;const member=members.toSorted((left,right)=>(counts.get(left.name)||0)-(counts.get(right.name)||0)||left.name.localeCompare(right.name))[0];counts.set(member.name,(counts.get(member.name)||0)+1);changed=true;return {...lead,assignedTo:member.name}});return changed?next:list}),0);return()=>window.clearTimeout(initial)},[workspaceHydrated,workspaceProfile.assignmentStrategy,workspaceProfile.teamRoster]);
   useEffect(()=>{const refresh=()=>setPriorityNow(Date.now());const reconnect=()=>{refresh();setWorkspaceSavePulse(value=>value+1)};const timer=window.setInterval(refresh,15000);window.addEventListener("focus",refresh);window.addEventListener("online",reconnect);document.addEventListener("visibilitychange",refresh);return()=>{window.clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener("online",reconnect);document.removeEventListener("visibilitychange",refresh)}},[]);
@@ -1349,7 +1349,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [quoteReviewOpen,setQuoteReviewOpen]=useState(false);
   const {t}=useLanguage();
   // The sidebar is arranged by Cove (order, names, hidden tabs, added websites); see lib/workspace-layout.ts.
-  const sidebar=useMemo(()=>sidebarTabs(workspaceProfile.sidebarLayout,id=>id==="miner"?isPlatformOwner&&enabledTools.miner:id==="quotes"?enabledTools.industryTools:id==="trading"?enabledTools.trading:id==="arbitrage"?enabledTools.arbitrage:true,workspaceProfile.industry),[workspaceProfile.industry,workspaceProfile.sidebarLayout,isPlatformOwner,enabledTools.miner,enabledTools.industryTools,enabledTools.trading,enabledTools.arbitrage]);
+  const sidebar=useMemo(()=>sidebarTabs(workspaceProfile.sidebarLayout,id=>platformToolOn(id,enabledTools,isPlatformOwner),workspaceProfile.industry),[workspaceProfile.industry,workspaceProfile.sidebarLayout,isPlatformOwner,enabledTools]);
   const shownTabs=sidebar.filter(tab=>!tab.hidden);
   const nav:[View|string,string,string][]=shownTabs.map(tab=>[tab.id,tab.label,tab.icon]);
   const tabActive=(id:string)=>view==="app"?appTab?.id===id:view===id;
@@ -1642,7 +1642,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
 
 
-      {view==="vyra"&&<div className="page-view"><Vyra scope={JSON.stringify([workspaceId,memberId])} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief}/></div>}
+      {view==="vyra"&&enabledTools.vyra&&<div className="page-view"><Vyra scope={JSON.stringify([workspaceId,memberId])} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief}/></div>}
       {(view==="trading"&&enabledTools.trading||view==="arbitrage"&&enabledTools.arbitrage)&&<div className="page-view"><MemberStudio key={view} area={view} brief="" privateStudio={archonOwner?privateStudio:undefined}/></div>}
       {!isOwner&&view==="settings"&&<div className="page-view settings-page"><section className="settings-section"><h1>Settings</h1><h2>Integrations</h2><ConnectedAccounts callback={connectedCallback}/></section></div>}
       {isOwner&&view==="settings"&&<div className="page-view settings-page">
