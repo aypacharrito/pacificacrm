@@ -3,7 +3,7 @@ import {clerkClient} from "@clerk/nextjs/server";
 import {PACIFICA_ADMIN_EMAILS,emailHasPaidSubscription,getPacificaAccess,isPacificaPlatformOwnerEmail} from "../../../lib/clerk-access";
 import {bindingBelongsTo,teamBindingRefusal} from "../../../lib/team-binding";
 import {getStripe,stripePlanPrices} from "../../../lib/stripe";
-import {pacificaPlans,planSeatLimit,type PacificaPlan} from "../../../lib/plans";
+import {pacificaPlans,planSeatLimit,planFromMonthlyAmount,type PacificaPlan} from "../../../lib/plans";
 import type Stripe from "stripe";
 import {isClerkConfigured} from "../../../lib/clerk-config";
 import {readStoredWorkspace,saveWorkspaceChanges} from "../../../lib/workspace-storage";
@@ -71,7 +71,7 @@ async function workspaceSeatLimit(workspaceId:string){
           const configured=(Object.keys(stripePlanPrices) as PacificaPlan[]).find(name=>stripePlanPrices[name]===price.id);
           if(configured){plan=configured;break;}
           if(price.currency==="usd"&&price.recurring?.interval==="month"){
-            plan=(Object.keys(pacificaPlans) as PacificaPlan[]).find(name=>pacificaPlans[name].monthlyPrice*100===price.unit_amount)||null;
+            plan=planFromMonthlyAmount(price.unit_amount);
             if(plan)break;
           }
         }

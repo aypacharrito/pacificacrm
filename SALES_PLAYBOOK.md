@@ -33,7 +33,7 @@ If they already have a CRM:
 
 ## Text or direct message
 
-> Hey, I built Pacifica CRM for businesses that depend on leads. It keeps every new inquiry, call, text, appointment, and follow-up in one place so opportunities don’t get forgotten. It starts at $25/month. Open to a quick demo?
+> Hey, I built Pacifica CRM for businesses that depend on leads. It keeps every new inquiry, call, text, appointment, and follow-up in one place so opportunities don’t get forgotten. It starts at $79/month, with calls and texts included. Open to a quick demo?
 
 ## Email
 
@@ -43,7 +43,7 @@ Subject: A simpler way to work every lead
 >
 > I built Pacifica CRM for lead-driven businesses. It gives your team one place to receive leads, call and text prospects, schedule follow-ups, track appointments, and see what is actually moving toward a sale.
 >
-> The goal is simple: fewer paid leads forgotten and more conversations completed. Plans start at $25 per month, and I can show you the complete workflow in ten minutes.
+> The goal is simple: fewer paid leads forgotten and more conversations completed. Plans start at $79 per month with calling and texting included, and I can show you the complete workflow in ten minutes.
 >
 > Would [day/time] work for a quick demo?
 

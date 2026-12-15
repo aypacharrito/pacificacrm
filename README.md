@@ -27,7 +27,7 @@ Pacifica is a lead-sales command center with a CRM, auto dialer, quote workspace
 - Stripe Checkout subscriptions for Solo, Team, and Agency plans
 - Customer Compliance Agreement and sequential-dialing guardrails
 - Pacifica AI command center for prioritization, call preparation, follow-up drafting, and human-approved CRM updates
-- Public `/landing` sales page with transparent $25, $125, and $315 monthly plans and a dated competitor price comparison
+- Public `/landing` sales page with transparent $79, $299, and $499 monthly plans (1 / 5 / 10 users, 1,000 call minutes and 500 texts per user included) and a dated competitor price comparison
 
 ## Run locally
 
