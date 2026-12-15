@@ -1,13 +1,14 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import TradingWorkspace from './TradingWorkspace';
-import ArbitrageWorkspace from './ArbitrageWorkspace';
+import PaperDesk from './PaperDesk';
+
 import css from './InstagramWorkspace.module.css';
 
 type Row={id:string,data:Record<string,string>,at:number};
 type Props={privateStudio?:string,area:'trading'|'arbitrage'|'marketing',brief:string,onDraft?:(caption:string)=>void};
 export default function MemberStudio({area,brief,onDraft,privateStudio}:Props){
  const [extended,expand]=useState(false);
+ const [loading,setLoading]=useState(true);
  const [records,set]=useState<Row[]>([]),[error,warn]=useState(''),[busy,working]=useState(false);
  const [draft,write]=useState(''),[goal,describe]=useState(brief);
  const sequence=useRef(0),pending=useRef(new Map<string,string>());
@@ -19,7 +20,7 @@ export default function MemberStudio({area,brief,onDraft,privateStudio}:Props){
  },[area]);
  useEffect(()=>{
   let active=true;const id=++sequence.current;
-  void call().then(v=>{if(active&&sequence.current===id)set(v.records)}).catch(e=>{if(active&&sequence.current===id)warn(e.message)});
+  void call().then(v=>{if(active&&sequence.current===id)set(v.records)}).catch(e=>{if(active&&sequence.current===id)warn(e.message)}).finally(()=>{if(active)setLoading(false)});
   return ()=>{active=false};
  },[call]);
  async function save(data:Record<string,string>){
@@ -37,7 +38,7 @@ export default function MemberStudio({area,brief,onDraft,privateStudio}:Props){
    {extended&&<iframe title={'Private '+area+' tools'} src={privateStudio+'#'+area} style={{border:0,width:'100%',height:'60vh'}} sandbox={new URL(privateStudio).origin===location.origin?'allow-scripts allow-forms':'allow-scripts allow-forms allow-same-origin'} referrerPolicy="no-referrer"/>}
   </div>}
   {error&&<p role="alert">{error}</p>}
-  {area==='trading'?<TradingWorkspace {...shared}/>:area==='arbitrage'?<ArbitrageWorkspace {...shared}/>:
+  {area!=='marketing'?<PaperDesk {...shared} storage={loading?'Loading history…':error?'History unavailable':''} propertyFirst={area==='arbitrage'}/>:
   <div className={css.grid}><section><h2>Campaign brief</h2>
    <p>Describe the audience, offer, channel and goal. Cove can draft copy for your review.</p>
    <textarea aria-label="Campaign brief" rows={3} maxLength={1200} value={goal} onChange={e=>describe(e.target.value)}/>
