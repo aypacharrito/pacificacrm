@@ -23,6 +23,11 @@ test('property default, on-demand checks, manual journal and feed failure',async
   assert.match(host.textContent,/4\/4 passed/);
   assert.equal(saved.length,0);
   await render(false);
+  await click('10 paper bots');
+  assert.equal(visible('article').length,10);
+  await click('Development');
+  assert.equal(visible('button').find(b=>b.textContent==='Development').getAttribute('aria-pressed'),'true');
+  await click('Market bots');
   globalThis.fetch=async()=>{throw Error('offline')};
   await click('Scan BTC/USD');
   assert.match(host.textContent,/Scan failed/);
