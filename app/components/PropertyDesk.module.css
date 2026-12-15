@@ -1,0 +1,15 @@
+.wrap {scroll-margin:12px}
+.wrap article{margin:16px 0;padding:16px;border-radius:var(--a-radius,14px);background:color-mix(in srgb,var(--a-fill) 62%,transparent);overflow-wrap:anywhere}
+.wrap article:last-of-type{margin-bottom:14px}
+.wrap article h3{line-height:1.38!important}
+.wrap article .quote{display:block;margin-top:8px;font-size:24px;letter-spacing:-.03em;font-weight:620}
+.wrap .meta{font-size:12px;font-weight:550;color:var(--a-label-2);margin-bottom:6px}
+.wrap .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wrap .actions :is(button,a){margin:0!important}
+.wrap .meter{height:9px;margin:20px 0 0;border-radius:8px;background:var(--a-fill);position:relative;overflow:hidden}
+.wrap .meter::after{position:absolute;content:"";inset:0 0 0 50%;border-left:2px solid var(--a-label-2)}
+.wrap .meter b{display:block;background:var(--profit);height:100%;border-radius:8px}
+.wrap .meter+header small{margin:7px 0}
+.form{border:0;padding:0;margin:0;min-inline-size:0}
+.wrap :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--a-blue)!important;outline-offset:2px!important}
+@container(max-width:480px){.wrap article{padding:12px}.wrap .actions{gap:6px}.wrap .actions :is(a,button){padding-inline:9px!important}}

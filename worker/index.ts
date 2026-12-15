@@ -97,7 +97,7 @@ const worker = {
 
 export const scheduledJobs = {
   first: ["/api/cron/connected-accounts"],
-  hourly: ["/api/cron/cove-net"],
+  hourly: ["/api/cron/cove-net", "/api/cron/property-feed"],
 };
 
 export default worker;

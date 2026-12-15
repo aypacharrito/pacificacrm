@@ -18,6 +18,8 @@ test('property default, on-demand checks, manual journal and feed failure',async
  });
  try{
   await render(true);
+  assert.equal(visible('h2')[0].textContent,'Today’s properties');
+  await click('Real estate');
   assert.equal(visible('h2')[0].textContent,'Estimate a resale');
   await click('Run local checks');
   assert.match(host.textContent,/4\/4 passed/);

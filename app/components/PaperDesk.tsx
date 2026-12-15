@@ -5,6 +5,7 @@ import {scanBooks,type Scan} from '../lib/paper-scan';
 import {Bars,History,QuoteTable,stamp,usd} from './PaperResults';
 import css from './InstagramWorkspace.module.css';
 import s from './PaperDesk.module.css';
+import PropertyDesk from './PropertyDesk';
 import TenPaperLab from './TenPaperLab';
 import TradingWorkspace from './TradingWorkspace';
 import ArbitrageWorkspace from './ArbitrageWorkspace';
@@ -12,7 +13,7 @@ import ArbitrageWorkspace from './ArbitrageWorkspace';
 type Props=React.ComponentProps<typeof TradingWorkspace>&{propertyFirst:boolean;storage?:string};
 
 export default function PaperDesk(props:Props){
- const tabs=props.propertyFirst?['Real estate','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
+ const tabs=props.propertyFirst?['Daily deals','Real estate','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
  const [tab,pick]=useState(tabs[0]);
  const [check,test]=useState<{at:number;rows:ReturnType<typeof diagnostics>}>();
  const legacy={...props,records:props.records.filter(r=>!r.data.lab)};
@@ -31,7 +32,8 @@ export default function PaperDesk(props:Props){
   </div>}
   <div hidden={tab!==tabs.at(-1)}>{props.propertyFirst?<ArbitrageWorkspace {...legacy}/>:<TradingWorkspace {...legacy}/>}</div>
   {!props.propertyFirst&&<div hidden={tab!=='10 paper bots'}><TenPaperLab/></div>}
-  {tabs.slice(0,-1).filter(t=>t!=='10 paper bots').map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Real estate'}/></div>)}
+  {props.propertyFirst&&<div hidden={tab!=='Daily deals'}><PropertyDesk/></div>}
+  {tabs.slice(0,-1).filter(t=>t!=='10 paper bots'&&t!=='Daily deals').map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Real estate'}/></div>)}
  </div>
 }
 
@@ -161,7 +163,7 @@ function Lab({property,records,save,storage=''}:Props&{property:boolean}){
    <section>
     <header><h2>Improve the next run</h2><button aria-expanded={showPrompt} onClick={()=>toggle(!showPrompt)}>{showPrompt?'Hide prompt':'Review prompt'}</button></header>
     {showPrompt?<textarea aria-label="Improvement prompt" rows={7} readOnly value={prompt} onFocus={e=>e.target.select()}/>:
-     <p>{property?'Test which costs could erase your margin.':'Challenge the assumptions behind a spread or a skipped scan.'} Daily chat reviews are separate from this journal.</p>}
+     <p>{property?'Test which costs could erase your margin. Track leads in Daily deals.':'Challenge the assumptions behind a spread or a skipped scan.'}</p>}
    </section>
   </div>
  </div>
