@@ -15,6 +15,7 @@ export default function WorkspaceProfileSettings({profile,onChange}:{profile:Wor
     <header><div><span>{profile.businessTypeLabel||industryLabels[profile.industry]}</span><h2>{profile.businessName||"Account profile"}</h2></div></header>
 
     <div className="workspace-profile-fields">
+      <label>Industry<select value={profile.industry} onChange={event=>{const industry=event.target.value as WorkspaceProfile["industry"];update({industry,businessTypeLabel:industryLabels[industry],mode:industry==="insurance"?"insurance":"sales"})}}>{Object.entries(industryLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       <label>Representative name<input value={profile.agentName} onChange={event=>update({agentName:event.target.value})} placeholder="David"/></label>
       <label>Customer callback number<input value={profile.callbackNumber} onChange={event=>update({callbackNumber:event.target.value})} placeholder="(818) 555-0123"/></label>
       <label>Email reply-to address<input type="email" value={profile.replyToEmail} onChange={event=>update({replyToEmail:event.target.value})} placeholder="sales@yourbusiness.com"/></label>
