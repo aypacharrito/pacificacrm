@@ -1,0 +1,52 @@
+.legal-drawer .case-tabs,.legal-drawer .case-line,.legal-drawer .case-row{display:flex;gap:10px;align-items:center;min-width:0}
+.legal-drawer .case-tabs{margin:16px 20px 0;padding:3px;gap:2px;border-radius:11px;background:var(--a-fill);flex-shrink:0}
+.legal-drawer :is(.case-tabs,.case-record) button,.case-notice button{font:inherit;cursor:pointer;color:var(--a-blue);background:transparent;border:0;box-shadow:none;padding:5px 0;font-size:14px;font-weight:500}
+.legal-drawer .case-tabs button{flex:1;color:var(--a-label-2);border-radius:9px;min-height:32px}
+.legal-drawer .case-tabs button[aria-pressed=true]{color:var(--a-label);background:var(--a-group);box-shadow:0 1px 4px #0002}
+.legal-drawer .case-record{padding:12px 20px 32px;display:grid;gap:10px;font-size:14px;line-height:1.4;color:var(--a-label);overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.legal-drawer .case-line{justify-content:space-between}
+.legal-drawer .case-line strong{font-size:19px;font-weight:600;letter-spacing:-.4px}
+.legal-drawer .case-line button,.legal-drawer .case-row button{flex-shrink:0}
+.legal-drawer .case-record :is(.case-group,.case-editor,.case-empty){border-radius:var(--a-radius-lg);background:var(--a-group);padding:14px 16px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.legal-drawer .case-record .case-empty{padding:32px 20px;text-align:center}
+.legal-drawer .case-group b{font-weight:600}
+.legal-drawer .case-record small,.case-notice{font-size:13px;line-height:1.45;color:var(--a-label-2);display:block}
+.legal-drawer .case-record p{margin:0;white-space:pre-wrap}
+.legal-drawer .case-record p[role=alert]{color:var(--a-label);padding:10px;background:var(--a-fill);border-radius:var(--a-radius)}
+.legal-drawer .case-record .case-save{padding:8px 18px;background:var(--a-blue);color:var(--a-on-blue);border-radius:var(--a-radius)}
+.legal-drawer .case-record button:disabled{opacity:.58}
+.legal-drawer .case-record .case-row{color:var(--a-label);width:100%;text-align:left;min-height:38px}
+.legal-drawer .case-record button.case-row:hover{background:var(--a-fill);border-radius:10px}
+.legal-drawer .case-row i{font:600 10px var(--font-pacifica);border-radius:10px;background:var(--a-select);color:var(--a-blue);display:grid;place-items:center;width:40px;height:42px;flex:none}
+.legal-drawer .case-row>span{flex:1;min-width:0}
+.legal-drawer .case-record .case-row input[type=checkbox]{accent-color:var(--a-blue);width:19px;height:19px;flex:none;margin:0}
+.legal-drawer .case-line select{max-width:64%;width:auto;min-width:0;text-overflow:ellipsis}
+.legal-drawer .case-editor label{display:grid;gap:5px;min-width:0}
+.legal-drawer .case-editor :is(textarea,input,select){width:100%;max-width:100%;min-width:0}
+.legal-drawer .case-preview :is(iframe,img){width:100%;margin:12px 0;border:0;border-radius:var(--a-radius)}
+.legal-drawer .case-preview iframe{height:56dvh;background:var(--a-fill)}
+.legal-drawer .case-preview a{color:var(--a-blue)}
+.legal-clients .client-row-main>span,.legal-clients .client-row-main .client-person span{min-width:0}
+.legal-clients .client-row-main :is(b,small){text-overflow:ellipsis;overflow:hidden;white-space:nowrap;display:block}
+.legal-clients .case-notice{padding:10px}
+@media(max-width:600px){
+ .legal-drawer .case-record{padding:12px 12px 32px}
+ .legal-drawer .case-tabs{margin-inline:12px}
+ .legal-drawer .case-record .case-group{padding:12px}
+}
+/* Narrow screens keep the same client row, with the secondary columns stacked. */
+@media(max-width:760px){
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-table-head,
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-edit-button {display:none!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients :is(.client-record,.client-table-row,.client-row-main){width:100%!important;min-width:0!important;height:auto!important;max-width:100%!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-table-row{grid-template-columns:minmax(0,1fr)!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-row-main{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:0!important;padding:5px 0!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-row-main>span{padding:8px 12px!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-row-main>span:nth-child(3){grid-column:1/-1;display:flex;align-items:center;gap:10px}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-row-main>span:nth-child(3) b{flex:none}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .legal-clients .client-row-main>span:nth-child(n+4){display:none}
+ .legal-clients .client-list-toolbar>span{white-space:nowrap}
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .legal-drawer .case-record small{font-size:13px!important;line-height:1.4!important}
+html[data-theme] body .app-shell[data-pacifica-workspace] .legal-drawer .case-record button{min-height:34px;font-size:14px!important}
+html[data-theme] body .app-shell[data-pacifica-workspace] .legal-drawer .case-record button.case-row{padding:6px 4px}
