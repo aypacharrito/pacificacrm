@@ -1,0 +1,1289 @@
+[
+  {
+    "group": "lenders",
+    "name": "Bank of America",
+    "category": "bank",
+    "url": "https://autodealer.bankofamerica.com/dolby/jsp/portal/auto/nav2_ds_retail.jsp",
+    "finding": "Publicly documents indirect auto loans, online credit decisions via industry providers, rapid decisions and same-day funding; described as serving thousands of new-car franchises coast to coast.",
+    "gap": "Independent dealer eligibility and direct Pacifica integration/API terms, fees and sandbox are not public on reviewed pages.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer eligibility beyond franchise emphasis unknown",
+      "Online decisions via key industry providers",
+      "Contact listed at 1-800-248-6707"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Chase Auto",
+    "category": "bank",
+    "url": "https://www.chase.com/business/auto-dealer-services",
+    "finding": "Offers full-spectrum dealer lending, pre-owned programs, AutoBook decisions, eContracting, and RouteOne/Dealertrack callbacks; nationwide dealer relationship managers.",
+    "gap": "Direct Pacifica submission/API, fees, sandbox, certification and onboarding terms not established. RouteOne or Dealertrack is cited for application workflows.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Nationwide dealer services",
+      "RouteOne/Dealertrack workflows documented",
+      "eContracting supported"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Ally Financial",
+    "category": "bank/auto finance",
+    "url": "https://www.ally.com/dealer",
+    "finding": "Dealer program includes personal, business and specialty financing, dealer loans, wholesale inventory financing and dealer support.",
+    "gap": "Public pages do not establish independent integration/API access or fees; listed operational channels include Ally Dash, RouteOne and Dealertrack.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer services",
+      "Dealer help desk 1-866-766-4622",
+      "RouteOne and Dealertrack support contacts"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Credit Acceptance",
+    "category": "specialty auto lender",
+    "url": "https://www.creditacceptance.com/dealers/faq",
+    "finding": "Works with independent and franchise dealers nationwide, including broad credit profiles; dealer network offers approvals, funding, local support and portfolio/purchase programs.",
+    "gap": "Direct third-party software integration and commercial terms are not disclosed in reviewed pages.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Independent dealerships eligible",
+      "Nationwide",
+      "Dealer enrollment required"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Westlake Financial",
+    "category": "specialty auto lender",
+    "url": "https://www.westlakefinancial.com/indirect-auto-finance/",
+    "finding": "Publicly serves independent and franchise dealers, describes nationwide dealer network and Finance Programs, including I-Maxx structures.",
+    "gap": "API, software vendor approval, integration fees and dealer eligibility specifics are not disclosed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Independent and franchise",
+      "Nationwide dealer network",
+      "I-Maxx dealer technology"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Exeter Finance",
+    "category": "specialty auto lender",
+    "url": "https://www.exeterfinance.com/dealers",
+    "finding": "Dealer services page offers dealer sales managers, buyers and funders; a national auto lender with dealer program.",
+    "gap": "Publicly reviewed page does not establish API, direct software submission, footprint, dealer qualification, fees or electronic contracting.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer enrollment/contact route",
+      "Dealer sales and funding support"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Regional Acceptance",
+    "category": "specialty auto lender",
+    "url": "https://www.regionalacceptance.com/dealers/become-a-dealer",
+    "finding": "Indirect subprime-to-near-prime lender with regional centers and local decisions; currently accepts franchise dealers and requires dealer agreements and license docs.",
+    "gap": "Explicitly not signing independent dealerships currently. Application program sheets are on RouteOne/Dealertrack. No direct Pacifica API evidence.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Franchise dealers only currently",
+      "Independent dealerships not accepted",
+      "RouteOne/Dealertrack program sheets"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Santander Consumer USA",
+    "category": "auto lender",
+    "url": "https://santanderconsumerusa.com/dealers/dealer-faq",
+    "finding": "Dealer program with portal, Dealertrack digital contracting, applications and funding tools; dealer FAQs state franchise dealerships only. Dealer network coverage nationwide.",
+    "gap": "Independent dealers currently ineligible. Pacifica-specific integration/API not established. Drive Together is subscription and supported via portal, but pricing not disclosed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Franchise dealers only",
+      "Dealertrack digital contracting",
+      "Nationwide sales network"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Consumer Portfolio Services",
+    "category": "specialty auto lender",
+    "url": "https://www.consumerportfolio.com/dealers-home.php",
+    "finding": "Independent specialty finance company for indirect auto contracts, with dealer relationships in 48 states; forms and program guidance publicly available. CPS accepts digital contracts through Dealertrack DECON and RouteOne eContracting.",
+    "gap": "Direct Pacifica software integration/API and fees not established; signed dealer agreement required before funding.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Independent/subprime orientation",
+      "Dealer agreements required",
+      "Digital contracting via Dealertrack/RouteOne"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Global Lending Services",
+    "category": "specialty auto lender",
+    "url": "https://glsauto.com/dealers.html",
+    "finding": "Dealer program nationwide, 22,000 dealers shown, automated real-time underwriting and 12-second decision claim; phone contact for dealer program.",
+    "gap": "Direct Pacifica integration, vendor approval, pricing, eligibility criteria and e-contract details not public.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Nationwide dealer program",
+      "Real-time automated decisions claimed",
+      "Credit/Buying Team 877-524-9380"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "CUDL / Origence",
+    "category": "lending network",
+    "url": "https://origence.com/cudl/",
+    "finding": "Network publicly states 1,100 credit unions and 20,000 dealerships; application, digital contracting, DMS integration and lender decision workflows. Credit unions choose dealers; individual dealer agreements not required for CU network participation per its CU page.",
+    "gap": "Pacifica vendor/API partnership path and costs unknown. This is an intermediary network rather than direct lender relationship.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Broad national network",
+      "Digital contracting and DMS integration",
+      "Direct Pacifica integration unknown"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Alliant Credit Union",
+    "category": "credit union",
+    "url": "https://secure.alliantcreditunion.org/indirect-lending",
+    "finding": "Explicitly offers indirect auto and RV financing for dealerships; dealership interest form routes to account executive.",
+    "gap": "Geographic scope, independent dealer acceptance, integration channels, fees and API are not stated on reviewed official page.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer inquiry form",
+      "Indirect auto and RV financing"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Redwood Credit Union",
+    "category": "credit union",
+    "url": "https://www.redwoodcu.org/",
+    "finding": "A public RCU hiring page evidences an indirect lending program, dealer relationship officers and dealer service program in its territory.",
+    "gap": "Could not locate a current official lender program page specifying dealer onboarding, geography, software integrations or fees.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Regional/local alternative in Northern California",
+      "Dealer relationship officer/program evidence from official recruiting source"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "SchoolsFirst Federal Credit Union",
+    "category": "credit union",
+    "url": "https://www.schoolsfirstfcu.org/products/auto-loans/car-buying-services/",
+    "finding": "Official page provides auto loan/car buying services to members.",
+    "gap": "Indirect dealer lending participation and dealer/software integration were not established from reviewed official content.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Regional alternative in California",
+      "Consumer auto loan program; dealer indirect path unknown"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Golden 1 Credit Union",
+    "category": "credit union",
+    "url": "https://www.golden1.com/loans/auto-loans",
+    "finding": "Official consumer auto loan offering found.",
+    "gap": "Dealer indirect financing participation, vendor integration and dealer eligibility not established from reviewed page.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "California regional alternative",
+      "Consumer auto loans; dealership indirect status unknown"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Capital One Auto Finance",
+    "category": "bank/auto lender",
+    "url": "https://www.capitalone.com/cars/auto-financing/dealer/",
+    "finding": "Official dealer tools and nationwide participating network; consumer materials restrict financing to network dealers.",
+    "gap": "API/vendor admission, fees and sandbox unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Participating dealers only",
+      "Nationwide network"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Wells Fargo Auto",
+    "category": "auto finance",
+    "url": "https://www.wellsfargo.com/auto-loans/",
+    "finding": "Official consumer auto loan servicing information found.",
+    "gap": "Current indirect dealer program and software integration not verified.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer program status unknown"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "U.S. Bank",
+    "category": "bank",
+    "url": "https://www.usbank.com/vehicle-loans/auto-loans/dealer-finance.html",
+    "finding": "Official dealer page supports retail financing and eContracting via RouteOne or Dealertrack; funding options include email/fax. Franchise dealer signup phone listed.",
+    "gap": "Direct Pacifica integration, vendor approval, fees and sandbox not established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "RouteOne/Dealertrack eContracting",
+      "Franchise dealer sign-up 800-374-4235"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "PNC Bank",
+    "category": "bank",
+    "url": "https://www.pnc.com/en/corporate-and-institutional/financing/dealer-finance.html",
+    "finding": "Retail auto finance for franchised new-car dealers, automated credit approval, dedicated sales executives and underwriters.",
+    "gap": "Independent eligibility and Pacifica integration unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Franchise new-car dealers",
+      "Automated credit approval"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Truist",
+    "category": "bank",
+    "url": "https://www.truist.com/commercial-corporate-institutional/industry-expertise/auto-dealer",
+    "finding": "Full-spectrum indirect lending and non-prime through Regional Acceptance; eContracting with Dealertrack/RouteOne and same-day funding. Franchise dealer focus.",
+    "gap": "Independent eligibility for Truist unclear; RAC currently says no independent signups. Pacifica integration unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "RouteOne/Dealertrack eContracting",
+      "Franchise dealer focus"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Huntington National Bank",
+    "category": "bank",
+    "url": "https://www.huntington.com/Commercial/industries/auto-finance-dealer-services",
+    "finding": "Dealer indirect auto finance page; funding status updates displayed through Dealertrack and RouteOne.",
+    "gap": "Geography, dealer eligibility, direct Pacifica/API and fees unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealertrack/RouteOne status",
+      "Funding contact 800-926-6794"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Fifth Third Bank",
+    "category": "bank",
+    "url": "https://us.dealertrack.com/content/dealertrack/en/create-fedex-labels-from-dealertrack.html",
+    "finding": "Dealertrack lender logistics page names Fifth Third among lenders for paper contract processing.",
+    "gap": "Current program, geography, dealer eligibility, e-contracting and direct integration unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealertrack paper processing evidence"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Citizens Bank",
+    "category": "bank",
+    "url": "https://investor.citizensbank.com/about-us/newsroom/latest-news/2023/2023-06-07-153019585.aspx",
+    "finding": "Citizens announced indirect auto origination ceased effective July 1, 2023; existing portfolio servicing continued.",
+    "gap": "Current origination reopening and software integration unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Indirect auto origination ceased"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "TD Auto Finance",
+    "category": "bank/auto finance",
+    "url": "https://www.td.com/us/en/commercial-banking/industry/auto-finance",
+    "finding": "Dealer page offers retail programs, dealer relationship managers, fast decisions and real-time payments; dealer services phone published.",
+    "gap": "API/vendor path, fees, sandbox and dealer qualification unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer services",
+      "Contact 800-200-1513"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Navy Federal Credit Union",
+    "category": "credit union",
+    "url": "https://www.navyfederal.org/loans-cards/auto-loans/",
+    "finding": "Official consumer auto loan resources reviewed.",
+    "gap": "Indirect dealer program and dealer/software access not established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Consumer member lending"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "PenFed Credit Union",
+    "category": "credit union",
+    "url": "https://www.penfed.org/auto",
+    "finding": "Official consumer vehicle loans.",
+    "gap": "Indirect dealer program, integration, fees unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Consumer auto loans"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Patelco Credit Union",
+    "category": "credit union",
+    "url": "https://www.patelco.org/credit-cards-and-loans/auto-loans/used-car-loans",
+    "finding": "Patelco says members can ask a dealer to process an application with Patelco and identifies local California dealer partners and AutoSMART.",
+    "gap": "Dealer-assisted applications at partner dealerships; API and software vendor route unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "California dealer partners",
+      "Dealer application"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "SAFE Credit Union",
+    "category": "credit union",
+    "url": "https://www.safecu.org/docs/default-source/default-document-library/you-first-general-guidelines.pdf",
+    "finding": "Official dealer-use program guidelines describe dealer-flat-paid You First financing, loan eligibility and underwriting conditions.",
+    "gap": "Dealer program documented; onboarding and direct software integration unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer-use program"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "America First Credit Union",
+    "category": "credit union",
+    "url": "https://www.americafirst.com/loans/vehicle-loans/auto-loans.html",
+    "finding": "Official consumer auto lending page describes consumer loans and regional rates.",
+    "gap": "Dealer indirect network and software submission not established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer partnership unknown"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Toyota Financial Services",
+    "category": "manufacturer captive",
+    "url": "https://nextgen.tfsdd.toyotafinancial.com/Content/Internal/Files/T/Business%20Solutions%20at%20a%20Glance_Dealers.pdf",
+    "finding": "Dealer guide states Business Solutions credit applications submitted through RouteOne. Consumer financing is through participating Toyota dealers.",
+    "gap": "Direct Pacifica API, vendor onboarding, fees and sandbox not established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "RouteOne required for Business Solutions",
+      "Participating Toyota dealers"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Honda Financial Services",
+    "category": "manufacturer captive",
+    "url": "https://cloud.e.dealertrack.com/HondaAdvent",
+    "finding": "Honda iDeal credit/e-contracting ecosystem; Dealertrack describes optional DMS integration to AHFC portal, requiring dealer enrollment. Listed one-time/monthly fees apply to that Dealertrack integration.",
+    "gap": "Direct Pacifica vendor integration and fees unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "iDeal portal",
+      "Dealertrack DMS integration documented"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Ford Credit",
+    "category": "manufacturer captive",
+    "url": "https://www.ford.com/finance/apply/ford-usa-terms.pdf",
+    "finding": "Official terms say financing only through participating dealers and define dealer/Ford application handling.",
+    "gap": "Independent dealer eligibility and direct Pacifica/API channel unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Participating Ford dealers"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "GM Financial",
+    "category": "manufacturer captive",
+    "url": "https://www.gmfinancial.com/content/dam/gmf/home/inside-track.pdf",
+    "finding": "Official guide says dealers commonly use Dealertrack or RouteOne for applications, credit, e-contracting and status tracking.",
+    "gap": "Direct Pacifica integration, fees and sandbox unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealertrack/RouteOne channel",
+      "eContracting"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Hyundai Motor Finance",
+    "category": "manufacturer captive",
+    "url": "https://us.dealertrack.com/wp-content/uploads/sites/2/2020/08/DT-eContracting_eBook_HYUNDAI.pdf",
+    "finding": "Dealertrack guide documents electronic verification, signature and submission; dealer eContracting channel.",
+    "gap": "Direct Pacifica vendor/API access unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealertrack application/eContracting"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Kia Finance America",
+    "category": "manufacturer captive",
+    "url": "https://www.kiafinance.com/terms-and-privacy",
+    "finding": "Official terms say financing only through qualified applicants via participating Kia dealers; Dealertrack materials document contracting partnership.",
+    "gap": "Direct Pacifica API, fees and sandbox unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Participating dealer required",
+      "Dealertrack contracting evidence"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Nissan Motor Acceptance Company",
+    "category": "manufacturer captive",
+    "url": "https://www.nissanfinance.com/investorrelations/FAQ",
+    "finding": "Official FAQ states NMAC provides loan, lease and commercial financing to authorized U.S. dealers.",
+    "gap": "API, vendor onboarding, e-contracting, fees unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Authorized U.S. dealer channel"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Volkswagen Credit",
+    "category": "manufacturer captive",
+    "url": "https://dealers.vwcredit.com/Login/ForgotPassword",
+    "finding": "Official dealer extranet and U.S. dealer support line confirm dealer-facing restricted portal.",
+    "gap": "Submission integrations, eligibility, fees and Pacifica path unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer portal",
+      "US dealer support"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "BMW Financial Services",
+    "category": "manufacturer captive",
+    "url": "https://www.bmwusa.com/financial-services/financing-program.html",
+    "finding": "Official financing programs include new, pre-owned and CPO BMWs; online application and dealer contact.",
+    "gap": "Dealer submission, API, independent eligibility and fees unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Brand-specific finance"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Mercedes-Benz Financial Services",
+    "category": "manufacturer captive",
+    "url": "https://www.mbfs.com/home",
+    "finding": "Official site provides finance application and dealer locator.",
+    "gap": "Dealer integration, eligibility, API, costs unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Brand-specific finance"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Mazda Financial Services",
+    "category": "manufacturer captive",
+    "url": "https://www.mazdafinancialservices.com/",
+    "finding": "Official site offers financing application; disclosure says TMCC or MobilityOne Financial provides credit approval.",
+    "gap": "Dealer software integration and partner fees unknown.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "TMCC/M1F underwriting"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Stellantis Financial Services",
+    "category": "manufacturer captive",
+    "url": "https://www.stellantisfinancialservices.com/index-en.html",
+    "finding": "Official site describes captive finance company for Stellantis brands.",
+    "gap": "U.S. dealer program, integration and cost details not verified.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Captive finance"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "Flagship Credit Acceptance",
+    "category": "specialty lender",
+    "url": "https://www.flagshipcredit.com/wp-content/uploads/2023/01/Dealership_Authorized_Personnel_Signature_Form.pdf",
+    "finding": "Official dealer authorized-signature form establishes dealer contracting/document relationship.",
+    "gap": "Program coverage, eligibility, submission channels and Pacifica integration not established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealer agreement evidence"
+    ]
+  },
+  {
+    "group": "lenders",
+    "name": "American Credit Acceptance",
+    "category": "specialty lender",
+    "url": "https://us.dealertrack.com/content/dealertrack/en/create-fedex-labels-from-dealertrack.html",
+    "finding": "Dealertrack lender logistics resource includes ACA for dedicated paper contract processing.",
+    "gap": "Dealer program, eligibility, integrations and fees not established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealertrack logistics evidence only"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Experian Automotive",
+    "category": "automotive credit",
+    "url": "https://www.experian.com/automotive/auto-credit-dealer",
+    "finding": "Offers dealer-specific automotive credit reports with auto-loan summary and optional fraud scoring. Also lists captive finance partnerships for cost-effective report packages.",
+    "gap": "No public price, API spec, sandbox details, software partner application path, or portability terms on this page. Sales contact form/automotive expert route.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "dealer auto credit",
+      "auto-specific risk score",
+      "optional fraud scoring",
+      "captive finance packages"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Experian Automotive AutoCheck integrations",
+    "category": "dealer integration and VIN/history",
+    "url": "https://www.experian.com/automotive/autocheck-integrations",
+    "finding": "Official partner integration page lists DMS, dealer website and appraisal/mobile software integrations, offers an integration-partner form, and says integration is included in subscription cost.",
+    "gap": "No general public API/sandbox documentation, standalone pricing, portability conditions, or partner email published.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "dealer software integrations",
+      "VIN/vehicle history",
+      "partner application form",
+      "integration included in subscription"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Experian Auto AccuSelect",
+    "category": "VIN and vehicle data API",
+    "url": "https://www.experian.com/automotive/auto-accuselect",
+    "finding": "Real-time REST API for configurable vehicle data, including title, registration, usage, accident, recall, theft, odometer, valuation and VIN decode. Marketing says pay only for selected data.",
+    "gap": "No public rates, sandbox, exact API schema or dealer authorization/portability contract terms.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "REST API",
+      "VIN decode",
+      "vehicle history",
+      "configurable data packages"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Experian Automotive Fraud Protect",
+    "category": "identity, income and fraud",
+    "url": "https://www.experian.com/automotive/fraud-protect",
+    "finding": "Automotive dealer workflow supports ID validation with license scan, selfie match and OTP, trade ownership, income/employment verification, and return of results to dealer CRM and RouteOne. Claims under two minutes.",
+    "gap": "No public pricing, API specification, sandbox or partner onboarding contact published here.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "identity verification",
+      "driver license scan",
+      "selfie match",
+      "income/employment",
+      "trade ownership",
+      "RouteOne/CRM workflow"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Experian Automotive dealer services",
+    "category": "dealer sales contact",
+    "url": "https://www.experian.com/automotive/auto-dealer-services",
+    "finding": "Official dealer solutions page describes credit, fraud, AutoCheck, vehicle market data and dealer marketing. Provides connect-with-automotive-expert form.",
+    "gap": "No direct partner-tech email, public pricing or developer sandbox listed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "dealer credit",
+      "fraud protection",
+      "AutoCheck",
+      "dealer contact form"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Equifax automotive",
+    "category": "automotive credit and identity",
+    "url": "https://www.equifax.com/business/automotive/",
+    "finding": "Markets automotive data, analytics and identity solutions to retailers, lenders, OEMs and partners. Includes dealer digital experience and risk tools.",
+    "gap": "No dealer-facing API specs, public fees or partner application channel on overview.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "dealer/lender analytics",
+      "credit risk",
+      "identity",
+      "digital retail"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Equifax Employment Insights for Auto",
+    "category": "income and employment verification",
+    "url": "https://www.equifax.com/business/product/employment-insights-for-prequalification-and-financing/",
+    "finding": "Verified employment and income from The Work Number integrated alongside Equifax consumer credit reports for dealer prequalification and financing. Product is only available through vetted existing data/technology partners.",
+    "gap": "Direct purchase and partner onboarding route, prices, sandbox and portability terms are not published. Page directs customers to their current provider.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "verified employment",
+      "verified income",
+      "The Work Number",
+      "partner-only distribution"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Equifax PowerLead Check",
+    "category": "dealer lead and credit prequalification",
+    "url": "https://developer.eu.equifax.com/products/powerlead-checktm",
+    "finding": "Auto service providers can embed identity-verified shopper and estimated-payment flow. With consent it can return lead details and credit-score range to dealership.",
+    "gap": "European developer site. Do not infer US terms or eligibility. Page is on Equifax EU developer domain and US availability, current onboarding, price, sandbox and dealer portability were not verified.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "automotive provider API",
+      "identity-verified shoppers",
+      "payment estimate",
+      "consumer consent"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Equifax developer API FAQ",
+    "category": "API access, sandbox and pricing",
+    "url": "https://developer.eu.equifax.com/help-support/faqs",
+    "finding": "API product pricing varies by classification, region, volume and usage model. Sandbox try-before-buy is available. Some partner products require access code from Equifax representative; requests routed via Contact Us.",
+    "gap": "European developer site. Do not infer US terms or eligibility. Regional developer FAQ, not proof each US automotive product has sandbox access. No rates published.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "sandbox",
+      "variable pricing",
+      "partner product access codes",
+      "contact form"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Equifax developer onboarding",
+    "category": "API partnership and access",
+    "url": "https://developer.equifax.com/help-support/becoming-a-customer",
+    "finding": "Describes sales contact, business/use-case/security/compliance review, contracts and pricing, account provisioning and Test/Live promotion for developer portal applications.",
+    "gap": "No public automotive partner email or tariff. Onboarding timing/product availability varies.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "sales contact form",
+      "Test/Live environments",
+      "contracted pricing",
+      "business/security review"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "TransUnion Vendor Channel",
+    "category": "bureau software partnership and sandbox",
+    "url": "https://techservices.transunion.com/system-coding/vendor-channel",
+    "finding": "Platform Integration Management invites software providers/system processors to integrate TransUnion offerings. After executed agreements, TU provides test subscriber code, test certificate, vendor number, format choices, technical docs and testing assistance.",
+    "gap": "Vendor is explicitly limited to test region and cannot access production consumer files directly. Consumer production access, dealer-use approval, commercial pricing and production connectivity require separate arrangements.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "vendor partnership",
+      "test credentials",
+      "test region",
+      "TU4.0/TU4.1/XML",
+      "integration support"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "TransUnion Vendor Channel FAQ",
+    "category": "partner access and restrictions",
+    "url": "https://techservices.transunion.com/system-coding/vendor-channel-faq",
+    "finding": "Vendor requests via Platform Integration Management form; test data available after signed test-region agreement. Vendors cannot access production consumer files. Formats include TU4.0, TU4.1 and TUXML.",
+    "gap": "No published costs or email address on FAQ. Production inquiry access must be clarified with bureau and customer/reseller.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "vendor contact form",
+      "sandbox/test data",
+      "no vendor production file access",
+      "formats"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "TransUnion Automotive solutions",
+    "category": "automotive credit and lending",
+    "url": "https://www.transunion.com/industry/financial-services/auto",
+    "finding": "Describes auto finance tools including TruVision credit/model reports and auto credit industry insights for lenders.",
+    "gap": "The page focuses on lenders. No dealer API, pricing, sandbox or dealer software partner instructions found.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "auto credit reports",
+      "risk models",
+      "lender-focused"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "TransUnion business contact",
+    "category": "business sales contact",
+    "url": "https://www.transunion.com/about-us/contact-us",
+    "finding": "Business contact form routes product and service inquiries to a sales specialist.",
+    "gap": "No automotive partner email or rate card listed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "business sales form"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Dealertrack partner support",
+    "category": "dealer platform integration",
+    "url": "https://us.dealertrack.com/wp-content/uploads/sites/2/2025/12/Dealer-and-Lender-Support-Contact-Information_v4.0.0.pdf#page=1",
+    "finding": "Official Dealertrack contact sheet lists lender/partner production support and UAT/technical support. UAT contact partnerintegrationservicedesk@dealertrack.com and production dtsupport@dealertrack.com.",
+    "gap": "Support address is for existing partners and doesn't establish open enrollment eligibility, fees, data portability or API product availability.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "partner UAT support",
+      "partner production support",
+      "published emails"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Dealertrack Honda IDEAL / DealerBuilt",
+    "category": "eContract and DMS integration pricing",
+    "url": "https://us.dealertrack.com/content/dealertrack/en/dealerbuilthonda.html",
+    "finding": "Optional integration sends DealerBuilt DMS contract data to Honda/Acura IDEAL credit and e-contract portal. Published estimate says 10–15 days installation, $100 one-time and $120 monthly billed to store.",
+    "gap": "Specific Honda/Acura and DealerBuilt integration only. Not a general Dealertrack rate or portability policy.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "DMS-to-eContract",
+      "Honda/Acura IDEAL",
+      "installation estimate",
+      "published fee"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Dealertrack DealTransfer",
+    "category": "credit application and DMS integration",
+    "url": "https://us.dealertrack.com/content/dealertrack/en/dealtransfer.html",
+    "finding": "Transfers data from supported DMS products into credit applications. Lists supported DMS integrations and dealer F&I contact form.",
+    "gap": "No public API/partner terms, fees, sandbox or portability specifics.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "DMS integration",
+      "credit application",
+      "dealer F&I contact"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "Dealertrack support",
+    "category": "F&I and partner contact",
+    "url": "https://us.dealertrack.com/content/dealertrack/en/support.html",
+    "finding": "Official support page lists F&I Aftermarket Network support@fandiexpress.com and lender/partner support phone, plus partner support pathways.",
+    "gap": "Support channel details do not state partner intake eligibility, pricing or data rights.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "F&I partner support",
+      "published email",
+      "partner support phone"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Dealertrack",
+    "category": "F&I / credit network",
+    "url": "https://us.dealertrack.com/wp-content/uploads/sites/2/2024/03/dealertrack-credit-application-user-guide.pdf",
+    "finding": "Official user guide screenshots show Create > Credit Application, customer lookup, Imported Deals transfer from DMS, and Lender Referral. Official FAQ describes open integration with DMS/CRM and lender network.",
+    "gap": "Reviewed credit application guide and public FAQs. Enrollment, permissions and participating lenders required. No API spec reviewed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "credit application",
+      "imported deal data",
+      "lender referral",
+      "DMS/CRM integration"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "RouteOne",
+    "category": "Credit application aggregator",
+    "url": "https://routeone.my.salesforce-sites.com/",
+    "finding": "Official dealer agreement describes CAS submission of applications to dealer-designated participating finance sources, online reports, optional DMS integration, dealer training and support.",
+    "gap": "Reviewed agreement text only. Live product UI/manual not independently examined; lender participation and account required.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "credit application submission",
+      "finance source routing",
+      "online reports",
+      "optional DMS integration"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "CUDL / Origence",
+    "category": "Credit union lending network",
+    "url": "https://origence.com/cudl/dealers/",
+    "finding": "Official dealer page describes network connecting dealerships to credit union lenders and highlights credit application updates.",
+    "gap": "Reviewed public product page. Exact application/status fields and APIs require dealer login or integration documentation.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "credit union lender network",
+      "credit applications"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "DealerSocket",
+    "category": "CRM / credit processing",
+    "url": "https://dealersocket.com/credit-processing/",
+    "finding": "Official page says SocketCredit streamlines online applications from website through CRM to lenders, with results shareable digitally to applicants.",
+    "gap": "Reviewed public feature page and product description. Specific lender endpoints and API scope unavailable.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "online credit application",
+      "CRM workflow",
+      "lender submission",
+      "shareable results"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "700Credit",
+    "category": "Credit / compliance",
+    "url": "https://www.700credit.com/wp-content/uploads/2024/04/Integration-Solutions_Sales-Sheet-2024-ii.pdf",
+    "finding": "Official integration sheet lists API integration across auto retail sites, digital retail, chat, sales/desking, CRM/DMS, service lane and F&I. Names RouteOne, Dealertrack, AppOne and CUDL third-party integrations. Training deck shows credit/prequalification/full app access in consumer profile.",
+    "gap": "Reviewed 2024 sales sheet and 2024 training screenshots. Integration availability and direction vary by partner. Security incident history not assessed here.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "credit reports",
+      "prequalification",
+      "identity verification",
+      "compliance",
+      "RouteOne/Dealertrack/CUDL integrations"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "ProMax",
+    "category": "Dealer CRM / online application",
+    "url": "https://www.promaxunlimited.com/online-credit-application/",
+    "finding": "Official page describes mobile-friendly online credit application automatically imported into ProMax Complete CRM.",
+    "gap": "Reviewed public product page only. Lender submission/status integration not established by this source.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "online credit application",
+      "CRM import"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "AutoFi",
+    "category": "Digital retailing / finance",
+    "url": "https://www.autofi.com/digital-retailing-solutions/",
+    "finding": "Official page describes finance-centered online retailing with loan/lease structures, pricing, incentives, payments and trade values aligned to preferred lenders. OEM page states credit apps and actual lender offers and mentions Dealertrack/RouteOne integrations.",
+    "gap": "Reviewed public product/OEM pages. Exact contract endpoints and event model unavailable.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "digital retailing",
+      "credit application",
+      "lender offers",
+      "Dealertrack/RouteOne integration"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "CarNow",
+    "category": "Digital retailing",
+    "url": "https://www.carnow.com/digitalretail/",
+    "finding": "Official Digital Retail page mentions pricing, trade-in values, payment details and Finance App in customer shopping workflow.",
+    "gap": "Reviewed public overview only. No lender routing or API specifics confirmed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "digital retailing",
+      "payment details",
+      "finance application"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Darwin Automotive",
+    "category": "F&I menu",
+    "url": "https://us.dealertrack.com/content/dealertrack/en/f-and-i/emenu.html",
+    "finding": "Dealertrack official integration page says credit-app data exports to Darwin, signed final menu and aftermarket contracts import back, with bi-directional deal data flow and payment calculations.",
+    "gap": "Evidence is Dealertrack integration description, not standalone Darwin documentation. Requires enrolled accounts and integration.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "credit app export",
+      "menu/contract import",
+      "deal data sync",
+      "payment calculation"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Credit Acceptance",
+    "category": "Indirect lender",
+    "url": "https://www.creditacceptance.com/dealers/dealer-tools",
+    "finding": "Official dealer-tools page says CAPS supports application-to-funding workflow. Dealers can begin an app in CAPS, submit through Dealertrack or RouteOne, or connect integrations sending leads and applications.",
+    "gap": "Reviewed public tools page. Exact integration specs and dealer enrollment requirements require partner access.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "application workflow",
+      "funding workflow",
+      "Dealertrack/RouteOne submission",
+      "lead/application integrations"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "DealerClick",
+    "category": "DMS / lender decisioning",
+    "url": "https://www.dealerclick.com/services/auto-dealer-lenders",
+    "finding": "Official page details online application, soft-pull LoanOffer prequalification, automatic deal/worksheet creation, submission to selected or multiple lenders, approval options and e-sign deal docs.",
+    "gap": "Reviewed vendor marketing workflow page. Lender coverage and conditions must be confirmed by dealer.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "online application",
+      "soft-pull prequalification",
+      "multi-lender submission",
+      "approval options",
+      "e-sign"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Westlake Financial",
+    "category": "Indirect lender / dealer services",
+    "url": "https://www.westlakefinancial.com/additional-services/",
+    "finding": "Official page documents dealer lead program and prequalified CarZing leads, among other dealer services. Signup page links DealerCenter account enrollment.",
+    "gap": "Reviewed dealer services page and signup surface. Specific application submission workflow in dealer portal not examined.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "dealer leads",
+      "prequalified leads",
+      "dealer enrollment"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "CreditMiner",
+    "category": "Credit / dealer finance",
+    "url": "https://www.dealereprocess.com/creditminer/",
+    "finding": "Dealer eProcess describes CreditMiner soft-pull prequalification and CRM delivery.",
+    "gap": "Partner claim. Verify current operator, consumer authorization and permitted data before use.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "prequalification",
+      "CRM"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Informativ",
+    "category": "Credit / compliance / fraud",
+    "url": "https://informativ.com/affiliate-program/",
+    "finding": "Official page identifies Informativ as credit-report reseller for auto dealerships and describes a unified platform for credit, compliance, fraud prevention and pre-desking.",
+    "gap": "Reviewed affiliate product description only. Exact screen flow and integration evidence not reviewed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "credit reports",
+      "compliance",
+      "fraud prevention",
+      "pre-desking"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Tekion",
+    "category": "Dealer platform / credit application",
+    "url": "https://consumer-credit.tekioncloud.com/creditApplication",
+    "finding": "Public Tekion-hosted secure checkout form presents credit application with individual or co-buyer selection and estimated four-minute completion.",
+    "gap": "Reviewed one public hosted application screen. Dealer-side workflow, lender routing and APIs not established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "consumer credit application",
+      "co-buyer selection"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "DealerCenter",
+    "category": "DMS / F&I",
+    "url": "https://dcnation.dealercenter.com/blog/announcing-a-strategic-partnership-with-dealertrack?hs_amp=true",
+    "finding": "DealerCenter’s official partnership announcement states its DMS integration with Dealertrack supports sending credit applications to lenders on Dealertrack and receiving lender responses inside DealerCenter. A separate DealerCenter RouteOne page says dealers can submit applications and receive decisions from RouteOne finance sources within DealerCenter.",
+    "gap": "Reviewed public partner announcement and product landing page. No current technical/API spec or privacy terms reviewed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "Dealertrack integration",
+      "RouteOne integration",
+      "credit application submission",
+      "lender decisions in DMS"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "CDK Global",
+    "category": "DMS / credit and compliance",
+    "url": "https://www.cdkglobal.com/fi/credit-services/credit-app-integration",
+    "finding": "Official page says credit applications can be sent to lenders directly from DMS or CDK Credit; compliance scorecard includes credit authorization, disclosures, OFAC matches and red flags. CDK lender directory lists integrated finance sources.",
+    "gap": "Reviewed official product page and lender directory. Partner sharing is permissioned through CDK's Third-Party Access Program. No current workflow manual examined.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "DMS credit application to lender",
+      "CDK Credit",
+      "compliance checks",
+      "lender network"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Reynolds and Reynolds",
+    "category": "DMS / F&I",
+    "url": "https://www.700credit.com/wp-content/uploads/2024/06/Rey-Rey-User-Guide-2024_v3-June2024.pdf",
+    "finding": "Reviewed public 700Credit Reynolds/RouteOne guide, page 21, showing ERA-IGNITE buttons for RouteOne Credit Application, Credit Bureau and Deal Manager, with customer/deal context. Reynolds product page describes accepting online credit applications, submitting to lenders and preparing lender-specific loan document packages.",
+    "gap": "Guide is 700Credit partner training material and source scope is the described integration. Enrollment/integration setup may be required.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "RouteOne credit application",
+      "credit bureau",
+      "deal manager",
+      "lender-specific documents"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Open Dealer Exchange",
+    "category": "F&I / lender and provider connectivity",
+    "url": "https://opendealerexchange.com/",
+    "finding": "Official site describes integrations with DMS/CRMs, automated funding and digital F&I, aftermarket product contracting, credit reports, compliance and soft-pull solutions. A public Westlake partnership report describes credit applications integrated directly into DMS with credit decisions and inventory tracking.",
+    "gap": "Reviewed company overview and public partner report. Exact lender/provider matrix, APIs and current workflow manuals not reviewed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "DMS/CRM integrations",
+      "automated funding",
+      "contract validation",
+      "credit reports",
+      "soft pulls",
+      "lender/provider connectivity"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "AppOne",
+    "category": "Indirect lending / credit applications",
+    "url": "https://www.appone.net/",
+    "finding": "700Credit public integration materials list AppOne as a supported third-party destination and describe credit-application push workflows. Westlake training/enrollment surface references DealerCenter and credit-bureau services.",
+    "gap": "Public source review supports partner/integration clues only. AppOne-specific current manuals and end-to-end approval return workflow not reviewed.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "credit application push integration",
+      "credit bureau workflow"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Credit Acceptance CAPS",
+    "category": "Indirect lender platform",
+    "url": "https://www.creditacceptance.com/dealers/dealer-tools",
+    "finding": "Official page documents CAPS application-to-funding workflow, with applications begun in CAPS or submitted via RouteOne/Dealertrack, and lead/application integrations.",
+    "gap": "Same corporate provider as Credit Acceptance row, added as distinct product workflow clue. Dealer login required for detailed screen evidence.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "application-to-funding",
+      "RouteOne/Dealertrack channels",
+      "lead/application integrations"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Chase Auto Dealer Services",
+    "category": "Lender / preapproval",
+    "url": "https://www.chase.com/business/auto-dealer-services/offer-instructions",
+    "finding": "Official lender instructions provide concrete RouteOne and Dealertrack steps to locate a Chase preapproval, copy/prefill an application and refresh the approved deal.",
+    "gap": "Specific to Chase customer preapprovals and participating dealer accounts.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "preapproval lookup",
+      "application prefill",
+      "deal refresh"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Westlake Dealer Services",
+    "category": "Indirect lender / dealer services",
+    "url": "https://www.westlakefinancial.com/additional-services/",
+    "finding": "Official dealer-services page describes Westlake dealer lead program and prequalified leads through CarZing; signup surface describes DealerCenter enrollment and account administration.",
+    "gap": "Reviewed public services and enrollment pages. Dealer portal credit application lifecycle and technical integrations not examined.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "dealer lead program",
+      "prequalified leads",
+      "dealer enrollment"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Open Lending",
+    "category": "Lender technology",
+    "url": "https://www.openlending.com/our-platforms/lenders-protection/faq/",
+    "finding": "Lenders Protection integrates with loan origination systems and returns structure and pricing recommendations to the lender.",
+    "gap": "Does not establish direct dealer CRM submission or approval authority.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "indirect lending",
+      "pricing",
+      "LOS"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "DriveCentric",
+    "category": "Dealer CRM",
+    "url": "https://origence.com/newsroom/press-releases/drivecentric-and-cudl-announce-new-integration-for-the-cudl-auto-lending-platform/",
+    "finding": "Origence describes a CUDL credit application workflow within DriveCentric’s CRM.",
+    "gap": "An integration precedent. No Pacifica permissions or pricing established.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "CRM",
+      "credit application",
+      "CUDL"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Dominion DMS",
+    "category": "Dealer data authorization",
+    "url": "https://us.dealertrack.com/wp-content/uploads/sites/2/2024/10/Enrollment_Forms_Dominion-Access-Enrollment-Form_20240906_v2.pdf#page=3",
+    "finding": "Dealertrack’s enrollment form documents dealer authorization for a third party to extract dealer data via Dominion Secure ACCESS.",
+    "gap": "Aftermarket network example only. Check field list, revocation and downstream use for each integration.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "DMS",
+      "dealer authorization"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Dealer eProcess / CreditMiner",
+    "category": "Prequalification",
+    "url": "https://www.dealereprocess.com/creditminer/",
+    "finding": "The integration partner describes contact information, vehicle selection and soft-pull prequalification with CRM delivery.",
+    "gap": "Provider marketing. Verify purpose, authorization and retention directly.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "soft inquiry",
+      "vehicle",
+      "CRM"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "CUDL Connect API",
+    "category": "Application and decision API",
+    "url": "https://developer.origence.com/products/cudl/info",
+    "finding": "Approved third parties can submit applications to arc OS, retrieve decisions, exchange documents and export data. A credit union example describes decision updates.",
+    "gap": "Ask which credit unions can sponsor a dealer CRM and whether test access, enrollment or separate contracts are required.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "API",
+      "decisions",
+      "documents",
+      "partner approval"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "CUDL partner program",
+    "category": "Technology partner intake",
+    "url": "https://origence.com/cudl/dealers/partner-program/",
+    "finding": "Origence offers a CUDL partner program and application channel.",
+    "gap": "Confirm eligibility and agreements before registration.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "partnership"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "CUDL SmartFund",
+    "category": "Funding",
+    "url": "https://origence.com/cudl/dealers/blog/how-cudl-smartfund-modernizes-credit-union-financing/",
+    "finding": "Origence describes SmartFund as free for CUDL dealers.",
+    "gap": "No conclusion on software integration charges, underlying network fees or lender terms.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "funding",
+      "dealer cost"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Dealertrack enrollment",
+    "category": "Credit network",
+    "url": "https://us.dealertrack.com/content/dealertrack/en/contact.html",
+    "finding": "Dealertrack advertises free credit application network enrollment.",
+    "gap": "This does not establish free software partner access, credit reports, DMS interfaces or contracting.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "dealer cost",
+      "credit application"
+    ]
+  },
+  {
+    "group": "vendors",
+    "name": "Dealertrack DRS",
+    "category": "Privacy disclosure",
+    "url": "https://suite.dtdrs.dealertrack.com/documents/DRS_Privacy_Statement.pdf#page=1",
+    "finding": "The historical DRS statement describes possible sharing with service providers, vendors, partners and clients.",
+    "gap": "Historical scope only. Obtain current product-specific agreements and subprocessors. No particular relationship inferred.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "privacy",
+      "data sharing"
+    ]
+  },
+  {
+    "group": "bureaus",
+    "name": "TransUnion Platform Integration",
+    "category": "Vendor channel contact",
+    "url": "https://techservices.transunion.com/contact-us/request-info-vendors",
+    "finding": "Official business intake for Platform Integration Management.",
+    "gap": "Form only. No access requested or granted.",
+    "reviewed": "2026-12-15",
+    "features": [
+      "B2B",
+      "contact form"
+    ]
+  }
+]

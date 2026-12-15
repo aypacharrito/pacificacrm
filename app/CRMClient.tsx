@@ -15,7 +15,7 @@ import {DialerLayout,DialerLayoutMenu,DialerPanel,DialerQueueLabel} from "./comp
 import ReleaseUpdateNotice from "./components/ReleaseUpdateNotice";
 import WorkspaceChromeMetrics from "./components/WorkspaceChromeMetrics";
 import MobileNavigation from "./components/MobileNavigation";
-import {findTab,openableSite,sidebarTabs,type SidebarApp} from "./lib/workspace-layout";
+import {dealerTabs,findTab,openableSite,sidebarTabs,type SidebarApp} from "./lib/workspace-layout";
 import SettingsHeading from "./components/SettingsHeading";
 import SettingsUpdateCheck from "./components/SettingsUpdateCheck";
 import GmailTriagePanel from "./components/GmailTriagePanel";
@@ -103,6 +103,7 @@ import {scanDocumentLocally} from "./lib/local-document-scanner";
 import ViewSkeleton from "./components/ViewSkeleton";
 
 const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()=> <ViewSkeleton label="Loading phone settings" variant="panel"/>});
+const FinanceDesk=dynamic(()=>import("./components/FinanceDesk"),{loading:()=> <ViewSkeleton label="Loading finance" variant="list"/>});
 const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <ViewSkeleton label="Loading Miner" variant="list"/>});
 const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <ViewSkeleton label="Loading mail" variant="list"/>});
 const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <ViewSkeleton label="Loading messages" variant="list"/>});
@@ -176,7 +177,7 @@ type DialerScope="crm"|"miner-personal-auto"|"miner-home"|"miner-commercial";
 type Lead = ContactCallDetection & { backupReplyDisabled?:boolean; notesUpdatedAt?:string; replyReviews?:import("./lib/reply-interest").ReplyReviews;workflowUpdatedAt?:string; quoteRequests?:QuoteRequestEvidence[];quoteDetailsUpdatedAt?:string; deletedAt?:string;deletionUpdatedAt?:string;id:number; name:string; phone:string; city:string; status:string; email:string; stage:string; outcome:string; notes:string; followUp:string; followUpUtc?:string; doNotCall:boolean; lastContact:string; line:LeadLine; queueOverride?:boolean; source:string; leadCost:number; product:string; sourceDisposition:string; importedAt:string; vendorId?:string; sourceSyncStatus?:string; providerUpdatedAt?:string; address?:string; state?:string; zip?:string; territory?:string; brand?:string; profileName?:string; received?:string; returnStatus?:string; employeeCount?:string; searchPro?:string; extraFields?:Record<string,string>; csvFileName?:string; csvUpdatedAt?:string; importedFields?:Record<string,string>; smsConsent?:boolean; smsOptOut?:boolean; lastSmsAt?:string; emailConsent?:boolean; emailOptOut?:boolean; lastEmailAt?:string; communications?:StoredCommunication[]; attempts?:number; lastAttemptAt?:string; lastConnectedAt?:string; priorityOverride?:"auto"|"high"|"low"; assignedTo?:string; estimatedValue?:number; closedRevenue?:number; closedAt?:string; automationEnabled?:boolean; automationSequenceId?:string; automationStep?:number; automationNextAt?:string; automationStatus?:string; automationDeliveryFailures?:number; automationLastError?:string; automationDeadLetterAt?:string; automationUpdatedAt?:string; lastInboundAt?:string; clientStatus?:"active"|"inactive"; dateOfBirth?:string; policyNumber?:string; policyEffectiveDate?:string; policyExpirationDate?:string; renewalDate?:string; policyPremium?:number; policyTermMonths?:number; clientReminderKeys?:string[]; licenseNumber?:string; licenseState?:string; licenseExpiration?:string; vin?:string; vehicle?:string };
 const MemberStudio=dynamic(()=>import("./components/MemberStudio"),{ssr:false});
 const Vyra=dynamic(()=>import("./components/InstagramWorkspace"),{ssr:false});
-type View = "vyra" | "arbitrage" | "trading" | "cove" | "office" | "today" | "dialer" | "leads" | "miner" | "messages" | "connected-mail" | "quoter" | "quotes" | "clients" | "activity" | "settings" | "app";
+type View = "finance" | "inventory" | "deals" | "credit" | "loans" | "finance-documents" | "funding" | "vyra" | "arbitrage" | "trading" | "cove" | "office" | "today" | "dialer" | "leads" | "miner" | "messages" | "connected-mail" | "quoter" | "quotes" | "clients" | "activity" | "settings" | "app";
 type SettingsSection = "accounts" | "billing" | "workspace" | "appearance" | "team" | "phone" | "integrations" | "system";
 type NewLeadDraft={name:string;phone:string;email:string;city:string;address:string;state:string;zip:string;product:string;source:string;leadCost:string;dateOfBirth:string;licenseNumber:string;licenseState:string;licenseExpiration:string;policyNumber:string;policyEffectiveDate:string;policyExpirationDate:string;policyPremium:string;policyTermMonths:string;vin:string;vehicle:string;documentType:string;documentFields:Record<string,string>};
 const emptyNewLead:NewLeadDraft={name:"",phone:"",email:"",city:"",address:"",state:"",zip:"",product:"",source:"Manual",leadCost:"",dateOfBirth:"",licenseNumber:"",licenseState:"",licenseExpiration:"",policyNumber:"",policyEffectiveDate:"",policyExpirationDate:"",policyPremium:"",policyTermMonths:"",vin:"",vehicle:"",documentType:"",documentFields:{}};
@@ -479,6 +480,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         const query=new URLSearchParams(window.location.search);
         if(query.has("instagram")){setView("vyra");setToast(query.get("instagram")==="connected"?"Instagram connected":"Instagram connection was not completed")}else if(query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")||"");setSettingsSection("integrations");setView("settings");
+        }else if(query.has("finance")&&isOwner&&(isPlatformOwner&&memberId===workspaceId||localProfile.industry==="automotive")){
+          setView(isPlatformOwner&&memberId===workspaceId?"finance":"credit");
         }else if(query.has("quoter")){
           setQuoterMounted(true);setView("quoter");
         }else if(query.has("connectedMail")){
@@ -487,6 +490,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
           const day=query.get("day")||"";
           setLinkedEvent({source:query.get("connectedEvent")||undefined,day:/^\d{4}-\d{2}-\d{2}$/.test(day)?day:undefined,item:query.get("appointment")||undefined});
           setView("office");
+        }else if(localProfile.industry==="automotive"&&!localProfile.sidebarLayout.items.length){
+          setView("leads");
         }else if(localProfile.industry==="legal"||localProfile.industry==="tax"){
           const first=sidebarTabs(localProfile.sidebarLayout,undefined,localProfile.industry).find(t=>!t.hidden&&["clients","office","today","leads"].includes(t.id));
           setView((first?.id as View)||"clients");
@@ -507,7 +512,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     void hydrate();
     window.addEventListener("online",reconnect);
     return()=>{canceled=true;controller.abort();clearTimeout(retryTimer);window.removeEventListener("online",reconnect)};
-  },[clerkEnabled,isOwner,workspaceId,workspaceLoadAttempt]);
+  },[clerkEnabled,isOwner,isPlatformOwner,memberId,workspaceId,workspaceLoadAttempt]);
   useEffect(()=>{
     flushLocalSaveRef.current=null;
     if(!workspaceHydrated)return;
@@ -1349,7 +1354,9 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [quoteReviewOpen,setQuoteReviewOpen]=useState(false);
   const {t}=useLanguage();
   // The sidebar is arranged by Cove (order, names, hidden tabs, added websites); see lib/workspace-layout.ts.
-  const sidebar=useMemo(()=>sidebarTabs(workspaceProfile.sidebarLayout,id=>platformToolOn(id,enabledTools,isPlatformOwner),workspaceProfile.industry),[workspaceProfile.industry,workspaceProfile.sidebarLayout,isPlatformOwner,enabledTools]);
+  const financeAdmin=isPlatformOwner&&memberId===workspaceId;
+  const dealerAccess=workspaceProfile.industry==="automotive"&&isOwner&&!financeAdmin;
+  const sidebar=useMemo(()=>sidebarTabs(workspaceProfile.sidebarLayout,id=>dealerTabs.includes(id)?dealerAccess:platformToolOn(id,enabledTools,isPlatformOwner),workspaceProfile.industry,financeAdmin),[financeAdmin,dealerAccess,workspaceProfile.industry,workspaceProfile.sidebarLayout,isPlatformOwner,enabledTools]);
   const shownTabs=sidebar.filter(tab=>!tab.hidden);
   const nav:[View|string,string,string][]=shownTabs.map(tab=>[tab.id,tab.label,tab.icon]);
   const tabActive=(id:string)=>view==="app"?appTab?.id===id:view===id;
@@ -1357,7 +1364,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const mobileItems = [...nav,["cove",visibleAssistantName,"spark"] as [View,string,string],...(isOwner||clerkEnabled?[["settings","Settings","gear"] as [View,string,string]]:[])]
     .map(([id,label,icon])=>({id,label:t(label),icon:id==="cove"?<CoveMark size={20}/>:<Icon name={icon}/> }));
   const navRow=view==="cove"?nav.length:nav.findIndex(([id])=>tabActive(id));
-  const clientOffice=workspaceProfile.industry==="legal"||workspaceProfile.industry==="tax";
+  const clientOffice=view==="finance"||workspaceProfile.industry==="automotive"||workspaceProfile.industry==="legal"||workspaceProfile.industry==="tax";
   const quoterVisible=shownTabs.some(tab=>tab.id==="quoter");
   const billingWorkspace=userRole==="owner"&&workspaceId===memberId&&workspaceHydrated?workspaceId:undefined;
   const cases=useClientCases(workspaceId,workspaceHydrated&&clientOffice,workspaceProfile.industry);
@@ -1620,6 +1627,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
       {view==="leads"&&<div className="page-view crm-view"><header className="module-bar"><h1>{t("Contacts")}</h1><div className="module-actions"><button className="secondary" disabled={scanBusy} onClick={()=>scanInputRef.current?.click()}><Icon name="camera"/> {scanBusy?"Reading…":"Scan document"}</button><button className="secondary" onClick={()=>inputRef.current?.click()}><Icon name="upload"/> Import CSV</button><button className="secondary" disabled={!filteredLeads.length} title="Export contacts in this queue matching the current filters" onClick={()=>{downloadContactsCsv(contactsCsv(filteredLeads),`pacifica-${activeLine}-${new Date().toISOString().slice(0,10)}.csv`);setToast(`${filteredLeads.length} contacts exported`)}}><Icon name="download"/> Export CSV ({filteredLeads.length})</button><button className="primary" onClick={openNewLead}>+ Add lead</button></div></header>{isOwner&&<LeadCampaignPanel/>}{importReport&&<div className="import-hint" role="status"><span><i/>Import summary</span><p>{importReport}</p></div>}<div className="crm-summary five"><article><span>Contacts</span><b>{lineLeads.length}</b></article><article><span>Lead spend</span><b>${lineLeads.reduce((total,leadItem)=>total+leadItem.leadCost,0).toFixed(0)}</b></article><article><span>Follow-ups</span><b>{dueLeadCount}</b></article><article><span>Appointments</span><b>{lineLeads.filter(l=>l.stage==="Appointment").length}</b></article><article><span>Call attempts</span><b>{lineLeads.reduce((total,item)=>total+(item.attempts||0),0)}</b></article></div><div className="crm-tools"><div className="crm-search-shell"><Icon name="search"/><input className="crm-search-input" value={search} onChange={e=>{setSearch(e.target.value);setContactPage({key:"",page:0})}} type="search" aria-label="Search contacts" placeholder="Search name, phone or email"/></div><div className="contact-filter-fields"><label><span>Source</span><select aria-label="Filter by source" value={sourceFilter} onChange={e=>{setSourceFilter(e.target.value);setContactPage({key:"",page:0})}}>{sourceOptions.map(source=><option key={source}>{source}</option>)}</select></label><label><span>Owner</span><select aria-label="Filter by owner" value={ownerFilter} onChange={e=>{setOwnerFilter(e.target.value);setContactPage({key:"",page:0})}}>{ownerOptions.map(owner=><option key={owner}>{owner}</option>)}</select></label><label><span>Stage</span><select aria-label="Filter by contact stage" value={stageFilter} onChange={e=>{setStageFilter(e.target.value);setContactPage({key:"",page:0})}}><option>All stages</option><option>New lead</option><option>Follow-up</option><option>Appointment</option><option>Quoted</option><option>Closed</option></select></label><label><span>Sort</span><select aria-label="Sort contacts" value={leadSort} onChange={e=>{setLeadSort(e.target.value);setContactPage({key:"",page:0})}}><option value="Next best">Recommended order</option><option>Newest</option><option>Follow-up due</option><option>Recently attempted</option><option>Name</option></select></label></div></div><div className="table-card crm-table smart-table"><div className="table-head"><span>Contact & priority</span><span>Source & owner</span><span>Stage</span><span>Last result</span><span>Next follow-up</span></div>{contactRows}{!filteredLeads.length&&<div className="empty-state">No matching contacts</div>}{filteredLeads.length>100&&<footer className="contact-pagination"><span>{contactOffset+1}–{Math.min(contactOffset+100,filteredLeads.length)} of {filteredLeads.length}</span><div><button type="button" aria-label="Previous contacts" disabled={contactPageIndex===0} onClick={()=>setContactPage({key:contactPageKey,page:contactPageIndex-1})}>Previous</button><button type="button" aria-label="Next contacts" disabled={contactOffset+100>=filteredLeads.length} onClick={()=>setContactPage({key:contactPageKey,page:contactPageIndex+1})}>Next</button></div></footer>}</div></div>}
 
+      {workspaceHydrated&&(view==="finance"&&financeAdmin&&enabledTools.finance||dealerTabs.includes(view)&&dealerAccess)&&<div className="page-view"><FinanceDesk key={workspaceId+":"+view} workspace={workspaceId} admin={financeAdmin} entry={view} brand={workspaceProfile.businessName}/></div>}
       {view==="miner"&&isPlatformOwner&&enabledTools.miner&&<><MinerStudio onOpen={setSelectedLead} readOnly={userRole==="agent"} initialKind={workspaceProfile.industry==="real-estate"?"real-estate":"auto"} onProspects={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))}/>{workspaceProfile.mode==="insurance"&&<details className="miner-advanced"><summary>Phone queues & licensed feeds</summary><MinerPanel mode={minerMode} onMode={setMinerMode} prospects={minerLeads} dialing={dialing} activeScope={dialerScope} onStart={startMinerDialer} onCall={callLeadById} onOpen={setSelectedLead} onResults={items=>setLeads(current=>mergeIncomingContacts(current,normalizeSavedLeads(items)))} autoFeed={workspaceProfile.minerAutoFeed} onAutoFeedChange={minerAutoFeed=>setWorkspaceProfile(profile=>({...profile,minerAutoFeed}))}/></details>}</>}
 
       {((quoterVisible&&quoterMounted)||view==="quoter")&&<div hidden={view!=="quoter"} className="page-view"><CarrierWorkspace line={workspaceProfile.mode==="insurance"?activeLine:undefined} dark={resolvedAppearance==="dark"} carriers={carrierList} contacts={activeWorkspaceLeads} key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} visible={view==="quoter"&&!assistantOpen&&!folderOpen&&!showNewLead&&!activeLead&&!incomingCall&&!postCallLeadId} request={quoterRequest}/></div>}

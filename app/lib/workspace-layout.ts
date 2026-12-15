@@ -14,6 +14,13 @@ export const builtInTabs = [
   {id:'clients', label:'Clients', icon:'shield', aliases:['policies', 'book of business', 'clientes']},
   {id:'activity', label:'Reports', icon:'chart', aliases:['report', 'call log', 'stats', 'reportes']},
   {id:'quotes', label:'Industry Tools', icon:'shield', aliases:['tools', 'industry tool']},
+  {id:'finance', label:'Finance', icon:'money', aliases:['pacifica finance']},
+  {id:'inventory', label:'Inventory', icon:'list', aliases:['vehicles']},
+  {id:'deals', label:'Deals', icon:'exchange', aliases:['deal desk']},
+  {id:'credit', label:'Credit', icon:'shield', aliases:['credit checks']},
+  {id:'loans', label:'Loans', icon:'money', aliases:['auto loans']},
+  {id:'finance-documents', label:'Documents', icon:'list', aliases:['finance documents']},
+  {id:'funding', label:'Funding', icon:'chart', aliases:['funding status']},
   {id:'vyra', label:'Vyra', icon:'film', aliases:['vira','marketing studio','trial reels']},
   {id:'trading', label:'AI Trading', icon:'money', aliases:['trading','paper trading']},
   {id:'arbitrage', label:'AI Arbitrage', icon:'exchange', aliases:['arbitrage']},
@@ -93,20 +100,28 @@ export type SidebarTab = {id:string; label:string; defaultLabel:string; icon:str
 
 /** Every tab in sidebar order, hidden ones included. `available` limits built-in tabs (Miner, Industry Tools are
  *  plan features); tabs the layout doesn't mention keep their usual place at the end, so new Pacifica tabs show up. */
-export function sidebarTabs(rawLayout:unknown, available:(id:string)=>boolean = () => true, industry?:string):SidebarTab[] {
+export const dealerTabs = ['inventory','deals','credit','loans','finance-documents','funding'];
+export function sidebarTabs(rawLayout:unknown, available:(id:string)=>boolean = () => true, industry?:string, financeAdmin=false):SidebarTab[] {
   const layout = cleanSidebarLayout(rawLayout);
   const tab = (id:string, entry?:SidebarEntry):SidebarTab|null => {
     const base = builtInTabs.find(item => item.id === id);
+    const dealer=industry==='automotive';
+    if(id==='finance'&&!financeAdmin || dealerTabs.includes(id)&&(!dealer||financeAdmin))return null;
     const office=industry==='legal'||industry==='tax';
-    const optional=industry&&industry!=='insurance'&&(id==='quoter'||id==='quotes')||office&&['miner','dialer'].includes(id);
+    const optional=industry&&industry!=='insurance'&&(id==='quoter'||id==='quotes')||(office||dealer)&&['miner','dialer'].includes(id)||dealer&&id==='clients';
     const hidden=entry?.visibility ? entry.visibility==='hide' : Boolean(optional)|| (entry?.hidden ?? ['vyra','trading','arbitrage'].includes(id));
-    if (base) return available(id) ? {id, label:entry?.label || base.label, defaultLabel:base.label, icon:base.icon, hidden, app:null} : null;
+    if (base) return available(id) ? {id, label:entry?.label || (dealer&&id==='leads'?'Customers':base.label), defaultLabel:dealer&&id==='leads'?'Customers':base.label, icon:base.icon, hidden, app:null} : null;
     const app = layout.apps.find(item => item.id === id);
     return app ? {id, label:entry?.label || app.name, defaultLabel:app.name, icon:'window', hidden:Boolean(entry?.hidden), app} : null;
   };
   const listed = layout.items.map(entry => tab(entry.id, entry));
   const rest = [...builtInTabs.map(item => item.id), ...layout.apps.map(app => app.id)].filter(id => !layout.items.some(entry => entry.id === id)).map(id => tab(id));
   const result=[...listed, ...rest].filter((item):item is SidebarTab => Boolean(item));
+  if(!layout.items.length&&industry==='automotive'){
+    const order=['leads',...dealerTabs,'finance','office','messages','connected-mail','today','activity'];
+    const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
+    result.sort((a,b)=>rank(a.id)-rank(b.id));
+  }
   if(!listed.length&&(industry==='legal'||industry==='tax')){
     const order=['clients','office','messages','connected-mail','leads','today','activity'];
     const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
@@ -163,7 +178,7 @@ export type LayoutChange = {layoutAction:LayoutAction|null; target:string|null; 
 export function planLayoutChange(rawLayout:unknown, change:LayoutChange,industry?:string):{layout:SidebarLayout; summary:string; warning:string} {
   const layout = cleanSidebarLayout(rawLayout);
   const all = sidebarTabs(layout,undefined,industry);
-  const entries = ():SidebarEntry[] => all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden, visibility:layout.items.find(item=>item.id===tab.id)?.visibility}));
+  const entries = ():SidebarEntry[] => [...all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden, visibility:layout.items.find(item=>item.id===tab.id)?.visibility})),...layout.items.filter(entry=>!all.some(tab=>tab.id===entry.id))];
   const pick = () => {
     const id = findTab(change.target, all);
     const tab = id ? all.find(item => item.id === id) : null;
