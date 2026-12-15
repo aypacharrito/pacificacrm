@@ -307,7 +307,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     const carrierTarget = !images.length && !pageContexts.length ? quoterIntent(typed, carriers) : null;
     if (onQuoter && carrierTarget) {setPrompt("");onQuoter(carrierTarget);return;}
     // "Open Reports", "go to Instagram": any sidebar tab, Settings, or a website opens at once, without the AI.
-    const tabTarget = onOpenTab && !images.length && !pageContexts.length ? openTabIntent(typed, sidebarTabs(profile.sidebarLayout)) : null;
+    const tabTarget = onOpenTab && !images.length && !pageContexts.length ? openTabIntent(typed, sidebarTabs(profile.sidebarLayout,undefined,profile.industry)) : null;
     if (onOpenTab && tabTarget && onOpenTab(tabTarget,typed)) {setPrompt("");return;}
     const todayQuestion = typed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f¿?¡!.]/g, "").trim();
     // "Start calling" in Cove opens the AI dialer on the Dialer page (it replaced the Ava Autopilot button).

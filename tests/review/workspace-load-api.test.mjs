@@ -76,3 +76,38 @@ test('a storage that cannot run scripts falls back to a plain read instead of fa
  const etag=(await GET(request())).headers.get('etag');
  assert.equal((await GET(new Request(request(),{headers:{'If-None-Match':etag}}))).status,304);
 });
+
+test('encrypted client balances require the owner and active contact, isolate clients and reject stale receipts', async t=>{
+ setup(t,{KV_REST_API_URL:'https://fake.invalid',KV_REST_API_TOKEN:'fixture'});
+ const key=process.env.WORKSPACE_ENCRYPTION_KEY;
+ t.after(()=>{if(key===undefined)delete process.env.WORKSPACE_ENCRYPTION_KEY;else process.env.WORKSPACE_ENCRYPTION_KEY=key});
+ process.env.WORKSPACE_ENCRYPTION_KEY='ce'.repeat(32);
+ const api=await import('../../app/api/crm/balances/route.ts');
+ const rows=new Map(),people=[{id:1,importedAt:'start'},{id:2,importedAt:'start'}];
+ t.mock.method(globalThis,'fetch',async(url,{body})=>{
+  assert.equal(url,'https://fake.invalid');
+  const [op,...a]=JSON.parse(body);
+  if(op==='GET')return Response.json({result:a[0].includes(':workspace:')?JSON.stringify({leads:people,callLogs:[]}):rows.get(a[0])??null});
+  assert.equal(op,'EVAL');
+  const [,count,client,office,c1,c2,slot,value]=a;
+  assert.equal(count,2);
+  if(c1!==(rows.get(client)||'')||c2!==(rows.get(office)||''))return Response.json({result:0});
+  rows.set(slot===1?client:office,value);return Response.json({result:1});
+ });
+ const call=(id=1,body)=>api[body?'POST':'GET'](new Request('https://example.invalid/api/crm/balances?client='+id,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-pacifica-workspace':'tenant','x-contact-stamp':'start'},body:body&&JSON.stringify(body)}));
+ globalThis.workspaceAccess.accountUserId='other';
+ assert.equal((await call()).status,403);
+ globalThis.workspaceAccess.accountUserId='tenant';
+ const first=await call();assert.match(first.headers.get('cache-control'),/no-store/);
+ const charge={revision:(await first.json()).revision,change:{action:'entry',kind:'fee',amount:1234,description:'Sensitive detail'}};
+ const updated=await (await call(1,charge)).json();
+ assert.equal(updated.ledger.entries[0].amount,1234);
+ assert.equal((await call(1,charge)).status,409);
+ assert.equal((await (await call(2)).json()).ledger.entries.length,0);
+ const style={action:'branding',branding:{recipient:'Test name',link:'',logo:''}};
+ assert.equal((await call(1,{revision:updated.revision,change:style})).status,200);
+ assert.equal((await (await call(2)).json()).branding.recipient,'Test name');
+ assert.ok([...rows.values()].every(r=>r.startsWith('pfenc:v1:')&&!r.includes('Sensitive detail')&&!r.includes('Test name')));
+ people[0].deletedAt='2026-12-10';assert.equal((await call()).status,409);
+ delete process.env.WORKSPACE_ENCRYPTION_KEY;assert.equal((await call()).status,503);
+});

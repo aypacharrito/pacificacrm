@@ -8,10 +8,10 @@ export const COVE_INSTRUCTIONS_MAX=12000;
 
 // PACIFICA_VERTICAL_PLATFORM_V1
 export type WorkspaceMode="sales"|"insurance";
-export type WorkspaceIndustry="general"|"insurance"|"automotive"|"home-services"|"legal"|"real-estate"|"financial-services"|"health-beauty"|"custom";
+export type WorkspaceIndustry="general"|"insurance"|"automotive"|"home-services"|"legal"|"tax"|"real-estate"|"financial-services"|"health-beauty"|"custom";
 export type OutreachTone="professional-friendly"|"casual"|"concise"|"consultative"|"luxury";
 export type WorkspaceAppearance="light"|"dark"|"system";
-const workspaceIndustries=new Set<WorkspaceIndustry>(["general","insurance","automotive","home-services","legal","real-estate","financial-services","health-beauty","custom"]);
+const workspaceIndustries=new Set<WorkspaceIndustry>(["general","insurance","automotive","home-services","legal","tax","real-estate","financial-services","health-beauty","custom"]);
 export type WorkspaceDisplaySize="comfortable"|"large"|"extra-large";
 export type CommunicationTemplate={id:string;name:string;channel:"sms"|"email";subject:string;body:string;updatedAt:string};
 export type AutomationChannel="sms"|"email"|"task";
@@ -204,7 +204,8 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
   const rawMiner=profile.minerAutoFeed&&typeof profile.minerAutoFeed==="object"?profile.minerAutoFeed as Partial<MinerAutoFeedSettings>:{};
   return {
     mode:profile.mode==="insurance"?"insurance":"sales",
-    industry:workspaceIndustries.has(profile.industry as WorkspaceIndustry)?profile.industry as WorkspaceIndustry:profile.mode==="insurance"?"insurance":"general",
+    industry:profile.mode==="insurance"&&profile.industry==="general"?"insurance":
+      profile.industry==="financial-services"&&/^(tax preparation \/ accounting|tax(es| office| preparation)?|accounting|cpa)$/i.test(String(profile.businessTypeLabel||"").trim())?"tax":workspaceIndustries.has(profile.industry as WorkspaceIndustry)?profile.industry as WorkspaceIndustry:profile.mode==="insurance"?"insurance":"general",
     onboardingCompleted:profile.onboardingCompleted===true||Boolean(String(profile.businessName||"").trim()||String(profile.businessDescription||"").trim()||(Array.isArray(profile.productsServices)&&profile.productsServices.length)),
     businessTypeLabel:String(profile.businessTypeLabel||"").trim().slice(0,120),
     customerType:profile.customerType==="consumer"||profile.customerType==="business"?profile.customerType:"both",

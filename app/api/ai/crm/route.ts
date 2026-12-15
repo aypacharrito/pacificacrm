@@ -124,7 +124,7 @@ export async function POST(request:Request){
     const composer={channel:review.channel,audience:review.audience,selectedCount:review.selected.length,eligibleCount:review.available.length,scopeCount:review.scope.length,draft:previousDraft?.text||'',subject:previousDraft?.subject||''};
     const recentCalls=(Array.isArray(body.recentCalls)?body.recentCalls:[]).slice(0,100).map(call=>({name:clean(call.name,100)||"Unknown",startedAt:clean(call.startedAt,50),duration:Math.max(0,Number(call.duration)||0),outcome:clean(call.outcome,80),status:clean(call.status,100),source:clean(call.source,100)}));
     // Plain sidebar changes ("add Trading to our sidebar") don't need the AI, so they work even when it's down.
-    const sidebarStep=!images.length&&!documents.length&&!pageContexts.length?sidebarRequest(prompt,profile.sidebarLayout):null;
+    const sidebarStep=!images.length&&!documents.length&&!pageContexts.length?sidebarRequest(prompt,profile.sidebarLayout,profile.industry):null;
     if(sidebarStep){
       const change:CoveChange={kind:'sidebar',setting:null,value:null,carrierAction:null,carrierId:null,carrierName:null,url:sidebarStep.url,templateAction:null,templateId:null,name:sidebarStep.name,channel:null,subject:null,body:null,sequenceId:null,active:null,stopOnReply:null,layoutAction:sidebarStep.layoutAction,target:sidebarStep.target,position:sidebarStep.position};
       const empty={priorities:[],actions:[],draft:"",createLead:null,coveChanges:[] as CoveChange[]};

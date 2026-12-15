@@ -85,3 +85,31 @@ test('source-bound provisional date stays visible after an unsuccessful manual r
  assert.equal(caseCalendar(later.cases)[0].reminderState,'off');
  await assert.rejects(apply({action:'check',result:'Verified by government',source:hearing.source}),/listed/);
 });
+
+test('tax years have separate encrypted files, require sources and invalidate stale calculations',async t=>{
+ const {load,apply}=setup(t);
+ const legal=await apply(create);
+ const tax=async change=>{
+  const store=await load({...owner,industry:'tax'});
+  const {revision,cases}=store.read();
+  return store.apply({leadId:41,stamp:'stamp',revision,caseId:cases[0]?.id,change});
+ };
+ const start={action:'create',type:'Form 1040',year:2026,owner:'Reviewer'};
+ const first=await tax(start);
+ assert.equal(first.cases.length,1);
+ assert.equal(first.cases[0].year,2026);
+ await assert.rejects(tax(start),/distinct/);
+ await assert.rejects(tax({action:'stage',stage:'Accepted externally'}),/receipt/);
+ await assert.rejects(tax({action:'check'}),/Unavailable/);
+ const source=(await tax({...scan,kind:'W-2'})).cases[0].files[0];
+ const draft={action:'tax',draft:{confirmed:true,filing:'Single',w2:[{source:source.id,wages:6610000,withheld:600000}]}};
+ assert.ok((await tax(draft)).cases[0].draft.confirmed);
+ await assert.rejects(apply(draft),/worksheet/);
+ const other={...scan,kind:'1099',bytes:Buffer.from('%PDF-second fixture').toString('base64')};
+ assert.equal((await tax(other)).cases[0].draft.confirmed,false);
+ await assert.rejects(tax(draft),/worksheet/);
+ const prior=await tax({...start,year:2025});
+ assert.equal(prior.cases.length,2);
+ assert.equal(prior.cases[0].files.length,0);
+ assert.deepEqual((await load()).read(),legal);
+});

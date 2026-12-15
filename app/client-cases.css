@@ -50,3 +50,11 @@
 html[data-theme] body .app-shell[data-pacifica-workspace] .legal-drawer .case-record small{font-size:13px!important;line-height:1.4!important}
 html[data-theme] body .app-shell[data-pacifica-workspace] .legal-drawer .case-record button{min-height:34px;font-size:14px!important}
 html[data-theme] body .app-shell[data-pacifica-workspace] .legal-drawer .case-record button.case-row{padding:6px 4px}
+.legal-drawer .case-record .fee-actions{flex-wrap:wrap;justify-content:flex-start;gap:4px 20px}
+.legal-drawer .case-record a{color:var(--a-blue);font-size:14px;overflow-wrap:anywhere}
+.legal-drawer .case-record .case-editor label:has(input[type=checkbox]){display:flex;gap:10px;align-items:center}
+.legal-drawer .case-editor label>input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--a-blue)}
+.legal-drawer .balance-record textarea{width:100%;font:inherit;line-height:1.5;resize:vertical}
+.legal-drawer .balance-record .case-line strong{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.legal-drawer .case-record .case-group>.case-editor{padding:0}
+.legal-drawer .case-tabs button{overflow-wrap:anywhere;min-width:0}

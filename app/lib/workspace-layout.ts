@@ -24,7 +24,7 @@ const builtInIds = new Set<string>(builtInTabs.map(tab => tab.id));
 const otherPlaces = [{id:'settings', aliases:['settings', 'preferences', 'integrations', 'configuracion']}, {id:'cove', aliases:['cove', 'assistant', 'ai']}] as const;
 
 export type SidebarApp = {id:string; name:string; url:string};
-export type SidebarEntry = {id:string; label:string; hidden:boolean};
+export type SidebarEntry = {id:string; label:string; hidden:boolean; visibility?:'show'|'hide'};
 export type SidebarLayout = {items:SidebarEntry[]; apps:SidebarApp[]};
 export const defaultSidebarLayout:SidebarLayout = {items:[], apps:[]};
 export const SIDEBAR_APPS_MAX = 20;
@@ -84,7 +84,7 @@ export function cleanSidebarLayout(raw:unknown):SidebarLayout {
     if (!item || typeof item !== 'object') continue;
     const id = String(item.id || '');
     if ((!builtInIds.has(id) && !appIds.has(id)) || items.some(entry => entry.id === id)) continue;
-    items.push({id, label:text(item.label, 40), hidden:item.hidden === true});
+    items.push({id, label:text(item.label, 40), hidden:item.hidden === true,...(item.visibility==="show"||item.visibility==="hide"?{visibility:item.visibility}:{})});
   }
   return {items, apps};
 }
@@ -93,17 +93,26 @@ export type SidebarTab = {id:string; label:string; defaultLabel:string; icon:str
 
 /** Every tab in sidebar order, hidden ones included. `available` limits built-in tabs (Miner, Industry Tools are
  *  plan features); tabs the layout doesn't mention keep their usual place at the end, so new Pacifica tabs show up. */
-export function sidebarTabs(rawLayout:unknown, available:(id:string)=>boolean = () => true):SidebarTab[] {
+export function sidebarTabs(rawLayout:unknown, available:(id:string)=>boolean = () => true, industry?:string):SidebarTab[] {
   const layout = cleanSidebarLayout(rawLayout);
   const tab = (id:string, entry?:SidebarEntry):SidebarTab|null => {
     const base = builtInTabs.find(item => item.id === id);
-    if (base) return available(id) ? {id, label:entry?.label || base.label, defaultLabel:base.label, icon:base.icon, hidden:entry?.hidden ?? ['vyra','trading','arbitrage'].includes(id), app:null} : null;
+    const office=industry==='legal'||industry==='tax';
+    const optional=industry&&industry!=='insurance'&&(id==='quoter'||id==='quotes')||office&&['miner','dialer'].includes(id);
+    const hidden=entry?.visibility ? entry.visibility==='hide' : Boolean(optional)|| (entry?.hidden ?? ['vyra','trading','arbitrage'].includes(id));
+    if (base) return available(id) ? {id, label:entry?.label || base.label, defaultLabel:base.label, icon:base.icon, hidden, app:null} : null;
     const app = layout.apps.find(item => item.id === id);
     return app ? {id, label:entry?.label || app.name, defaultLabel:app.name, icon:'window', hidden:Boolean(entry?.hidden), app} : null;
   };
   const listed = layout.items.map(entry => tab(entry.id, entry));
   const rest = [...builtInTabs.map(item => item.id), ...layout.apps.map(app => app.id)].filter(id => !layout.items.some(entry => entry.id === id)).map(id => tab(id));
-  return [...listed, ...rest].filter((item):item is SidebarTab => Boolean(item));
+  const result=[...listed, ...rest].filter((item):item is SidebarTab => Boolean(item));
+  if(!listed.length&&(industry==='legal'||industry==='tax')){
+    const order=['clients','office','messages','connected-mail','leads','today','activity'];
+    const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
+    result.sort((a,b)=>rank(a.id)-rank(b.id));
+  }
+  return result;
 }
 
 /** A tab, a place (Settings, Cove) or a sidebar website by its id, current name, usual name or a common word for it. */
@@ -151,10 +160,10 @@ export type LayoutAction = 'add-app'|'remove-app'|'rename'|'hide'|'show'|'move'|
 export type LayoutChange = {layoutAction:LayoutAction|null; target:string|null; name:string|null; url:string|null; position:number|null};
 
 /** Check one sidebar change and return the new layout and a plain-English line. Throws a message for the owner. */
-export function planLayoutChange(rawLayout:unknown, change:LayoutChange):{layout:SidebarLayout; summary:string; warning:string} {
+export function planLayoutChange(rawLayout:unknown, change:LayoutChange,industry?:string):{layout:SidebarLayout; summary:string; warning:string} {
   const layout = cleanSidebarLayout(rawLayout);
-  const all = sidebarTabs(layout);
-  const entries = ():SidebarEntry[] => all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden}));
+  const all = sidebarTabs(layout,undefined,industry);
+  const entries = ():SidebarEntry[] => all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden, visibility:layout.items.find(item=>item.id===tab.id)?.visibility}));
   const pick = () => {
     const id = findTab(change.target, all);
     const tab = id ? all.find(item => item.id === id) : null;
@@ -191,12 +200,12 @@ export function planLayoutChange(rawLayout:unknown, change:LayoutChange):{layout
     }
     if (tab.hidden) throw Error(`${tab.label} is already hidden.`);
     if (all.filter(item => !item.hidden && item.id !== tab.id).length < 1) throw Error('Keep at least one tab in the sidebar.');
-    return {layout:{items:entries().map(item => item.id === tab.id ? {...item, hidden:true} : item), apps:layout.apps},
+    return {layout:{items:entries().map(item => item.id === tab.id ? {...item, hidden:true,visibility:'hide' as const} : item), apps:layout.apps},
       summary:`Hide ${tab.label} from the sidebar`, warning:tab.app ? '' : `Nothing is deleted. Ask Cove to “open ${tab.label}” or “show ${tab.label} again” any time.`};
   }
   if (change.layoutAction === 'show') {
     if (!tab.hidden) throw Error(`${tab.label} is already in the sidebar.`);
-    return {layout:{items:entries().map(item => item.id === tab.id ? {...item, hidden:false} : item), apps:layout.apps}, summary:`Show ${tab.label} in the sidebar again`, warning:''};
+    return {layout:{items:entries().map(item => item.id === tab.id ? {...item, hidden:false,visibility:'show' as const} : item), apps:layout.apps}, summary:`Show ${tab.label} in the sidebar again`, warning:''};
   }
   if (change.layoutAction === 'rename') {
     const name = text(change.name, 40);
@@ -211,12 +220,13 @@ export function planLayoutChange(rawLayout:unknown, change:LayoutChange):{layout
     const next = entries();
     const from = next.findIndex(item => item.id === tab.id);
     const [moved] = next.splice(from, 1);
+    if(moved.hidden){moved.hidden=false;moved.visibility='show'}
     // Positions count the tabs people see, so "3" means third in the visible sidebar.
     const visible = next.filter(item => !item.hidden);
     const before = visible[Math.min(position, visible.length + 1) - 1];
     const at = before ? next.indexOf(before) : next.length;
     next.splice(at, 0, moved);
-    if (next.every((item, index) => item.id === entries()[index].id)) throw Error(`${tab.label} is already there.`);
+    if (!tab.hidden && next.every((item, index) => item.id === entries()[index].id)) throw Error(`${tab.label} is already there.`);
     const place = next.filter(item => !item.hidden).findIndex(item => item.id === tab.id) + 1;
     return {layout:{items:next, apps:layout.apps}, summary:`Move ${tab.label} to ${place === 1 ? 'the top' : 'position ' + place} of the sidebar`, warning:''};
   }
@@ -224,8 +234,8 @@ export function planLayoutChange(rawLayout:unknown, change:LayoutChange):{layout
 }
 
 /** What Cove sees: the sidebar as it is, with ids. */
-export function sidebarContext(rawLayout:unknown, available?:(id:string)=>boolean) {
-  return sidebarTabs(rawLayout, available).map((tab, index) => ({id:tab.id, name:tab.label, ...(tab.label !== tab.defaultLabel ? {usualName:tab.defaultLabel} : {}), position:index + 1,
+export function sidebarContext(rawLayout:unknown, available?:(id:string)=>boolean,industry?:string) {
+  return sidebarTabs(rawLayout, available,industry).map((tab, index) => ({id:tab.id, name:tab.label, ...(tab.label !== tab.defaultLabel ? {usualName:tab.defaultLabel} : {}), position:index + 1,
     ...(tab.hidden ? {hidden:true} : {}), ...(tab.app ? {website:tab.app.url} : {})}));
 }
 
@@ -266,13 +276,13 @@ const OWNER = '(?:the|our|my|el|la|mi|nuestra?) ';
  * "rename Clients to Policies", "move Quoter to the top", "reset the sidebar"). Handled without the AI so it works even
  * when the AI provider is down. Anything longer or less clear returns null and goes to the AI as before.
  */
-export function sidebarRequest(request:string, rawLayout:unknown):LayoutChange|null {
+export function sidebarRequest(request:string, rawLayout:unknown,industry?:string):LayoutChange|null {
   const value = words(request)
     .replace(/^(?:(?:hey|ok|okay|hi|yo) )?(?:cove )?/, '')
     .replace(/^(?:(?:please|can you|could you|would you|will you|can we|could we|i want to|i d like to|i would like to|lets|let s|go ahead and|puedes|podrias|por favor) )+/, '')
     .replace(/ (?:please|for me|now|real quick|thanks|thank you|por favor)$/, '');
   if (!value || value.split(' ').length > 14 || / and | then | y /.test(value)) return null;
-  const tabs = sidebarTabs(rawLayout);
+  const tabs = sidebarTabs(rawLayout,undefined,industry);
   const typed = /\bhttps:\/\/\S+/i.exec(request)?.[0]?.replace(/[.,!?)]+$/, '') || null;
   const target = (raw:string) => raw.replace(/^(?:a |an |the |my |our |mi |el |la )/, '').replace(/ (?:tab|page|section|app|website|site|account|pestana|pagina)s?$/, '').replace(/ (?:back|again|de nuevo)$/, '').trim();
   if (new RegExp(`^(?:reset|restore|put back|undo changes to|go back to the usual|restablece) ${OWNER}?${SIDEBAR_WORD}(?: to (?:normal|default|the default|pacifica s usual tabs))?$`).test(value))

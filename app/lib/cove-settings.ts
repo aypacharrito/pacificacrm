@@ -166,7 +166,7 @@ export function planCoveChange(profile:WorkspaceProfile, change:CoveChange, now 
     throw Error('Choose a template change.');
   }
   if (change.kind === 'sidebar') {
-    const step = planLayoutChange(profile.sidebarLayout, {layoutAction:change.layoutAction ?? null, target:change.target ?? null, name:change.name, url:change.url, position:change.position ?? null});
+    const step = planLayoutChange(profile.sidebarLayout, {layoutAction:change.layoutAction ?? null, target:change.target ?? null, name:change.name, url:change.url, position:change.position ?? null},profile.industry);
     return {patch:{sidebarLayout:step.layout}, summary:step.summary, warning:step.warning};
   }
   if (change.kind === 'sequence') {
@@ -205,7 +205,7 @@ export function coveSettingsContext(profile:WorkspaceProfile) {
     carriers:workspaceCarriers(profile.carrierPortals).map(carrier => ({id:carrier.id, name:carrier.name, url:carrier.url, addedByOwner:Boolean(carrier.custom), addressChanged:Boolean(carrier.changed)})),
     templates:profile.communicationTemplates.slice(0, 60).map(item => ({id:item.id, name:item.name, channel:item.channel})),
     sequences:profile.automationSequences.map(item => ({id:item.id, name:item.name, trigger:item.trigger, active:item.active, stopOnReply:item.stopOnReply})),
-    sidebar:sidebarContext(profile.sidebarLayout),
+    sidebar:sidebarContext(profile.sidebarLayout,undefined,profile.industry),
   };
 }
 
