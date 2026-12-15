@@ -43,6 +43,7 @@
     "next": "16.5.1",
     "openai": "^7.5.0",
     "pdfjs-dist": "^5.4.296",
+    "qrcode.react": "4.2.0",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "standardwebhooks": "^1.0.0",
