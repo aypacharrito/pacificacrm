@@ -31,7 +31,7 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
   if(url==='/api/crm/workspace'){
    if(typeof fail==='function'&&options?.method!=='PUT')return fail();
    if(fail&&options?.method!=='PUT')return new Response('{}',{status:503});
-   return new Response(JSON.stringify({found:true,leads:[],callLogs:[],profile:{...defaultWorkspaceProfile,mode,serverAutomationEnabled:false}}));
+   return new Response(JSON.stringify({found:true,leads:[],callLogs:[],profile:{...defaultWorkspaceProfile,mode,serverAutomationEnabled:false,...preferences.profile}}));
   }
   return new Response(JSON.stringify({configured:false,phone:'',leads:[]}));
  };
@@ -143,6 +143,14 @@ test('dialer contact, keypad and queue are independently editable siblings',asyn
  assert.ok(primary.querySelector('.hero-call'));assert.ok(document.querySelector('[data-dialer-widget=queue] .queue-card'));assert.equal(keypad.parentElement,primary.parentElement);assert.equal(primary.contains(keypad),false);
  assert.equal(document.activeElement.id,'manual-dial-number');
  await h.cleanup();
+});
+test('the owner switches hide Trading and Arbitrage from the sidebar',async()=>{
+ const h=await setup(false,'insurance',{features:{miner:false,industryTools:false,trading:false,arbitrage:true},profile:{sidebarLayout:{items:[{id:'trading',label:'',hidden:false},{id:'arbitrage',label:'Arbitrage',hidden:false}],apps:[]}}});
+ try{
+  const labels=[...document.querySelectorAll('.sidebar nav button')].map(b=>b.getAttribute('aria-label')||b.textContent);
+  assert.equal(labels.some(l=>/Trading/.test(l)),false,'Trading is hidden when switched off');
+  assert.equal(labels.some(l=>/Arbitrage/.test(l)),true,'Arbitrage stays when switched on');
+ }finally{await h.cleanup()}
 });
 test('video navigation merges quote preparation into Industry Tools and billing into Settings',async()=>{
  const h=await setup(false,'insurance',{features:{miner:false,industryTools:true}});

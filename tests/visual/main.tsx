@@ -66,7 +66,7 @@ for(let i=0;i<extraFollowups;i++)reviewTasks.push({id:'extra-'+i,leadId:(i%Math.
 const inboxMessage={id:'review-inbound',direction:'inbound',from:'+12025550100',to:'+12025550188',body:'Could you send me the revised coverage limits?',status:'received',sentAt:'2026-12-03T17:24:00Z'};
 const originalFetch=window.fetch.bind(window);
 let mailPreferences={view:'inbox',selected:[]};
-let features={miner:false,industryTools:false};
+let features={miner:false,industryTools:false,trading:true,arbitrage:true};
 window.fetch=async(input,init)=>{
  const base=location.protocol==='file:'?'https://preview.invalid/':location.href;
  const url=new URL(typeof input==='string'?input:input instanceof Request?input.url:input.toString(),base);
@@ -130,4 +130,4 @@ window.fetch=async(input,init)=>{
  if(url.pathname.includes('workspace'))return Response.json({leads,callLogs,profile:{appearance:'dark',displaySize:'comfortable',sidebarLayout}});
  return Response.json({configured:false,items:[],numbers:[],error:'Disabled in local design review'},{status:404});
 };
-createRoot(document.getElementById('root')!).render(<LanguageProvider><AppleMenus/><GlassLight/><CRMClient workspaceId={workspaceId} isOwner={options.get("role")!=="agent"} isPlatformOwner={options.has("tools")&&options.get("role")!=="agent"} featureAccess={{miner:options.has("tools"),industryTools:options.has("tools")}} memberId={options.get("member")||"design-review"} currentUserName="Design review"/></LanguageProvider>);
+createRoot(document.getElementById('root')!).render(<LanguageProvider><AppleMenus/><GlassLight/><CRMClient workspaceId={workspaceId} isOwner={options.get("role")!=="agent"} isPlatformOwner={options.has("tools")&&options.get("role")!=="agent"} featureAccess={{miner:options.has("tools"),industryTools:options.has("tools"),trading:true,arbitrage:true}} memberId={options.get("member")||"design-review"} currentUserName="Design review"/></LanguageProvider>);
