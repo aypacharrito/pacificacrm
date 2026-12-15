@@ -9,7 +9,47 @@ type RecordingSession = {
   timer?: ReturnType<typeof setTimeout>;
   finishing: boolean;
   controller: AbortController;
+  meter?: {context: AudioContext; frame: number};
 };
+
+type AudioContextClass = typeof AudioContext;
+const WAVE_STEP = 6; // px between bars
+const WAVE_SAMPLE_MS = 60; // a new bar every 60 ms, so the wave scrolls left like a voice memo
+
+function stopMeter(session: RecordingSession) {
+  const meter = session.meter;
+  session.meter = undefined;
+  if (!meter) return;
+  cancelAnimationFrame(meter.frame);
+  void meter.context.close().catch(() => undefined);
+}
+
+// Draws the live waveform: one rounded bar per sample, newest on the right. Quiet moments are dots.
+function drawWave(canvas: HTMLCanvasElement, levels: number[]) {
+  const ratio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (!width || !height) return;
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  }
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.fillStyle = getComputedStyle(canvas).color;
+  const slots = Math.floor(width / WAVE_STEP);
+  const middle = height / 2;
+  for (let slot = 0; slot < slots; slot++) {
+    const level = levels[levels.length - slots + slot] ?? 0;
+    const bar = Math.max(2, Math.min(height, level * height));
+    const x = width - (slots - slot) * WAVE_STEP + WAVE_STEP / 2 - 1;
+    context.globalAlpha = level > 0.04 ? 1 : 0.45;
+    context.beginPath();
+    if (context.roundRect) context.roundRect(x, middle - bar / 2, 2, bar, 1); else context.rect(x, middle - bar / 2, 2, bar);
+    context.fill();
+  }
+}
 
 const recordingTypes = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'];
 const audioExtensions: Record<string, string> = {
@@ -47,6 +87,7 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'transcribing'>('idle');
   const [error, setError] = useState('');
   const session = useRef<RecordingSession | null>(null);
+  const wave = useRef<HTMLCanvasElement | null>(null);
   const callback = useRef(onText);
   const activeCallback = useRef(onActiveChange);
 
@@ -72,6 +113,7 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
         // The track cleanup below still runs if the browser already stopped recording.
       }
     }
+    stopMeter(active);
     stopTracks(active);
     activeCallback.current?.(false);
   }, []);
@@ -107,12 +149,50 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
 
     active.finishing = true;
     clearTimeout(active.timer);
+    stopMeter(active);
     setPhase('transcribing');
     try {
       recorder.stop();
     } catch {
       cancel();
       setError('The recording could not finish. Try again or type your message.');
+    }
+  }
+
+  // Live level meter for the waveform. Optional: recording works the same where Web Audio is missing.
+  function startMeter(active: RecordingSession) {
+    const AudioContextType = (window.AudioContext || (window as unknown as {webkitAudioContext?: AudioContextClass}).webkitAudioContext);
+    if (!AudioContextType || !active.stream) return;
+    try {
+      const context = new AudioContextType();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.2;
+      context.createMediaStreamSource(active.stream).connect(analyser);
+      void context.resume?.().catch(() => undefined);
+      const samples = new Uint8Array(analyser.fftSize);
+      const levels: number[] = [];
+      let peak = 0, last = 0, smooth = 0;
+      const tick = (now: number) => {
+        if (session.current !== active || !active.meter) return;
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (const sample of samples) { const value = (sample - 128) / 128; sum += value * value; }
+        const rms = Math.sqrt(sum / samples.length);
+        peak = Math.max(rms, peak * 0.995, 0.02); // slow auto-gain so quiet and loud mics both fill the bar
+        smooth = Math.max(rms / peak, smooth * 0.6);
+        if (now - last >= WAVE_SAMPLE_MS) {
+          last = now;
+          levels.push(Math.min(1, Math.pow(smooth, 1.15) * 0.9));
+          smooth = 0;
+          if (levels.length > 400) levels.splice(0, levels.length - 400);
+          if (wave.current) drawWave(wave.current, levels);
+        }
+        active.meter.frame = requestAnimationFrame(tick);
+      };
+      active.meter = {context, frame: requestAnimationFrame(tick)};
+    } catch {
+      // No waveform, but the recording itself keeps going.
     }
   }
 
@@ -182,6 +262,7 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
       };
 
       recorder.start();
+      startMeter(active);
       setPhase('recording');
       active.timer = setTimeout(finish, 60000);
     } catch (error) {
@@ -193,6 +274,7 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
 
   const label = phase === 'recording' ? 'Finish recording' : phase === 'transcribing' ? 'Transcribing…' : phase === 'starting' ? 'Opening microphone…' : 'Voice input';
   return <span className={`voice-dictation ${compact ? 'compact' : ''} ${phase}`}>
+    {phase === 'recording' && <canvas ref={wave} className="voice-wave" aria-hidden="true"/>}
     <button type="button" className="voice-record" disabled={phase === 'idle' ? disabled : phase !== 'recording'}
       aria-label={label} title={phase === 'idle' ? 'Speak, then review your words before sending' : label} aria-pressed={phase === 'recording'}
       onClick={phase === 'recording' ? finish : () => void start()}>
@@ -200,7 +282,7 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
         <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
           <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>
         </svg>}
-      <span className={compact && phase === 'idle' ? 'sr-only' : ''}>{label}</span>
+      <span className={compact && (phase === 'idle' || phase === 'recording') ? 'sr-only' : ''}>{label}</span>
     </button>
     {phase !== 'idle' && <button type="button" className="voice-cancel" aria-label="Cancel voice input" onClick={cancel}>×</button>}
     <span className="sr-only" role="status">

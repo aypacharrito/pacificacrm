@@ -69,6 +69,11 @@ html[data-theme] .app-shell .voice-dictation .voice-record { display:inline-flex
 html[data-theme] .app-shell .voice-dictation .voice-record:hover { background:var(--ps-surface-2)!important; }
 html[data-theme] .app-shell .voice-dictation.recording .voice-record { background:var(--ps-accent-soft)!important; color:var(--ps-accent); }
 html[data-theme] .app-shell .voice-dictation .voice-cancel { width:30px; height:30px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--ps-muted); font-size:19px!important; }
+.voice-wave { display:block; flex:0 1 180px; min-width:60px; height:28px; color:var(--ps-text); opacity:.85; }
+.voice-dictation.recording { justify-content:flex-end; }
+.ai-composer-row>.voice-dictation.recording { justify-self:stretch; width:100%; margin-left:8px; }
+.ai-composer-row>.voice-dictation.recording .voice-wave { flex:1 1 auto; }
+html[data-theme] .app-shell .ai-composer-row .voice-dictation.recording .voice-record { width:38px; min-width:38px; padding:0; border-radius:50%; }
 .voice-stop { display:block; width:10px; height:10px; border-radius:2px; background:currentColor; }
 .voice-dictation>small[role=alert] { position:absolute; bottom:calc(100% + 10px); right:0; z-index:20; min-width:220px; max-width:300px; padding:12px; border-radius:10px; background:var(--ps-surface-2); box-shadow:var(--ps-shadow-sheet); color:var(--ps-text); font-size:12px; line-height:1.5; }
 
