@@ -204,7 +204,8 @@ export function cleanWorkspaceProfile(value:unknown):WorkspaceProfile{
   const rawMiner=profile.minerAutoFeed&&typeof profile.minerAutoFeed==="object"?profile.minerAutoFeed as Partial<MinerAutoFeedSettings>:{};
   return {
     mode:profile.mode==="insurance"?"insurance":"sales",
-    industry:profile.industry==="financial-services"&&/^(tax preparation \/ accounting|tax(es| office| preparation)?|accounting|cpa)$/i.test(String(profile.businessTypeLabel||"").trim())?"tax":workspaceIndustries.has(profile.industry as WorkspaceIndustry)?profile.industry as WorkspaceIndustry:profile.mode==="insurance"?"insurance":"general",
+    industry:profile.mode==="insurance"&&profile.industry==="general"?"insurance":
+      profile.industry==="financial-services"&&/^(tax preparation \/ accounting|tax(es| office| preparation)?|accounting|cpa)$/i.test(String(profile.businessTypeLabel||"").trim())?"tax":workspaceIndustries.has(profile.industry as WorkspaceIndustry)?profile.industry as WorkspaceIndustry:profile.mode==="insurance"?"insurance":"general",
     onboardingCompleted:profile.onboardingCompleted===true||Boolean(String(profile.businessName||"").trim()||String(profile.businessDescription||"").trim()||(Array.isArray(profile.productsServices)&&profile.productsServices.length)),
     businessTypeLabel:String(profile.businessTypeLabel||"").trim().slice(0,120),
     customerType:profile.customerType==="consumer"||profile.customerType==="business"?profile.customerType:"both",

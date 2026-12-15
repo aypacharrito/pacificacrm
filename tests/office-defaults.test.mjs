@@ -16,7 +16,10 @@ test('industry defaults across navigation, persisted Cove edits, and existing ta
  }
  assert.equal(cleanWorkspaceProfile({industry:'financial-services',businessTypeLabel:'Tax Preparation / Accounting'}).industry,'tax');
  assert.equal(cleanWorkspaceProfile({industry:'financial-services',businessTypeLabel:'Mortgage'}).industry,'financial-services');
- assert.equal(sidebarTabs({},undefined,'insurance').find(t=>t.id==='quoter').hidden,false);
+ const legacy=cleanWorkspaceProfile({industry:'general',mode:'insurance'});
+ assert.equal(legacy.industry,'insurance');
+ for(const id of ['quoter','quotes'])assert.equal(sidebarTabs({},undefined,legacy.industry).find(t=>t.id===id).hidden,false);
+ assert.equal(cleanWorkspaceProfile({mode:'insurance',industry:'legal'}).industry,'legal');
 });
 test('monthly plans account for short months, partial payments, voids, final installment and payoff',()=>{
  let state={ledger:{entries:[]},branding:{recipient:'',link:'',logo:''},revision:'0'},serial=0;
