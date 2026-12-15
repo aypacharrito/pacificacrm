@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from 'react';
 import {cleanPlatformFeatures,platformFeatureKeys,type PlatformFeatures} from '../lib/platform-features';
-const toolText:Record<keyof PlatformFeatures,[string,string]>={miner:['Miner','Owner prospect research and discovery'],industryTools:['Industry Tools','Advanced quoting and industry utilities'],trading:['Trading','Paper trading workspace in the sidebar'],arbitrage:['Arbitrage','Arbitrage research workspace in the sidebar']};
+const toolText:Record<keyof PlatformFeatures,[string,string]>={miner:['Miner','Owner prospect research and discovery'],industryTools:['Industry Tools','Advanced quoting and industry utilities'],trading:['Trading','Paper trading workspace in the sidebar'],arbitrage:['Arbitrage','Arbitrage research workspace in the sidebar'],vyra:['Vyra','Marketing studio and trial reels in the sidebar'],finance:['Finance','Pacifica Finance desk in the sidebar']};
 export default function DeveloperToolsSettings({onChange}:{onChange?:(features:PlatformFeatures)=>void}){
  const [features,setFeatures]=useState<PlatformFeatures|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{const controller=new AbortController();void fetch('/api/admin/features',{signal:controller.signal,cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error);setFeatures(cleanPlatformFeatures(data.features))}).catch(()=>{if(!controller.signal.aborted)setMessage('Optional tools are unavailable. Reopen these settings to retry.')});return()=>controller.abort()},[]);
