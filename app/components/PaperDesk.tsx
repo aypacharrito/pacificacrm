@@ -5,13 +5,14 @@ import {scanBooks,type Scan} from '../lib/paper-scan';
 import {Bars,History,QuoteTable,stamp,usd} from './PaperResults';
 import css from './InstagramWorkspace.module.css';
 import s from './PaperDesk.module.css';
+import TenPaperLab from './TenPaperLab';
 import TradingWorkspace from './TradingWorkspace';
 import ArbitrageWorkspace from './ArbitrageWorkspace';
 
 type Props=React.ComponentProps<typeof TradingWorkspace>&{propertyFirst:boolean;storage?:string};
 
 export default function PaperDesk(props:Props){
- const tabs=props.propertyFirst?['Real estate','Market bots','Service offers']:['Market bots','Manual journal'];
+ const tabs=props.propertyFirst?['Real estate','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
  const [tab,pick]=useState(tabs[0]);
  const [check,test]=useState<{at:number;rows:ReturnType<typeof diagnostics>}>();
  const legacy={...props,records:props.records.filter(r=>!r.data.lab)};
@@ -29,7 +30,8 @@ export default function PaperDesk(props:Props){
    <span>Test inputs only · feeds and storage excluded</span>
   </div>}
   <div hidden={tab!==tabs.at(-1)}>{props.propertyFirst?<ArbitrageWorkspace {...legacy}/>:<TradingWorkspace {...legacy}/>}</div>
-  {tabs.slice(0,-1).map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Real estate'}/></div>)}
+  {!props.propertyFirst&&<div hidden={tab!=='10 paper bots'}><TenPaperLab/></div>}
+  {tabs.slice(0,-1).filter(t=>t!=='10 paper bots').map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Real estate'}/></div>)}
  </div>
 }
 
