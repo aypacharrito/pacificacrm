@@ -235,8 +235,8 @@ test('Cove adds Instagram to the sidebar by name, and it opens like any tab', ()
   assert.deepEqual(cleanWorkspaceProfile({...saved, ...removed.patch}).sidebarLayout.apps, []);
 });
 
-test('Cove hides, renames, moves and brings back Pacifica tabs, and can reset the sidebar', () => {
-  const start = profile();
+test('Cove hides, renames, moves and brings back insurance tabs, and can reset the sidebar', () => {
+  const start = profile({mode:'insurance',industry:'insurance'});
   const plan = planCoveChanges(start, [
     side({layoutAction:'hide', target:'Miner'}),
     side({layoutAction:'rename', target:'contacts', name:'Leads'}),

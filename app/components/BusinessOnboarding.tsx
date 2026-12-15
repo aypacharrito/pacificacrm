@@ -10,7 +10,7 @@ const presets:Preset[]=[
   {label:"Insurance Agency",industry:"insurance",products:"Auto insurance, Home insurance, Life insurance, Commercial insurance",customer:"both",objective:"Respond quickly, understand coverage needs, and move qualified prospects toward a quote."},
   {label:"Car Dealership",industry:"automotive",products:"New vehicles, Used vehicles, Financing, Trade-ins",customer:"consumer",objective:"Qualify the shopper and move them toward a vehicle conversation, appointment, or purchase."},
   {label:"Auto Repair / Body Shop",industry:"automotive",products:"Auto repair, Collision repair, Estimates",customer:"consumer",objective:"Qualify the vehicle need and move the customer toward an estimate or appointment."},
-  {label:"Tax Preparation / Accounting",industry:"financial-services",products:"Tax preparation, Bookkeeping, Accounting, Tax consultation",customer:"both",objective:"Qualify the tax or accounting need and move the client toward document collection or an appointment."},
+  {label:"Tax Preparation / Accounting",industry:"tax",products:"Tax preparation, Bookkeeping, Accounting, Tax consultation",customer:"both",objective:"Qualify the tax or accounting need and move the client toward document collection or an appointment."},
   {label:"Mortgage / Lending",industry:"financial-services",products:"Mortgage consultation, Purchase loans, Refinance",customer:"consumer",objective:"Understand the financing goal and move the prospect toward a qualified consultation."},
   {label:"Real Estate",industry:"real-estate",products:"Buyer representation, Seller representation, Property search",customer:"consumer",objective:"Understand location and timing and move the prospect toward the appropriate real-estate conversation."},
   {label:"Law Firm",industry:"legal",products:"Consultations, Legal representation",customer:"consumer",objective:"Complete intake and move an appropriate prospect toward a consultation."},
@@ -30,12 +30,13 @@ const presets:Preset[]=[
 
 function inferIndustry(value:string):WorkspaceIndustry{
   const text=value.toLowerCase();
+  if(/\b(tax|taxes|accounting|accountant|cpa|bookkeeping)\b/.test(text))return "tax";
   if(/insurance|broker|coverage/.test(text))return "insurance";
   if(/dealer|automotive|auto repair|body shop|collision/.test(text))return "automotive";
   if(/roof|hvac|plumb|solar|contract|remodel|home service/.test(text))return "home-services";
   if(/law|legal|attorney/.test(text))return "legal";
   if(/real estate|property management|realtor/.test(text))return "real-estate";
-  if(/tax|account|mortgage|lending|finance|credit/.test(text))return "financial-services";
+  if(/mortgage|lending|finance|credit/.test(text))return "financial-services";
   if(/clinic|health|dental|med spa|beauty|wellness/.test(text))return "health-beauty";
   return "custom";
 }
@@ -118,7 +119,7 @@ export default function BusinessOnboarding({profile,onComplete}:{profile:Workspa
         <label className="wide">Business mailing address<input value={businessAddress} onChange={event=>setBusinessAddress(event.target.value)} placeholder="Used for compliant commercial email footers"/></label>
       </section>
       {error&&<p className="onboarding-error">{error}</p>}
-      <footer><span>Business type becomes fixed for this Pacifica account. A different business should use a separate account.</span><button type="submit">Create my CRM →</button></footer>
+      <footer><span>Your business type sets the starting tools. Ask Cove to add or hide tabs.</span><button type="submit">Create my CRM →</button></footer>
     </form>
   </div>;
 }

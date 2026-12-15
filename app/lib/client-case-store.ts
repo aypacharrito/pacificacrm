@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {isSealedWorkspace,openWorkspaceRecord,sealWorkspaceRecord,workspaceEncryptionKey} from './workspace-crypto';
 import {caseTypes,stages,checkResults,fileKinds,fileLimit,type CaseBook,type ClientCase,type CaseAction} from './client-cases';
 
+import {taxTypes,taxFiles,taxStages,taxWorksheet,supportedYears} from './tax-preparation';
 type Send=(command:(string|number)[])=>Promise<unknown>;
 type Contact={id:number;importedAt?:string;deletedAt?:string};
 type Command={leadId:number;stamp:string;caseId:string;revision:string;change:CaseAction};
@@ -35,10 +36,11 @@ const compareAndSet=`
 // the general leads array, exports, model context, provider calendar or SMS queue.
 export async function caseStore(actor:{workspace:string;member:string;role:string;industry:string},contacts:Contact[],send:Send){
  const {workspace,member,role,industry}=actor;
- if(!workspace||member!==workspace||role!=='owner'||industry!=='legal')throw new CaseError('Legal workspace owner access required.',403);
+ if(!workspace||member!==workspace||role!=='owner'||!['legal','tax'].includes(industry))throw new CaseError('Workspace owner access required.',403);
  const encryption=workspaceEncryptionKey();
  if(!encryption)throw new CaseError('Encrypted case storage is not configured.',503);
- const key='pacifica:cases:v1:'+workspace;
+ const tax=industry==='tax';
+ const key=(tax?'pacifica:returns:v1:':'pacifica:cases:v1:')+workspace;
  const live=new Map<number,string>();
  for(const contact of contacts){
   if(!contact||contact.deletedAt||!Number.isSafeInteger(contact.id))continue;
@@ -70,16 +72,26 @@ export async function caseStore(actor:{workspace:string;member:string;role:strin
    let address='',payload='';
    if(change.action==='create'){
     if(!cmd.stamp)throw new CaseError('This contact has no creation date. Confirm its identity before adding a case.',409);
-    const title=text(change.title);
+    if(tax&&!supportedYears.includes(change.year||0))throw new CaseError('Select the tax year.');
+    const title=tax?change.year+' · Form 1040':text(change.title);
     if(next.cases.some(m=>m.leadId===cmd.leadId&&m.contactStamp===cmd.stamp&&m.title.toLowerCase()===title.toLowerCase()))throw new CaseError('Choose a distinct case name.');
-    next.cases.unshift({id:randomUUID(),leadId:cmd.leadId,contactStamp:cmd.stamp,title,type:option(caseTypes,change.type),owner:text(change.owner,80),stage:'Intake',created:now,updated:now,files:[],tasks:[],hearings:[],checks:[],notes:[]});
+    next.cases.unshift({id:randomUUID(),leadId:cmd.leadId,contactStamp:cmd.stamp,title,type:option(tax?taxTypes:caseTypes,change.type),...(tax?{year:change.year}:{}),owner:text(change.owner,80),stage:'Intake',created:now,updated:now,files:[],tasks:[],hearings:[],checks:[],notes:[]});
    }else{
     const m=next.cases.find(x=>x.id===cmd.caseId&&x.leadId===cmd.leadId&&x.contactStamp===cmd.stamp);
     if(!m)throw new CaseError('Case unavailable.',404);
     m.updated=now;
+    if(tax&&(change.action==='check'||change.action==='hearing'))throw new CaseError('Unavailable for tax returns.');
     switch(change.action){
+     case 'tax':{
+      const d=change.draft;
+      if(!tax||!m.year||m.files.some(f=>f.kind==='1099')||!d||d.confirmed!==true||!taxWorksheet(m.year,d,m.files.filter(f=>f.kind==='W-2').map(f=>f.id)))throw new CaseError('Review the worksheet scope and every W-2. No calculation saved.');
+      m.draft={filing:d.filing,confirmed:true,updated:now,w2:d.w2.map(({source,wages,withheld})=>({source,wages,withheld}))};
+      m.notes.unshift({text:'Federal wage worksheet saved for review',at:now});
+      break;
+     }
      case 'stage':{
-      const stage=option(stages,change.stage);
+      const stage=option(tax?taxStages:stages,change.stage);
+      if(tax&&stage.endsWith('externally')&&!m.files.some(f=>f.kind==='Filing receipt'))throw new CaseError('Attach the external filing receipt first.');
       if(stage!==m.stage)m.notes.unshift({at:now,text:m.stage+' → '+stage});
       m.stage=stage;break;
      }
@@ -91,7 +103,8 @@ export async function caseStore(actor:{workspace:string;member:string;role:strin
       if(m.files.some(f=>f.sha256===sha256))throw new CaseError('That exact file is already here.');
       const name=text(change.name,180);
       if(/[\\/\r\n]/.test(name))throw new CaseError('Invalid file name.');
-      m.files.unshift({id,name,kind:option(fileKinds,change.kind),size:content.length,type,sha256,added:now});
+      m.files.unshift({id,name,kind:option(tax?taxFiles:fileKinds,change.kind),size:content.length,type,sha256,added:now});
+      if(tax&&m.draft)m.draft.confirmed=false;
       address=fileKey(m,id);payload=sealWorkspaceRecord(change.bytes,address,encryption);break;
      }
      case 'task':{
