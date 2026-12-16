@@ -10,11 +10,6 @@
 .orb .core {width:100%;height:100%;filter:drop-shadow(0 2px 4px #001c385e)}
 .orb:hover .core {filter:brightness(1.08) drop-shadow(0 2px 5px #001c3866)}
 .orb[data-state=error] {outline:2px solid #ff6961;outline-offset:2px}
-@media(prefers-reduced-motion:no-preference) {
-  .core :global([data-cove-wave]) {animation:coveTide 6s ease-in-out infinite alternate}
-  .orb:is([data-state=working],[data-state=listening],[data-state=speaking],[data-state=sending]) :global([data-cove-wave]) {animation-duration:1.8s}
-  @keyframes coveTide {from{transform:translate(-2px,1px)}to{transform:translate(2px,-1px)}}
-}
 .orb:focus-visible,.panel :is(button,summary,input):focus-visible { outline:2px solid #7db3ff; outline-offset:3px; }
 .scrim { position:fixed; inset:0; z-index:79; background:#05102057; }
 .panel {
@@ -385,7 +380,14 @@
 .pageHeading .nameForm {position:absolute;top:100%;left:0;width:min(300px,84vw);z-index:2;background:var(--ps-surface,#252931);border-radius:12px;box-shadow:0 6px 22px #0003}
 .page .content {flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .panel.page .content :global(.ai-workspace.cove-dot) {height:100%;min-height:0}
-@media(max-width:760px){.panel.page{height:calc(var(--crm-phone-height,100dvh) - 132px)}.pageHeading{gap:3px}.pageHeading .identity{gap:4px}.pageHeading .identity .core{width:29px;height:29px}}
+@media(max-width:760px) {
+  .panel.page {flex:1;height:auto}
+  /* The mounted daybook removes the workspace's usual navigation padding. */
+  :global(.daybook) ~ .panel.page {margin-bottom:var(--phone-nav-height,0px)}
+  .pageHeading {gap:3px}
+  .pageHeading .identity {gap:4px}
+  .pageHeading .identity .core {width:29px;height:29px}
+}
 .panel .content :global(.browser-approval) { gap:8px; border:0; background:var(--doxa-field); box-shadow:0 0 0 1px var(--doxa-line); }
 .panel .content :global(.browser-approval header span) { font-weight:650; color:#3b82f6; }
 .panel .content :global(.browser-approval[data-kind=commit] header span) { color:#ff9f0a; }

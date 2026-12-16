@@ -2,6 +2,7 @@
 import {useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import CoveMark from './connected/CoveMark';
+import type {AssistantActivity} from './connected/AssistantLauncher';
 import s from './CoveBubble.module.css';
 
 type Control=HTMLInputElement|HTMLSelectElement;
@@ -42,7 +43,7 @@ function plan(text:string,fields:Control[]){
  }
  return edits;
 }
-export default function CoveBubble({view,name}:{view:string;name:string}){
+export default function CoveBubble({view,name,activity='idle'}:{view:string;name:string;activity?:AssistantActivity}){
  const [open,toggle]=useState(false),[text,write]=useState(''),[reply,say]=useState(''),[busy,wait]=useState(false);
  const [edits,preview]=useState<Edit[]>([]);
  const button=useRef<HTMLButtonElement>(null);
@@ -89,6 +90,6 @@ export default function CoveBubble({view,name}:{view:string;name:string}){
  <textarea autoFocus aria-label="Question or fill command" placeholder="Ask a question or type “fill”" value={text} maxLength={3000} onChange={e=>{write(e.target.value);preview([])}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void ask(text)}}}/>
  <footer><button type="button" disabled={busy} onClick={()=>ask('fill')}>Show fields</button><button disabled={busy||!text.trim()}>Ask {name}</button></footer>
  </form>}
- <button className={s.orb} type="button" ref={button} aria-expanded={open} aria-label={'Ask '+name+' on this page'} onClick={()=>open?close():toggle(true)}><CoveMark size={36}/></button>
+ <button className={s.orb} type="button" ref={button} aria-expanded={open} aria-label={'Ask '+name+' on this page'} onClick={()=>open?close():toggle(true)}><CoveMark size={34} open={open} activity={busy?'working':activity}/></button>
  </div>
 }

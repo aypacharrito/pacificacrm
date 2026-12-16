@@ -76,11 +76,12 @@ function microphoneError(error: unknown) {
   return 'Could not open the microphone. Try again or type your message.';
 }
 
-export default function VoiceDictation({disabled, onText, compact = false, onActiveChange, onStatus}: {
+export default function VoiceDictation({disabled, onText, compact = false, onActiveChange, onStatus, onLevel}: {
   disabled: boolean;
   onText: (text: string) => void;
   compact?: boolean;
   onActiveChange?: (active: boolean) => void;
+  onLevel?: (level: number) => void;
   onStatus?: (status: 'idle' | 'listening' | 'error') => void;
 }) {
   const {writingLanguage} = useLanguage();
@@ -183,7 +184,9 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
         smooth = Math.max(rms / peak, smooth * 0.6);
         if (now - last >= WAVE_SAMPLE_MS) {
           last = now;
-          levels.push(Math.min(1, Math.pow(smooth, 1.15) * 0.9));
+          const level = Math.min(1, Math.pow(smooth, 1.15) * 0.9);
+          levels.push(level);
+          onLevel?.(level);
           smooth = 0;
           if (levels.length > 400) levels.splice(0, levels.length - 400);
           if (wave.current) drawWave(wave.current, levels);

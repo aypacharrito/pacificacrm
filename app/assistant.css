@@ -1,3 +1,5 @@
+@import "../desktop/cove-mark.css";
+
 /* Pacifica assistant: one theme-aware layout for chat and CRM suggestions. */
 html[data-theme] .app-shell .ai-workspace {
   --ai-surface:var(--ui-surface); --ai-text:var(--ui-text); --ai-muted:var(--ui-muted);

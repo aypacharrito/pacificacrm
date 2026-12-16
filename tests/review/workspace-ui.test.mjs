@@ -61,6 +61,17 @@ test('Plugins can be searched on the first Settings render while connection chec
 test('Cove opens as an integrated navigation page with follow-ups and a composer',async()=>{
  const h=await setup(false,defaultWorkspaceProfile.mode,{local:true,deferBackground:true});
  try {
+  const bubble=document.querySelector('button[aria-label="Ask Cove on this page"]');
+  const mark=bubble.querySelector('[data-cove-mark]');
+  const crest=mark.querySelector('[data-cove-wave]');
+  const resting=crest.getAttribute('d');
+  assert.equal(mark.dataset.coveFace,'false');
+  await act(async()=>bubble.click());
+  assert.equal(mark.dataset.coveFace,'true');
+  assert.notEqual(crest.getAttribute('d'),resting);
+  await act(async()=>document.querySelector('button[aria-label="Close assistant"]').click());
+  assert.equal(crest.getAttribute('d'),resting);
+  assert.equal(document.activeElement,bubble);
   const trigger=document.querySelector('.day-ask');
   assert.equal(trigger.textContent.trim(),'Ask Cove');
   assert.equal(document.querySelector('.messages-center'),null);
@@ -81,7 +92,9 @@ test('Cove opens as an integrated navigation page with follow-ups and a composer
   assert.equal(dialog.getAttribute('role'),null);
   assert.equal(document.querySelector('main[data-view="cove"]')!==null,true);
   assert.equal(dialog.querySelector('button[aria-label="Close Cove"]'),null);
-  assert.ok(document.querySelector('.workspace > .topbar [data-cove-mark]'));
+  assert.equal(document.querySelector('.workspace > .topbar [data-cove-mark]').dataset.coveFace,'true');
+  assert.equal(nav.querySelector('[data-cove-mark]').dataset.coveFace,'true');
+  assert.equal(document.querySelector('button[aria-label="Ask Cove on this page"]'),null,'the full page already has a mark and its Send button must stay clear');
   assert.equal(document.querySelectorAll('#cove-page-title').length,1);
   assert.equal(dialog.querySelector('#cove-page-title'),null);
   await act(async()=>document.querySelector('.sidebar nav button[aria-label="Today"]').click());

@@ -1,0 +1,59 @@
+/* Shared by the workspace, the pinned tab and the desktop conversation. */
+[data-cove-mark] {
+  display:block;
+  flex:none;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:3.25;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+[data-cove-mark][data-small] {stroke-width:3.9}
+[data-cove-eyes] {stroke-width:4.1;transform-origin:24px 24px}
+[data-cove-face="false"] [data-cove-eyes] {opacity:0;transform:translateY(5px) scaleY(.08)}
+[data-cove-wave] {transform-origin:24px 38px}
+[data-cove-ripple] {transform-origin:24px 30px}
+
+@media (prefers-reduced-motion:no-preference) {
+  [data-cove-mark] path {
+    transition:d 420ms cubic-bezier(.22,.78,.22,1),transform 360ms ease,opacity 130ms ease;
+  }
+  [data-cove-face="true"] [data-cove-eyes] {transition-delay:120ms}
+  [data-cove-face="false"]:not([data-small]) [data-cove-wave] {
+    animation:coveSwell 5s ease-in-out infinite;
+  }
+  [data-cove-face="true"]:not([data-small]) [data-cove-eyes] {
+    animation:coveBlink 5.8s ease-in-out 1s infinite;
+  }
+  [data-cove-activity="listening"] [data-cove-wave] {
+    transform:scaleY(calc(1 + var(--cove-level,0) * .095)) rotate(calc(-3deg - var(--cove-level,0) * 4deg));
+    transition-duration:400ms,100ms,130ms;
+  }
+  [data-cove-activity="listening"] [data-cove-eyes] {
+    translate:0 calc(-1px - var(--cove-level,0) * 2.2px);
+    transition:translate 100ms ease,opacity 150ms ease,transform 250ms ease;
+  }
+  [data-cove-activity="speaking"] [data-cove-ripple] {
+    animation:coveTalk 740ms ease-in-out infinite;
+  }
+  [data-cove-mark]:is([data-cove-activity="working"],[data-cove-activity="sending"]) [data-cove-eyes] {
+    animation:coveLook 2s ease-in-out infinite;
+  }
+  @keyframes coveSwell {
+    0%,100% {transform:none}
+    50% {transform:skewX(-3deg) scaleY(1.055)}
+  }
+  @keyframes coveBlink {
+    0%,45%,49%,100% {transform:scaleY(1)}
+    47% {transform:scaleY(.1)}
+  }
+  @keyframes coveLook {
+    0%,100% {transform:translate(-2px,-1px)}
+    50% {transform:translate(2px,-1px)}
+  }
+  @keyframes coveTalk {
+    0%,46%,100% {transform:scale(1,.78)}
+    25% {transform:scale(.78,1.35)}
+    70% {transform:scale(.88,1.13)}
+  }
+}
