@@ -21,7 +21,7 @@ export default function EmailWorkspaceSetup(){
   useEffect(()=>{const timer=window.setTimeout(()=>void load(),0);return()=>window.clearTimeout(timer)},[]);
   return <article className="email-workspace-setup" aria-busy={loading}>
     <header><div><span>Email</span><h2>{loading?"Checking connection":status.configured?"Email connected":"Connect your email"}</h2></div><strong className={status.configured?"ready":"attention"}>{loading?"CHECKING":status.error?"UNAVAILABLE":status.configured?"CONNECTED":"SETUP NEEDED"}</strong></header>
-    <p role="status">{loading?"Checking your workspace’s email…":status.error||(status.configured?`Sending from ${status.from||"your Gmail"} through Gmail.`:status.message||"Connect Google in Connected accounts above to send email.")}</p>
+    <p role="status">{loading?"Checking your workspace’s email…":status.error||(status.configured?`Sending from ${status.from||"your Gmail"} through Gmail.`:status.message||"Open Plugins and connect Gmail with mailbox actions enabled to send email.")}</p>
     <footer><button type="button" disabled={loading} onClick={()=>void load()}>{loading?"Checking…":"Check connection"}</button></footer>
   </article>;
 }

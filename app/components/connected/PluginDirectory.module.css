@@ -1,0 +1,91 @@
+/* Settings has global button and form styles. Keep catalog overrides inside this page. */
+#catalog {
+  --text: var(--a-label,var(--ink));
+  --mutedText: var(--a-label-2,var(--muted));
+  --link: var(--a-blue,#1584dc);
+  --fill: var(--a-fill,#8882);
+  min-width:0; width:100%; max-width:1040px; margin:0 auto; color:var(--text);
+  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-content:start;
+  container: directory / inline-size;
+}
+#catalog [hidden] {display:none!important}
+#catalog :is(h2,h3,p) {margin:0; line-height:1.35; color:var(--text)}
+#catalog h2 {font-size:25px!important; font-weight:660!important; letter-spacing:-.035em!important}
+#catalog h3 {font-size:16px!important; font-weight:620!important}
+#catalog p {color:var(--mutedText); font-size:14px; line-height:1.55}
+#catalog :is(.heading,.identity,.controls,.tabs,.account) {display:flex; gap:10px; align-items:center; flex-wrap:wrap; min-width:0}
+#catalog .heading {justify-content:space-between; min-height:32px}
+#catalog :is(.heading,.detail,.account,.note) > button:not(.primary), #catalog a {
+  border:none!important; color:var(--link)!important; text-decoration:none; font-size:14px!important;
+  padding:5px 0!important; background:none!important; font-weight:520!important; box-shadow:none!important; width:fit-content
+}
+#catalog :is(.heading,.detail,.account,.note) > button:hover,#catalog a:hover {opacity:.75}
+#catalog :is(.tabs,.controls) button {
+  min-height:34px; font-size:14px!important; border:none!important; border-radius:10px!important;
+  box-shadow:none!important; background:transparent!important; padding:7px 13px!important; color:var(--mutedText)!important;
+}
+#catalog .tabs {gap:4px; width:fit-content!important; max-width:100%}
+#catalog :is(fieldset,form,article,details) {border:0!important}
+#catalog :is(fieldset,form) {padding-inline:0!important; min-width:0}
+#catalog :is(fieldset,form) label, #catalog :is(section,form) p {font-size:14px!important}
+#catalog :is(form,fieldset) input:not([type=checkbox]) {min-width:0; width:100%; border:0!important; background:var(--fill)!important}
+#catalog summary {list-style:none; border:0!important}
+#catalog summary::after {display:none!important}
+#catalog summary::-webkit-details-marker {display:none}
+#catalog .detail > section {padding-top:14px}
+#catalog .detail h2 {font-size:21px!important}
+#catalog :is(.tabs,.controls) button:is([aria-pressed=true],:hover) {
+  color:var(--text)!important; background:var(--fill)!important;
+}
+#catalog :is(button,a,select):focus-visible {outline:2px solid var(--link)!important; outline-offset:2px}
+#catalog .controls {margin:2px 0 14px; gap:8px}
+#catalog .controls :is(select,input) {
+  border:none!important; outline:none!important; height:38px!important; min-height:38px!important;
+  border-radius:11px!important; background:var(--fill)!important; box-shadow:none!important;
+  padding:0 14px!important; font:inherit!important; font-size:14px!important; color:var(--text)!important;
+  min-width:0; max-width:100%; width:auto; margin:0;
+}
+#catalog .controls select {max-width:210px; cursor:pointer}
+#catalog .controls :is(.search,input) {flex:1 1 205px}
+#catalog .search {position:relative; min-width:0; display:flex; align-items:center; margin:0}
+#catalog .search svg {position:absolute; left:12px; color:var(--mutedText); pointer-events:none}
+#catalog .controls .search input {width:100%; padding-left:37px!important}
+#catalog .controls input:focus {background:var(--a-fill-hover,#8883)!important}
+#catalog :is(.summary,.controls) button.primary {color:var(--a-on-blue,white)!important; background:var(--link)!important; padding:9px 16px!important}
+#catalog .group {display:grid; gap:6px; padding:0; margin:22px 0 0; min-width:0}
+#catalog .grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:clamp(12px,3cqw,40px); row-gap:3px}
+#catalog .grid .row {
+  display:flex!important; align-items:center; gap:12px; box-sizing:border-box; width:100%; min-width:0;
+  border:none!important; border-radius:12px!important; color:var(--text)!important; background:transparent!important;
+  padding:10px 8px!important; min-height:63px; height:auto!important; box-shadow:none!important; text-align:left;
+}
+#catalog .grid .row:hover {background:var(--fill)!important}
+#catalog .icon {
+  display:inline-grid; place-items:center; height:36px; width:36px; flex:none; border-radius:10px;
+  font-size:13px!important; font-weight:700; background:var(--plugin-color)!important; color:#fff!important;
+  box-shadow:0 1px 4px #0001;
+}
+#catalog .caption {min-width:0; flex:1; display:grid; gap:4px; text-align:left}
+#catalog .caption :is(b,small) {display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.27}
+#catalog .caption b {font-size:14px!important; color:var(--text)!important; font-weight:600!important}
+#catalog .caption small {font-size:12.5px!important; color:var(--mutedText)!important; font-weight:400!important}
+#catalog .action {text-align:right; max-width:95px; font-weight:520; font-size:12.5px!important; color:var(--link)!important; white-space:normal}
+#catalog .action:is([data-status="ChatGPT"],[data-status="Setup required"],[data-status="Check setup"]) {color:var(--mutedText)!important}
+#catalog .action[data-status="Connected"] {color:var(--a-green,#189869)!important}
+#catalog .account {padding:12px 0}
+#catalog .note {padding:14px 0; color:var(--mutedText); font-size:14px}
+#catalog .summary {display:grid; justify-items:start; gap:16px; max-width:620px; padding:22px 0}
+#catalog .summary .account {width:100%}
+#catalog .workspace {display:grid; gap:20px; min-width:0}
+#catalog .footer {display:inline-block; margin-top:26px}
+@container directory (max-width: 700px) {
+  #catalog .grid {grid-template-columns:minmax(0,1fr)}
+  #catalog .grid .row {padding-inline:2px!important}
+}
+@container directory (max-width: 515px) {
+  #catalog .controls .search {flex-basis:100%}
+  #catalog .controls select {flex:1; max-width:100%}
+  #catalog .tabs button {padding:7px 9px!important}
+  #catalog .action {max-width:80px}
+  #catalog .account .caption {flex-basis:55%}
+}

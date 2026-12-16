@@ -83,7 +83,7 @@ export default function CoveNet({visible, handlers, onNet}: {visible: boolean; h
 
   if (!net && !error) return <section className="cove-net" aria-label="Cove’s net"><p className="cove-net-muted">Checking what needs you…</p></section>;
   if (net && net.ready === false) return <section className="cove-net" aria-label="Cove’s net"><h3>Cove’s net</h3>
-    <p className="cove-net-muted">Connect an email account in Settings → Integrations first. Cove’s net uses the same secure storage.</p></section>;
+    <p className="cove-net-muted">Connect an email account in Settings → Plugins first. Cove’s net uses the same secure storage.</p></section>;
   if (net && !net.enabled) return <section className="cove-net cove-net-off" aria-label="Cove’s net">
     <h3>Let Cove watch your email, texts and calls</h3>
     <p>The moment an email, text, missed call or new lead comes in, Cove checks it and lists what needs a reply, a meeting or a call, with the words it’s based on. It also watches renewals and quotes waiting on an answer. It never sends anything or changes your calendar without you.</p>

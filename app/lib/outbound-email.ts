@@ -2,7 +2,7 @@ import {logError,logEvent} from "./observability";
 import {gmailSender,sendWithGmail,type GmailAttachment} from "./connected/gmail-send";
 
 // Pacifica sends email only through the workspace owner's connected Google
-// account (Settings → Integrations → Connected accounts). There is no other
+// account (Settings → Plugins → Manage). There is no other
 // outbound email provider.
 
 export type OutboundEmailInput={
@@ -26,7 +26,7 @@ function escapeHtml(value:string){return value.replaceAll("&","&amp;").replaceAl
 export async function outboundEmailStatus(workspaceId:string):Promise<EmailProviderStatus>{
   const grant=await gmailSender(workspaceId);
   if(grant)return {configured:true,provider:"gmail",from:grant.email,message:`Sending from ${grant.email}`};
-  return {configured:false,provider:"none",from:"",message:"Connect Google with mailbox actions in Settings → Integrations → Connected accounts to send email"};
+  return {configured:false,provider:"none",from:"",message:"Connect Google with mailbox actions in Settings → Plugins → Manage to send email"};
 }
 
 async function download(item:{path:string;filename:string;contentType?:string},signal:AbortSignal):Promise<GmailAttachment>{
