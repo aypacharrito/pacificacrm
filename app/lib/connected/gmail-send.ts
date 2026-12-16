@@ -62,9 +62,9 @@ export function gmailRaw(from: string, input: GmailOutgoing, boundary = 'pacific
 /** Sends one message from the workspace owner's connected Gmail. Returns the Gmail message id. */
 export async function sendWithGmail(workspaceId: string, input: GmailOutgoing) {
   const grant = await gmailSender(workspaceId);
-  if (!grant) throw new ConnectedError(409, 'Connect Google with "Allow explicit mailbox actions" in Settings → Integrations to send email.');
+  if (!grant) throw new ConnectedError(409, 'Connect Google with "Allow explicit mailbox actions" in Settings → Plugins to send email.');
   const credentials = await freshCredentials(grant);
-  if (!credentials.access) throw new ConnectedError(401, 'Reconnect Google in Settings → Integrations to send email.');
+  if (!credentials.access) throw new ConnectedError(401, 'Reconnect Google in Settings → Plugins to send email.');
   const result = await providerJson<{id?: string; threadId?: string}>(send, credentials.access, {
     method: 'POST', body: JSON.stringify({raw: gmailRaw(grant.email, input)}),
   });

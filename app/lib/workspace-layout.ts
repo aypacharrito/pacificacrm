@@ -28,7 +28,7 @@ export const builtInTabs = [
 export type BuiltInTabId = (typeof builtInTabs)[number]['id'];
 const builtInIds = new Set<string>(builtInTabs.map(tab => tab.id));
 /** Places that aren't sidebar rows but Cove can still open. */
-const otherPlaces = [{id:'settings', aliases:['settings', 'preferences', 'integrations', 'configuracion']}, {id:'cove', aliases:['cove', 'assistant', 'ai']}] as const;
+const otherPlaces = [{id:'settings', aliases:['settings', 'preferences', 'plugins', 'integrations', 'configuracion']}, {id:'cove', aliases:['cove', 'assistant', 'ai']}] as const;
 
 export type SidebarApp = {id:string; name:string; url:string};
 export type SidebarEntry = {id:string; label:string; hidden:boolean; visibility?:'show'|'hide'};

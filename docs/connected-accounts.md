@@ -1,8 +1,24 @@
 # Connected accounts in Pacifica
 
+## Plugins
+
+Open **Settings → Plugins** or `/dashboard?plugins`. Discover searches a local snapshot of public plugin names and IDs from the ChatGPT directory. Category searches were combined and deduplicated by ID on 2026-12-15. This snapshot is partial. Each ChatGPT link opens the official listing and the footer opens the live directory. A ChatGPT install never confers Pacifica access. No installation state, credentials or personal skills were copied.
+
+**In Pacifica** filters to native connections and, when enabled, apps with a mapped Pipedream identifier. Mail and calendar cards start with only the selected service. Add access on an existing account to preserve the services already chosen. Only Gmail with mailbox actions can send existing Pacifica follow-ups. **Manage** displays provider-reported connection state. **Workspace** keeps the existing owner controls for email and triage, platform-only tools, and the optional Vyra link.
+
+## Optional additional accounts
+
+Native accounts work independently of this option. Set up an isolated Pipedream Connect project only if the operator chooses that service and accepts its terms and costs. Keep credentials in Worker secrets. Set `PACIFICA_PIPEDREAM_PROJECT_ID`, `PACIFICA_PIPEDREAM_CLIENT_ID`, `PACIFICA_PIPEDREAM_CLIENT_SECRET`, `PACIFICA_PIPEDREAM_ENVIRONMENT` (development or production) and the exact HTTPS `PACIFICA_CONNECTED_ORIGIN`. Use a project-restricted client with `connect:tokens:create connect:accounts:read connect:accounts:write connect:apps:*`. Removing the client secret hides the bridge. Disconnect test accounts before disabling it.
+
+The optional bridge uses [Connect Link](https://pipedream.com/docs/connect/managed-auth/connect-link) for app-specific authorization. A ten-minute link returns to Pacifica and the server checks the account list again. It scopes users by a hash of workspace and member IDs and checks membership again before removal. The provider holds credentials. It receives the opaque identifier, app selection, and searches explicitly submitted under More apps. This release links accounts only. It does not run third-party actions or sync third-party CRM records. The native mail and calendar services below retain their own sync.
+
+The local mappings use public [component names](https://github.com/PipedreamHQ/pipedream/tree/master/components). Check the live [app list](https://pipedream.com/docs/connect/api-reference/list-apps) for current availability and OAuth client requirements. To refresh the snapshot, retain each public name and plugin ID, verify the linked provider before adding an optional third field, and run the plugin directory unit and UI tests. Never mark a directory result connected on the strength of its name, link, or redirect.
+
+For verification use two synthetic seats and isolated test accounts. Check connect, refusal, callback, refresh, account removal and the second seat’s inability to see or remove the first seat’s accounts. Vendor credentials and live provider permission checks are separate from the mocked test suite.
+
 ## What members see
 
-- **Settings → Integrations → Connected accounts** manages personal Google, Microsoft, and iCloud connections. Each account has its own Mail, Calendar, and optional mailbox action permissions.
+- **Settings → Plugins → Manage** manages personal Google, Microsoft, and iCloud connections. Each account has its own Mail, Calendar, and optional mailbox action permissions.
 - **Messages → Connected mail** opens on Starred until the member saves a different view. An account selection persists with that view. All Mail includes sent and archived messages. Drafts, Spam or Junk, and Trash have dedicated views. Reading uses text or text extracted from HTML. Reading and background sync preserve the provider’s unread state.
 - **Office → Calendar** overlays visible calendars with Pacifica appointments, payments, and scheduled Today tasks. It supports Day, Week, Month, and Agenda. Calendar visibility and color are private member preferences. Free/busy calendars show Busy. Calendar Settings still manages the existing writable Pacifica sync destinations.
 - The floating **Pacifica assistant** opens typed chat and push-to-talk. Finish recording and review the transcript before sending. Read aloud is explicit and can be muted. The connected calendar, starred mail, and carrier follow-up answers use authorized sources and show coverage. The private mail content used by those three reads never goes to an AI model.
