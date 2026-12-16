@@ -2,9 +2,9 @@
 
 ## Plugins
 
-Open **Settings → Plugins** or `/dashboard?plugins`. Discover searches a local snapshot of public plugin names and IDs from the ChatGPT directory. Category searches were combined and deduplicated by ID on 2026-12-15. This snapshot is partial. Each ChatGPT link opens the official listing and the footer opens the live directory. A ChatGPT install never confers Pacifica access. No installation state, credentials or personal skills were copied.
+Open **Settings → Plugins** or `/dashboard?plugins`. Discover and search show only the mail and calendar services available to this workspace and any linked apps returned by the configured connection service. The search field is available immediately. Provider checks run independently with a 12-second timeout and a retry option.
 
-**In Pacifica** filters to native connections and, when enabled, apps with a mapped Pipedream identifier. Mail and calendar cards start with only the selected service. Add access on an existing account to preserve the services already chosen. Only Gmail with mailbox actions can send existing Pacifica follow-ups. **Manage** displays provider-reported connection state. **Workspace** keeps the existing owner controls for email and triage, platform-only tools, and the optional Vyra link.
+Use **Manage → Add account** to choose a configured provider. Mail and calendar cards start with only the selected service. Add access on an existing account to preserve the services already chosen. Only Gmail with mailbox actions can send existing Pacifica follow-ups. Manage keeps existing accounts accessible for removal when a provider stops accepting new connections. **Workspace** keeps the owner controls for email and triage, platform-only tools, and the optional Vyra link.
 
 ## Optional additional accounts
 
@@ -12,7 +12,7 @@ Native accounts work independently of this option. Set up an isolated Pipedream 
 
 The optional bridge uses [Connect Link](https://pipedream.com/docs/connect/managed-auth/connect-link) for app-specific authorization. A ten-minute link returns to Pacifica and the server checks the account list again. It scopes users by a hash of workspace and member IDs and checks membership again before removal. The provider holds credentials. It receives the opaque identifier, app selection, and searches explicitly submitted under More apps. This release links accounts only. It does not run third-party actions or sync third-party CRM records. The native mail and calendar services below retain their own sync.
 
-The local mappings use public [component names](https://github.com/PipedreamHQ/pipedream/tree/master/components). Check the live [app list](https://pipedream.com/docs/connect/api-reference/list-apps) for current availability and OAuth client requirements. To refresh the snapshot, retain each public name and plugin ID, verify the linked provider before adding an optional third field, and run the plugin directory unit and UI tests. Never mark a directory result connected on the strength of its name, link, or redirect.
+When configured, **More apps** searches the [live app list](https://pipedream.com/docs/connect/api-reference/list-apps) for key-based authentication or OAuth with an [official client](https://pipedream.com/docs/connect/managed-auth/oauth-clients). Use account status from the service to verify a connection after sign-in.
 
 For verification use two synthetic seats and isolated test accounts. Check connect, refusal, callback, refresh, account removal and the second seat’s inability to see or remove the first seat’s accounts. Vendor credentials and live provider permission checks are separate from the mocked test suite.
 

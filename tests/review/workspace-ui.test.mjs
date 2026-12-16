@@ -54,7 +54,8 @@ test('Plugins can be searched on the first Settings render while connection chec
   act(()=>plugins.click());
   assert.ok(document.querySelector('input[aria-label="Search plugins"]'));
   assert.deepEqual(pending.sort(),['/api/connected/accounts','/api/connected/plugins']);
-  assert.ok(document.querySelector('button[aria-label^="Gmail,"]'));
+  assert.equal(document.querySelector('button[aria-label^="Gmail,"]'),null);
+  assert.match(document.body.textContent,/Checking available plugins/);
  }finally{globalThis.fetch=originalFetch;await h.cleanup()}
 });
 test('Cove opens as an integrated navigation page with follow-ups and a composer',async()=>{

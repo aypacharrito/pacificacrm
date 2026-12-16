@@ -1,32 +1,30 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {externalMember, pluginBridge, pluginConfig} from '../app/lib/connected/plugin-bridge.ts';
-import {catalog, entryStatus, isReady, pluginUrl, searchPlugins} from '../app/components/connected/plugin-catalog.ts';
+import {availablePlugins, entryStatus, searchPlugins} from '../app/components/connected/plugin-catalog.ts';
 
 const config = {environment:'development', project:'proj_fixture', client:'test', secret:'fixture', origin:'https://crm.test'};
 const owner = {workspace:'workspace-fixture', member:'member-fixture'};
 const overview = {providers:{storage:true, google:true, microsoft:false, icloud:{mail:true, calendar:false}},
   accounts:[{provider:'google', enabled:{mail:true, calendar:false}, state:'connected'}]};
 
-test('catalog links are unique, searchable and independent from CRM account status', () => {
-  assert.equal(new Set(catalog.map(row => row.id)).size, catalog.length);
-  assert.ok(catalog.length >= 400);
-  for (const row of catalog) {
-    assert.match(pluginUrl(row), /^https:\/\/chatgpt\.com\/plugins\/[Pp]lugin_\w+$/);
-    if (row.slug) assert.match(row.slug, /^[\w-]+$/);
-  }
-  const byName = name => catalog.find(row => row.name === name);
-  assert.equal(entryStatus(byName('Gmail'), overview, null), 'Connected');
-  assert.equal(entryStatus(byName('Google Calendar'), overview, null), 'Connect');
-  assert.equal(entryStatus(byName('Outlook Email'), overview, null), 'Setup required');
-  assert.equal(isReady(byName('iCloud Mail').selection, overview), true);
-  assert.equal(isReady(byName('iCloud Calendar').selection, overview), false);
-  assert.equal(entryStatus(byName('Dropbox'), overview, null), 'ChatGPT');
-  assert.equal(entryStatus(byName('Dropbox'), overview, {configured:true,accounts:[]}), 'Connect');
-  assert.equal(searchPlugins('apple', '', true, false).length, 2);
-  assert.equal(searchPlugins('office 365', '', true, false).length, 2);
-  assert.equal(searchPlugins('', '', true, false).length, 6);
-  assert.equal(searchPlugins('Hubspot', 'Productivity', false, true).length, 0);
+test('discovery and search offer only ready services and verified app accounts', () => {
+  assert.deepEqual(availablePlugins(null,null),[]);
+  const entries=availablePlugins(overview,null);
+  assert.deepEqual(entries.map(e=>e.name),['Gmail','iCloud Mail','Google Calendar']);
+  assert.equal(entryStatus(entries[0],overview,null),'Connected');
+  assert.equal(entryStatus(entries[2],overview,null),'Connect');
+  assert.deepEqual(searchPlugins(entries,'apple').map(e=>e.name),['iCloud Mail']);
+  assert.deepEqual(searchPlugins(entries,'office 365'),[]);
+  assert.deepEqual(searchPlugins(entries,'Dropbox'),[]);
+  assert.deepEqual(searchPlugins(entries,'calendar').map(e=>e.name),['Google Calendar']);
+  assert.deepEqual(searchPlugins(entries,'gmail').map(e=>e.name),['Gmail']);
+  assert.deepEqual(availablePlugins({...overview,providers:{...overview.providers,storage:false}},null),[]);
+  const account={name:'Dropbox',slug:'dropbox',category:'Files',state:'connected'};
+  const bridge={configured:true,accounts:[account,{...account,id:'duplicate'}]};
+  assert.deepEqual(availablePlugins(null,bridge).map(e=>e.name),['Dropbox']);
+  assert.deepEqual(availablePlugins(null,{...bridge,configured:false}),[]);
+  assert.deepEqual(availablePlugins(null,{configured:true,accounts:[]}),[]);
 });
 
 test('optional service requires a configured HTTPS origin and explicit environment', t => {
@@ -50,7 +48,7 @@ test('member-bound Pipedream listing, scoped sign-in, pagination and disconnect'
   assert.notEqual(member, externalMember({...owner,workspace:'second'}));
   assert.notEqual(member, externalMember({...owner,member:'second'}));
   const bridge = pluginBridge(config,owner);
-  const app={name:'Dropbox',name_slug:'dropbox',categories:['Files'], custom_fields_json:'private'};
+  const app={name:'Dropbox',name_slug:'dropbox',categories:['Files'],auth_type:'oauth',oauth_app_id:'oa_test',custom_fields_json:'private'};
   let remoteMember=member, target='https://pipedream.com/_static/connect.html?token=temporary';
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const path = new URL(url).pathname;
@@ -64,7 +62,9 @@ test('member-bound Pipedream listing, scoped sign-in, pagination and disconnect'
     if(path.endsWith('/apps')) {
       assert.equal(new URL(url).searchParams.get('q'),'files & docs');
       assert.equal(new URL(url).searchParams.get('page'),'2');
-      return Response.json({data:[app],page_info:{total_count:70}});
+      return Response.json({data:[app,{...app,name:'Unconfigured',oauth_app_id:null},
+        {...app,name:'No account',auth_type:'none'},{...app,name:'Unknown',auth_type:null},
+        {...app,name:'API key app',name_slug:'keys',auth_type:'keys'}],page_info:{total_count:70}});
     }
     if(path.endsWith('/tokens')) {
       const body=JSON.parse(init.body);
@@ -80,7 +80,7 @@ test('member-bound Pipedream listing, scoped sign-in, pagination and disconnect'
   });
   const results=await bridge.browse('files & docs',2);
   assert.equal(results.more,true);
-  assert.deepEqual(results.apps,[{name:'Dropbox',slug:'dropbox',category:'Files'}]);
+  assert.deepEqual(results.apps,[{name:'Dropbox',slug:'dropbox',category:'Files'},{name:'API key app',slug:'keys',category:'Files'}]);
   assert.equal(new URL((await bridge.connect('dropbox')).url).searchParams.get('app'),'dropbox');
   target='https://pipedream.com.example.org/unauthorized';
   await assert.rejects(bridge.connect('dropbox'));
