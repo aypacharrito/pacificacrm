@@ -5,6 +5,7 @@ import type {AiCallResult} from "../lib/voice-call-results";
 import Icon from "./Icon";
 import RecordingPlayer from "./RecordingPlayer";
 import { useMemo, useState } from "react";
+import { cell as csvCell } from "../lib/contact-export";
 
 export type CallLog = CallDetection & AiCallResult & {
   id: string;
@@ -48,7 +49,7 @@ export default function CallLogReport({ logs, leadSpend, callerId, agentName, re
 
   function exportCsv() {
     const rows = [["Agent","Contact","Started","Outcome","Duration","Phone","Status","Call SID"], ...filtered.map(log => [agentName, log.name, log.startedAt, callResultLabel(log), String(log.duration), log.phone, log.status, log.callSid || ""])];
-    const csv = rows.map(row => row.map(cell => `"${String(cell).replaceAll('"','""')}"`).join(",")).join("\n");
+    const csv = rows.map(row => row.map(csvCell).join(",")).join("\n");
     const anchor = document.createElement("a");
     anchor.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); anchor.download = "pacific-call-log.csv"; anchor.click(); URL.revokeObjectURL(anchor.href);
   }

@@ -7,8 +7,9 @@ publishing, property feed) and re-tried the riskiest classes against the whole a
 Method: source review as an attacker, plus **read-only probing of the live site** (pacificacrm.com, signed-out
 requests only, no writes, no load). Techniques came from public playbooks (OWASP Top 10 / API Top 10, PortSwigger Web
 Security Academy topics, Next.js and vinext middleware-bypass advisories, Chrome extension and subdomain-takeover
-research). Bedrock's own source library was not readable from this session (it lives in `%LOCALAPPDATA%\Bedrock`), so
-it isn't cited here yet.
+research). A second pass (below) used Bedrock's collection
+`FlintLoad\Projects\david\pacifica-crm\Cybersecurity_Research_Expanded_2026-12-14` (1,256 sources: catalog, report,
+100 research directions and per-source notes).
 
 ## Live probe results (all passed)
 
@@ -49,6 +50,29 @@ keys, AI calls rate-limited by the middleware), property feed (fixed court host,
 `Location` header (fixed paths only), server-side fetches (fixed hosts), `postMessage` between Pacifica and the
 extension (source and origin checked both ways), `dangerouslySetInnerHTML` (only the fixed appearance bootstrap),
 `npm audit --omit=dev` (only the bundled `uuid` inside `@telnyx/webrtc`, L10, unchanged).
+
+## Second pass: techniques from Bedrock's collection
+
+Every catalog entry in the areas that apply to a hosted web app with an AI assistant and a browser extension (AI & agent,
+browser & extension, API & integration, identity & access, application & code security: about 400 entries, plus the
+report's seven research priorities) was mapped to a check against Pacifica.
+
+| # | Severity | Bedrock source | Finding | Fix |
+|---|---|---|---|---|
+| B1 | Medium | X076 hidden pasted instructions, X082/X083 indirect prompt injection, OW061 / OW002 (OWASP prompt-injection and agent cheat sheets), Report priority 1 | **Invisible instructions reached Cove.** Text Cove reads (emails, texts, notes, web pages, scanned documents) could carry instructions in Unicode tag characters, supplementary variation selectors or bidirectional overrides: invisible to David, read by the model ("ASCII smuggling"). | `app/lib/model-input-guard.ts`: every request from Pacifica's AI clients (`aiClient`, document scanning) has those characters removed from all text first. Accents, emoji and other languages are unaffected. |
+| B2 | Low | Web Security Academy / OWASP injection references (formula injection class) | **Call-log CSV export didn't neutralize spreadsheet formulas.** Contact names can come from public lead forms; a name like `=HYPERLINK(…)` would run when the export is opened in Excel. The contact export already handled this. | Call-log export uses the same cell function as the contact export. |
+| B3 | Low | X022 PDF/JavaScript polyglots in CSP research | Court notice PDFs and call-recording audio were served same-origin without a sandbox policy. | `Content-Security-Policy: sandbox; default-src 'none'` and `nosniff` on both. |
+
+Checked against the collection and already safe: webhook signatures, freshness and duplicate handling (RD245, RD247,
+RD248, OW123: Stripe verified and number orders idempotent by session; inbound texts de-duplicated by provider ID; call
+events stateful), subdomain takeover (OW107: extension fixed in N2; no wildcard trust remains elsewhere), XS-Leaks
+(OW128: COOP and CORP added above), Host-header and cache poisoning (RD137: no code reads `Host`/`X-Forwarded-*`;
+private answers are `no-store`), OAuth binding across apps (AC053: sealed, session- and workspace-bound state on Google,
+Microsoft, Gmail, Outlook and Instagram), multi-tenant isolation (OW070: workspace always from the server sign-in; the
+one gap was N1), Next.js server entry points (OW074: no server actions; each route checks access itself), browser
+extension messaging (OW015, PR036-PR038: origin and source checked both ways), password-manager phishing (AC100: the
+vault fills only on the exact saved https site), oversized bodies (RD278: public forms capped at 10-12 KB; sign-in is
+Clerk's).
 
 ## Still open
 

@@ -66,7 +66,7 @@ export async function GET(request:Request){
     if(ownership==="unknown")return Response.json({error:"Telnyx couldn't confirm this recording right now. Try again shortly."},{status:503});
     if(ownership!=="owned")return Response.json({error:"Recording not found in this workspace"},{status:404});
     const audio=await telnyxRecordingAudio(id);
-    return new Response(audio.body,{headers:{"Content-Type":"audio/mpeg","Cache-Control":"private, max-age=300","Content-Disposition":`inline; filename="${id}.mp3"`}});
+    return new Response(audio.body,{headers:{"Content-Type":"audio/mpeg","Cache-Control":"private, max-age=300","Content-Disposition":`inline; filename="${id}.mp3"`,"X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'"}});
   }catch(error){
     console.error("[phone/recordings] audio unavailable",error instanceof Error?error.message:"unknown");
     return Response.json({error:"Recording audio is unavailable"},{status:502});
