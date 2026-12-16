@@ -8,7 +8,7 @@ import {useLanguage} from './LanguageProvider';
 
 import type {WorkspaceProfile} from '../lib/workspace-profile';
 import {ClientBalance,useStatement} from './ClientBalance';
-import {totals,money} from '../lib/client-balances';
+import {totals,money,type Statement} from '../lib/client-balances';
 import {taxFiles,taxStages,supportedYears,taxTypes} from '../lib/tax-preparation';
 import {TaxWorksheet} from './TaxWorksheet';
 type Person=ClientRecord & {importedAt?:string};
@@ -123,22 +123,25 @@ function Original({file,blob,close}:{file:CaseFile;blob:Blob;close:()=>void}){
   <div className="case-line"><small>{file.kind} · {short(file.added)}</small>{url&&<a download={file.name.replace(/\.[^.]+$/,'')+'.'+extension} href={url}>Download original</a>}</div>
  </div>
 }
-export function ClientCaseRecord({enabled=true,lead,state,owner,initialCase,calendar,children,billingWorkspace,profile}:{billingWorkspace?:string;profile?:WorkspaceProfile;enabled?:boolean;lead:Person;state:CaseState;owner:string;initialCase?:string;calendar:(id:string,due:string)=>void;children:ReactNode}){
+export function ClientCaseRecord({enabled=true,lead,state,owner,initialCase,calendar,children,billingWorkspace,profile,sampleBalance}:{sampleBalance?:Statement;billingWorkspace?:string;profile?:WorkspaceProfile;enabled?:boolean;lead:Person;state:CaseState;owner:string;initialCase?:string;calendar:(id:string,due:string)=>void;children:ReactNode}){
  const {language}=useLanguage(),es=language==='es';
- const billing=useStatement(billingWorkspace,lead);
+ const liveBilling=useStatement(sampleBalance?undefined:billingWorkspace,lead);
+ const billing=sampleBalance?{...liveBilling,state:sampleBalance}:liveBilling;
+ const showBalance=!!(sampleBalance||billingWorkspace);
  const [tab,setTab]=useState(enabled?'file':'contact'),[chosen,choose]=useState(initialCase||'');
  if(!enabled&&!billingWorkspace)return children;
  const cases=casesFor(state.book,lead),current=cases.find(m=>m.id===chosen)||cases[0];
+ const content=tab==='balance'&&showBalance&&profile?<ClientBalance model={billing} profile={profile} lead={lead}/>:tab==='contact'||!enabled?children:<div className="case-record">
+   <Availability state={state}/>
+   {state.loaded&&<MatterPanel key={current?.id||'empty'} {...{current,cases,choose,lead,state,owner,calendar,es}}/>}
+  </div>;
  return <>
   <div className="case-tabs" role="group" aria-label="Client record">
    {enabled&&<button aria-pressed={tab==='file'} onClick={()=>setTab('file')}>{state.tax?(es?'Declaración':'Tax return'):es?'Expediente':'Case file'}</button>}
-   {billingWorkspace&&<button aria-pressed={tab==='balance'} onClick={()=>setTab('balance')}>{es?'Saldo':'Balance'}{billing.state?' · '+money(totals(billing.state.ledger).balance):''}</button>}
+   {showBalance&&<button aria-pressed={tab==='balance'} onClick={()=>setTab('balance')}>{es?'Saldo':'Balance'}{billing.state?' · '+money(totals(billing.state.ledger).balance):''}</button>}
    <button aria-pressed={tab==='contact'} onClick={()=>setTab('contact')}>{es?'Contacto':'Contact'}</button>
   </div>
-  {tab==='balance'&&billingWorkspace&&profile?<ClientBalance model={billing} profile={profile} lead={lead}/>:tab==='contact'||!enabled?children:<div className="case-record">
-   <Availability state={state}/>
-   {state.loaded&&<MatterPanel key={current?.id||'empty'} {...{current,cases,choose,lead,state,owner,calendar,es}}/>}
-  </div>}
+  {sampleBalance?<fieldset disabled aria-label="Read-only sample">{content}</fieldset>:content}
  </>
 }
 function MatterPanel({lead,current:m,cases,choose,state,owner,calendar,es}:{lead:Person;current?:ClientCase;cases:ClientCase[];choose:(id:string)=>void;state:CaseState;owner:string;calendar:(id:string,due:string)=>void;es:boolean}){

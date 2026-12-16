@@ -216,7 +216,7 @@ function normalizeSavedLeads(value:unknown):Lead[]{
 
 
 
-export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,archonOwner=false,privateStudio,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;privateStudio?:string;isPlatformOwner?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
+export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,workspaceGallery=false,archonOwner=false,privateStudio,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;privateStudio?:string;isPlatformOwner?:boolean;workspaceGallery?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
   const [view,setView]=useState<View>("today");
   const [messagesVisited,setMessagesVisited]=useState(false);
   useEffect(()=>{if(view==="messages")setMessagesVisited(true)},[view]);
@@ -1675,7 +1675,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
           <div className="settings-content">
             {settingsSection==="appearance"&&<section className="settings-section appearance-only"><WorkspaceAppearanceSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/><DialerBackgroundSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {isPlatformOwner&&settingsSection==="accounts"&&<section className="settings-section"><AccountAccessPanel onFeaturesChange={setEnabledTools}/></section>}
-            {settingsSection==="workspace"&&<section className="settings-section"><WorkspaceProfileSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
+            {settingsSection==="workspace"&&<section className="settings-section"><WorkspaceProfileSettings profile={workspaceProfile} onChange={setWorkspaceProfile} gallery={workspaceGallery&&isPlatformOwner&&userRole==="owner"&&memberId===workspaceId}/></section>}
             {settingsSection==="team"&&<section className="settings-section"><TeamManagement profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="phone"&&<section className="settings-section"><div className="phone-setup-layout"><PhoneSettings ensureDevice={ensureDevice}/><div className="phone-setup-side"><PhoneWorkspaceSetup phoneNumber={callerId} areaCodeHint={workspaceProfile.callbackNumber.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"").slice(0,3)} onAssigned={refreshPhoneStatus}/></div></div>{isPlatformOwner&&<PhoneNumberCenter onAssignmentChange={refreshPhoneStatus}/>}</section>}
             {settingsSection==="plugins"&&<section className="settings-section"><PluginDirectory key={JSON.stringify([workspaceId,memberId,connectedCallback])} callback={connectedCallback} onInstagram={enabledTools.vyra?()=>openView("vyra"):undefined}>
