@@ -1,0 +1,11 @@
+.corner{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:110;display:grid;justify-items:end;gap:10px;font:14px/1.5 system-ui;color:#eff7ff;pointer-events:none}
+.corner form,.corner button{pointer-events:auto;box-shadow:0 8px 32px #0003;border:1px solid #a4d8ff38;background:#132132;color:inherit;border-radius:20px}
+.corner form{padding:18px;width:min(345px,calc(100vw - 36px));box-sizing:border-box;display:flex;flex-direction:column;gap:12px;max-height:calc(100dvh - 180px);overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}
+.corner header,.corner footer{display:flex;align-items:center;justify-content:space-between}
+.corner small{color:#bacbdc;font-size:12px}
+.corner button{cursor:pointer;padding:7px 12px;background:#24415b;font:inherit}
+.corner button:hover{background:#30587b}
+.corner button:disabled{opacity:.6}
+.corner button.orb{display:grid;place-items:center;width:50px;height:50px;padding:0;border-radius:50%;background:radial-gradient(ellipse at top,#315f85,#101c2d)}
+.corner textarea{background:#091624;border:1px solid #547392;color:#fff;border-radius:12px;min-height:72px;resize:vertical;padding:10px;font:inherit}
+@media(max-width:800px){.corner{bottom:calc(80px + env(safe-area-inset-bottom))}}

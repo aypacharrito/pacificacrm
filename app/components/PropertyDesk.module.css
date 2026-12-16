@@ -13,3 +13,10 @@
 .form{border:0;padding:0;margin:0;min-inline-size:0}
 .wrap :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--a-blue)!important;outline-offset:2px!important}
 @container(max-width:480px){.wrap article{padding:12px}.wrap .actions{gap:6px}.wrap .actions :is(a,button){padding-inline:9px!important}}
+.compare {display:grid;gap:4px}
+.compare>div,.compare>button {display:grid!important;grid-template-columns:1fr 1.6fr 1.25fr;align-items:center;text-align:right;gap:8px;padding:9px 10px!important;font-variant-numeric:tabular-nums}
+.compare>div {color:var(--a-label-2);font-size:12px}
+.compare>button {margin:0!important;background:transparent!important;width:100%}
+.compare>button[aria-pressed=true],.compare>button:hover {background:var(--a-fill)!important}
+.compare span:first-child{text-align:left}
+.compare i{display:block;background:var(--a-blue);height:4px;border-radius:6px;margin:4px 0 0 auto}

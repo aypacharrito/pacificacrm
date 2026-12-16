@@ -43,7 +43,7 @@ export default function TradingWorkspace({brief,records,save,ask}:Props){
      <fieldset disabled={!!busy}>
       <div className={css.segment} aria-label="Trade direction">{['long','short'].map(side=><button type="button" aria-pressed={draft.side===side} key={side} className={draft.side===side?css.primary:''} onClick={()=>update('side',side)}>{side==='long'?'Long':'Short'}</button>)}</div>
       <div className={css.fields}>{fields.map(([key,label])=><label key={key}>{label}
-       <input required inputMode={key==='symbol'?'text':key==='quantity'?'numeric':'decimal'} maxLength={key==='symbol'?15:11} placeholder={key==="symbol"?"Ticker":key==="quantity"?"Shares":"0.00"} value={draft[key]} onChange={e=>update(key,key==='symbol'?e.target.value.toUpperCase():e.target.value)}/>
+       <input data-cove-field={label} required inputMode={key==='symbol'?'text':key==='quantity'?'numeric':'decimal'} maxLength={key==='symbol'?15:11} placeholder={key==="symbol"?"Ticker":key==="quantity"?"Shares":"0.00"} value={draft[key]} onChange={e=>update(key,key==='symbol'?e.target.value.toUpperCase():e.target.value)}/>
       </label>)}</div>
       <label>Observations<textarea rows={3} maxLength={400} value={draft.notes} onChange={e=>update('notes',e.target.value)} placeholder="What evidence would challenge this idea?"/></label>
       {value?<div aria-live="polite"><h2>Net P&amp;L {usd(value.net)}</h2>

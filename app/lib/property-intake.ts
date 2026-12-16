@@ -34,5 +34,9 @@ export async function intake(signal:AbortSignal,update:(state:Intake)=>void){
    else if(result.value)homes.push(result.value);
   }
  }
+ for(const home of feed.backup||[]){
+  if(feed.courtOk&&!feed.notices.some(n=>n.file===home.origin))continue;
+  if(!homes.some(h=>h.origin===home.origin))homes.push(home);
+ }
  send(true);
 }
