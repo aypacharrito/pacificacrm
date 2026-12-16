@@ -54,7 +54,24 @@ def collect(directory):
             con.close()
     except (sqlite3.Error, OSError, ValueError, TypeError, OverflowError):
         report["jobs"] = []
+    fathom = fathom_progress()
+    if fathom:
+        report["jobs"] = [fathom, *report["jobs"][:27]]
     return report
+
+
+def fathom_progress():
+    """Fathom's reading progress as counts only. Source titles, notes and text stay on this PC."""
+    ledger = Path(os.environ.get("FATHOM_DATA") or Path.home() / "Documents" / "ChatGPT" / "pacifica" / "fathom" / "data") / "ledger.jsonl"
+    try:
+        rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
+        full = sum(bool(r["full_read"]) for r in rows)
+        chunks, read = sum(int(r["chunks"]) for r in rows), sum(int(r["chunks_read"]) for r in rows)
+        state = "succeeded" if rows and full == len(rows) else "running" if read else "queued"
+        return {"id": "fathom-reading", "title": "Fathom reading", "state": state, "at": int(ledger.stat().st_mtime * 1000),
+                "detail": f"{full} of {len(rows)} sources fully read, {read} of {chunks} chunks"}
+    except (OSError, KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 class NoRedirect(HTTPRedirectHandler):

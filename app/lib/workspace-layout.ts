@@ -24,6 +24,7 @@ export const builtInTabs = [
   {id:'vyra', label:'Vyra', icon:'film', aliases:['vira','marketing studio','trial reels']},
   {id:'trading', label:'AI Trading', icon:'money', aliases:['trading','paper trading']},
   {id:'arbitrage', label:'AI Arbitrage', icon:'exchange', aliases:['arbitrage']},
+  {id:'fathom', label:'Fathom', icon:'chart', aliases:['ableton','mixing','mastering','mix and master','mixer']},
 ] as const;
 export type BuiltInTabId = (typeof builtInTabs)[number]['id'];
 const builtInIds = new Set<string>(builtInTabs.map(tab => tab.id));
@@ -109,7 +110,7 @@ export function sidebarTabs(rawLayout:unknown, available:(id:string)=>boolean = 
     if(id==='finance'&&!financeAdmin || dealerTabs.includes(id)&&(!dealer||financeAdmin))return null;
     const office=industry==='legal'||industry==='tax';
     const optional=industry&&industry!=='insurance'&&(id==='quoter'||id==='quotes')||(office||dealer)&&['miner','dialer'].includes(id)||dealer&&id==='clients';
-    const hidden=entry?.visibility ? entry.visibility==='hide' : Boolean(optional)|| (entry?.hidden ?? ['vyra','trading','arbitrage'].includes(id));
+    const hidden=entry?.visibility ? entry.visibility==='hide' : Boolean(optional)|| (entry?.hidden ?? ['vyra','trading','arbitrage','fathom'].includes(id));
     if (base) return available(id) ? {id, label:entry?.label || (dealer&&id==='leads'?'Customers':base.label), defaultLabel:dealer&&id==='leads'?'Customers':base.label, icon:base.icon, hidden, app:null} : null;
     const app = layout.apps.find(item => item.id === id);
     return app ? {id, label:entry?.label || app.name, defaultLabel:app.name, icon:'window', hidden:Boolean(entry?.hidden), app} : null;
