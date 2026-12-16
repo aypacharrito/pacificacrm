@@ -12,8 +12,9 @@ export const PACIFICA_ADMIN_EMAILS=new Set([
   "davidscarinsurance@gmail.com",
   ...(process.env.PACIFICA_ADMIN_EMAILS||"").split(",").map(email=>email.trim().toLowerCase()).filter(Boolean),
 ]);
+const primaryOwnerEmail="pacificalegalinsurance@gmail.com";
 export const PACIFICA_PLATFORM_OWNER_EMAILS=new Set([
-  "pacificalegalinsurance@gmail.com",
+  primaryOwnerEmail,
   ...(process.env.PACIFICA_PLATFORM_OWNER_EMAILS||"").split(",").map(email=>email.trim().toLowerCase()).filter(Boolean),
 ]);
 const paidStatuses=new Set(["active","trialing"]);
@@ -129,6 +130,13 @@ export async function workspaceBelongsToPlatformOwner(workspaceId:string){
     const onTeam=String((owner.privateMetadata as {pacificaWorkspaceId?:unknown}).pacificaWorkspaceId||"");
     return !onTeam&&owner.emailAddresses.some(item=>isPacificaPlatformOwnerEmail(item.emailAddress));
   }catch{return false}
+}
+
+/** The workspace gallery is private to the primary administrator in their own workspace. */
+export function canPreviewWorkspaceTypes(access:Awaited<ReturnType<typeof getPacificaAccess>>){
+  return access.allowed && access.role==="owner" && !access.teamRole && !!access.userId &&
+    access.accountUserId===access.userId && access.email.trim().toLowerCase()===primaryOwnerEmail &&
+    [access.accessMetadata,access.memberMetadata].every(meta=>accessScope(meta||{})==="full" && managedAccessState(meta||{})!=="paused");
 }
 
 export function isPacificaPlatformOwnerEmail(email:string){return PACIFICA_PLATFORM_OWNER_EMAILS.has(email.trim().toLowerCase())}

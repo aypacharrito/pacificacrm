@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React,{act} from 'react';
+import {createRoot} from 'react-dom/client';
+import WorkspaceProfileSettings from '../../app/components/WorkspaceProfileSettings.tsx';
+import WorkspaceExample from '../../app/components/WorkspaceExample.tsx';
+import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
+
+async function setup(t){
+  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+  const host=document.createElement('div');
+  document.body.append(host);
+  const root=createRoot(host);
+  const requests=[];
+  t.mock.method(globalThis,'fetch',async input=>{requests.push(String(input));throw Error('A sample must never call an API')});
+  t.after(async()=>{
+    await act(async()=>root.unmount());
+    host.remove();
+    assert.deepEqual(requests,[]);
+  });
+  return {host,render:node=>act(async()=>root.render(node)),click:label=>act(async()=>{
+    const btn=[...host.querySelectorAll('button')].find(b=>b.textContent.includes(label));
+    assert.ok(btn,label);btn.click();
+  })};
+}
+
+test('the workspace profile only offers the built previews with the server grant',async t=>{
+  const {host,render}=await setup(t);
+  const show=gallery=>render(React.createElement(WorkspaceProfileSettings,{profile:defaultWorkspaceProfile,onChange:()=>assert.fail('Preview changed the profile'),gallery}));
+  await show(false);
+  assert.equal(host.querySelector('[aria-label="Workspace previews"]'),null);
+  await show(true);
+  const gallery=host.querySelector('[aria-label="Workspace previews"]');
+  assert.match(gallery.textContent,/3 types/);
+  assert.equal(gallery.querySelectorAll('button').length,3);
+  for(const title of ['Tax preparation','Legal office','Dealership'])assert.ok(gallery.textContent.includes(title));
+});
+
+test('tax and legal examples have read-only files, sample balances, and their own navigable list',async t=>{
+  const {host,render,click}=await setup(t);
+  for(const type of ['tax','legal']){
+    await render(React.createElement(WorkspaceExample,{key:type,type}));
+    const drawer=host.querySelector('aside');
+    assert.match(drawer.textContent,type==='tax'?/Federal worksheet/:/Immigration court/);
+    assert.ok(drawer.querySelector('fieldset:disabled'));
+    await click('Balance');
+    assert.match(drawer.textContent,/Office fees outstanding/);
+    assert.match(drawer.textContent,type==='tax'?/450\.00/:/1,050\.00/);
+    await click('Jordan Ellis');
+    assert.match(host.querySelector('aside').textContent,/Jordan Ellis/);
+  }
+});
+
+test('dealership stock, deals and financing can be explored without a live workspace',async t=>{
+  const {host,render,click}=await setup(t);
+  await render(React.createElement(WorkspaceExample,{type:'automotive'}));
+  assert.match(host.textContent,/Start deal/);
+  await click('Applications');
+  assert.equal(host.querySelectorAll('.pf-case').length,3);
+  await click('Loans');
+  assert.ok(host.querySelector('.pf-steps'));
+  assert.doesNotMatch(host.textContent,/Copy test link/);
+  await click('Reset sample');
+  assert.match(host.textContent,/Start deal/);
+});

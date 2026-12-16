@@ -1,0 +1,105 @@
+.gallery {
+  container-type:inline-size;
+  grid-column:1/-1;
+  margin: 2px 0 20px;
+  color:var(--a-label);
+}
+.heading {display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;gap:10px}
+.heading h3 {margin:0;font-size:16px;font-weight:600;letter-spacing:-.3px}
+.heading span,.title small,.options small {font-size:13px;color:var(--a-label-2);font-weight:400}
+.options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+:global(#pacifica-workspace-types) .options button[aria-haspopup] {
+  display:flex;align-items:center;gap:12px;text-align:left;min-width:0;height:auto!important;min-height:76px!important;border-radius:16px!important;
+  color:inherit;background:var(--a-fill);padding:14px!important;
+  border:0;box-shadow:none;cursor:pointer;transition:background-color .16s;
+}
+:global(#pacifica-workspace-types) .options button[aria-haspopup]:hover {background:var(--a-select)}
+.gallery .options button>svg {margin-left:auto;flex:none;width:15px;color:var(--a-label-2)}
+.options b,.options small,.title small {display:block;white-space:normal;line-height:1.35}
+:global(#pacifica-workspace-types) .options button[aria-haspopup] b {font-size:15px!important;font-weight:600;letter-spacing:-.24px}
+:global(#pacifica-workspace-types) .options button[aria-haspopup] small,
+:global(html[data-theme] .app-shell[data-pacifica-workspace]) .dialog .toolbar .title small {margin-top:3px;font-size:13px!important}
+:global(html[data-theme] .app-shell[data-pacifica-workspace]) .dialog .toolbar button {font-size:14px!important}
+.options b,.options small{text-align:left}
+.dialog .frame{background:var(--a-group,#fff)}
+.mark {display:grid;place-items:center;border-radius:12px;flex:none;width:40px;height:40px;color:#fff;background:linear-gradient(150deg,#3cc49b,#008772)}
+.mark[data-type=legal] {background:linear-gradient(150deg,#679bff,#265bdb)}
+.mark[data-type=automotive] {background:linear-gradient(150deg,#aa8af5,#7049c6)}
+.dialog {
+  padding:0;margin:auto;border:0;overflow:hidden;
+  width:min(1240px,95vw);max-width:none;max-height:none;height:min(880px,92dvh);
+  border-radius:24px;background:var(--a-group);color:var(--a-label);
+  box-shadow:0 16px 90px #0003;
+}
+.dialog::backdrop {background:rgba(15,21,38,.4);backdrop-filter:blur(8px)}
+.frame {display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
+.toolbar {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 22px;gap:12px;background:var(--a-group)}
+.title b {font-size:17px;letter-spacing:-.4px}
+.switcher {display:flex;border-radius:12px;padding:3px;gap:1px;background:var(--a-fill)}
+.toolbar button {border:0;cursor:pointer;font:inherit;color:var(--a-label);background:transparent;font-size:14px;font-weight:500;min-height:34px;padding:6px 16px;border-radius:10px}
+.toolbar button[aria-pressed=true] {background:var(--a-group);box-shadow:0 1px 5px #0002}
+.toolbar .done {justify-self:end;color:var(--a-blue);font-weight:600;padding-right:4px;font-size:16px}
+.loading {text-align:center;padding:64px;color:var(--a-label-2)}
+.example,.dealer {background:color-mix(in srgb,var(--a-group),var(--a-label) 4%);overflow:auto;overscroll-behavior:contain;min-height:0}
+.dealer {padding:20px}
+.example {display:flex;align-items:stretch;isolation:isolate;overflow:hidden}
+.directory {container-type:inline-size;min-width:0;flex:1;overflow:auto;padding:20px;overscroll-behavior:contain}
+.directory :global(.client-portfolio) {padding:0;margin:0;min-height:0;max-width:none}
+.directory :global(.client-module-bar) h1 {display:block;font-size:22px;letter-spacing:-.7px}
+.directory :global(.client-module-bar) button {display:none}
+/* Inside a dialog this list can be narrow even on desktop. */
+:global(#pacifica-workspace-preview) .directory :global(.client-list-toolbar) {gap:10px!important;align-items:center}
+:global(#pacifica-workspace-preview) .directory :global(.client-list-toolbar)>span {white-space:nowrap;flex:none}
+:global(#pacifica-workspace-preview) .directory :global(.client-list-toolbar) label {min-width:0!important;flex:1;width:auto!important;background:var(--a-fill);border-radius:12px;position:relative}
+:global(#pacifica-workspace-preview) .directory :global(.client-list-toolbar) label input[type=search] {padding:7px 9px 7px 34px!important;width:100%!important;min-width:0!important;max-width:none!important;background:none!important}
+:global(#pacifica-workspace-preview) .directory :global(.client-list-toolbar) label svg {position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none}
+@container (max-width:959px){
+  :global(#pacifica-workspace-preview) .directory :global(.legal-clients) :global(.client-table-head),
+  :global(#pacifica-workspace-preview) .directory :global(.legal-clients) :global(.client-edit-button){display:none!important}
+  :global(#pacifica-workspace-preview) .directory :global(.legal-clients) :is(:global(.client-table),:global(.client-record),:global(.client-table-row),:global(.client-row-main)){width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important}
+  :global(#pacifica-workspace-preview) .directory :global(.legal-clients) :global(.client-table-row){grid-template-columns:minmax(0,1fr)!important}
+  :global(#pacifica-workspace-preview) .directory :global(.legal-clients) :global(.client-row-main){display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)!important;gap:0!important}
+  :global(#pacifica-workspace-preview) .directory :global(.client-row-main)>span:nth-child(n+3){display:none!important}
+  :global(#pacifica-workspace-preview) .directory :global(.client-person) span {min-width:0}
+  :global(#pacifica-workspace-preview) .directory :global(.client-row-main)>span{padding:12px!important}
+  :global(#pacifica-workspace-preview) .directory :global(.client-summary) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  :global(#pacifica-workspace-preview) .directory :global(.client-summary) button {width:100%!important;min-width:0!important;max-width:none!important;min-height:78px!important}
+  :global(#pacifica-workspace-preview) .directory :global(.client-module-bar) {margin-bottom:0!important;min-height:38px!important}
+  :global(#pacifica-workspace-preview) .directory :global(.client-row-main) b {font-size:13px!important}
+  :global(#pacifica-workspace-preview) .directory :global(.client-row-main) small {font-size:12px!important}
+}
+:global(#pacifica-workspace-preview) .record :global(.case-tabs) button {font-size:13px!important}
+.dialog .example .record {
+  position:relative;inset:auto;width:52%!important;flex:none;height:auto;max-height:none;max-width:none;transform:none;
+  overflow:auto;overscroll-behavior:contain;animation:none;box-shadow:-6px 0 30px #00000009;
+  background:var(--a-group);border:0;border-radius:0;z-index:1;padding:0;
+}
+.record fieldset {border:0;min-width:0;margin:0;padding:0}
+.record fieldset a {display:none}
+.record fieldset :is(button,input,select):disabled {cursor:default}
+.record :global(.case-record) :global(.case-group) {background:var(--a-fill)}
+@media(max-width:1180px){
+  .gallery .options button{padding:12px;gap:9px}
+  .gallery .options button>svg {display:none}
+  .options small {font-size:12px}
+}
+@container (max-width:680px){
+  .options {grid-template-columns:1fr}
+}
+@media(max-width:950px){
+  .options {grid-template-columns:1fr}
+  .gallery .options button>svg {display:block}
+  .toolbar {grid-template-columns:1fr auto;padding:14px 18px}
+  .switcher {grid-row:2;grid-column:1/-1}
+  .switcher button {flex:1;padding:6px;font-size:13px}
+  .directory[data-open=true] {display:none}
+  .dialog .example .record {width:100%!important}
+}
+@media(max-width:650px){
+  .dialog {height:100dvh;width:100vw;border-radius:0}
+  .frame {padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}
+  .directory,.dealer {padding:12px}
+  .toolbar {gap:10px;padding:12px}
+  :global(html[data-theme] .app-shell[data-pacifica-workspace]) .dialog .toolbar .switcher button {font-size:12px!important;white-space:nowrap}
+  .switcher button:first-child {flex:1.3}
+}

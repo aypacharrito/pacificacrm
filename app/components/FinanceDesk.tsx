@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  transition,
   people,
   cars,
   scenarios,
@@ -558,7 +559,7 @@ function LinkPanel({ d, go }: Panel) {
     </article>
   );
 }
-function Inventory({ create }: { create: (i: number) => void }) {
+function Inventory({ create, preview }: { create: (i: number) => void; preview?: boolean }) {
   const [vin, set] = useState<Record<number, string>>({});
   async function decode(i: number) {
     set((s) => ({ ...s, [i]: 'Checking…' }));
@@ -585,7 +586,7 @@ function Inventory({ create }: { create: (i: number) => void }) {
           </h3>
           <p>{car.vin}</p>
           <div className="pf-row">
-            <button onClick={() => void decode(i)}>Decode sample VIN</button>
+            {!preview && <button onClick={() => void decode(i)}>Decode sample VIN</button>}
             <button onClick={() => create(i)}>Start deal</button>
           </div>
           <p role="status">{vin[i]}</p>
@@ -599,7 +600,9 @@ export default function FinanceDesk({
   entry,
   admin,
   brand,
+  previewBook,
 }: {
+  previewBook?: Book;
   workspace: string;
   entry: string;
   admin: boolean;
@@ -618,15 +621,22 @@ export default function FinanceDesk({
       } as Record<string, string>
     )[entry],
   );
-  const [book, update] = useState<Book>(),
+  const [book, update] = useState<Book | undefined>(previewBook),
     [directory, sources] = useState<Source[]>([]),
-    [busy, wait] = useState(true),
+    [busy, wait] = useState(!previewBook),
     [error, fail] = useState(''),
     [query, search] = useState(''),
     [id, pick] = useState(''),
     [car, select] = useState(0);
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      if (previewBook) {
+        update(previewBook);
+        pick('');
+        fail('');
+        go('Inventory');
+        return;
+      }
       wait(true);
       fail('');
       try {
@@ -655,23 +665,36 @@ export default function FinanceDesk({
         if (!signal?.aborted) wait(false);
       }
     },
-    [workspace],
+    [workspace, previewBook],
   );
   useEffect(() => {
+    if (previewBook) return;
     const c = new AbortController();
     const id = setTimeout(() => void load(c.signal), 0);
     return () => {
       clearTimeout(id);
       c.abort();
     };
-  }, [load]);
+  }, [load, previewBook]);
   const d = book?.deals.find((a) => a.id === id) || (section === 'Preview' ? undefined : book?.deals[0]);
   function choose(value: string) {
     pick(value);
-    sessionStorage.setItem('finance-test:' + workspace, value);
+    if (!previewBook) sessionStorage.setItem('finance-test:' + workspace, value);
   }
   async function send(command: Command, next?: string) {
     if (!book || busy) return;
+    if (previewBook) {
+      try {
+        const sample = transition(book, { ...command, id: d?.id }, Date.now(), crypto.randomUUID());
+        update(sample);
+        if (command.action === 'new') choose(sample.deals[0].id);
+        fail('');
+        if (next) go(next);
+      } catch (e) {
+        fail(e instanceof Error ? e.message : 'Check the sample application.');
+      }
+      return;
+    }
     wait(true);
     fail('');
     try {
@@ -796,7 +819,7 @@ export default function FinanceDesk({
           )}
         </div>
         <div className="pf-split">
-          <LinkPanel {...props} />
+          {!previewBook && <LinkPanel {...props} />}
           <Trail {...props} />
         </div>
       </>
@@ -810,7 +833,7 @@ export default function FinanceDesk({
           <p>No live inquiries, lender decisions or payments. Use test data only.</p>
         </div>
         <button disabled={busy} onClick={() => void load()}>
-          Refresh
+          {previewBook ? 'Reset sample' : 'Refresh'}
         </button>
       </header>
       {section !== 'Preview' && (
@@ -840,7 +863,7 @@ export default function FinanceDesk({
           {section === 'New' || section === 'Testing' ? (
             <NewCase send={send} car={car} />
           ) : section === 'Inventory' ? (
-            <Inventory create={create} />
+            <Inventory create={create} preview={!!previewBook} />
           ) : section === 'Overview' ? (
             <>
               <div className="pf-split">

@@ -12,7 +12,7 @@ registerHooks({resolve(specifier,context,next){let source;
 }});
 const test=(await import('node:test')).default;
 const assert=(await import('node:assert/strict')).default;
-const {getPacificaAccess}=await import('../../app/lib/clerk-access.ts');
+const {getPacificaAccess,canPreviewWorkspaceTypes}=await import('../../app/lib/clerk-access.ts');
 const {clearIdentityCaches,forgetClerkUser}=await import('../../app/lib/identity-cache.ts');
 
 const user=(id,email,meta={})=>({id,firstName:'T',lastName:id,primaryEmailAddress:{emailAddress:email},emailAddresses:[{emailAddress:email}],privateMetadata:meta});
@@ -22,6 +22,20 @@ function setup(){
  globalThis.calls={current:0,getUser:0,stripe:0};globalThis.paid=true;globalThis.failNext=false;
  globalThis.users={owner:user('owner','owner@example.test'),agent:user('agent','agent@example.test',{pacificaWorkspaceId:'owner',pacificaRole:'agent'})};
 }
+
+test('workspace samples are only for the primary platform administrator in their own workspace',async()=>{
+ setup();
+ globalThis.session='owner';
+ const ordinary=await getPacificaAccess();
+ assert.equal(canPreviewWorkspaceTypes(ordinary),false);
+ globalThis.users.owner=user('owner','pacificalegalinsurance@gmail.com');
+ clearIdentityCaches();
+ const primary=await getPacificaAccess();
+ assert.equal(canPreviewWorkspaceTypes(primary),true);
+ for(const denied of [{allowed:false},{role:'manager'},{role:'agent'},{teamRole:'agent'},{userId:'another-office'},{accountUserId:'team'},{email:'davidscarinsurance@gmail.com'},{memberMetadata:{pacificaAccessPaused:true}}]){
+  assert.equal(canPreviewWorkspaceTypes({...primary,...denied}),false);
+ }
+});
 
 test('repeated requests reuse the Clerk user and the subscription check',async()=>{
  setup();globalThis.session='owner';
