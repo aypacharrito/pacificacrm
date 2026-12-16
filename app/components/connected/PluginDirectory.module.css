@@ -45,7 +45,6 @@
   padding:0 14px!important; font:inherit!important; font-size:14px!important; color:var(--text)!important;
   min-width:0; max-width:100%; width:auto; margin:0;
 }
-#catalog .controls select {max-width:210px; cursor:pointer}
 #catalog .controls :is(.search,input) {flex:1 1 205px}
 #catalog .search {position:relative; min-width:0; display:flex; align-items:center; margin:0}
 #catalog .search svg {position:absolute; left:12px; color:var(--mutedText); pointer-events:none}
@@ -70,21 +69,18 @@
 #catalog .caption b {font-size:14px!important; color:var(--text)!important; font-weight:600!important}
 #catalog .caption small {font-size:12.5px!important; color:var(--mutedText)!important; font-weight:400!important}
 #catalog .action {text-align:right; max-width:95px; font-weight:520; font-size:12.5px!important; color:var(--link)!important; white-space:normal}
-#catalog .action:is([data-status="ChatGPT"],[data-status="Setup required"],[data-status="Check setup"]) {color:var(--mutedText)!important}
 #catalog .action[data-status="Connected"] {color:var(--a-green,#189869)!important}
 #catalog .account {padding:12px 0}
 #catalog .note {padding:14px 0; color:var(--mutedText); font-size:14px}
 #catalog .summary {display:grid; justify-items:start; gap:16px; max-width:620px; padding:22px 0}
 #catalog .summary .account {width:100%}
 #catalog .workspace {display:grid; gap:20px; min-width:0}
-#catalog .footer {display:inline-block; margin-top:26px}
 @container directory (max-width: 700px) {
   #catalog .grid {grid-template-columns:minmax(0,1fr)}
   #catalog .grid .row {padding-inline:2px!important}
 }
 @container directory (max-width: 515px) {
   #catalog .controls .search {flex-basis:100%}
-  #catalog .controls select {flex:1; max-width:100%}
   #catalog .tabs button {padding:7px 9px!important}
   #catalog .action {max-width:80px}
   #catalog .account .caption {flex-basis:55%}

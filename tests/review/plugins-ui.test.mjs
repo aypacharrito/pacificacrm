@@ -31,7 +31,7 @@ async function fixture(t, configured = false) {
   const root=createRoot(document.getElementById('root'));
   t.after(async()=>{await act(async()=>root.unmount());window.close();Object.assign(globalThis,previous);});
   await act(async()=>root.render(React.createElement(PluginDirectory)));
-  return {calls,window};
+  return {calls,window,overview,bridge};
 }
 const button = label => [...document.querySelectorAll('button')].find(el =>
   !el.closest('[hidden]') && (el.getAttribute('aria-label') || el.textContent.trim()) === label);
@@ -58,6 +58,28 @@ test('a stalled account check times out independently and Retry restores account
   assert.ok(button('Gmail, Connected'));
 });
 
+test('Discover and Manage share availability and preserve access to existing accounts',async t=>{
+  const {overview}=await fixture(t);
+  overview.providers.microsoft=false;
+  overview.providers.icloud.mail=false;
+  overview.legacy=['microsoft'];
+  await click('Refresh');
+  assert.ok(button('Gmail, Connected'));
+  assert.ok(button('Google Calendar, Connect'));
+  assert.doesNotMatch(document.body.textContent,/ChatGPT|Outlook|iCloud|Dropbox|Setup required|In Pacifica/i);
+  assert.ok(!document.querySelector('a,select'));
+  await click('Manage');
+  assert.equal(document.querySelectorAll('[data-add-account] button').length,1);
+  assert.doesNotMatch(document.body.textContent,/Microsoft|iCloud|Setup required/i);
+  overview.providers.storage=false;
+  await click('Refresh');
+  assert.ok(!document.querySelector('[data-add-account]'));
+  assert.ok(button('Disconnect'));
+  await click('Discover');
+  assert.match(document.body.textContent,/No plugins are available/);
+  assert.equal(button('Gmail, Connected'),undefined);
+});
+
 test('catalog scopes new grants, preserves existing access and never asks for an unavailable iCloud service', async t=>{
   const {calls}=await fixture(t);
   assert.equal(button('Workspace'),undefined);
@@ -65,12 +87,11 @@ test('catalog scopes new grants, preserves existing access and never asks for an
   await click('Outlook Calendar, Connect');
   assert.deepEqual(permissions(),[false,true,false]);
   await click('Cancel');
-  await click('iCloud Calendar, Setup required');
+  assert.doesNotMatch(document.body.textContent,/iCloud Calendar|Setup required/);
   assert.equal(document.querySelector('input[type=password]'),null);
-  await click('Back to results');
   await click('iCloud Mail, Connect');
   assert.equal(document.querySelector('input[type=password]').autocomplete,'new-password');
-  assert.deepEqual(permissions(),[true,false,false]);
+  assert.deepEqual(permissions(),[true,false]);
   await click('Cancel');
   await click('Google Calendar, Connect');
   await click('Add calendar access');
@@ -80,18 +101,18 @@ test('catalog scopes new grants, preserves existing access and never asks for an
   assert.deepEqual(calls[0],{action:'connect',provider:'google',id:'test-mail',services:{mail:true,calendar:true,mailWrite:true}});
 });
 
-test('external listings never create CRM grants and connected accounts require confirmed removal',async t=>{
+test('only live app results and linked accounts are offered and removal requires confirmation',async t=>{
   const {calls,window}=await fixture(t,true);
   await click('Dropbox, Connected');
-  assert.ok(document.querySelector('a[href^="https://chatgpt.com/plugins/plugin_"]'));
+  assert.ok(!document.querySelector('a'));
   window.confirm=()=>false;
   await click('Disconnect');
   assert.deepEqual(calls,[]);
   window.confirm=()=>true;
   await click('Disconnect');
   assert.deepEqual(calls,[{action:'disconnect',id:'apn_test'}]);
-  await click('Back to results');
-  assert.ok(button('Dropbox, Connect'));
+  assert.ok(!button('Back to results'));
+  assert.doesNotMatch(document.body.textContent,/Dropbox|ChatGPT/);
   await click('More apps');
   await click('Search apps');
   await click('Test app, Connect');

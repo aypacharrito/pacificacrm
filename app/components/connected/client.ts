@@ -6,6 +6,12 @@ export type AccountOverview = {
   providers: {storage: boolean; google: boolean; microsoft: boolean; icloud: {mail: boolean; calendar: boolean}};
 };
 
+export function canConnect(providers: AccountOverview['providers'] | undefined, provider: Provider, service?: 'mail' | 'calendar') {
+  if (providers?.storage !== true) return false;
+  if (provider !== 'icloud') return providers[provider] === true;
+  return service ? providers.icloud?.[service] === true : providers.icloud?.mail === true || providers.icloud?.calendar === true;
+}
+
 export async function connectedRequest<T>(path: string, options: RequestInit = {}) {
   const response = await fetch('/api/connected/' + path, {cache: 'no-store', credentials: 'same-origin', ...options});
   const data = await response.json().catch(() => ({})) as T & {error?: string};
