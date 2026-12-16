@@ -56,7 +56,8 @@ export async function pingChangedAccounts(allowed: (workspace: string, member: s
       const mail = connectedRevision(grants, 'mail'), calendar = connectedRevision(grants, 'calendar');
       const key = 'pacifica:cove-net:v1:connected:' + netId(owner.workspace, owner.member);
       const previous = await workspaceRedis(['GET', key]);
-      const stamp = mail + '.' + calendar;
+      // New matching rules get one cache-only pass even if provider cursors have not moved.
+      const stamp = mail + '.' + calendar + '.invites2';
       if (previous === stamp || !await allowed(owner.workspace, owner.member)) continue;
       // On upgrade, reconcile the existing list with saved calendars without classifying old email.
       const changed = typeof previous === 'string' && previous.split('.')[0] !== mail ? 'mail' : 'calendar';
