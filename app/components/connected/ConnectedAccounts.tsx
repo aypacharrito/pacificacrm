@@ -1,5 +1,6 @@
 'use client';
 
+import {useDeveloperTools} from '../DeveloperTools';
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {providerNames, providers, type Provider, type Services} from '../../lib/connected/types';
 import {canConnect, connectedOverview, connectedPost, connectionChanged, errorText, providerInitial, stateLabel, type AccountOverview, type AccountRow} from './client';
@@ -60,6 +61,7 @@ export type AccountSelection = {provider: Provider; service: 'mail' | 'calendar'
 export default function ConnectedAccounts({callback, selection, overview, onClose}: {
   callback?: string; selection?: AccountSelection; overview?: AccountOverview | null; onClose?: () => void;
 }) {
+  const developerTools=useDeveloperTools();
   const [local, setState] = useState<AccountOverview | null>(null);
   const standalone = overview === undefined;
   const state = standalone ? local : overview;
@@ -179,7 +181,7 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
       })}</div></details>}
     </header>
     {!state && !error && <p role="status">Loading connected accounts…</p>}
-    {configured && !configured.storage && <p className={styles.notice}>This deployment needs connected account storage before it can accept provider grants.</p>}
+    {configured && !configured.storage && <p className={styles.notice}>{developerTools?'This deployment needs connected account storage before it can accept provider grants.':'New connections are temporarily unavailable. Try again later.'}</p>}
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {state?.legacy?.filter(provider => choices.includes(provider) && (!selection || selection.provider === provider)).map(provider => <div className={styles.legacy} key={provider}>

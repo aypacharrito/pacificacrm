@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {DeveloperToolsContext} from '../../app/components/DeveloperTools.tsx';
 import PaperDesk from '../../app/components/PaperDesk.tsx';
 import {dayPT} from '../../app/lib/property-desk.ts';
 
@@ -10,8 +11,8 @@ test('property default, on-demand checks, manual journal and feed failure',async
  const host=document.createElement('div'),root=createRoot(host);
  const old=globalThis.fetch;
  const saved=[];
- const render=propertyFirst=>act(async()=>root.render(React.createElement(PaperDesk,{key:String(propertyFirst),propertyFirst,
-  records:saved.slice(),brief:'',save:async data=>saved.push({id:'row',data,at:Date.now()})})));
+ const render=(propertyFirst,developer=false)=>act(async()=>root.render(React.createElement(DeveloperToolsContext.Provider,{value:developer},React.createElement(PaperDesk,{key:String(propertyFirst),propertyFirst,
+  records:saved.slice(),brief:'',save:async data=>saved.push({id:'row',data,at:Date.now()})}))));
  const visible=selector=>[...host.querySelectorAll(selector)].filter(x=>!x.closest('[hidden]'));
  const click=async text=>act(async()=>{
   const b=visible('button').find(b=>b.textContent===text);
@@ -28,10 +29,15 @@ test('property default, on-demand checks, manual journal and feed failure',async
   await click('Back to properties');
   await click('Resale');
   assert.equal(visible('h2')[0].textContent,'Estimate a resale');
+  assert.doesNotMatch(host.textContent,/Run local checks/);
+  await render(true,true);
   await click('Run local checks');
   assert.match(host.textContent,/4\/4 passed/);
   assert.equal(saved.length,0);
+  await render(true,false);
+  assert.doesNotMatch(host.textContent,/Run local checks|4\/4 passed/);
   await render(false);
+  assert.doesNotMatch(host.textContent,/Run local checks/);
   await click('10 paper bots');
   assert.equal(visible('article').length,10);
   await click('Development');

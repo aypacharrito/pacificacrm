@@ -64,10 +64,10 @@ function MoreApps({onOpen, bridge, initial}: {onOpen: (entry: Entry) => void; br
   </>;
 }
 
-export default function PluginDirectory({callback = '', children, onInstagram}: {
-  callback?: string; children?: ReactNode; onInstagram?: () => void;
+export default function PluginDirectory({callback = '', children, accountSettings, onInstagram}: {
+  callback?: string; children?: ReactNode; accountSettings?: ReactNode; onInstagram?: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>(() => callback === 'gmail' && children ? 'Workspace' : callback ? 'Manage' : 'Discover');
+  const [tab, setTab] = useState<Tab>(() => callback ? 'Manage' : 'Discover');
   const [query, setQuery] = useState('');
   const [choice, setSelected] = useState<Entry>();
   const [overview, setOverview] = useState<AccountOverview | null>(null);
@@ -149,7 +149,8 @@ export default function PluginDirectory({callback = '', children, onInstagram}: 
   const entries = availablePlugins(overview, bridge);
   const matches = searchPlugins(entries, query);
   const checking = (!overview && !accountError) || (!bridge && !bridgeError);
-  const activeTab = tab === 'More apps' && !bridge?.configured ? 'Discover' : tab;
+  const activeTab = tab === 'Workspace' && !children ? 'Manage'
+    : tab === 'More apps' && !bridge?.configured ? 'Discover' : tab;
   const selected = activeTab === 'More apps' ? choice : entries.find(entry => entry.id === choice?.id);
   const tabs: Tab[] = ['Discover', 'Manage'];
   if (bridge?.configured) tabs.push('More apps');
@@ -204,12 +205,13 @@ export default function PluginDirectory({callback = '', children, onInstagram}: 
       {callback === 'cancelled' && <p role="status">Sign-in didn’t finish. Choose the plugin to try again.</p>}
       {callback === 'return' && <p role="status">Check your connections below. Refresh if your account hasn’t appeared yet.</p>}
       {!accountError && <ConnectedAccounts callback={callback} overview={overview}/>}
+      {accountSettings}
+      {onInstagram && <div className={styles.heading}><h3>Instagram</h3><button onClick={onInstagram}>Manage in Vyra</button></div>}
       {bridge?.configured && <section className={styles.group}><h3>Other connected apps</h3>
         {accounts.length ? accountList(accounts) : <p>No accounts linked through Pipedream.</p>}</section>}
     </>}
     {activeTab === 'More apps' && bridge?.configured && <div hidden={Boolean(selected)}><MoreApps bridge={bridge} onOpen={open} initial={query}/></div>}
-    {activeTab === 'Workspace' && <div className={styles.workspace}>
-      {onInstagram && <div className={styles.heading}><h3>Instagram</h3><button onClick={onInstagram}>Manage in Vyra</button></div>}
+    {activeTab === 'Workspace' && children && <div className={styles.workspace}>
       {children}
     </div>}
   </div>;

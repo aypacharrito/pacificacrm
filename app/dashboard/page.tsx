@@ -3,7 +3,7 @@ import {accessScope} from "../lib/account-access-policy";
 import CRMClient from "../CRMClient";
 import DashboardFixes from "../components/DashboardFixes";
 import { requireChatGPTUser } from "../chatgpt-auth";
-import { canPreviewWorkspaceTypes, isPacificaPlatformOwnerEmail, requirePacificaWorkspacePage } from "../lib/clerk-access";
+import { canPreviewWorkspaceTypes, isPrimaryWorkspaceOwner, isPacificaPlatformOwnerEmail, requirePacificaWorkspacePage } from "../lib/clerk-access";
 import { isClerkConfigured } from "../lib/clerk-config";
 import { redirect } from "next/navigation";
 import {getPlatformFeatures} from "../lib/platform-feature-store";
@@ -22,6 +22,7 @@ export default async function DashboardPage(){
         isOwner={access.role==="owner"||access.role==="manager"}
         isPlatformOwner={isPacificaPlatformOwnerEmail(access.email)}
         workspaceGallery={canPreviewWorkspaceTypes(access)}
+        developerAccess={isPrimaryWorkspaceOwner(access)}
         archonOwner={canOpenArchon(access)} privateStudio={canOpenArchon(access)?archonWorkspaceUrl()?.href:undefined}
         featureAccess={await getPlatformFeatures()}
         workspaceId={access.userId}

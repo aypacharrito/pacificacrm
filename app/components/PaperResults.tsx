@@ -1,3 +1,4 @@
+import {useDeveloperTools} from './DeveloperTools';
 import type {Outcome,Inputs} from '../lib/cove-paper';
 import {savedOutcome} from '../lib/cove-paper';
 import type {Scan} from '../lib/paper-scan';
@@ -39,12 +40,13 @@ export function QuoteTable({scan}:{scan:Scan}){
 
 type Row={id:string;at:number;data:Inputs};
 export function History({records,property,load,busy,storage}:{records:Row[];property:boolean;load:(data:Inputs)=>void;busy:boolean;storage:string}){
+ const developerTools=useDeveloperTools();
  const items=records.map(r=>({...r,result:savedOutcome(property,r.data)})).sort((a,b)=>b.at-a.at);
  const recent=items.filter(r=>r.result).slice(0,16).reverse();
  const peak=Math.max(0.000001,...recent.map(r=>Math.abs(r.result!.net)));
  return <section>
   <header><h2>{property?'Saved properties':'Scan journal'}</h2><span className={s.subtle}>{storage||items.length+' saved'}</span></header>
-  {items.length===0?<p>{storage||'Save a snapshot to compare estimated net results here. Local tests are excluded.'}</p>:<>
+  {items.length===0?<p>{storage||<>Save a snapshot to compare estimated net results here.{developerTools&&' Local tests are excluded.'}</>}</p>:<>
    <p>Last save {stamp(items[0].at)} · {recent.filter(r=>r.result!.net>0).length} of {recent.length} recent estimates above zero</p>
    <div className={s.history} aria-label="Estimated net by save time, oldest to newest">
     {recent.map(({id,data,at,result})=>{

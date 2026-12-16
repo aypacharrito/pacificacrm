@@ -24,6 +24,7 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
  const requests=[];
  globalThis.fetch=async(url,options)=>{
   requests.push({url,options});
+  if(url==='/api/diagnostics/system')return Response.json({status:'launch ready',ready:1,total:1,checks:{storage:{ready:true,detail:'Test storage'}}});
   if(url==='/api/ai/assistant-preference'&&preferences.assistant){
    if(options?.method==='POST')preferences.assistant.name=JSON.parse(options.body).name;
    return Response.json({name:preferences.assistant.name});
@@ -133,7 +134,8 @@ test('Retry recovers a failed cloud load in place without an empty save',async()
  let available=false;
  const h=await setup(()=>available?Response.json({found:true,leads:[],callLogs:[],profile:defaultWorkspaceProfile}):Response.json({code:'STORAGE_UNAVAILABLE',requestId:'request-123'},{status:503}));
  try{
-  assert.match(document.querySelector('.workspace-load-card').textContent,/STORAGE_UNAVAILABLE.*HTTP 503.*request-123/);
+  assert.match(document.querySelector('.workspace-load-card').textContent,/Support reference · request-123/);
+  assert.doesNotMatch(document.querySelector('.workspace-load-card').textContent,/STORAGE_UNAVAILABLE|HTTP 503|Error details/);
   assert.equal(h.requests.filter(r=>r.options?.method==='PUT').length,0);
   available=true;await act(async()=>document.querySelector('.workspace-load-card button').click());
   await act(async()=>new Promise(resolve=>setTimeout(resolve,650)));
@@ -337,4 +339,54 @@ test('only the administrator can enter a full sample and return to the same work
   assert.equal(localStorage.getItem('pacifica:test-workspace:profile'),before);
   assert.ok(!h.requests.some(({url,options})=>url==='/api/crm/workspace'&&options?.method==='PUT'));
  }finally{await h.cleanup()}
+});
+
+test('Developer tools are private, reversible and independent of workspace changes',async()=>{
+ const access={isPlatformOwner:true,memberId:'test-workspace',developerAccess:true};
+ const key='pacifica:developer-tools:'+JSON.stringify(['test-workspace','test-workspace']);
+ const section=name=>[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent===name);
+ const plugin=name=>[...document.querySelectorAll('.settings-content button')].find(b=>b.textContent===name);
+ const select=button=>act(async()=>button.click());
+ const open=()=>select(document.querySelector('.sidebar [aria-label="Owner settings"]'));
+ const owner=await setup(false,'insurance',{galleryAccess:access,deferBackground:true});
+ try{
+  await open();
+  const button=section('Developer tools');
+  assert.equal(button.getAttribute('role'),'switch');
+  assert.equal(button.getAttribute('aria-checked'),'false');
+  assert.equal(section('System health'),undefined);
+  await select(section('Plugins'));
+  assert.ok(plugin('Discover')&&plugin('Manage'));
+  assert.equal(plugin('Workspace'),undefined);
+  await select(button);
+  assert.equal(localStorage.getItem(key),'on');
+  assert.equal(button.getAttribute('aria-checked'),'true');
+  assert.ok(section('System health'));
+  await select(plugin('Workspace'));
+  assert.match(document.body.textContent,/Provider credentials/);
+  assert.match(document.body.textContent,/Inbound API/);
+  await select(button);
+  assert.equal(plugin('Workspace'),undefined);
+  assert.doesNotMatch(document.body.textContent,/Inbound API|Provider credentials|LEAD_WEBHOOK_SECRET/);
+  assert.equal(plugin('Manage').getAttribute('aria-pressed'),'true');
+  assert.equal(localStorage.getItem(key),null);
+  assert.ok(!owner.requests.some(r=>r.url==='/api/diagnostics/system'));
+  await select(button);
+  await select(section('System health'));
+  assert.ok(owner.requests.some(r=>r.url==='/api/diagnostics/system'));
+  assert.match(document.body.textContent,/Test storage/);
+  await select(button);
+  assert.equal(section('Workspace').getAttribute('aria-current'),'page');
+  assert.equal(section('System health'),undefined);
+ }finally{await owner.cleanup()}
+ const other=await setup(false,'insurance',{galleryAccess:{...access,developerAccess:false},deferBackground:true});
+ try{
+  localStorage.setItem(key,'on');
+  await open();
+  assert.equal(section('Developer tools'),undefined);
+  assert.equal(section('System health'),undefined);
+  await select(section('Plugins'));
+  assert.equal(plugin('Workspace'),undefined);
+  assert.ok(plugin('Discover')&&plugin('Manage'));
+ }finally{await other.cleanup()}
 });

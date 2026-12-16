@@ -1,4 +1,5 @@
 'use client';
+import {useDeveloperTools} from './DeveloperTools';
 import {useEffect,useState} from 'react';
 import {assignmentFor,businessBuyers,closedNet,court,daily,dayPT,hold,hourPT,issue,matchReason,pdfRoot,stages,totals,types,type Row} from '../lib/property-desk';
 import DailyResearch from './DailyResearch';
@@ -33,6 +34,7 @@ function Directory({choose,zip}:{choose:(d:Inputs)=>void;zip?:string}){
 }
 type Calculate=(data:Inputs)=>void;
 export default function PropertyDesk({calculate}:{calculate?:Calculate}={}){
+ const developerTools=useDeveloperTools();
  const [rows,setRows]=useState<Row[]>([]),[ready,setReady]=useState(false);
  const [feed,setFeed]=useState<Intake>(),[errorCycle,fail]=useState(''),[stamp,setStamp]=useState(0);
  const [now,tick]=useState(()=>Date.now()),[busy,wait]=useState(false),[message,say]=useState('');
@@ -95,7 +97,7 @@ export default function PropertyDesk({calculate}:{calculate?:Calculate}={}){
  <div className={css.grid}>
   <div className={s.stack}>
    <section className={s.overview}>
-    <header><div className={s.kicker}><i className={failed||current&&!current.courtOk?s.loss:current?.complete?s.gain:''}/>California · {date(today)} · Pacific</div>
+    <header><div className={s.kicker}>{developerTools&&<i className={failed||current&&!current.courtOk?s.loss:current?.complete?s.gain:''}/>}California · {date(today)} · Pacific</div>
      <div className={p.actions}><span className={s.subtle}>Daily limit</span>
       <div className={css.segment}>{[1,2,10].map(n=><button key={n} aria-label={n+' per day'} disabled={busy||!ready} aria-pressed={n===limit}
        onClick={()=>void save({...settings||fresh({}),data:{...settings?.data,kind:'settings',limit:String(n)}})}>{n}</button>)}</div></div>
@@ -106,6 +108,7 @@ export default function PropertyDesk({calculate}:{calculate?:Calculate}={}){
      <button disabled={!ready||busy} onClick={()=>openEditor(fresh(newHome))}>Add a property</button>
      <button disabled={busy||(!failed&&!current?.complete&&ready)} onClick={refresh}>Refresh</button>
     </div>
+    {developerTools?<>
     <p>{failed?'Source check failed. Saved deals are still available.':!current?'Checking California sources…':
      !current.complete?'Checking '+current.notices.length+' sale notices for residential addresses…':
      !current.courtOk?'Court index offline · '+(current.homes.length?current.homes.length+' alternate prospects':'retry in two minutes'):current.notices.length+' real property notices checked · '+current.homes.length+' residential candidates'+(current.unread?' · '+current.unread+' unreadable':'')}
@@ -113,11 +116,15 @@ export default function PropertyDesk({calculate}:{calculate?:Calculate}={}){
     {current?.cachedAt&&<p>Using the last successful index from {date(dayPT(current.cachedAt))}.</p>}
     {current?.listings==='failed'&&<p>Listing feed unavailable. Public notices are separate.</p>}
     {interrupted&&<p role="status">{leads.length?'Showing available records. Confirm each deadline at its source.':'Coverage is incomplete. Check the public sources below or add a prospect directly.'}</p>}
+    </>:failed?<p role="status">Couldn’t refresh properties. Try again or open a saved prospect.</p>
+     :!current?.complete?<p role="status">Finding properties…</p>
+     :interrupted||current.cachedAt?<p role="status">{leads.length?'Some listings may be missing or out of date. Verify deadlines before you proceed.':'We couldn’t check every listing. Try again or add a property.'}</p>
+     :null}
     {current?.complete&&ready&&!leads.length&&!interrupted&&<h3>{pool.length?'Today’s picks are already in your pipeline.':'No matching homes in the notices checked.'}</h3>}
     {ready&&leads.length>0&&<DailyResearch key={brief+automatic} brief={brief} automatic={automatic} disabled={busy}
      save={next=>void save({...settings||fresh({}),data:{kind:'settings',limit:String(limit),autoReview:next?'yes':''}})}/>}
     {leads.map((d,i)=><article key={d.origin}>
-     <div className={p.meta}>{String(i+1).padStart(2,'0')} · {d.backup?'Bedrock · checked '+date(d.backup):d.deadline?'Court notice':'Sale listing'} · Posted {date(d.posted)}</div>
+     <div className={p.meta}>{String(i+1).padStart(2,'0')} · {d.backup?(developerTools?'Bedrock · checked ':'Last checked ')+date(d.backup):d.deadline?'Court notice':'Sale listing'} · Posted {date(d.posted)}</div>
      <h3>{d.name}</h3>
      <strong className={p.quote}>{d.quote?usd(Number(d.quote)):'Price unconfirmed'}</strong>
      <p>{d.deadline?'Proposed price · Sale or objection date '+date(d.deadline)+'. Check the bid deadline and terms.':'Asking price · Verify current availability.'}</p>
@@ -130,7 +137,7 @@ export default function PropertyDesk({calculate}:{calculate?:Calculate}={}){
     </article>)}
     <h3>Find more properties</h3>
     <div className={p.actions} style={{marginTop:10}}><Link href={court}>Court notices</Link><Link href="https://www.homesteps.com/listing/search?search=california">California REO</Link><Link href="https://www.hudhomestore.gov/">HUD homes</Link></div>
-    <small>8 AM Pacific · {current?.listings==='ready'?'RentCast and ':''}U.S. Bankruptcy Court, Central District of California. Only recognized residential descriptions appear. Verify every lead. No offers or messages are sent.</small>
+    <small>{developerTools&&<>8 AM Pacific · {current?.listings==='ready'?'RentCast and ':''}U.S. Bankruptcy Court, Central District of California. Only recognized residential descriptions appear. </>}Verify every lead. No offers or messages are sent.</small>
     {feedback}
    </section>
    <section id="saved-prospects"><header><h2>Saved prospects</h2><button onClick={()=>more(!archive)}>{archive?'Open only':'Include closed and passed'}</button></header>

@@ -1,4 +1,5 @@
 'use client';
+import {useDeveloperTools} from './DeveloperTools';
 import {useRef,useState} from 'react';
 import type {AssignmentInputs} from '../lib/assignment';
 import {diagnostics,fromScan,house,market,routeBot,savedOutcome,type Inputs} from '../lib/cove-paper';
@@ -21,6 +22,7 @@ type PropertyScenario={
 const assignmentTab='Assignment calculator';
 
 export default function PaperDesk(props:Props){
+ const developerTools=useDeveloperTools();
  const tabs=props.propertyFirst?['Houses & prospects',assignmentTab,'Resale','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
  const [tab,pick]=useState(tabs[0]);
  const [scenario,loadHome]=useState<PropertyScenario>();
@@ -46,12 +48,12 @@ export default function PaperDesk(props:Props){
  return <div ref={desk} className={css.page+' '+s.desk}>
   <header>
    <div className={css.segment} style={{flexWrap:'wrap'}}>{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>selectTab(t)}>{t}</button>)}</div>
-   <div className={s.check}>
+   {developerTools&&<div className={s.check}>
     {check&&<span role="status" className={passed===check.rows.length?s.gain:s.loss}>{passed}/{check.rows.length} passed · {stamp(check.at)}</span>}
     <button onClick={()=>test({at:Date.now(),rows:diagnostics()})}>Run local checks</button>
-   </div>
+   </div>}
   </header>
-  {check&&<div className={s.tests}>
+  {developerTools&&check&&<div className={s.tests}>
    {check.rows.map(r=><span key={r.name}><b className={r.ok?s.gain:s.loss}>{r.ok?'✓':'×'}</b> {r.name}</span>)}
    <span>Test inputs only · feeds and storage excluded</span>
   </div>}
@@ -73,6 +75,7 @@ export default function PaperDesk(props:Props){
 
 type Attempt={at:number;scan?:Scan;error?:string};
 function Lab({property,records,save,storage=''}:Props&{property:boolean}){
+ const developerTools=useDeveloperTools();
  const lab=property?'resale-v1':'pair-v1';
  const fields=property?house:market;
  const [row,set]=useState<Inputs>({});
@@ -191,7 +194,7 @@ function Lab({property,records,save,storage=''}:Props&{property:boolean}){
       <button className={css.primary} onClick={()=>void runScan()}>{busy==='scan'?'Scanning…':'Scan BTC/USD'}</button>
      </>}
      {!property&&<><label>Cove1 focus<input value={question} maxLength={200} placeholder="What if one leg fails?" onChange={e=>ask(e.target.value)}/></label>
-      <small>Local routing · {focus?focus+' first':'Both bots'}. Calculations use fixed rules.</small></>}
+      <small>{developerTools&&<>Local routing · {focus?focus+' first':'Both bots'}. </>}Calculations use fixed rules.</small></>}
     </fieldset>
    </section>
    <section>

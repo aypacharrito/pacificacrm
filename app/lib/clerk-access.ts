@@ -132,12 +132,14 @@ export async function workspaceBelongsToPlatformOwner(workspaceId:string){
   }catch{return false}
 }
 
-/** The workspace gallery is private to the primary administrator in their own workspace. */
-export function canPreviewWorkspaceTypes(access:Awaited<ReturnType<typeof getPacificaAccess>>){
+/** Personal tools are private to the primary administrator in their own workspace. */
+export function isPrimaryWorkspaceOwner(access:Awaited<ReturnType<typeof getPacificaAccess>>){
   return access.allowed && access.role==="owner" && !access.teamRole && !!access.userId &&
     access.accountUserId===access.userId && access.email.trim().toLowerCase()===primaryOwnerEmail &&
     [access.accessMetadata,access.memberMetadata].every(meta=>accessScope(meta||{})==="full" && managedAccessState(meta||{})!=="paused");
 }
+
+export const canPreviewWorkspaceTypes = isPrimaryWorkspaceOwner;
 
 export function isPacificaPlatformOwnerEmail(email:string){return PACIFICA_PLATFORM_OWNER_EMAILS.has(email.trim().toLowerCase())}
 
