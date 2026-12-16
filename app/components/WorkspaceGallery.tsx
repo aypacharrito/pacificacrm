@@ -2,7 +2,6 @@
 
 import {lazy, Suspense, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import Icon from './Icon';
 import styles from './WorkspaceGallery.module.css';
 
 const Preview = lazy(() => import('./WorkspaceExample'));
@@ -38,7 +37,6 @@ export default function WorkspaceGallery(){
       {types.map(type=><button type="button" key={type.id} aria-haspopup="dialog" onClick={()=>select(type.id)}>
         <Mark type={type.id}/>
         <span><b>{type.name}</b><small>{type.summary}</small></span>
-        <Icon name="chevron"/>
       </button>)}
     </div>
     {selected&&createPortal(

@@ -14,7 +14,6 @@
   border:0;box-shadow:none;cursor:pointer;transition:background-color .16s;
 }
 :global(#pacifica-workspace-types) .options button[aria-haspopup]:hover {background:var(--a-select)}
-.gallery .options button>svg {margin-left:auto;flex:none;width:15px;color:var(--a-label-2)}
 .options b,.options small,.title small {display:block;white-space:normal;line-height:1.35}
 :global(#pacifica-workspace-types) .options button[aria-haspopup] b {font-size:15px!important;font-weight:600;letter-spacing:-.24px}
 :global(#pacifica-workspace-types) .options button[aria-haspopup] small,
@@ -80,7 +79,6 @@
 .record :global(.case-record) :global(.case-group) {background:var(--a-fill)}
 @media(max-width:1180px){
   .gallery .options button{padding:12px;gap:9px}
-  .gallery .options button>svg {display:none}
   .options small {font-size:12px}
 }
 @container (max-width:680px){
@@ -88,7 +86,6 @@
 }
 @media(max-width:950px){
   .options {grid-template-columns:1fr}
-  .gallery .options button>svg {display:block}
   .toolbar {grid-template-columns:1fr auto;padding:14px 18px}
   .switcher {grid-row:2;grid-column:1/-1}
   .switcher button {flex:1;padding:6px;font-size:13px}
