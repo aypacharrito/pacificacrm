@@ -65,7 +65,7 @@ export function reconcileMeetings(items: NetItem[], calendars: MeetingCalendar[]
   let closed = 0, reopened = 0;
   for (const item of items) {
     const intent = schedulingIntent(item);
-    if (!intent || (item.status !== 'open' && (!item.resolution || item.resolution.reason === 'reply'))) continue;
+    if (!intent || (item.status !== 'open' && (!item.resolution || !('calendar' in item.resolution)))) continue;
     const mail = evidence.get(item.id);
     if ((intent === 'reply' || intent === 'confirm') && replied(mail, item.at)) {
       if (item.status === 'open') closed++;
@@ -73,7 +73,7 @@ export function reconcileMeetings(items: NetItem[], calendars: MeetingCalendar[]
       continue;
     }
     const prior = item.resolution;
-    if (prior && prior.reason !== 'reply') {
+    if (prior && 'calendar' in prior) {
       const calendar = calendars.find(row => row.key === prior.calendar);
       // A disconnected, incomplete or rolled-off calendar is not evidence of a cancellation.
       if (!calendar || !Number.isFinite(calendar.from) || !Number.isFinite(calendar.to) || timeOf(prior.start) < calendar.from || timeOf(prior.start) >= calendar.to) continue;

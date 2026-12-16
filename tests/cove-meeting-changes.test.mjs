@@ -105,3 +105,40 @@ test('calendar adapters keep participant evidence out of free/busy and reject a 
   assert.equal(graphEvent(outlook, calendar).response, 'declined');
   assert.equal(graphEvent({...outlook, sensitivity: 'private'}, calendar).participants, undefined);
 });
+
+test('a past invitation can retire an obsolete RSVP without sending it or substituting a different date', async () => {
+  const {invitationSlot, invitationResolution} = await import('../app/lib/cove-net/invitations.ts');
+  const invite = {...message, subject: 'Updated invitation from an unknown sender: Oak Group discovery meeting @ Tue Oct 13, 2026 4pm - 4:45pm (PDT) (owner@example.test)'};
+  const item = ask({title: 'RSVP to Oak Group meeting', summary: 'Invitation to discovery meeting', evidence: 'Oct 13'});
+  const until = Date.parse('2026-10-13T23:45:00Z');
+  assert.equal(invitationSlot(invite.subject).end, until);
+  const quoted = {...item, evidence: 'Oak Group discovery meeting Tuesday Oct 13, 2026 ⋅ 4pm – 4:45pm Pacific Time - Los Angeles',
+    meeting: {startAt: '2026-10-13T23:00:00Z'}};
+  assert.equal(invitationResolution(quoted, undefined, [], now).reason, 'elapsed');
+  assert.equal(invitationResolution({...quoted, meeting: null}, undefined, [], now), undefined);
+  assert.equal(invitationResolution(item, invite, [], until - 1), undefined);
+  assert.deepEqual(invitationResolution(item, invite, [], now), {reason: 'elapsed', start: '2026-10-13T23:00:00.000Z'});
+  for (const patch of [{summary: 'Also bring the documents'}, {reopened: true}, {title: 'Review documents for the meeting'},
+      {status: 'dismissed'}, {title: 'RSVP and send the report'}, {kind: 'document'}]) {
+    assert.equal(invitationResolution({...item, ...patch}, invite, [], now), undefined);
+  }
+  for (const bad of ['4:45pm', 'PDT', 'Tue', '2026']) assert.equal(invitationSlot(invite.subject.replace(bad, 'unknown')), undefined);
+  assert.equal(invitationSlot(invite.subject.replace('Oct 13', 'Oct 14')), undefined);
+});
+
+test('only one later completed invitation from the same sender and organization can settle proposed or cancelled slots', async () => {
+  const {invitationResolution} = await import('../app/lib/cove-net/invitations.ts');
+  const old = {...message, subject: 'Canceled event with note: Oak Group | 1-on-1 Meeting @ Tue Oct 13, 2026 11am - 11:30am (PDT)'};
+  const item = ask({title: 'Reschedule meeting with Lee', summary: 'Oak Group 1-on-1 was canceled', evidence: 'Need to reschedule'});
+  const next = {...message, at: now - day, subject: 'Invitation: Oak Group | 1-on-1 Meeting @ Wed Oct 14, 2026 12pm - 12:30pm (PDT)'};
+  const canceled = {...next, at: next.at + 1000, subject: next.subject.replace('Invitation:', 'Canceled event:')};
+  const expected = {reason: 'invited', start: '2026-10-14T19:00:00.000Z'};
+  assert.deepEqual(invitationResolution(item, old, [next], now), expected);
+  assert.deepEqual(invitationResolution({...item, title: 'Schedule 1-on-1 with Oak Group'}, message, [next], now), expected);
+  for (const rows of [[next, canceled], [{...next, sender: 'someone@example.test'}], [{...next, at: old.at - 1}],
+    [{...next, subject: next.subject.replace('Oak Group', 'Elm Group')}], [{...next, subject: next.subject.replace('1-on-1', 'Discovery')}],
+    [next, {...next, subject: next.subject.replace('12pm', '11am')}], [{...next, sent: true}]]) {
+    assert.equal(invitationResolution(item, old, rows, now), undefined);
+  }
+  assert.equal(invitationResolution(item, old, [next], now - 3600000), undefined);
+});

@@ -253,6 +253,8 @@ function resolutionText(item: NetItem, language: string) {
   if (!reason) return '';
   if (reason.reason === 'reply') return 'Reply found in Sent';
   const time = new Date(reason.start).toLocaleString(language, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+  if (reason.reason === 'elapsed') return 'Invitation time passed · ' + time;
+  if (reason.reason === 'invited') return 'Later invitation found · ' + time;
   return (reason.reason === 'link' ? 'Join link available' : 'On your calendar') + ' · ' + time;
 }
 const timeOf = (row: Followup, language: string) => row.item?.resolution ? resolutionText(row.item, language)
