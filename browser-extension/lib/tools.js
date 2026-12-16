@@ -3,11 +3,13 @@
  * Every tool is listed as read-only to the model loop; the extension itself asks David before Cove acts on a
  * site, and again before anything that submits, pays, signs, binds or sends (see `needsApproval`). */
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 
 /** Pacifica pages that may talk to the extension (the content script only runs there). https only: a page on this
- * computer (localhost: any dev server, or malware's local web page) must never be able to drive Cove in David's Chrome. */
-export const PACIFICA_ORIGINS = [/^https:\/\/([a-z0-9-]+\.)*pacificacrm\.com$/];
+ * computer (localhost: any dev server, or malware's local web page) must never be able to drive Cove in David's Chrome.
+ * Exact hosts only, no wildcard: a forgotten or taken-over subdomain (a dangling DNS record pointing at a deleted
+ * preview or a hosting account someone else can claim) must not get Cove's reach into every signed-in tab. */
+export const PACIFICA_ORIGINS = [/^https:\/\/(www\.|app\.)?pacificacrm\.com$/];
 export const isPacificaOrigin = origin => PACIFICA_ORIGINS.some(pattern => pattern.test(String(origin || '')));
 
 /** Buttons and keys that commit something. They always need David's OK, even on an allowed site. */

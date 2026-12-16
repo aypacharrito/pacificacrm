@@ -2,6 +2,7 @@ import {after} from "next/server";
 import {logError,logEvent} from "../../../lib/observability";
 import {addCallIntelligence,saveCallRecording} from "../../../lib/call-intelligence";
 import {sweepWorkspaceRecordings} from "../../../lib/recording-retention-sweep";
+import {rememberRecordingOwner} from "../../../lib/recording-ownership";
 import {applyCallDetection} from "../../../lib/call-detection";
 import {reconcileVoiceStatus} from "../../../lib/voice-call-results";
 import {updateStoredWorkspace} from "../../../lib/workspace-storage";
@@ -96,6 +97,8 @@ export async function POST(request:Request){
       let recordingId=validRecordingId(String(payload.recording_id||""));
       if(!recordingId)recordingId=validRecordingId(String((await telnyxRecordingsForCall(callControlId))[0]?.id||""));
       if(!recordingId){logEvent("recording_id_missing",{workspaceId,callIdLast6:callControlId.slice(-6)});return Response.json({received:true,ignored:true})}
+      // Playback and deletion check this owner record, never the browser-saved call log (see recording-ownership).
+      await rememberRecordingOwner(recordingId,workspaceId);
       await saveCallRecording({workspaceId,leadId,callId:callControlId,recordingId,status:"completed",phone:live?.direction==="incoming"?live.from:live?.to});
       if(live)await saveTelnyxLiveCall({...live,recordingId});
       after(async()=>{
