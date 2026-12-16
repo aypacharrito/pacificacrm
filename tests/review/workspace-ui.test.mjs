@@ -36,7 +36,7 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
   return new Response(JSON.stringify({configured:false,phone:'',leads:[]}));
  };
  const {createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root'));
- await act(async()=>root.render(React.createElement(CRM,{clerkEnabled:!preferences.local,isOwner:true,archonOwner:preferences.archonOwner,workspaceId:'test-workspace',featureAccess:preferences.features})));
+ await act(async()=>root.render(React.createElement(CRM,{clerkEnabled:!preferences.local,isOwner:true,archonOwner:preferences.archonOwner,workspaceId:'test-workspace',featureAccess:preferences.features,...preferences.galleryAccess})));
  await act(async()=>new Promise(resolve=>setTimeout(resolve,750)));
  return {dom,root,requests,cleanup:async()=>{await act(async()=>root.unmount());dom.window.close()}};
 }
@@ -296,4 +296,32 @@ test('Calendar, Messages and Email start in the background after launch and stay
   assert.equal(document.querySelector('.calendar-page').hidden,false);
   assert.ok(document.querySelector('.calendar-page section'),'Calendar is already rendered when opened');
  } finally {await h.cleanup()}
+});
+
+test('only the administrator can enter a full sample and return to the same workspace settings',async()=>{
+ const h=await setup(false,'insurance',{local:true,deferBackground:true,galleryAccess:{isPlatformOwner:true,workspaceGallery:true,memberId:'test-workspace'}});
+ try{
+  const press=async selector=>{
+   const button=document.querySelector(selector);
+   assert.ok(button,selector);
+   await act(async()=>button.click());
+  };
+  await press('.sidebar [aria-label="Owner settings"]');
+  const before=localStorage.getItem('pacifica:test-workspace:profile');
+  const nav=()=>[...document.querySelectorAll('.sidebar nav button')].map(b=>b.textContent);
+  const initial=nav();
+  await press('#pacifica-workspace-types [data-preview="legal"]');
+  await waitForText(/Immigration court/);
+  assert.equal(document.querySelectorAll('main.app-shell').length,1);
+  assert.ok(document.querySelector('main[data-workspace-preview="legal"][data-view="clients"]'));
+  assert.ok(!nav().includes('Quoter'));
+  assert.equal(document.querySelector('dialog'),null);
+  await press('.sidebar [aria-label="Calendar"]');
+  assert.ok(document.querySelector('[data-calendar-toolbar]'));
+  await press('.topbar [aria-label="Back to my workspace"]');
+  assert.ok(document.querySelector('main[data-view="settings"] #pacifica-workspace-types'));
+  assert.deepEqual(nav(),initial);
+  assert.equal(localStorage.getItem('pacifica:test-workspace:profile'),before);
+  assert.ok(!h.requests.some(({url,options})=>url==='/api/crm/workspace'&&options?.method==='PUT'));
+ }finally{await h.cleanup()}
 });

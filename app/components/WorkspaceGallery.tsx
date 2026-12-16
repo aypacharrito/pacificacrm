@@ -1,11 +1,10 @@
 'use client';
 
-import {lazy, Suspense, useEffect, useRef, useState} from 'react';
-import {createPortal} from 'react-dom';
+import {Component, lazy, Suspense, type ReactNode} from 'react';
 import styles from './WorkspaceGallery.module.css';
 
 const Preview = lazy(() => import('./WorkspaceExample'));
-const types = [
+export const types = [
   {id: 'tax', name: 'Tax preparation', summary: 'Returns and W-2s'},
   {id: 'legal', name: 'Legal office', summary: 'Case files and hearings'},
   {id: 'automotive', name: 'Dealership', summary: 'Inventory and deals'},
@@ -20,43 +19,38 @@ function Mark({type}: {type:PreviewType}){
   </span>;
 }
 
-export default function WorkspaceGallery(){
-  const [selected,select]=useState<PreviewType>();
-  const modal=useRef<HTMLDialogElement>(null);
-  const opened=!!selected;
-  useEffect(()=>{
-    if(!opened)return;
-    const dialog=modal.current!;
-    dialog.showModal();
-    return ()=>dialog.close();
-  },[opened]);
-
+export default function WorkspaceGallery({select}:{select:(type:PreviewType)=>void}){
   return <section id="pacifica-workspace-types" aria-label="Workspace previews" className={styles.gallery}>
     <div className={styles.heading}><h3>Workspace previews</h3><span>{types.length} types</span></div>
     <div className={styles.options}>
-      {types.map(type=><button type="button" key={type.id} aria-haspopup="dialog" onClick={()=>select(type.id)}>
+      {types.map(type=><button type="button" key={type.id} data-preview={type.id} onClick={()=>select(type.id)}>
         <Mark type={type.id}/>
         <span><b>{type.name}</b><small>{type.summary}</small></span>
       </button>)}
     </div>
-    {selected&&createPortal(
-      <dialog id="pacifica-workspace-preview" ref={modal} className={styles.dialog} aria-label="Workspace preview"
-        onCancel={e=>{e.preventDefault();select(undefined)}}
-        onClick={e=>{if(e.target===modal.current)select(undefined)}}
-        onDragOver={e=>{e.preventDefault();e.stopPropagation()}}
-        onDrop={e=>{e.preventDefault();e.stopPropagation()}} onDragEnter={e=>e.stopPropagation()}>
-        <div className={styles.frame}>
-          <div className={styles.toolbar}>
-            <div className={styles.title}><b>Workspace preview</b><small>Sample data · Nothing saved</small></div>
-            <div className={styles.switcher} role="group" aria-label="Workspace type">
-              {types.map(t=><button key={t.id} type="button" aria-pressed={selected===t.id} onClick={()=>select(t.id)}>{t.name}</button>)}
-            </div>
-            <button type="button" className={styles.done} onClick={()=>select(undefined)}>Done</button>
-          </div>
-          <Suspense fallback={<p role="status" className={styles.loading}>Opening preview…</p>}>
-            <Preview key={selected} type={selected}/>
-          </Suspense>
-        </div>
-      </dialog>,document.querySelector('[data-pacifica-workspace]')||document.body)}
-  </section>
+  </section>;
+}
+
+export type PreviewProps={type:PreviewType;change:(type:PreviewType)=>void;exit:()=>void};
+
+// Keep the exit available even if a new deployment invalidates a cached chunk.
+class PreviewBoundary extends Component<{exit:()=>void;children:ReactNode}>{
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true}}
+  render(){
+    return this.state.failed?<div className={styles.loading}>
+      <p>Couldn’t open the sample workspace.</p>
+      <button onClick={this.props.exit}>Back to my workspace</button>
+    </div>:this.props.children;
+  }
+}
+export function PreviewSession(props:PreviewProps){
+  return <PreviewBoundary exit={props.exit}>
+    <Suspense fallback={<div className={styles.loading}>
+      <p role="status">Opening sample workspace…</p>
+      <button onClick={props.exit}>Back to my workspace</button>
+    </div>}>
+      <Preview key={props.type} {...props}/>
+    </Suspense>
+  </PreviewBoundary>;
 }
