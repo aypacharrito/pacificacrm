@@ -4,6 +4,7 @@ import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {defaultPreferences, providerNames, type MailAction, type MailDetail, type MailRow, type MailView, type Preferences} from '../../lib/connected/types';
 import {connectedOverview, connectedPost, connectedRequest, connectionChanged, errorText, type AccountOverview} from './client';
 import {clearMailCache, readMailCache, writeMailCache} from './mail-cache';
+import {useDeveloperTools} from '../DeveloperTools';
 import Linkified from '../Linkified';
 import styles from './Connected.module.css';
 
@@ -41,8 +42,9 @@ export function mergeNewMail(previous: Page | null, fresh: Page): Page | null {
   if (!previous) return fresh;
   const known = new Set(previous.rows.map(rowKey));
   const added = fresh.rows.filter(row => !known.has(rowKey(row)));
-  if (!added.length) return previous;
-  return {...previous, rows: [...added, ...previous.rows].sort((a, b) => b.at - a.at)};
+  // A refresh can change which accounts responded even when no new mail arrived.
+  if (!added.length) return {...previous, coverage: fresh.coverage};
+  return {...previous, coverage: fresh.coverage, rows: [...added, ...previous.rows].sort((a, b) => b.at - a.at)};
 }
 const coverageLabel: Record<string, string> = {pending: 'More mail is available', unavailable: 'Incomplete', 'no-updates': 'No Updates mapping', searched: 'Searched'};
 
@@ -71,6 +73,7 @@ function SkeletonRows() {
 }
 
 export default function ConnectedMail({source, onSettings, cacheScope = '', visible = true}: {source?: string; onSettings: () => void; cacheScope?: string; visible?: boolean}) {
+  const developerTools = useDeveloperTools();
   const [mailboxesOpen, setMailboxesOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [overview, setOverview] = useState<AccountOverview | null>(null);
@@ -200,6 +203,9 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
   const updates = chosen.map(account => ({
     account: account.email, source: account.provider === 'google' ? 'Gmail Updates' : account.folders.find(folder => folder.id === account.updates)?.name,
   }));
+  const unavailable = page?.coverage.filter(item => item.status === 'unavailable').length || 0;
+  const needsFolder = choices.view === 'updates' && updates.some(item => !item.source);
+  const missingAllFolders = needsFolder && updates.every(item => !item.source);
   const moves = (currentAccount?.folders || []).filter(folder => folder.kind !== 'category' && (currentAccount?.provider !== 'google' ||
     folder.id === 'INBOX' || folder.id.startsWith('Label_')) && !['drafts', 'sent', 'trash', 'junk'].includes(folder.special || ''));
 
@@ -261,22 +267,29 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
         {search.start || search.end ? ' · ' + (search.start || 'Any earlier date') + ' to ' + (search.end || 'present') : ''}</span>
       {choices.view === 'all' && <small>Includes sent and archived mail. Drafts, spam and trash have their own views.</small>}
     </div>
-    {choices.view === 'updates' && updates.length > 0 && <details className={styles.coverage} open={updates.every(item => !item.source)}>
+    {developerTools && choices.view === 'updates' && updates.length > 0 && <details className={styles.coverage} open={missingAllFolders}>
       <summary>Updates sources ({updates.filter(item => item.source).length} of {updates.length})</summary>
       <ul>{updates.map(item => <li key={item.account}>{item.account} · {item.source || 'No mapping'}</li>)}</ul>
       {updates.some(item => !item.source) && <button type="button" onClick={onSettings}>Set up mapping</button>}
     </details>}
-    {page?.coverage.length ? <details className={styles.coverage}>
+    {developerTools && page?.coverage.length ? <details className={styles.coverage}>
       <summary>Search coverage</summary><ul>{page.coverage.map(item => <li key={item.connection}>{item.account} · {coverageLabel[item.status] || item.status}
         {item.reason && <small>{item.reason}</small>}</li>)}</ul>
     </details> : null}
-    {page?.coverage.some(item => item.status === 'unavailable') && <p className={styles.notice} role="status">Some accounts couldn’t be searched. Open Search coverage for details.</p>}
+    {!developerTools && needsFolder && <p className={styles.notice}>
+      {missingAllFolders ? 'Updates needs a folder.' : 'Some accounts need an Updates folder.'}{' '}
+      <button type="button" onClick={onSettings}>Choose folder</button>
+    </p>}
+    {!listError && unavailable > 0 && <p className={styles.notice} role="status">
+      {unavailable === page?.coverage.length ? 'Couldn’t load mail.' : 'Some accounts couldn’t be checked. Messages may be missing.'}{' '}
+      <button type="button" disabled={loading} onClick={() => setReload(value => value + 1)}>Retry</button>
+    </p>}
     {listError && <p role="alert" className={styles.error}>{listError}</p>}
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <div className={styles.mailGrid} data-reading={Boolean(active)}>
       <div className={styles.messageList} aria-label="Messages" aria-busy={loading}>
         {!page && !listError && (loading || !ready) && <SkeletonRows/>}
-        {!loading && !listError && (page?.rows.length === 0 || ready && !accounts.length) && <p className={styles.empty}>{accounts.length ? 'No messages in this view.' : 'Connect a mail account to start.'}</p>}
+        {!loading && !listError && !unavailable && !missingAllFolders && (page?.rows.length === 0 || ready && !accounts.length) && <p className={styles.empty}>{accounts.length ? 'No messages in this view.' : 'Connect a mail account to start.'}</p>}
         {page?.rows.map(row => <button key={rowKey(row)} type="button" aria-pressed={detail ? rowKey(detail) === rowKey(row) : active === row.source}
           onClick={event => {lastOpened.current = event.currentTarget; setActive(row.source);}} className={styles.message} data-unread={row.unread}
           title={row.account + (row.unread ? ' · Unread' : '')}>

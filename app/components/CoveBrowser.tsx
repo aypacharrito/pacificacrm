@@ -1,5 +1,6 @@
 'use client';
 
+import {useDeveloperTools} from './DeveloperTools';
 import Icon from './Icon';
 import {EXTENSION_DOWNLOAD, type Approval} from '../lib/browser-extension';
 
@@ -16,12 +17,14 @@ export function BrowserApproval({approval, onAnswer}: {approval: Approval; onAns
 
 /** The Pacifica for Chrome card: installed, or how to get it. */
 export function BrowserExtensionCard({version, compact = false}: {version: string | null; compact?: boolean}) {
+  const developerTools = useDeveloperTools();
   return <section className="browser-extension-card" data-installed={Boolean(version) || undefined} aria-label="Pacifica for Chrome">
     <span className="browser-extension-icon" aria-hidden="true"><Icon name="window"/></span>
     <div>
-      <b>Pacifica for Chrome{version ? <em>Connected · v{version}</em> : null}</b>
+      <b>Pacifica for Chrome{version ? <em>Connected{developerTools && ' · v' + version}</em> : null}</b>
       {version ? <p>Cove can read your tabs and work in them. Pause it or press Stop any time from the Pacifica button in Chrome’s toolbar.</p>
-        : <p>Let Cove read your tabs and fill carrier forms, like Claude in Chrome. {compact ? '' : 'Download it, unzip it, open chrome://extensions, turn on Developer mode, choose Load unpacked and pick the folder. Then reload Pacifica in Chrome.'}</p>}
+        : <><p>Let Cove read your tabs and fill carrier forms.</p>
+          {!compact && <details><summary>Installation steps</summary><p>Download and unzip the extension. Open chrome://extensions in Chrome, turn on Developer mode, choose Load unpacked and select the folder. Reload Pacifica.</p></details>}</>}
     </div>
     {!version && <a className="browser-extension-get" href={EXTENSION_DOWNLOAD} download><Icon name="download"/>Get the extension</a>}
   </section>;

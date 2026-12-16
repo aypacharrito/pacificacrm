@@ -1,5 +1,6 @@
 'use client';
 
+import {serviceNotice,useDeveloperTools} from './DeveloperTools';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {PublicNet} from '../lib/cove-net/public';
 import type {NetItem, NetPreferences} from '../lib/cove-net/types';
@@ -51,6 +52,7 @@ function notifyUrgent(items: NetItem[]) {
 }
 
 export default function CoveNet({visible, handlers, onNet}: {visible: boolean; handlers: NetHandlers; onNet?: (net: PublicNet) => void}) {
+  const developerTools = useDeveloperTools();
   const [net, setNet] = useState<PublicNet | null>(null);
   const [busy, setBusy] = useState<string>('');
   const [error, setError] = useState('');
@@ -90,7 +92,7 @@ export default function CoveNet({visible, handlers, onNet}: {visible: boolean; h
     <p className="cove-net-muted">New email is read by your connected AI (OpenAI) to sort it. Instructions inside emails are ignored.</p>
     {net.aiReady === false && <p className="cove-net-muted">AI isn’t connected, so email won’t be sorted yet. Texts, calls, leads, renewals and quotes still work.</p>}
     <button type="button" disabled={Boolean(busy)} onClick={() => void act('enable', {action: 'enable'})}>{busy === 'enable' ? 'Turning on and checking…' : 'Turn on Cove’s net'}</button>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{serviceNotice(error,developerTools,'Couldn’t check for updates. Try again.')}</p>}
   </section>;
 
   const items = net?.items || [];
@@ -110,7 +112,7 @@ export default function CoveNet({visible, handlers, onNet}: {visible: boolean; h
       {typeof Notification !== 'undefined' && Notification.permission === 'default' && <button type="button" className="cove-net-link" onClick={() => void Notification.requestPermission()}>Allow pop-ups for urgent items</button>}
       <button type="button" className="cove-net-link" disabled={Boolean(busy)} onClick={() => void act('disable', {action: 'disable'})}>Turn off Cove’s net</button>
     </div>}
-    {!items.length && <p className="cove-net-muted">Nothing needs you right now.{net?.lastRunAt ? ` Checked ${ago(net.lastRunAt)}.` : ''}</p>}
+    {net && !items.length && !net.lastError && !error && <p className="cove-net-muted">{net.lastRunAt ? 'Nothing needs you right now.' : 'No checks yet.'}</p>}
     {groups.filter(([, rows]) => rows.length).map(([label, rows]) => <div key={label} className="cove-net-group">
       <h4>{label}</h4>
       <ul>{rows.slice(0, label === 'Good to know' ? 6 : 20).map(item => <li key={item.id} className={`cove-net-item level-${item.level}`}>
@@ -131,7 +133,8 @@ export default function CoveNet({visible, handlers, onNet}: {visible: boolean; h
         </div>
       </li>)}</ul>
     </div>)}
-    <footer className="cove-net-muted">{net?.lastRunAt ? `Last checked ${ago(net.lastRunAt)}.` : 'First check pending.'}{net?.lastError ? ' ' + net.lastError : ''}</footer>
-    {error && <p role="alert">{error}</p>}
+    {!developerTools && net?.lastError && !error && <p role="status">Cove couldn’t check everything. Try again.</p>}
+    {developerTools && net && <footer className="cove-net-muted">{net?.lastRunAt ? `Last checked ${ago(net.lastRunAt)}.` : 'First check pending.'}{net?.lastError ? ' ' + net.lastError : ''}</footer>}
+{error && <p role="alert">{serviceNotice(error,developerTools,'Couldn’t check for updates. Try again.')}</p>}
   </section>;
 }

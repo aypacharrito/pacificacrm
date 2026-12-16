@@ -630,7 +630,7 @@ export async function calendarRange(owner: Owner, start: string, end: string, fi
         errors.push(calendar.name + ' (' + grant.email + '): ' + notice(error));
       }
     }
-    if (!grant.calendars.length) errors.push(grant.email + ' is discovering calendars. Use Sync now in Connected accounts.');
+    if (!grant.calendars.length) errors.push(grant.email + ' hasn’t loaded calendars yet. Select Sync now in Settings → Plugins → Manage.');
     if (events.some(event => event.connection === grant.id)) {
       try { await stillAvailable(grant, 'calendar'); }
       catch { for (let i = events.length - 1; i >= 0; i--) if (events[i].connection === grant.id) events.splice(i, 1); }

@@ -1,5 +1,6 @@
 "use client";
 
+import {useDeveloperTools} from './DeveloperTools';
 import {useEffect,useMemo,useRef,useState} from "react";
 import {assessCommercial} from "../lib/commercial-qualification";
 import type {MinerAutoFeedSettings} from "../lib/workspace-profile";
@@ -28,6 +29,7 @@ export default function MinerPanel({
   onResults:(prospects:unknown[])=>void;
   autoFeed:MinerAutoFeedSettings;onAutoFeedChange:(settings:MinerAutoFeedSettings)=>void;
 }){
+  const developerTools = useDeveloperTools();
   const byMode=useMemo(()=>({
     "personal-auto":prospects.filter(lead=>isMode(lead,"personal-auto")&&!lead.doNotCall&&lead.stage!=="Closed").sort((a,b)=>arrived(b)-arrived(a)),
     home:prospects.filter(lead=>isMode(lead,"home")&&!lead.doNotCall&&lead.stage!=="Closed").sort((a,b)=>arrived(b)-arrived(a)),
@@ -95,11 +97,11 @@ export default function MinerPanel({
         <button className="miner-run-button" disabled={feedBusy||checkingProviders||!currentReady} onClick={()=>void runNow()}>{feedBusy?"Searching…":"Find prospects"}</button>
       </div>
       <div className="miner-run-status" role="status" aria-live="polite">{(feedMessage||autoFeed.lastRunStatus)!==dismissedStatus&&(feedMessage||autoFeed.lastRunStatus)?<><span>{feedMessage||autoFeed.lastRunStatus}</span>{!feedBusy&&<button aria-label="Dismiss search status" onClick={()=>{setDismissedStatus(feedMessage||autoFeed.lastRunStatus);setFeedMessage("")}}>×</button>}</>:"Up to 50 prospects per search"}</div>
-      <details className="miner-options"><summary>Search settings & sources</summary>
+      <details className="miner-options"><summary>Search settings</summary>
         <label className="miner-field"><span>Commercial categories (optional)</span><input value={categoryDraft} onChange={event=>setCategoryDraft(event.target.value)} placeholder="contractor, restaurant"/></label>
         <label><input type="checkbox" checked={autoFeed.enabled} onChange={event=>patchAutoFeed({enabled:event.target.checked,batchSize:50,zipCodes:zipDraft.split(",").map(value=>value.trim()).filter(Boolean),commercialCategories:categoryDraft.split(",").map(value=>value.trim()).filter(Boolean),personalAuto:mode==="personal-auto",home:mode==="home",commercial:mode==="commercial"})}/> Search daily in the background</label>
         <p>Commercial uses your business provider, then public OpenStreetMap listings. Auto and Home require a connected licensed consumer source. City registrations are matched by exact name and address when available. Public listings do not confirm renewal dates, phone ownership, or buying interest. No automatic texts or emails are enabled for mined records.</p>
-        <small>{consumerReady?"Consumer source connected":"Consumer source not connected"} · {commercialReady?"Commercial source available":"Commercial source unavailable"}</small>
+        {developerTools&&<small>{consumerReady?"Consumer source connected":"Consumer source not connected"} · {commercialReady?"Commercial source available":"Commercial source unavailable"}</small>}
       </details>
     </section>
     {mode==="commercial"&&<PublicBusinessSearch onResults={onResults}/>}
