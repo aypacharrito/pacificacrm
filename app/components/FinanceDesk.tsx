@@ -595,6 +595,10 @@ function Inventory({ create, preview }: { create: (i: number) => void; preview?:
     </article>
   );
 }
+// Mirror the server's timestamp and revision only when a sample action is submitted.
+function applySampleCommand(book: Book, command: Command, id?: string) {
+  return transition(book, { ...command, id }, Date.now(), crypto.randomUUID());
+}
 export default function FinanceDesk({
   workspace,
   entry,
@@ -632,6 +636,8 @@ export default function FinanceDesk({
     async (signal?: AbortSignal) => {
       if (previewBook) {
         update(previewBook);
+        search('');
+        select(0);
         pick('');
         fail('');
         go('Inventory');
@@ -685,7 +691,7 @@ export default function FinanceDesk({
     if (!book || busy) return;
     if (previewBook) {
       try {
-        const sample = transition(book, { ...command, id: d?.id }, Date.now(), crypto.randomUUID());
+        const sample = applySampleCommand(book, command, d?.id);
         update(sample);
         if (command.action === 'new') choose(sample.deals[0].id);
         fail('');

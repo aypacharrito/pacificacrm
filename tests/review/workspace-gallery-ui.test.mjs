@@ -60,6 +60,13 @@ test('dealership stock, deals and financing can be explored without a live works
   await click('Loans');
   assert.ok(host.querySelector('.pf-steps'));
   assert.doesNotMatch(host.textContent,/Copy test link/);
+  await click('Inventory');
+  await click('Start deal');
+  await click('Create application');
+  await click('Applications');
+  assert.equal(host.querySelectorAll('.pf-case').length,4);
   await click('Reset sample');
   assert.match(host.textContent,/Start deal/);
+  await click('Applications');
+  assert.equal(host.querySelectorAll('.pf-case').length,3);
 });
