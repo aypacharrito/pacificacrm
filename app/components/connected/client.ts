@@ -26,3 +26,19 @@ export const stateLabel: Record<Account['state'], string> = {
 };
 export const providerInitial: Record<Provider, string> = {google: 'G', microsoft: 'M', icloud: 'i'};
 export const connectionChanged = 'pacifica:connected-accounts-changed';
+
+/** Both Calendar and Cove ask for the same short revision. Reload the visible range only on change. */
+export function watchCalendar(refresh: (force: boolean) => void) {
+  const check = () => { if (!document.hidden) refresh(false); };
+  const changed = () => refresh(true);
+  const timer = window.setInterval(check, 60_000);
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener(connectionChanged, changed);
+  window.addEventListener('pacifica:calendar-changed', changed);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', check);
+    window.removeEventListener(connectionChanged, changed);
+    window.removeEventListener('pacifica:calendar-changed', changed);
+  };
+}

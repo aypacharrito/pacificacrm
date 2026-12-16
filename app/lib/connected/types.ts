@@ -17,6 +17,8 @@ export type Account = {
 };
 export type Grant = Account & {
   owner: Owner; identity: Identity; credentials: Credentials; version: string; since: number;
+  /** Revisions of completed, material changes. Independent of provider cursor rotation. */
+  mailRevision?: string; calendarRevision?: string;
 };
 
 export const mailViews = ['all', 'starred', 'updates', 'inbox', 'unread', 'sent', 'archive', 'drafts', 'junk', 'trash', 'folder'] as const;
@@ -40,6 +42,10 @@ export type Event = {
   id: string; calendar: string; title: string; start: string; end: string; allDay?: boolean;
   timezone?: string; location?: string; meeting?: string; link?: string; privacy?: string;
   crmId?: string; busyOnly?: boolean;
+  response?: 'accepted' | 'declined' | 'tentative' | 'needsAction';
+  tentative?: boolean; linkChangedAt?: number;
+  /** Only used inside the encrypted account cache. Never included in a calendar response. */
+  participants?: string[];
 };
 export type CalendarEvent = Event & {connection: string; source: string; account: string; calendarName: string; provider: Provider; color?: string};
 export type Preferences = {view: MailView; selected: string[]; folder?: string};

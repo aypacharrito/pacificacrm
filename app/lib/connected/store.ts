@@ -106,7 +106,7 @@ export async function accountLease<T>(owner: Owner, id: string, work: (lease: st
 export type SyncCache = {
   mail: Message[]; events: Event[]; mailPage?: string; mailAfter?: number; mailAnchor?: string;
   historyPage?: string; stageAnchor?: string; watchUntil?: number; mailDiscovered?: number; calendarDiscovered?: number;
-  calendars?: Array<{id: string; from: string; to: string; checked?: number; page?: string; anchor?: string; retryAt?: number}>;
+  calendars?: Array<{id: string; from: string; to: string; checked?: number; page?: string; anchor?: string; retryAt?: number; fingerprint?: string}>;
 };
 export const emptyCache = (): SyncCache => ({mail: [], events: []});
 export const loadCache = async (owner: Owner, id: string) => await get<SyncCache>(accountKey(owner, id) + ':cache') || emptyCache();

@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {appleAvailable, appleClient} from './apple';
 import {googleClient} from './google';
 import {connectedPushConfig} from './gmail-push';
@@ -27,6 +27,14 @@ const visibleCalendars = (grant: Grant) => grant.calendars.filter(calendar => gr
 const calendarKey = (event: Event) => JSON.stringify([event.calendar, event.id]);
 const sortEvents = (a: Event, b: Event) => a.start.localeCompare(b.start) || calendarKey(a).localeCompare(calendarKey(b));
 const delay = (state: Account['state']) => state === 'limited' ? 60 : 15;
+const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64url');
+
+/** Read from small grant records. No provider request, message list or calendar body. */
+export function connectedRevision(grants: Grant[], service: 'mail' | 'calendar') {
+  return fingerprint(grants.filter(grant => canUse(grant, service)).sort((a, b) => a.id.localeCompare(b.id)).map(grant =>
+    service === 'mail' ? [grant.id, grant.mailRevision] :
+      [grant.id, grant.version, grant.calendarRevision, visibleCalendars(grant).map(row => [row.id, row.name, row.busyOnly])]));
+}
 
 export function configuredProviders() {
   const apple = appleAvailable(), ready = isConnectedConfigured();
@@ -192,6 +200,10 @@ async function syncMail(grant: Grant, cache: SyncCache, client: Client, now: num
     }
   }
   cache.mail = [...existing.values()].filter(row => row.at >= now - 31 * day).sort(mailSort).slice(0, mailCount);
+  if (!cache.mailPage && !cache.historyPage) {
+    // A delayed message can arrive with an older timestamp. Read/star changes do not require classification.
+    grant.mailRevision = fingerprint(cache.mail.map(row => [row.id, row.inbox, row.sent, row.excluded, row.thread]));
+  }
   grant.folders = collectCategories(grant, cache.mail);
   return Boolean(cache.mailPage || cache.historyPage);
 }
@@ -209,7 +221,7 @@ async function syncCalendar(grant: Grant, cache: SyncCache, client: Client, now:
     (records.get(a.id)?.checked || 0) - (records.get(b.id)?.checked || 0));
   const calendar = todo[0];
   if (!calendar) return false;
-  const record = records.get(calendar.id) || {id: calendar.id, from: '', to: ''};
+  const record: NonNullable<SyncCache['calendars']>[number] = records.get(calendar.id) || {id: calendar.id, from: '', to: ''};
   records.set(calendar.id, record);
   const renew = !record.from || (!record.page && Date.parse(record.from) < now - 16 * day);
   if (renew) {
@@ -223,19 +235,33 @@ async function syncCalendar(grant: Grant, cache: SyncCache, client: Client, now:
       ? await client.calendarChanges(calendar, record.from, record.to, record.anchor, record.page)
       : await client.events(calendar, record.from, record.to, record.page);
     const other = cache.events.filter(event => event.calendar !== calendar.id);
-    const keep = new Map((record.anchor || record.page ? cache.events.filter(event => event.calendar === calendar.id) : []).map(event => [event.id, event]));
+    const before = new Map(cache.events.filter(event => event.calendar === calendar.id).map(event => [event.id, event]));
+    const keep = record.anchor || record.page ? new Map(before) : new Map<string, Event>();
     if ('reset' in delta && delta.reset) {
       delete record.anchor; delete record.page; delete record.checked;
       cache.events = other;
       return true;
     }
     if ('removed' in delta) (delta.removed as string[] | undefined)?.forEach(id => keep.delete(id));
-    delta.rows.forEach(event => keep.set(event.id, event));
+    for (const event of delta.rows) {
+      const previous = before.get(event.id);
+      if (previous && event.meeting && !previous.busyOnly) {
+        event.linkChangedAt = previous.meeting === event.meeting ? previous.linkChangedAt : now;
+      }
+      keep.set(event.id, event);
+    }
     if (delta.partial || other.length + keep.size > calendarCount) throw new ConnectedError(403, 'Calendar cache is incomplete. Open a shorter range.');
     cache.events = [...other, ...keep.values()].sort(sortEvents);
+    const continued = Boolean(record.page);
     record.page = delta.next;
     record.retryAt = undefined;
     if (!delta.next) {
+      // Publish only the final page. An expired token or partial page is never a deletion.
+      if (!record.fingerprint || !record.anchor || continued || delta.rows.length || ('removed' in delta && Array.isArray(delta.removed) && delta.removed.length)) {
+        const revision = fingerprint([...keep.values()].sort(sortEvents));
+        if (record.fingerprint !== revision) grant.calendarRevision = randomUUID();
+        record.fingerprint = revision;
+      }
       record.checked = now;
       if ('anchor' in delta && typeof delta.anchor === 'string') record.anchor = delta.anchor;
       grant.calendarSync = now;
@@ -286,7 +312,10 @@ export async function syncAccount(owner: Owner, id: string, manual = false) {
       current.state = unknown ? issueState(unknown.reason) : stateFor(current, pending);
       if (!unknown && !pending) current.lastSync = now;
       current.retryAt = errors.reduce((latest, result) => result.reason instanceof ConnectedError ? Math.max(latest, result.reason.retryAt || 0) : latest, 0) || undefined;
-      const next = pending && !unknown ? now + 3000 : now + delay(current.state) * 60_000;
+      // The Worker runs every five minutes. Only shorten the interval for incremental calendars.
+      const incremental = !unknown && current.state === 'connected' && canUse(current, 'calendar') &&
+        client.calendarChanges && cache.calendars?.some(record => record.anchor);
+      const next = pending && !unknown ? now + 3000 : now + (incremental ? 270_000 : delay(current.state) * 60_000);
       await saveGrant(current, lease, current.state === 'reconnect' ? undefined : Math.max(current.retryAt || 0, next), cache);
       console.info('[connected sync]', {provider: current.provider, state: current.state, incomplete: pending, elapsed: Date.now() - now});
       return publicAccount(current);
@@ -329,9 +358,13 @@ function mailRow(grant: Grant, message: Message): MailRow {
 }
 function eventsWithSource(grant: Grant, calendar: Calendar, source: Event[]): CalendarEvent[] {
   const color = grant.calendarChoices[calendar.id]?.color || calendar.color;
-  return source.map(event => ({...event, calendarName: calendar.name, account: grant.email, connection: grant.id,
-    source: encodeSource(grant.owner, 'event', [grant.id, calendar.id, event.id]), provider: grant.provider,
-    color: color && /^#[0-9a-f]{6}$/i.test(color) ? color : undefined}));
+  return source.map(event => {
+    const row = {...event, calendarName: calendar.name, account: grant.email, connection: grant.id,
+      source: encodeSource(grant.owner, 'event', [grant.id, calendar.id, event.id]), provider: grant.provider,
+      color: color && /^#[0-9a-f]{6}$/i.test(color) ? color : undefined};
+    delete row.participants;
+    return row;
+  });
 }
 const notice = (error: unknown) => error instanceof ConnectedError ? error.message : 'Try again when the provider is available.';
 const qualifying = (row: Message, query: MailQuery, grant: Grant) => matchesMail(row,
@@ -550,7 +583,7 @@ export async function calendarRange(owner: Owner, start: string, end: string, fi
     }
   });
   return {events: [...new Map(events.map(event => [JSON.stringify([event.connection, event.calendar, event.id]), event])).values()].sort(sortEvents),
-    errors: errors.sort(), accounts: grants.map(publicAccount)};
+    errors: errors.sort(), accounts: grants.map(publicAccount), revision: connectedRevision(grants, 'calendar')};
 }
 
 export function eventIdentity(owner: Owner, token: string) { return decodeSource(owner, 'event', token, 3); }

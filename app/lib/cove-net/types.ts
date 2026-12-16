@@ -36,6 +36,9 @@ export type NetItem = {
   status: NetStatus;
   /** 'auto' when the net closed it because the owner already replied or called back. */
   closedBy?: 'owner' | 'auto';
+  /** Evidence for automatic changes, without a reusable meeting URL or email body. */
+  resolution?: {reason: 'reply'} | {reason: 'scheduled' | 'link'; calendar: string; event: string; start: string};
+  reopened?: boolean;
   createdAt: number;
   updatedAt: number;
 };

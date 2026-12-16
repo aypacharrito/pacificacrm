@@ -1,5 +1,6 @@
-import {syncAccount} from '../connected/service';
-import {gmailWatchers, listGrants, loadCache} from '../connected/store';
+import {connectedRevision, syncAccount} from '../connected/service';
+import {gmailWatchers, listGrants} from '../connected/store';
+import {netId} from './detect';
 import {workspaceRedis} from '../workspace-redis';
 import type {Owner} from '../connected/types';
 import {runNet} from './run';
@@ -45,20 +46,25 @@ export async function pingMailbox(email: string, reason: PingReason = 'gmail') {
   } catch (error) { console.error('[cove-net] mailbox ping failed', error instanceof Error ? error.message : 'unknown'); }
 }
 
-/** After the mail sync stores new messages (Outlook, iCloud, or Gmail without push), ping only the members whose
- *  synced mail actually changed. This reads two small records per member; it does not scan mailboxes. */
-export async function pingChangedMailboxes() {
+/** Check only the grant revisions published by completed syncs. A failed or busy run leaves its receipt pending. */
+export async function pingChangedAccounts(allowed: (workspace: string, member: string) => Promise<boolean>, deadline: number) {
   let pinged = 0;
   for (const owner of (await netOwners()).slice(0, 200)) {
+    if (Date.now() >= deadline - 3000) break;
     try {
-      const grants = (await listGrants(owner)).filter(grant => grant.enabled.mail);
-      let newest = 0;
-      for (const grant of grants) for (const row of (await loadCache(owner, grant.id)).mail) newest = Math.max(newest, Number(row.at) || 0);
-      if (!newest) continue;
-      const key = 'pacifica:cove-net:v1:newest:' + JSON.stringify([owner.workspace, owner.member]);
-      const previous = Number(await workspaceRedis(['GETSET', key, String(newest)])) || 0;
-      if (previous && newest > previous) { pinged++; await pingNet(owner, 'mail-sync'); }
-    } catch (error) { console.error('[cove-net] sync ping failed', error instanceof Error ? error.message : 'unknown'); }
+      const grants = await listGrants(owner);
+      const mail = connectedRevision(grants, 'mail'), calendar = connectedRevision(grants, 'calendar');
+      const key = 'pacifica:cove-net:v1:connected:' + netId(owner.workspace, owner.member);
+      const previous = await workspaceRedis(['GET', key]);
+      const stamp = mail + '.' + calendar;
+      if (previous === stamp || !await allowed(owner.workspace, owner.member)) continue;
+      // On upgrade, reconcile the existing list with saved calendars without classifying old email.
+      const changed = typeof previous === 'string' && previous.split('.')[0] !== mail ? 'mail' : 'calendar';
+      const result = await runNet(owner, {changed, deadline});
+      if (result.status !== 'done' || result.errors.length) continue;
+      await workspaceRedis(['SET', key, stamp, 'EX', 45 * 86400]);
+      pinged++;
+    } catch { console.error('[cove-net] connected change deferred'); }
   }
   return pinged;
 }

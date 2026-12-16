@@ -80,6 +80,7 @@ function memoryRedis() {
     if (operation === 'HMGET') return args.slice(1).map(field=>comparisons.get(a)?.get(field) ?? null);
     if (operation === 'MGET') return args.map(key => keys.get(key) ?? null);
     if (operation === 'SMEMBERS') return [...set(a)];
+    if (operation === 'SADD') { set(a).add(b); return 1; }
     if (operation === 'SREM') return Number(set(a).delete(b));
     if (operation === 'SET') {
       if (args.includes('NX') && keys.has(a)) return null;
@@ -365,4 +366,93 @@ test('a mailbox list comes from the synced copy and older mail continues live fr
   assert.equal(gmail.length, 0, 'checking for new mail did not read Gmail');
   await inbox(local, {view: 'inbox', keyword: 'invoice'}, []);
   assert.ok(gmail.some(call => call.includes('invoice')), 'a search still asks Gmail');
+});
+
+test('a link-only change travels from the saved token to Calendar and Cove exactly once, with no historical reads', async t => {
+  const env = {
+    PACIFICA_CONNECTED_ENCRYPTION_KEY: 'cd'.repeat(32), PACIFICA_CONNECTED_ORIGIN: 'https://preview.example.test',
+    PACIFICA_CONNECTED_GOOGLE_CLIENT_ID: 'google-fixture-id', PACIFICA_CONNECTED_GOOGLE_CLIENT_SECRET: 'google-fixture-secret',
+    KV_REST_API_URL: 'https://redis.example.test', KV_REST_API_TOKEN: 'isolated-fixture-token',
+  };
+  const prior = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  const restore = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = restore;
+    for (const [name, value] of Object.entries(prior)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  });
+  const {readNet, updateControl, writeRun, withRunLock} = await import('../app/lib/cove-net/store');
+  const {pingChangedAccounts} = await import('../app/lib/cove-net/ping');
+  const redis = memoryRedis(), requests: URL[] = [];
+  const now = Date.now(), start = new Date(now + 7200000).toISOString(), end = new Date(now + 9000000).toISOString();
+  const event = {id: 'event', summary: 'Oak Group meeting', start: {dateTime: start}, end: {dateTime: end},
+    organizer: {email: 'lee@example.test'}, attendees: [{self: true, responseStatus: 'accepted'}]};
+  const meeting = 'https://meet.google.com/aaa-bbbb-ccc';
+  const unexpected: string[] = [];
+  let delta: unknown = {items: [event], nextSyncToken: 'a'};
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+    if (url.hostname === 'redis.example.test') return Response.json({result: redis(JSON.parse(String(init?.body)))});
+    if (url.hostname === 'www.googleapis.com' && url.pathname.endsWith('/events')) { requests.push(url); return Response.json(delta); }
+    if (url.hostname === 'gmail.googleapis.com' && url.pathname.endsWith('/history')) return Response.json({history: [], historyId: '20'});
+    unexpected.push(url.hostname + url.pathname);
+    throw Error('Unexpected request to ' + url.hostname);
+  };
+  const local = {workspace: 'scheduleFixture', member: 'ownerFixture'};
+  const account = await enroll(local, 'google', identity('fixture'), {secret: 'mock', access: 'fixture', expires: now + 3600000, scopes: googleScopes}, services);
+  const mail = [{id: 'mail', thread: 'one', sender: 'Lee <lee@example.test>', recipients: [], subject: 'Oak Group meeting', at: now - 3600000,
+    preview: 'Choose a time', unread: false, starred: false, folders: ['INBOX'], inbox: true, sent: false, hasAttachments: false}];
+  await accountLease(local, account.id, async lease => {
+    const grant = (await getGrant(local, account.id))!;
+    grant.calendars = [{id: 'c', name: 'Calendar', primary: true}];
+    await saveGrant({...grant, mailSync: now, state: 'connected'}, lease, now, {mail, events: [], mailAnchor: '10', mailDiscovered: now, calendarDiscovered: now});
+  });
+  await syncAccount(local, account.id);
+  await updateControl(local, control => { control.enabled = true; control.enabledAt = now; });
+  const state = await readNet(local);
+  const seen = 'mail:' + account.id + ':mail';
+  state.seen[seen] = now;
+  state.lastRunAt = now - 1000;
+  const mailSource = encodeSource(local, 'mail', [account.id, 'mail']);
+  for (const title of ['Schedule an Oak Group meeting', 'Find the Oak Group meeting link']) {
+    state.items.push({id: title, title, source: 'email', kind: 'meeting', level: 'action', status: 'open', at: now - 3600000,
+      createdAt: now, updatedAt: now, from: 'Lee', summary: 'Oak Group meeting', evidence: 'Pick a time', mailSource});
+  }
+  await withRunLock(local, 30, () => writeRun(local, state));
+  const tick = () => pingChangedAccounts(async (workspace, member) => workspace === local.workspace && member === local.member, Date.now() + 40000);
+  assert.equal(await tick(), 1);
+  assert.equal((await readNet(local)).items.filter(row => row.status === 'open').length, 1);
+  const before = await calendarRange(local, start, end);
+  assert.equal(before.events[0].meeting, undefined);
+  assert.ok(!JSON.stringify(before).includes('lee@example.test'));
+  assert.equal(await tick(), 0);
+  delta = {items: [{...event, hangoutLink: meeting}], nextPageToken: 'more'};
+  await syncAccount(local, account.id);
+  assert.equal(await tick(), 0, 'never consume partial pages');
+  delta = {items: [], nextSyncToken: 'b'};
+  await syncAccount(local, account.id);
+  assert.equal(requests[1].searchParams.get('syncToken'), 'a');
+  assert.equal(requests[2].searchParams.get('pageToken'), 'more');
+  assert.equal(requests[2].searchParams.get('timeMin'), null);
+  await withRunLock(local, 30, async () => assert.equal(await tick(), 0, 'busy read must be retried'));
+  assert.equal(await tick(), 1);
+  const after = await calendarRange(local, start, end);
+  assert.notEqual(before.revision, after.revision);
+  assert.equal(after.events[0].meeting, meeting);
+  assert.ok(after.events[0].linkChangedAt);
+  const saved = await readNet(local);
+  assert.equal(saved.items.filter(item => item.status === 'open').length, 0);
+  assert.equal(saved.seen[seen], now);
+  assert.equal(saved.lastRunAt, state.lastRunAt);
+  assert.ok(!JSON.stringify(saved).includes(meeting));
+  delta = {items: [{...event, hangoutLink: meeting}], nextSyncToken: 'c'};
+  await syncAccount(local, account.id);
+  assert.equal(await tick(), 0, 'replayed delta does not wake Cove');
+  delta = {items: [{id: 'event', status: 'cancelled'}], nextSyncToken: 'd'};
+  await syncAccount(local, account.id);
+  assert.equal(await tick(), 1);
+  assert.equal((await readNet(local)).items.filter(row => row.status === 'open').length, 2);
+  assert.equal((await calendarRange(local, start, end)).events.length, 0);
+  assert.equal(requests.length, 5, 'one bounded initialization and four token requests');
+  assert.deepEqual(unexpected, [], 'no historical mailbox request, model, calendar range refresh or external action');
 });

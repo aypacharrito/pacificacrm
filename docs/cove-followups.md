@@ -28,3 +28,13 @@ There is no chat history and there are no suggestion buttons. Everything David h
 
 Tests: `tests/cove-tasks.test.mjs`, and the Cove UI tests in `tests/review/workspace-ui.test.mjs`,
 `connected-communications-ui.test.mjs`, `readiness-ui.test.mjs`, `folder-ai-ui.test.mjs`, `video-v10-ui.test.mjs`.
+
+## Meeting updates
+
+Calendar and Cove check the signed-in member’s saved calendar revision once a minute while visible and when the tab returns. Unchanged ranges return a short acknowledgement. A new link updates the open event in place. The Worker checks for changed connected accounts every five minutes. Multiple calendars, provider backoff or a busy sync can delay a change.
+
+The scheduler compares separate calendar and mail revisions after complete sync pages. A calendar-only change uses the existing encrypted cache and refreshes the brief and email scheduling reminders without classifying mail, checking calls, or moving the mail checkpoint. A busy or failed run leaves the change pending. The first pass reconciles saved reminders. Existing provider token recovery and bounded retention still apply.
+
+A unique matching scheduled event can retire a scheduling request. A link request needs an actual join link. Confirmation requires acceptance or evidence of a later reply to the sender in that same mailbox thread. The Done tab shows the reason. A cancelled booking or removed link can reopen an automatic resolution. Owner decisions, manual tasks, separate follow-ups and explicit RSVP requests stay under the owner’s control. Cove never sends a reply or invitation or marks attendance in this flow.
+
+Regression coverage lives in `tests/cove-meeting-changes.test.mjs`, `tests/connected-accounts.test.ts` and `tests/review/connected-communications-ui.test.mjs`.
