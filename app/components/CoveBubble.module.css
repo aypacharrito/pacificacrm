@@ -6,6 +6,8 @@
 .corner button{cursor:pointer;padding:7px 12px;background:#24415b;font:inherit}
 .corner button:hover{background:#30587b}
 .corner button:disabled{opacity:.6}
-.corner button.orb{display:grid;place-items:center;width:50px;height:50px;padding:0;border-radius:50%;background:radial-gradient(ellipse at top,#315f85,#101c2d)}
+.corner button.orb{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:50%;color:#e4fffa;background:#0b4c5c;box-shadow:0 3px 12px #03223029,0 1px 3px #03223024}
+.corner button.orb:is(:hover,[aria-expanded=true]){background:#096478;color:white}
+.corner button.orb:focus-visible{outline:3px solid #54cfdc;outline-offset:3px}
 .corner textarea{background:#091624;border:1px solid #547392;color:#fff;border-radius:12px;min-height:72px;resize:vertical;padding:10px;font:inherit}
 @media(max-width:800px){.corner{bottom:calc(80px + env(safe-area-inset-bottom))}}

@@ -15,7 +15,7 @@ export function CoveHeading({name,activity,onRename}:{name:string; activity:Assi
     try {await onRename(value);setEditing(false)} catch {setError('Could not save the name. Try again.')} finally {setSaving(false)}
   }
   return <div className={styles.pageHeading}>
-      <div className={styles.identity}><CoveMark className={styles.core} size={42}/><h1 id="cove-page-title">{name}</h1><span role="status" data-state={activity}>{states[activity]}</span></div>
+      <div className={styles.identity}><CoveMark className={styles.core} size={42} open activity={activity}/><h1 id="cove-page-title">{name}</h1><span role="status" data-state={activity}>{states[activity]}</span></div>
       {onRename&&<div className={styles.barActions}><button type="button" aria-label="Rename assistant" aria-expanded={editing} onClick={()=>{setDraft(name);setEditing(!editing);setError('')}}><Icon name="edit"/></button></div>}
 
     {editing&&<form id="assistant-name-form" className={styles.nameForm} onSubmit={event=>{event.preventDefault();void save(draft.trim())}}>

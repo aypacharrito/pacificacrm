@@ -210,7 +210,7 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
     <div className={styles.launcher} data-away={away} hidden={open || blocked || launcherHidden}>
       <button ref={button} type="button" className={styles.orb} title={name} data-state={activity} aria-label={'Open ' + name + '. ' + states[activity]}
         aria-haspopup="dialog" aria-controls="pacifica-assistant" onPointerEnter={onIntent} onFocus={onIntent} onPointerDown={onIntent} onClick={show}>
-        <CoveMark className={styles.core} size={48}/>
+        <CoveMark className={styles.core} size={48} activity={activity}/>
       </button>
     </div>
     {!floating && <div className={styles.scrim} data-blocked={blocked} aria-hidden="true" hidden={!open || blocked} onClick={close}/>}
@@ -219,7 +219,7 @@ export default function AssistantLauncher({name = defaultAssistantName, keepMoun
       style={windowStyle} inert={!open || blocked} hidden={!open || blocked}>
       <div className={styles.bar} onPointerDown={event => track(event, 'move')}
         onDoubleClick={event => { if (!floating || mode !== 'float' || (event.target as HTMLElement).closest('button')) return; const next = defaultFrame(); setFrame(next); saveFrame(next); }}>
-        <div className={styles.identity}><CoveMark className={styles.core} size={24}/><h2 id="assistant-label">{name}</h2><span role="status" data-state={activity}>{states[activity]}</span></div>
+        <div className={styles.identity}><CoveMark className={styles.core} size={24} open activity={activity}/><h2 id="assistant-label">{name}</h2><span role="status" data-state={activity}>{states[activity]}</span></div>
         <div className={styles.barActions}>
           {onRename && <button ref={renameButton} type="button" aria-label="Rename assistant" title="Rename assistant" aria-expanded={editing} aria-controls={editing ? 'assistant-name-form' : undefined}
             onClick={() => { setDraftName(name); setRenameError(''); setEditing(value => !value); }}><Icon name="edit"/></button>}
