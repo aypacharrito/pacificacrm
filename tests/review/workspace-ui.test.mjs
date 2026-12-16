@@ -40,6 +40,23 @@ async function setup(fail,mode=defaultWorkspaceProfile.mode,preferences={}){
  await act(async()=>new Promise(resolve=>setTimeout(resolve,750)));
  return {dom,root,requests,cleanup:async()=>{await act(async()=>root.unmount());dom.window.close()}};
 }
+test('Plugins can be searched on the first Settings render while connection checks are still pending',async()=>{
+ const h=await setup(false,defaultWorkspaceProfile.mode,{local:true,deferBackground:true});
+ const originalFetch=globalThis.fetch;
+ try{
+  const pending=[];
+  globalThis.fetch=(url,options)=>String(url).startsWith('/api/connected/')?new Promise((_,reject)=>{
+   pending.push(url);
+   options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true});
+  }):originalFetch(url,options);
+  await act(async()=>document.querySelector('.sidebar [aria-label="Owner settings"]').click());
+  const plugins=[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent==='Plugins');
+  act(()=>plugins.click());
+  assert.ok(document.querySelector('input[aria-label="Search plugins"]'));
+  assert.deepEqual(pending.sort(),['/api/connected/accounts','/api/connected/plugins']);
+  assert.ok(document.querySelector('button[aria-label^="Gmail,"]'));
+ }finally{globalThis.fetch=originalFetch;await h.cleanup()}
+});
 test('Cove opens as an integrated navigation page with follow-ups and a composer',async()=>{
  const h=await setup(false,defaultWorkspaceProfile.mode,{local:true,deferBackground:true});
  try {

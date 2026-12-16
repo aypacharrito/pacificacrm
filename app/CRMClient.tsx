@@ -102,11 +102,12 @@ import { playDialTone } from "./lib/dtmf-tone";
 import {documentLeadCompletenessScore,documentLeadImportedFields,documentLeadName,type DocumentLeadExtraction} from "./lib/document-lead";
 import {scanDocumentLocally} from "./lib/local-document-scanner";
 import ViewSkeleton from "./components/ViewSkeleton";
+// Keep the catalog available even when a long-running desktop session outlives a release.
+import PluginDirectory from "./components/connected/PluginDirectory";
 
 const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()=> <ViewSkeleton label="Loading phone settings" variant="panel"/>});
 const FinanceDesk=dynamic(()=>import("./components/FinanceDesk"),{loading:()=> <ViewSkeleton label="Loading finance" variant="list"/>});
 const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <ViewSkeleton label="Loading Miner" variant="list"/>});
-const PluginDirectory=dynamic(()=>import("./components/connected/PluginDirectory"),{loading:()=> <ViewSkeleton label="Loading plugins" variant="panel"/>});
 const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <ViewSkeleton label="Loading mail" variant="list"/>});
 const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <ViewSkeleton label="Loading messages" variant="list"/>});
 type DesktopCove={ready:(value?:boolean)=>void;activity:(state:string)=>void;reply:(value:CoveRemoteReply)=>void;onAsk:(callback:(ask:CoveRemoteAsk)=>void)=>()=>void;onOpen:(callback:()=>void)=>()=>void;onBubble?:(callback:(shown:boolean)=>void)=>()=>void};

@@ -264,6 +264,16 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .client-lis
    which read as a black band over the page's ambient glow. Let the page show through instead. */
 html[data-theme][data-desktop-chrome="integrated"] body .app-shell[data-pacifica-workspace] .workspace>.topbar.topbar { background:transparent!important; }
 
+/* On Windows, overlapping backdrop captures can leave a vertical seam through
+   unrelated cards and the status bar. Let these surfaces share the smooth
+   workspace gradients directly. Floating menus and sheets keep their blur. */
+html[data-theme][data-desktop-chrome="integrated"] body .app-shell[data-pacifica-workspace] {
+  --g-blur:none;
+}
+html[data-theme][data-desktop-chrome="integrated"] body .app-shell[data-pacifica-workspace] .topbar .top-actions {
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+
 /* Round 5: Cove's "+" menu was see-through and opened upward past the panel's top edge (text over the heading,
    first item cut off). Open it downward as a solid Apple-style menu. */
 html[data-theme] body .app-shell .ai-tools .ai-tools-menu {

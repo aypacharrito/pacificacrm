@@ -87,14 +87,27 @@ export default function PluginDirectory({callback = '', children, onInstagram}: 
     const controller = new AbortController();
     current.current = controller;
     const {signal} = controller;
-    void connectedOverview(signal).then(value => {
+    // A slow service must not hold up search or erase results from the other check.
+    const timeout = setTimeout(() => controller.abort(new Error('Connection check timed out.')), 12000);
+    signal.addEventListener('abort', () => clearTimeout(timeout), {once: true});
+    const accounts = connectedOverview(signal).then(value => {
       if (!signal.aborted) {setOverview(value); setAccountError('');}
-    }).catch(e => {if (!signal.aborted) {setOverview(null); setAccountError(errorText(e));}});
-    void connectedRequest<BridgeStatus>('plugins', {signal}).then(value => {
+    }).catch(e => {
+      if (current.current === controller) {setOverview(null); setAccountError(errorText(signal.reason ?? e));}
+    });
+    const plugins = connectedRequest<BridgeStatus>('plugins', {signal}).then(value => {
       if (!Array.isArray(value.accounts)) throw Error('Plugin status is unavailable.');
       if (!signal.aborted) {setBridge(value); setBridgeError('');}
-    }).catch(e => {if (!signal.aborted) {setBridge(null); setBridgeError(errorText(e));}});
+    }).catch(e => {
+      if (current.current === controller) {setBridge(null); setBridgeError(errorText(signal.reason ?? e));}
+    });
+    void Promise.allSettled([accounts, plugins]).then(() => clearTimeout(timeout));
   }, []);
+  const retry = () => {
+    setAccountError('');
+    setBridgeError('');
+    refresh();
+  };
   useEffect(() => {
     const focus = () => {if (document.visibilityState === 'visible') refresh();};
     refresh();
@@ -102,6 +115,7 @@ export default function PluginDirectory({callback = '', children, onInstagram}: 
     window.addEventListener('focus', focus);
     return () => {
       current.current?.abort();
+      current.current = null;
       window.removeEventListener(connectionChanged, refresh);
       window.removeEventListener('focus', focus);
     };
@@ -148,12 +162,12 @@ export default function PluginDirectory({callback = '', children, onInstagram}: 
   </div>);
 
   return <div id={styles.catalog} onKeyDown={e => {if (e.key === 'Escape' && selected && !busy) close();}}>
-    <div className={styles.heading}><h2>Plugins</h2><button type="button" onClick={refresh}>Refresh</button></div>
+    <div className={styles.heading}><h2>Plugins</h2><button type="button" onClick={retry}>Refresh</button></div>
     <nav className={styles.tabs} aria-label="Plugin views">{tabs.map(name =>
       <button type="button" key={name} aria-pressed={tab === name && !selected} onClick={() => {
         setSelected(undefined); setActionError(''); setTab(name);
       }}>{name}</button>)}</nav>
-    {(accountError || bridgeError) && <div role="alert" className={styles.note}>{accountError || bridgeError} <button onClick={refresh}>Retry</button></div>}
+    {(accountError || bridgeError) && <div role="alert" className={styles.note}>{accountError || bridgeError} <button onClick={retry}>Retry</button></div>}
     {actionError && <p role="alert">{actionError}</p>}
     {selected && <div className={styles.detail}>
       <button ref={detail} type="button" onClick={close}>Back to results</button>
@@ -161,7 +175,7 @@ export default function PluginDirectory({callback = '', children, onInstagram}: 
         <ConnectedAccounts key={selected.id} overview={overview} selection={selection} onClose={close}/> :
         <div className={styles.summary}>
           <div className={styles.identity}><PluginIcon name={selected.name}/><h3>{selected.name}</h3></div>
-          {selection ? <p>{!overview ? 'Checking account settings…' : !overview.providers.storage
+          {selection ? <p>{!overview ? (accountError ? 'Retry the connection check to see account settings.' : 'Checking account settings…') : !overview.providers.storage
             ? 'An administrator needs to enable encrypted account storage for this workspace.'
             : selection.provider === 'icloud' ? 'An administrator needs to enable iCloud ' + selection.service + ' on this server. Once enabled, use an Apple app-specific password.'
             : 'An administrator needs to configure ' + (selection.provider === 'google' ? 'Google' : 'Microsoft') + ' sign-in and the Pacifica callback before you can connect.'}</p>
@@ -203,7 +217,7 @@ export default function PluginDirectory({callback = '', children, onInstagram}: 
     {tab === 'Manage' && <>
       {callback === 'cancelled' && <p role="status">Sign-in didn’t finish. Choose the plugin to try again.</p>}
       {callback === 'return' && <p role="status">Check your connections below. Refresh if your account hasn’t appeared yet.</p>}
-      <ConnectedAccounts callback={callback} overview={overview}/>
+      {!accountError && <ConnectedAccounts callback={callback} overview={overview}/>}
       {bridge?.configured && <section className={styles.group}><h3>Other connected apps</h3>
         {accounts.length ? accountList(accounts) : <p>No accounts linked through Pipedream.</p>}</section>}
     </>}
