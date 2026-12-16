@@ -1,6 +1,6 @@
 # Jarvis integration API
 
-Lets the owner's Jarvis assistant (ForgeMind on the owner's PC) read pending quote requests and record
+Lets the owner's Jarvis assistant (Cove on the owner's PC) read pending quote requests and record
 quote results, so it can prepare carrier quotes (e.g. Mercury) and report back.
 
 ## Setup (Vercel → pacificacrm → Settings → Environment Variables)
