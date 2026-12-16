@@ -1,3 +1,4 @@
+import {estimateAssignment} from './assignment';
 import {evaluate,house,type Inputs} from './cove-paper';
 
 export const court='https://www.cacb.uscourts.gov/notice-of-sales';
@@ -19,7 +20,8 @@ export function totals(rows:Row[],today:string){
  const deals=rows.filter(r=>r.data.kind==='deal'),closed=deals.filter(r=>r.data.stage==='Closed'&&r.data.closed===today);
  const open=deals.filter(r=>!['Passed','Closed'].includes(r.data.stage));
  const due=open.filter(r=>r.data.due&&r.data.due<=today).sort((a,b)=>a.data.due.localeCompare(b.data.due));
- return {open,due,closed,net:closed.reduce((sum,r)=>sum+Math.round(closedNet(r.data)*100),0)/100};
+ const attempts=new Set(deals.filter(r=>r.data.attempt===today).map(r=>r.data.origin||r.data.name.trim().toLowerCase())).size;
+ return {open,due,closed,attempts,net:closed.reduce((sum,r)=>sum+Math.round(closedNet(r.data)*100),0)/100};
 }
 export const businessBuyers=[
  {name:'Urban Street Ventures',region:'Southern California',focus:'Renovation projects and apartments',url:'https://urbansv.com/about-us/',zip:/^9(0|1|2)/},
@@ -35,10 +37,18 @@ export function matchReason(d:Inputs,b:Inputs,today:string){
  if(!amount(b.budget)||amount(d[house[1]])!>amount(b.budget)!)return 'Above budget';
  return '';
 }
+export function assignmentFor(d:Inputs){
+ return estimateAssignment({seller:d[house[0]]||'',buyer:d[house[1]]||'',costs:d.assignmentCosts||'',target:'5000'});
+}
 function terms(d:Inputs,today:string){
  if(!d.name?.trim()||!/^9[0-6]\d{3}$/.test(d.zip)||!types.includes(d.type))return 'Confirm the property, type and California ZIP.';
  if(!d.source?.trim()||d.checked!==today||d.available!=='yes')return 'Check availability, investor eligibility and deadlines at the source today.';
  if(d.deadline&&(!validDay(d.deadline)||d.deadline<=today))return 'Recheck the notice date. Record an updated deadline before advancing.';
+ if(d.strategy==='Assignment'){
+  if(!d.comps?.trim()||!amount(d[house[0]])||!amount(d[house[1]])||amount(d.assignmentCosts)===null)return 'Add price evidence, seller price, buyer total and direct costs.';
+  if(d.stage!=='Offer review'&&(!d.evidence?.trim()||d.signed!=='yes'))return 'Confirm the signed agreement, deadlines and assignment terms.';
+  return '';
+ }
  if(!d.comps?.trim()||house.some(k=>amount(d[k])===null)||!evaluate(true,d))return 'Add dated closed sales and complete all costs.';
  return '';
 }
@@ -48,10 +58,11 @@ export function hold(d:Inputs,rows:Row[],today:string){
  if(d.rights!=='yes'||!d.evidence?.trim())return 'Verify title or contract rights, restrictions and authority to market with a qualified professional.';
  const buyer=rows.find(r=>r.id===d.buyer&&r.data.kind==='buyer');
  if(!buyer)return 'Choose a verified investor.';
+ if(d.strategy==='Assignment'&&d.approval!=='yes')return 'Verify seller consent for this investor, fee disclosures and your continuing obligations.';
  return matchReason(d,buyer.data,today);
 }
 export function issue(d:Inputs,rows:Row[],today:string){
- if(d.kind==='settings')return ['1','2'].includes(d.limit)?'':'Select one or two.';
+ if(d.kind==='settings')return ['1','2','10'].includes(d.limit)?'':'Select 1, 2 or 10.';
  if(!d.name?.trim())return 'Enter a name or property address.';
  if(d.kind==='buyer'){
   if(d.consent!=='yes')return '';
@@ -60,6 +71,7 @@ export function issue(d:Inputs,rows:Row[],today:string){
   return '';
  }
  if(d.kind!=='deal'||!stages.includes(d.stage))return 'Check the deal stage.';
+ if(d.attempt&&(!validDay(d.attempt)||d.attempt>today||!d.callRef?.trim()))return 'Check the call date and permission reference.';
  if(d.due&&!validDay(d.due))return 'Check the follow-up date.';
  if(d.stage==='Closed'){
   if(!validDay(d.closed)||d.closed>today||!d.receipt?.trim()||amount(d.received)===null||amount(d.spent)===null)return 'Enter the closing date, settlement reference, actual proceeds and all actual costs.';
@@ -79,6 +91,7 @@ export function residence(text:string,notice:Notice):Inputs|null{
   origin:notice.file,source:pdfRoot+notice.file,deadline:notice.date,posted:notice.posted,quote:price&&amount(price)?price:''};
 }
 export function daily(homes:Inputs[],rows:Row[],today:string,limit:number){
+ const count=limit===1||limit===2?limit:10;
  const known=new Set(rows.filter(r=>r.data.kind==='deal'&&r.data.picked!==today).flatMap(r=>[r.data.origin,r.data.name?.toLowerCase().trim()]).filter(Boolean));
  const byName=new Map<string,Inputs>(),origins=new Set<string>();
  for(const d of homes){
@@ -86,7 +99,7 @@ export function daily(homes:Inputs[],rows:Row[],today:string,limit:number){
   if(!origins.has(d.origin)&&!known.has(d.origin)&&!known.has(key)&&(!d.deadline||d.deadline>today)&&!byName.has(key)){byName.set(key,d);origins.add(d.origin)}
  }
  const list=[...byName.values()].sort((a,b)=>a.origin.localeCompare(b.origin));
- const start=(Date.parse(today)/86400000*2)%Math.max(list.length,1);
- return list.slice(start).concat(list.slice(0,start)).slice(0,limit===1?1:2)
-  .filter(d=>!rows.some(r=>r.data.kind==='deal'&&r.data.origin===d.origin));
+ const start=(Date.parse(today)/86400000*(count===10?10:2))%Math.max(list.length,1);
+ return list.slice(start).concat(list.slice(0,start)).slice(0,count)
+  .filter(d=>!rows.some(r=>r.data.kind==='deal'&&(r.data.origin===d.origin||r.data.name.trim().toLowerCase()===d.name.trim().toLowerCase())));
 }

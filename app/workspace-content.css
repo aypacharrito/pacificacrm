@@ -343,3 +343,11 @@ html[data-theme] .app-shell[data-pacifica-workspace] .contact-drawer .record-act
 .app-tab-web h2 { margin:0; font-size:20px; }
 .app-tab-web p { margin:0; max-width:460px; opacity:.7; line-height:1.5; }
 .app-tab-web a.primary { margin-top:8px; padding:10px 18px; border-radius:999px; background:var(--ps-accent, #0a84ff); color:#fff; text-decoration:none; font-weight:600; }
+
+@media(max-width:520px){
+ html[data-theme] .app-shell[data-pacifica-workspace].is-dialer .workspace .dialer-toolbar .dialer-toolbar-actions{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%!important;min-width:0!important;max-width:100%!important;gap:4px!important;overflow:visible!important
+ }
+ html[data-theme] .app-shell[data-pacifica-workspace].is-dialer .workspace .dialer-toolbar-actions>*{justify-content:center;min-width:0!important}
+ html[data-theme] .app-shell[data-pacifica-workspace] .mobile-navigation>button>small{max-width:100%;font-size:min(3.05vw,calc(11px * var(--workspace-text-scale,1)))!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

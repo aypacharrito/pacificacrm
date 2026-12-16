@@ -1,29 +1,44 @@
 'use client';
 import {useRef,useState} from 'react';
+import type {AssignmentInputs} from '../lib/assignment';
 import {diagnostics,fromScan,house,market,routeBot,savedOutcome,type Inputs} from '../lib/cove-paper';
 import {scanBooks,type Scan} from '../lib/paper-scan';
 import {Bars,History,QuoteTable,stamp,usd} from './PaperResults';
 import css from './InstagramWorkspace.module.css';
 import s from './PaperDesk.module.css';
-import InvestmentCalculator,{type Scenario} from './InvestmentCalculator';
+import AssignmentCalculator from './AssignmentCalculator';
+import InvestmentCalculator from './InvestmentCalculator';
 import PropertyDesk from './PropertyDesk';
 import TenPaperLab from './TenPaperLab';
 import TradingWorkspace from './TradingWorkspace';
 import ArbitrageWorkspace from './ArbitrageWorkspace';
 
 type Props=React.ComponentProps<typeof TradingWorkspace>&{propertyFirst:boolean;storage?:string};
+type PropertyScenario={
+ assignmentKey:string;rentalKey:string;name:string;quote:string;rentalPrice:string;
+ assignmentSeed?:AssignmentInputs;rentalSeed?:Inputs;
+};
+const assignmentTab='Assignment calculator';
 
 export default function PaperDesk(props:Props){
- const tabs=props.propertyFirst?['Houses & prospects','Investment calculator','Resale','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
+ const tabs=props.propertyFirst?['Houses & prospects',assignmentTab,'Resale','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
  const [tab,pick]=useState(tabs[0]);
- const [scenario,loadHome]=useState<Scenario>();
- const scenarios=useRef(new Map<string,Inputs>());
+ const [scenario,loadHome]=useState<PropertyScenario>();
+ const [rental,showRental]=useState(false);
+ const assignments=useRef(new Map<string,AssignmentInputs>());
+ const rentals=useRef(new Map<string,Inputs>());
+ const assignmentKey=scenario?.assignmentKey||'general';
+ const rentalKey=scenario?.rentalKey||'general';
  const desk=useRef<HTMLDivElement>(null);
- function selectTab(name:string){pick(name);if(desk.current)desk.current.scrollTop=0}
+ function selectTab(name:string){pick(name);showRental(false);if(desk.current)desk.current.scrollTop=0}
+ function selectCalculator(nextRental:boolean){showRental(nextRental);if(desk.current)desk.current.scrollTop=0}
  function calculate(d:Inputs){
-  const origin=JSON.stringify([d.origin||d.name,d[house[0]]||d.quote]);
-  loadHome({origin,name:d.name,price:d[house[0]]||d.quote||'',seed:scenarios.current.get(origin)});
-  selectTab('Investment calculator');
+  const assignmentKey=JSON.stringify(d.origin?['source',d.origin]:d.calculatorId?['record',d.calculatorId]:['property',d.name,d.zip,d.source]);
+  const rentalPrice=d[house[0]]||d.quote||'';
+  const rentalKey=JSON.stringify([assignmentKey,rentalPrice]);
+  loadHome({assignmentKey,rentalKey,name:d.name,quote:d.quote||'',rentalPrice,
+   assignmentSeed:assignments.current.get(assignmentKey)??(d.strategy==='Assignment'?{seller:d['Purchase price']||'',buyer:d['Expected resale']||'',costs:d.assignmentCosts||'',target:'5000'}:undefined),rentalSeed:rentals.current.get(rentalKey)});
+  selectTab(assignmentTab);
  }
  const [check,test]=useState<{at:number;rows:ReturnType<typeof diagnostics>}>();
  const legacy={...props,records:props.records.filter(r=>!r.data.lab)};
@@ -44,10 +59,15 @@ export default function PaperDesk(props:Props){
   {!props.propertyFirst&&<div hidden={tab!=='10 paper bots'}><TenPaperLab/></div>}
   {props.propertyFirst&&<>
    <div hidden={tab!==tabs[0]}><PropertyDesk calculate={calculate}/></div>
-   <div hidden={tab!=='Investment calculator'}><InvestmentCalculator key={scenario?.origin||'example'} home={scenario}
-    back={()=>selectTab(tabs[0])} remember={data=>scenarios.current.set(scenario?.origin||'example',data)}/></div>
+   <div hidden={tab!==assignmentTab||rental}><AssignmentCalculator key={assignmentKey} home={scenario}
+    seed={scenario?.assignmentSeed} back={()=>selectTab(tabs[0])}
+    openRental={()=>selectCalculator(true)} remember={data=>assignments.current.set(assignmentKey,data)}/></div>
+   <div hidden={tab!==assignmentTab||!rental}><InvestmentCalculator key={rentalKey}
+    home={scenario&&{name:scenario.name,price:scenario.rentalPrice}} seed={scenario?.rentalSeed}
+    back={()=>selectTab(tabs[0])} openAssignment={()=>selectCalculator(false)}
+    remember={data=>rentals.current.set(rentalKey,data)}/></div>
   </>}
-  {tabs.slice(0,-1).filter(t=>t!=='10 paper bots'&&t!=='Houses & prospects'&&t!=='Investment calculator').map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Resale'}/></div>)}
+  {tabs.slice(0,-1).filter(t=>t!=='10 paper bots'&&t!=='Houses & prospects'&&t!==assignmentTab).map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Resale'}/></div>)}
  </div>
 }
 

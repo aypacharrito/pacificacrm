@@ -58,3 +58,19 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .legal-drawer .case-re
 .legal-drawer .balance-record .case-line strong{display:block;font-size:26px;font-variant-numeric:tabular-nums}
 .legal-drawer .case-record .case-group>.case-editor{padding:0}
 .legal-drawer .case-tabs button{overflow-wrap:anywhere;min-width:0}
+
+@media(max-width:760px){
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .policy-list .client-table-head{display:none!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.policy-list,.policy-list :is(.client-record,.client-table-row,.client-row-main,.client-inline-editor)){min-width:0!important;max-width:100%!important;width:100%!important;height:auto!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .policy-list .client-table-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .policy-list :is(.client-row-main,.client-inline-editor){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:12px!important;gap:12px!important}
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .policy-list .client-row-main>span{padding:0!important;min-width:0!important}
+ .policy-list .client-row-main [data-date-label]::before{display:block;content:attr(data-date-label);color:var(--desk-muted);font-size:12px}
+ .policy-list .client-row-main>span:last-child{grid-column:1/-1}
+ .policy-list .client-row-main :is(b,small){white-space:normal!important;overflow-wrap:anywhere}
+ .policy-list .client-inline-editor :is(input,label,select){width:100%;min-width:0}
+ .policy-list .client-edit-button{margin:0 12px 10px!important;justify-self:end}
+}
+@media(max-width:360px){
+ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .policy-list .client-inline-editor{grid-template-columns:minmax(0,1fr)!important}
+}

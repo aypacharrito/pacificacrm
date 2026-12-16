@@ -7,16 +7,17 @@ import p from './PropertyDesk.module.css';
 
 const fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 const money=(n:number)=>fmt.format(Math.round(n)||0);
-export type Scenario={name:string;price:string;origin:string;seed?:Assumptions};
-export default function InvestmentCalculator({home,back,remember}:{home?:Scenario;back:()=>void;remember:(inputs:Assumptions)=>void}){
- const [x,set]=useState<Assumptions>(()=>home?.seed||{...example(),...(home?{price:home.price}:{}),down:'20',use:'rental'});
+type Scenario={name:string;price:string};
+type Props={home?:Scenario;seed?:Assumptions;back:()=>void;openAssignment:()=>void;remember:(inputs:Assumptions)=>void};
+export default function InvestmentCalculator({home,seed,back,openAssignment,remember}:Props){
+ const [x,set]=useState<Assumptions>(()=>seed||{...example(),...(home?{price:home.price}:{}),down:'20',use:'rental'});
  const update=(data:Assumptions)=>{set(data);remember(data)};
  const own=x.use==='own',down=Number(x.down),a=investment(x,down,own);
  const metrics=a&&[['Cash needed incl. reserve',a.required],['Funding gap',a.gap],['Monthly debt and loan insurance',a.debt],['Monthly operating costs',a.costs],['Rent after vacancy',a.rent],['Gross break-even rent',a.breakEven],...(own?[['Without subsidy',a.unassisted]]:[])] as [string,number][];
- return <div className={css.grid} data-cove-page-label="Investment calculator">
+ return <div className={css.grid} data-cove-page-label="Rental calculator">
   <div className={s.stack}>
    <section className={s.overview} aria-live="polite">
-    <header><div className={s.kicker}>Investment calculator · USD</div><button onClick={back}>Back to properties</button></header>
+    <header><div className={s.kicker}>Rental calculator · USD</div><div><button onClick={openAssignment}>Back to assignment</button><button onClick={back}>Back to properties</button></div></header>
     <h2>{home?.name||'Example property'}</h2>
     <p>{home?'The initial price comes from this prospect. Verify the price and replace the example assumptions.':'Illustrative inputs · adjust the assumptions to model a property.'}</p>
     {a&&metrics?<><div className={s.total}><strong className={a.net<0?s.loss:s.gain}>{money(a.net)}</strong><span>{own?'Monthly balance before wages':'Monthly rental cash flow'}</span></div>

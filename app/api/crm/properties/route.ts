@@ -17,7 +17,7 @@ async function handle(req:Request){
   const body=await req.text();
   if(body.length>10000)return json({error:'Shorten the notes.'},413);
   const op=JSON.parse(body),d=op?.data;
-  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).length>38||
+  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).length>46||
    Object.entries(d).some(([k,v])=>typeof v!=='string'||v.length>1500||k.length>60)||
    !['deal','buyer','settings'].includes(d.kind)||!Number.isSafeInteger(op.rev)||typeof op.id!=='string'||!/^[a-f0-9-]{36}$/.test(op.id))return json({error:'Invalid record.'},400);
   const old=rows.find(r=>r.id===op.id);
@@ -28,7 +28,8 @@ async function handle(req:Request){
     (d.origin&&r.data.origin===d.origin||r.data.name.trim().toLowerCase()===d.name?.trim().toLowerCase()))))return json({error:'Already tracked. Open the saved record.'},409);
   const today=dayPT(),error=issue(d,rows,today);
   if(error)return json({error},400);
-  const summary=d.kind==='deal'?[today,d.stage,d.due?'Follow up '+d.due:'',d.note?.slice(0,180)].filter(Boolean).join(' · '):'';
+  if(d.attempt&&d.attempt!==old?.data.attempt&&(d.attempt!==today||d.noContact==='yes'))return json({error:'Check call restrictions and date.'},400);
+  const summary=d.kind==='deal'?[today,d.stage,d.attempt===today?'Call logged':'',d.due?'Follow up '+d.due:'',d.note?.slice(0,180)].filter(Boolean).join(' · '):'';
   const history=old?.history||[];
   const row:Row={id:op.id,rev:op.rev+1,data:d,at:Date.now(),history:summary&&history[0]!==summary?[summary,...history].slice(0,20):history};
   const next=[row,...rows.filter(r=>r!==old)],cipher=seal(next,key);

@@ -27,6 +27,10 @@ test('daily deals, dated review, no outreach, nested editing and one-per-day sel
   assert.equal(buttons('Review property').length,1);
   await click('Review property');
   assert.equal(host.querySelector('[aria-label="Buyer draft"]'),null);
+  assert.equal(buttons('Model this purchase price').length,0);
+  assert.match(host.textContent,/Contract assignment/);
+  const mode=host.querySelector('select');
+  await act(async()=>{mode.value='Resale';mode.dispatchEvent(new window.Event('change',{bubbles:true}))});
   await click('Model this purchase price');
   await click('Save deal');
   assert.equal(rows.at(-1).data['Purchase price'],'300000');

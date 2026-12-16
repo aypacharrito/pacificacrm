@@ -14,7 +14,7 @@ export function parseSales(html:string,today:string){
   const file=row.split('href="'+pdfRoot)[1]?.split('"')[0];
   if(file&&validFile(file)&&validDay(date)&&validDay(posted)&&date>today&&posted<=today)files.set(file,{file,date,posted});
  }
- return [...files.values()].sort((a,b)=>b.posted.localeCompare(a.posted)).slice(0,8);
+ return [...files.values()].sort((a,b)=>b.posted.localeCompare(a.posted)).slice(0,20);
 }
 export async function readPublic(url:string,max:number,headers?:Record<string,string>){
  const res=await fetch(url,{signal:AbortSignal.timeout(9000),redirect:'error',headers:headers??{'Accept':url.endsWith('.pdf')?'application/pdf':'text/html','Accept-Language':'en-US'}});

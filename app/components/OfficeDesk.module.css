@@ -154,3 +154,11 @@
 .monthGrid{container-type:inline-size}
 @container (max-width:780px){.calendar .line.dotLine>time{display:none}.calendar .line{gap:4px;padding:0 4px}}
 .location{overflow-wrap:anywhere}.location a,.detail p a{color:var(--ps-accent,#5aa9ff);text-decoration:underline}
+
+@media(max-width:760px){
+ .calendar .toolbarEnd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;gap:8px;margin:0}
+ .toolbarEnd .viewSwitch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box}
+ .calendar .toolbarEnd .viewSwitch button{min-width:0;padding-inline:2px!important;white-space:normal;overflow-wrap:anywhere}
+ .toolbarEnd>button{min-height:40px}
+}
+@media(max-width:360px){.toolbarEnd .viewSwitch{grid-template-columns:repeat(2,minmax(0,1fr))}}
