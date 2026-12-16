@@ -103,40 +103,61 @@ export async function accountLease<T>(owner: Owner, id: string, work: (lease: st
   finally { await redis(['EVAL', unlock, 1, key, lease]).catch(() => undefined); }
 }
 
+export type CalendarWatch = {id: string; resourceId: string; expires: number; version: string};
 export type SyncCache = {
   mail: Message[]; events: Event[]; mailPage?: string; mailAfter?: number; mailAnchor?: string;
   historyPage?: string; stageAnchor?: string; watchUntil?: number; mailDiscovered?: number; calendarDiscovered?: number;
-  calendars?: Array<{id: string; from: string; to: string; checked?: number; page?: string; anchor?: string; retryAt?: number; fingerprint?: string}>;
+  calendars?: Array<{id: string; from: string; to: string; checked?: number; page?: string; anchor?: string; retryAt?: number; fingerprint?: string; watch?: CalendarWatch; watchRetryAt?: number}>;
 };
 export const emptyCache = (): SyncCache => ({mail: [], events: []});
 export const loadCache = async (owner: Owner, id: string) => await get<SyncCache>(accountKey(owner, id) + ':cache') || emptyCache();
 
+// A changed cache and its pending notifications commit under the same account lease.
+type Publish = {mail: boolean; calendar: boolean; scope?: 'mail' | 'calendar'};
+export type PendingChanges = {mail: string; calendar: string};
 const save = [
   "if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end",
   "redis.call('SET',KEYS[2],ARGV[2])",
   "redis.call('SADD',KEYS[3],ARGV[3])",
-  "if ARGV[4]=='' then redis.call('ZREM',KEYS[4],ARGV[5]) else redis.call('ZADD',KEYS[4],ARGV[4],ARGV[5]) end",
+  "if ARGV[4]=='' then redis.call('ZREM',KEYS[4],ARGV[5]) elseif ARGV[10]=='hint' then redis.call('ZADD',KEYS[4],'XX','LT',ARGV[4],ARGV[5]) else redis.call('ZADD',KEYS[4],ARGV[4],ARGV[5]) end",
   "if ARGV[6]~='' then redis.call('SET',KEYS[5],ARGV[6]) end",
+  "if ARGV[7]~='' then redis.call('SET',KEYS[6],ARGV[7]) end",
+  "if ARGV[8]~='' then redis.call('SET',KEYS[7],ARGV[8]) end",
+  "if ARGV[9]=='sync' then return {redis.call('GET',KEYS[6]) or '',redis.call('GET',KEYS[7]) or ''} end",
   'return 1',
 ].join('\n');
-export async function saveGrant(grant: Grant, lease: string, due?: number, cache?: SyncCache) {
+export async function saveGrant(grant: Grant, lease: string, due?: number, cache?: SyncCache, publish?: Publish) {
   const key = accountKey(grant.owner, grant.id);
   const cacheKey = key + ':cache';
-  const result = await redis(['EVAL', save, 5, key + ':lease', key, ownerKey(grant.owner) + ':accounts', jobs, cacheKey,
-    lease, seal(grant, key), grant.id, due ?? (grant.state === 'reconnect' ? '' : Date.now()), jobKey(grant.owner, grant.id), cache ? seal(cache, cacheKey) : '']);
+  const result = await redis(['EVAL', save, 7, key + ':lease', key, ownerKey(grant.owner) + ':accounts', jobs, cacheKey, key + ':mail-change', key + ':calendar-change',
+    lease, seal(grant, key), grant.id, due ?? (grant.state === 'reconnect' ? '' : Date.now()), jobKey(grant.owner, grant.id), cache ? seal(cache, cacheKey) : '',
+    publish?.mail ? randomUUID() : '', publish?.calendar ? randomUUID() : '', publish ? 'sync' : '', publish?.scope ? 'hint' : '']);
+  if (publish && Array.isArray(result)) {
+    const mail = publish.scope !== 'calendar' && typeof result[0] === 'string' ? result[0] : '';
+    const calendar = publish.scope !== 'mail' && typeof result[1] === 'string' ? result[1] : '';
+    return mail || calendar ? {mail, calendar} : undefined;
+  }
   if (result !== 1) throw new ConnectedError(409, 'Another sync has taken over this account.');
+}
+
+// Only clear the exact versions delivered. A later write during the run must survive.
+export async function acknowledgeChanges(owner: Owner, id: string, changes: PendingChanges) {
+  const key = accountKey(owner, id);
+  for (const [part, token] of Object.entries(changes)) {
+    if (token) await redis(['EVAL', unlock, 1, key + ':' + part + '-change', token]);
+  }
 }
 
 const remove = [
   "if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end",
-  "redis.call('DEL',KEYS[2],KEYS[3])",
+  "redis.call('DEL',KEYS[2],KEYS[3],KEYS[6],KEYS[7])",
   "redis.call('SREM',KEYS[4],ARGV[2])",
   "redis.call('ZREM',KEYS[5],ARGV[3])",
   'return 1',
 ].join('\n');
 export async function deleteGrant(owner: Owner, id: string, lease: string) {
   const key = accountKey(owner, id);
-  if (await redis(['EVAL', remove, 5, key + ':lease', key, key + ':cache', ownerKey(owner) + ':accounts', jobs, lease, id, jobKey(owner, id)]) !== 1)
+  if (await redis(['EVAL', remove, 7, key + ':lease', key, key + ':cache', ownerKey(owner) + ':accounts', jobs, key + ':mail-change', key + ':calendar-change', lease, id, jobKey(owner, id)]) !== 1)
     throw new ConnectedError(409, 'This account is busy. Try again shortly.');
 }
 export async function dueAccounts(now = Date.now()) {
@@ -161,29 +182,19 @@ export async function indexGmailWatch(grant: Grant) {
 export async function unindexGmailWatch(grant: Grant) {
   await redis(['SREM', watchKey(grant.email), jobKey(grant.owner, grant.id)]);
 }
+/** Read the mailbox index once. Keep the regular sync job as recovery if immediate delivery fails. */
 export async function signalGmail(email: string) {
   const pointers = await redis(['SMEMBERS', watchKey(email)]);
-  const now = Date.now();
-  if (!Array.isArray(pointers)) return;
+  if (!Array.isArray(pointers)) return [];
+  const now = Date.now(), found: Array<{owner: Owner; id: string}> = [];
   for (const pointer of pointers.slice(0, 500)) {
     const [workspace, member, id] = JSON.parse(String(pointer)) as string[];
     const grant = await getGrant({workspace, member}, id);
     if (grant?.provider === 'google' && grant.email.toLowerCase() === email && grant.enabled.mail && grant.granted.mail &&
-        grant.state !== 'reconnect' && (grant.retryAt || 0) <= now) await redis(['ZADD', jobs, 'XX', 'LT', now, String(pointer)]);
-  }
-}
-/** The connected Google accounts a Gmail push is for, with the same checks signalGmail uses. */
-export async function gmailWatchers(email: string) {
-  const pointers = await redis(['SMEMBERS', watchKey(email)]);
-  if (!Array.isArray(pointers)) return [];
-  const now = Date.now(), found: Array<{owner: Owner; id: string}> = [];
-  for (const pointer of pointers.slice(0, 50)) {
-    try {
-      const [workspace, member, id] = JSON.parse(String(pointer)) as string[];
-      const grant = await getGrant({workspace, member}, id);
-      if (grant?.provider === 'google' && grant.email.toLowerCase() === email && grant.enabled.mail && grant.granted.mail &&
-          grant.state !== 'reconnect' && (grant.retryAt || 0) <= now) found.push({owner: {workspace, member}, id});
-    } catch { /* a malformed pointer is skipped */ }
+        grant.state !== 'reconnect' && (grant.retryAt || 0) <= now) {
+      await redis(['ZADD', jobs, 'XX', 'LT', now, String(pointer)]);
+      if (found.length < 50) found.push({owner: {workspace, member}, id});
+    }
   }
   return found;
 }

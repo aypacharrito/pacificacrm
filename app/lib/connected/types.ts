@@ -12,13 +12,14 @@ export type CalendarChoice = {visible: boolean; color?: string};
 export type AccountState = 'connected' | 'syncing' | 'limited' | 'reconnect' | 'unavailable';
 export type Account = {
   id: string; provider: Provider; email: string; name: string; enabled: Services; granted: Services;
+  calendarDelivery?: 'push' | 'scheduled';
   state: AccountState; lastSync?: number; mailSync?: number; calendarSync?: number; retryAt?: number;
   folders: Resource[]; calendars: Calendar[]; calendarChoices: Record<string, CalendarChoice>; updates?: string;
 };
 export type Grant = Account & {
   owner: Owner; identity: Identity; credentials: Credentials; version: string; since: number;
   /** Revisions of completed, material changes. Independent of provider cursor rotation. */
-  mailRevision?: string; calendarRevision?: string;
+  mailRevision?: string; calendarRevision?: string; calendarWatchUntil?: number;
 };
 
 export const mailViews = ['all', 'starred', 'updates', 'inbox', 'unread', 'sent', 'archive', 'drafts', 'junk', 'trash', 'folder'] as const;
