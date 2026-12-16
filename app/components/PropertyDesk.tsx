@@ -29,7 +29,8 @@ function Directory({choose,zip}:{choose:(d:Inputs)=>void;zip?:string}){
   </article>)}
  </section>;
 }
-export default function PropertyDesk(){
+type Calculate=(data:Inputs)=>void;
+export default function PropertyDesk({calculate}:{calculate?:Calculate}={}){
  const [rows,setRows]=useState<Row[]>([]),[ready,setReady]=useState(false);
  const [feed,setFeed]=useState<Intake>(),[errorCycle,fail]=useState(''),[stamp,setStamp]=useState(0);
  const [now,tick]=useState(()=>Date.now()),[busy,wait]=useState(false),[message,say]=useState('');
@@ -59,7 +60,9 @@ export default function PropertyDesk(){
  const limit=settings?.data.limit==='1'?1:2;
  const buyers=rows.filter(r=>r.data.kind==='buyer');
  const {due,net,open,closed}=totals(rows,today);
- const leads=current?.complete&&ready?daily(current.homes,rows,today,limit):[];
+ const pool=current?.complete?current.homes:[];
+ const leads=daily(pool,rows,today,limit);
+ const interrupted=failed||current?.courtOk===false||!!current?.unread||current?.listings==='failed';
  const deals=rows.filter(r=>r.data.kind==='deal'&&(archive||open.includes(r)));
  const investor=(data:Inputs)=>{back(edit);openEditor(fresh(data))};
  function openEditor(row?:Row){
@@ -82,8 +85,8 @@ export default function PropertyDesk(){
  }
  const refresh=()=>{setReady(false);setFeed(undefined);fail('');say('');tick(Date.now());setStamp(stamp+1)};
  const feedback=<p role="status">{message}</p>;
- return <div id="property-desk" className={p.wrap}>
- {edit?<Editor key={edit.id} row={edit} all={rows} today={today} busy={busy} save={save} cancel={cancel}
+ return <div id="property-desk" data-cove-page-label={edit?edit.data.kind==='buyer'?'Investor profile':'Property review':'Houses and prospects'} className={p.wrap}>
+ {edit?<Editor calculate={calculate} key={edit.id} row={edit} all={rows} today={today} busy={busy} save={save} cancel={cancel}
   change={show} feedback={feedback} investor={investor}/>:
  <div className={css.grid}>
   <div className={s.stack}>
@@ -94,31 +97,39 @@ export default function PropertyDesk(){
        onClick={()=>void save({...settings||fresh({}),data:{kind:'settings',limit:String(n)}})}>{n}</button>)}</div></div>
     </header>
     <h2>Today’s properties</h2>
+    <div className={p.actions} style={{marginTop:12}}>
+     <button disabled={!ready||busy} onClick={()=>document.getElementById('saved-prospects')?.scrollIntoView({block:'start'})}>Saved prospects{ready?' · '+open.length:''}</button>
+     <button disabled={!ready||busy} onClick={()=>openEditor(fresh(newHome))}>Add a property</button>
+     <button disabled={busy||(!failed&&!current?.complete&&ready)} onClick={refresh}>Refresh</button>
+    </div>
     <p>{failed?'Source check failed. Saved deals are still available.':!current?'Checking California sources…':
      !current.complete?'Checking '+current.notices.length+' sale notices for residential addresses…':
-     !current.courtOk?'Court index unavailable.':current.notices.length+' real property notices checked · '+current.homes.length+' residential candidates'+(current.unread?' · '+current.unread+' unreadable':'')}
+     !current.courtOk?'Court index offline · '+(current.homes.length?current.homes.length+' alternate prospects':'retry in two minutes'):current.notices.length+' real property notices checked · '+current.homes.length+' residential candidates'+(current.unread?' · '+current.unread+' unreadable':'')}
      {current&&' · '+new Date(current.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT'}</p>
+    {current?.cachedAt&&<p>Using the last successful index from {date(dayPT(current.cachedAt))}.</p>}
     {current?.listings==='failed'&&<p>Listing feed unavailable. Public notices are separate.</p>}
-    {current?.complete&&ready&&!leads.length&&<h3>No new homes to review today</h3>}
+    {interrupted&&<p role="status">{leads.length?'Showing available records. Confirm each deadline at its source.':'Coverage is incomplete. Check the public sources below or add a prospect directly.'}</p>}
+    {current?.complete&&ready&&!leads.length&&!interrupted&&<h3>{pool.length?'Today’s picks are already in your pipeline.':'No matching homes in the notices checked.'}</h3>}
     {leads.map((d,i)=><article key={d.origin}>
-     <div className={p.meta}>{'0'+(i+1)} · {d.deadline?'Court notice':'Sale listing'} · Posted {date(d.posted)}</div>
+     <div className={p.meta}>{'0'+(i+1)} · {d.backup?'Bedrock · checked '+date(d.backup):d.deadline?'Court notice':'Sale listing'} · Posted {date(d.posted)}</div>
      <h3>{d.name}</h3>
      <strong className={p.quote}>{d.quote?usd(Number(d.quote)):'Price unconfirmed'}</strong>
      <p>{d.deadline?'Proposed price · Sale or objection date '+date(d.deadline)+'. Check the bid deadline and terms.':'Asking price · Verify current availability.'}</p>
      <small>{buyers.filter(b=>b.data.consent==='yes'&&b.data.until>=today&&b.data.zips?.split(/[,\s]+/).includes(d.zip)).length} verified investors in this ZIP · {businessBuyers.filter(b=>b.zip.test(d.zip)).length} regional leads to check</small>
-     <div className={p.actions}><button className={css.primary} disabled={busy} onClick={()=>openEditor(fresh({...d,picked:today,due:today}))}>Review property</button>
+     <div className={p.actions}><button className={css.primary} disabled={busy||!ready} onClick={()=>openEditor(fresh({...d,picked:today,due:today}))}>Review property</button>
+      {calculate&&<button onClick={()=>calculate(d)}>Calculate investment</button>}
       {noticeLink(d.source)&&<Link href={d.source}>Notice</Link>}
-      <button disabled={busy} onClick={()=>void save(fresh({...d,picked:today,stage:'Passed'}))}>Pass</button>
+      <button disabled={busy||!ready} onClick={()=>void save(fresh({...d,picked:today,stage:'Passed'}))}>Pass</button>
      </div>
     </article>)}
-    <div className={p.actions}><button disabled={!ready||busy} onClick={()=>openEditor(fresh(newHome))}>Add a property</button>
-     <button disabled={busy||(!failed&&!current?.complete&&ready)} onClick={refresh}>Refresh</button><Link href={court}>All notices</Link></div>
+    <h3>Find more properties</h3>
+    <div className={p.actions} style={{marginTop:10}}><Link href={court}>Court notices</Link><Link href="https://www.homesteps.com/listing/search?search=california">California REO</Link><Link href="https://www.hudhomestore.gov/">HUD homes</Link></div>
     <small>8 AM Pacific · {current?.listings==='ready'?'RentCast and ':''}U.S. Bankruptcy Court, Central District of California. Only recognized residential descriptions appear. Verify every lead. No offers or messages are sent.</small>
     {feedback}
    </section>
-   <section><header><h2>Deal pipeline</h2><button onClick={()=>more(!archive)}>{archive?'Open only':'Include closed and passed'}</button></header>
+   <section id="saved-prospects"><header><h2>Saved prospects</h2><button onClick={()=>more(!archive)}>{archive?'Open only':'Include closed and passed'}</button></header>
     {ready&&!deals.length&&<p>Saved properties stay here through closing.</p>}
-    {deals.map(r=><article key={r.id}><header><h3>{r.data.name}</h3><button disabled={busy} onClick={()=>openEditor(r)}>Open deal</button></header>
+    {deals.map(r=><article key={r.id}><header><h3>{r.data.name}</h3><div className={p.actions}>{calculate&&<button onClick={()=>calculate(r.data)}>Calculate investment</button>}<button disabled={busy} onClick={()=>openEditor(r)}>Open deal</button></div></header>
      <p>{r.data.stage}{r.data.stage==='Closed'?' · '+usd(closedNet(r.data))+' net · '+r.data.closed:r.data.due?' · Follow up '+r.data.due:''}</p>
      <small>{r.data.note}</small></article>)}
    </section>
@@ -146,9 +157,9 @@ export default function PropertyDesk(){
  </div>
 }
 
-type EditorProps={row:Row;all:Row[];today:string;busy:boolean;save:(row:Row)=>Promise<void>;cancel:()=>void;
+type EditorProps={calculate?:Calculate;row:Row;all:Row[];today:string;busy:boolean;save:(row:Row)=>Promise<void>;cancel:()=>void;
  change:(row:Row)=>void;feedback:React.ReactNode;investor:(d:Inputs)=>void};
-function Editor({row,all,today,busy,save,cancel,change,feedback,investor}:EditorProps){
+function Editor({calculate,row,all,today,busy,save,cancel,change,feedback,investor}:EditorProps){
  const d=row.data,buyer=d.kind==='buyer',result=evaluate(true,d);
  const blocked=hold(d,all,today),invalid=issue(d,all,today);
  const buyers=all.filter(r=>r.data.kind==='buyer');
@@ -162,7 +173,7 @@ function Editor({row,all,today,busy,save,cancel,change,feedback,investor}:Editor
  };
  const field=(key:string,label:string,type='text',hint='')=><label key={key}>{label}<input
   value={d[key]||''} type={type==='money'?'text':type} inputMode={type==='money'?'decimal':undefined} placeholder={hint}
-  maxLength={type==='money'?12:350} onChange={e=>update(key,e.target.value)}/></label>;
+  data-cove-field={type==='money'||['name','zip','note','zips','source'].includes(key)?label:undefined} maxLength={type==='money'?12:350} onChange={e=>update(key,e.target.value)}/></label>;
  const select=(key:string,label:string,items:string[])=><label>{label}<select value={d[key]||''} onChange={e=>update(key,e.target.value)}>{items.map(x=><option key={x}>{x}</option>)}</select></label>;
  const check=(key:string,text:string)=><label><input type="checkbox" checked={d[key]==='yes'&&(key!=='available'||d.checked===today)} onChange={e=>update(key,e.target.checked?'yes':'')}/>{text}</label>;
  const controls=<><div className={p.actions}><button className={css.primary} disabled={busy||!!invalid} onClick={()=>void save(row)}>{busy?'Saving…':buyer?'Save investor':'Save deal'}</button>
@@ -178,6 +189,7 @@ function Editor({row,all,today,busy,save,cancel,change,feedback,investor}:Editor
      {check('consent','I verified permission, buying criteria and funds through this date.')}
      {controls}
     </>:<>
+     {calculate&&<button onClick={()=>calculate(d)}>Calculate investment</button>}
      {d.quote&&<><p>{d.deadline?'Proposed sale':'Asking'} price {usd(Number(d.quote))} · Verify before using.</p>
       {!d[house[0]]&&<button onClick={()=>update(house[0],d.quote)}>Model this purchase price</button>}</>}
      {noticeLink(d.source)&&<Link href={d.source}>Open source notice</Link>}

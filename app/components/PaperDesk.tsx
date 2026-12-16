@@ -5,6 +5,7 @@ import {scanBooks,type Scan} from '../lib/paper-scan';
 import {Bars,History,QuoteTable,stamp,usd} from './PaperResults';
 import css from './InstagramWorkspace.module.css';
 import s from './PaperDesk.module.css';
+import InvestmentCalculator,{type Scenario} from './InvestmentCalculator';
 import PropertyDesk from './PropertyDesk';
 import TenPaperLab from './TenPaperLab';
 import TradingWorkspace from './TradingWorkspace';
@@ -13,14 +14,23 @@ import ArbitrageWorkspace from './ArbitrageWorkspace';
 type Props=React.ComponentProps<typeof TradingWorkspace>&{propertyFirst:boolean;storage?:string};
 
 export default function PaperDesk(props:Props){
- const tabs=props.propertyFirst?['Daily deals','Real estate','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
+ const tabs=props.propertyFirst?['Houses & prospects','Investment calculator','Resale','Market bots','Service offers']:['Market bots','10 paper bots','Manual journal'];
  const [tab,pick]=useState(tabs[0]);
+ const [scenario,loadHome]=useState<Scenario>();
+ const scenarios=useRef(new Map<string,Inputs>());
+ const desk=useRef<HTMLDivElement>(null);
+ function selectTab(name:string){pick(name);if(desk.current)desk.current.scrollTop=0}
+ function calculate(d:Inputs){
+  const origin=JSON.stringify([d.origin||d.name,d[house[0]]||d.quote]);
+  loadHome({origin,name:d.name,price:d[house[0]]||d.quote||'',seed:scenarios.current.get(origin)});
+  selectTab('Investment calculator');
+ }
  const [check,test]=useState<{at:number;rows:ReturnType<typeof diagnostics>}>();
  const legacy={...props,records:props.records.filter(r=>!r.data.lab)};
  const passed=check?.rows.filter(x=>x.ok).length;
- return <div className={css.page+' '+s.desk}>
+ return <div ref={desk} className={css.page+' '+s.desk}>
   <header>
-   <div className={css.segment}>{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>pick(t)}>{t}</button>)}</div>
+   <div className={css.segment} style={{flexWrap:'wrap'}}>{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>selectTab(t)}>{t}</button>)}</div>
    <div className={s.check}>
     {check&&<span role="status" className={passed===check.rows.length?s.gain:s.loss}>{passed}/{check.rows.length} passed · {stamp(check.at)}</span>}
     <button onClick={()=>test({at:Date.now(),rows:diagnostics()})}>Run local checks</button>
@@ -32,8 +42,12 @@ export default function PaperDesk(props:Props){
   </div>}
   <div hidden={tab!==tabs.at(-1)}>{props.propertyFirst?<ArbitrageWorkspace {...legacy}/>:<TradingWorkspace {...legacy}/>}</div>
   {!props.propertyFirst&&<div hidden={tab!=='10 paper bots'}><TenPaperLab/></div>}
-  {props.propertyFirst&&<div hidden={tab!=='Daily deals'}><PropertyDesk/></div>}
-  {tabs.slice(0,-1).filter(t=>t!=='10 paper bots'&&t!=='Daily deals').map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Real estate'}/></div>)}
+  {props.propertyFirst&&<>
+   <div hidden={tab!==tabs[0]}><PropertyDesk calculate={calculate}/></div>
+   <div hidden={tab!=='Investment calculator'}><InvestmentCalculator key={scenario?.origin||'example'} home={scenario}
+    back={()=>selectTab(tabs[0])} remember={data=>scenarios.current.set(scenario?.origin||'example',data)}/></div>
+  </>}
+  {tabs.slice(0,-1).filter(t=>t!=='10 paper bots'&&t!=='Houses & prospects'&&t!=='Investment calculator').map(t=><div key={t} hidden={tab!==t}><Lab {...props} property={t==='Resale'}/></div>)}
  </div>
 }
 
@@ -77,7 +91,7 @@ function Lab({property,records,save,storage=''}:Props&{property:boolean}){
  }
 
  function input(key:string,label:string,placeholder=''){
-  return <label key={key}>{label}<input maxLength={200} inputMode={fields.includes(key)?'decimal':'text'}
+  return <label key={key}>{label}<input data-cove-field={label} maxLength={200} inputMode={fields.includes(key)?'decimal':'text'}
    placeholder={placeholder} value={row[key]||''} onChange={e=>{set({...row,[key]:e.target.value});say('')}}/></label>
  }
 
@@ -163,7 +177,7 @@ function Lab({property,records,save,storage=''}:Props&{property:boolean}){
    <section>
     <header><h2>Improve the next run</h2><button aria-expanded={showPrompt} onClick={()=>toggle(!showPrompt)}>{showPrompt?'Hide prompt':'Review prompt'}</button></header>
     {showPrompt?<textarea aria-label="Improvement prompt" rows={7} readOnly value={prompt} onFocus={e=>e.target.select()}/>:
-     <p>{property?'Test which costs could erase your margin. Track leads in Daily deals.':'Challenge the assumptions behind a spread or a skipped scan.'}</p>}
+     <p>{property?'Test which costs could erase your margin. Track leads in Houses & prospects.':'Challenge the assumptions behind a spread or a skipped scan.'}</p>}
    </section>
   </div>
  </div>

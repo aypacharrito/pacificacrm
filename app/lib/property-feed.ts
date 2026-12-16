@@ -2,6 +2,7 @@ import {workspaceRedis} from './workspace-redis';
 import {court,dayPT,hourPT,pdfRoot,validDay,type Notice,type Feed} from './property-desk';
 import type {Inputs} from './cove-paper';
 
+const indexKey='pacifica:property:court:v2:';
 const cacheKey='pacifica:property:public:v1:';
 export const validFile=(file:string)=>/^[A-Za-z0-9_-]{1,85}\.pdf$/i.test(file);
 export function parseSales(html:string,today:string){
@@ -16,7 +17,7 @@ export function parseSales(html:string,today:string){
  return [...files.values()].sort((a,b)=>b.posted.localeCompare(a.posted)).slice(0,8);
 }
 export async function readPublic(url:string,max:number,headers?:Record<string,string>){
- const res=await fetch(url,{signal:AbortSignal.timeout(9000),cache:'no-store',redirect:'error',headers});
+ const res=await fetch(url,{signal:AbortSignal.timeout(9000),redirect:'error',headers:headers??{'Accept':url.endsWith('.pdf')?'application/pdf':'text/html','Accept-Language':'en-US'}});
  if(!res.ok||!res.body||Number(res.headers.get('content-length'))>max)throw Error('Source unavailable');
  const reader=res.body.getReader(),chunks:Uint8Array[]=[];
  let size=0;
@@ -56,16 +57,29 @@ async function listingFeed(day:string){
 }
 export async function propertyFeed(workspace?:string):Promise<Feed>{
  const now=Date.now(),today=dayPT(now);
- const key=cacheKey+'notices:'+today+(hourPT(now)<8?':early':'');
+ const key=indexKey+today+(hourPT(now)<8?':early':'');
  const raw=await workspaceRedis(['GET',key]);
  const result:Feed={at:now,courtOk:false,notices:[],homes:[],listings:'off'};
  if(typeof raw==='string')Object.assign(result,JSON.parse(raw));
  else{
-  try{
-   result.notices=parseSales((await readPublic(court,1200000)).toString(),today);
-   result.courtOk=true;
-  }catch{ /* report a source failure separately from a verified empty index */ }
-  await workspaceRedis(['SET',key,JSON.stringify(result),'EX',result.courtOk?90000:900]);
+  for(const url of [court+'/Real%20Property',court]){
+   try{
+    result.notices=parseSales((await readPublic(url,1200000)).toString(),today);
+    result.courtOk=true;
+    break;
+   }catch{ /* Try the other official index. */ }
+  }
+  const previous=indexKey+'last';
+  if(result.courtOk)await workspaceRedis(['SET',previous,JSON.stringify(result),'EX',172800]);
+  else{
+   const old=await workspaceRedis(['GET',previous]);
+   if(typeof old==='string'){
+    const last=JSON.parse(old) as Feed;
+    result.cachedAt=last.at;
+    result.notices=last.notices.filter(n=>n.date>today);
+   }
+  }
+  await workspaceRedis(['SET',key,JSON.stringify(result),'EX',result.courtOk?90000:120]);
  }
  if(workspace&&process.env.PACIFICA_RENTCAST_WORKSPACE?.trim()===workspace&&hourPT(now)>=8){
   try{Object.assign(result,await listingFeed(today))}catch{result.listings='failed'}

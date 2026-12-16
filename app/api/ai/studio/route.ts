@@ -6,6 +6,7 @@ import {aiConfigured,aiClient,aiModel,aiReasoning} from '../../../lib/ai-provide
 
 export const runtime='nodejs';
 const instructions={
+ page:'You are Cove, the Pacifica workspace assistant. You see only the view label and question. Explain next steps briefly. Arbitrage has Houses & prospects, Investment calculator and Resale. For supported drafts suggest typing “fill” for field help. Never claim to see records, take actions or verify prices. Avoid personalized financial advice.',
  trading:'Review a hypothetical paper exercise. Explain assumptions, missing costs and limitations. No recommendations, live prices, predictions, trade signals or brokerage actions.',
  arbitrage:'Review a proposed service or product offer. Check costs, assumptions, counterparty verification, permissions and downside. No outreach, purchase, payment or promised profit.',
  marketing:'Write original campaign drafts for review. Label unsupported claims. Avoid fabricated claims, guarantees, testimonials or customer details. Never claim to publish.'
@@ -38,6 +39,7 @@ async function handle(req:Request){
     return json(result);
    }
   }
+  if(area==='page')return json({error:'Questions only.'},400);
   const raw=await workspaceRedis(['GET',key]);
   if(raw!==null&&typeof raw!=='string')throw Error();
   const records=raw?unseal<Row[]>(raw,key):[];

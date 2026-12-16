@@ -8,7 +8,7 @@ export function validDay(value:string){
  return /^\d{4}-\d\d-\d\d$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
 }
 export type Notice={file:string;date:string;posted:string};
-export type Feed={at:number;notices:Notice[];homes:Inputs[];courtOk:boolean;listings:'off'|'failed'|'ready'};
+export type Feed={at:number;cachedAt?:number;backup?:Inputs[];notices:Notice[];homes:Inputs[];courtOk:boolean;listings:'off'|'failed'|'ready'};
 export const stages=['Research','Offer review','Under contract','Buyer review','Escrow','Closed','Passed'];
 export const types=['House','Condo','Townhouse','Multi-family','Residential'];
 export type Row={id:string;rev:number;data:Inputs;at:number;history:string[]};
@@ -80,10 +80,10 @@ export function residence(text:string,notice:Notice):Inputs|null{
 }
 export function daily(homes:Inputs[],rows:Row[],today:string,limit:number){
  const known=new Set(rows.filter(r=>r.data.kind==='deal'&&r.data.picked!==today).flatMap(r=>[r.data.origin,r.data.name?.toLowerCase().trim()]).filter(Boolean));
- const byName=new Map<string,Inputs>();
+ const byName=new Map<string,Inputs>(),origins=new Set<string>();
  for(const d of homes){
   const key=d.name.trim().toLowerCase();
-  if(!known.has(d.origin)&&!known.has(key)&&(!d.deadline||d.deadline>today)&&!byName.has(key))byName.set(key,d);
+  if(!origins.has(d.origin)&&!known.has(d.origin)&&!known.has(key)&&(!d.deadline||d.deadline>today)&&!byName.has(key)){byName.set(key,d);origins.add(d.origin)}
  }
  const list=[...byName.values()].sort((a,b)=>a.origin.localeCompare(b.origin));
  const start=(Date.parse(today)/86400000*2)%Math.max(list.length,1);
