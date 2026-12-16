@@ -300,4 +300,10 @@ test('plain sidebar requests become sidebar changes without the AI', async () =>
   assert.deepEqual(plan.errors, []);
   assert.equal(plan.ready[0].summary, 'Show AI Trading in the sidebar again');
   assert.equal(plan.patch.sidebarLayout.items.find(item => item.id === 'trading').hidden, false);
+  // Fathom starts hidden; asking Cove for it puts it in the sidebar.
+  assert.ok(!shown(profile()).includes('Fathom'));
+  assert.deepEqual(run('Cove, add Fathom to my sidebar'), {layoutAction:'show', target:'fathom', name:null, url:null, position:null});
+  const fathom = planCoveChanges(profile(), [change({kind:'sidebar', ...run('add Fathom to my sidebar')})]);
+  assert.deepEqual(fathom.errors, []);
+  assert.ok(sidebarTabs(fathom.patch.sidebarLayout).some(tab => tab.id === 'fathom' && !tab.hidden));
 });
