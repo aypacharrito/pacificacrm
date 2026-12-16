@@ -2,7 +2,7 @@
 
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {providerNames, providers, type Provider, type Services} from '../../lib/connected/types';
-import {connectedOverview, connectedPost, connectionChanged, errorText, providerInitial, stateLabel, type AccountOverview, type AccountRow} from './client';
+import {canConnect, connectedOverview, connectedPost, connectionChanged, errorText, providerInitial, stateLabel, type AccountOverview, type AccountRow} from './client';
 import styles from './Connected.module.css';
 
 const defaults: Services = {mail: true, calendar: true, mailWrite: false};
@@ -59,7 +59,7 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
   const [attempt, setAttempt] = useState<{provider: Provider; id?: string; email?: string} | null>(() =>
     selection && !overview?.accounts.some(row => row.provider === selection.provider)
       ? {provider: selection.provider} : null);
-  const [services, setServices] = useState<Services>(selection ?
+  const [requested, setServices] = useState<Services>(selection ?
     {mail: selection.service === 'mail', calendar: selection.service === 'calendar', mailWrite: false} : defaults);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -99,6 +99,10 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
   }, [load]);
 
   const configured = state?.providers;
+  const mailReady = !!attempt && canConnect(configured, attempt.provider, 'mail');
+  const calendarReady = !!attempt && canConnect(configured, attempt.provider, 'calendar');
+  const services = {mail: mailReady && requested.mail, calendar: calendarReady && requested.calendar,
+    mailWrite: mailReady && requested.mail && requested.mailWrite};
   function begin(provider: Provider, account?: AccountRow, addService?: 'mail' | 'calendar') {
     const available = provider === 'icloud' ? configured?.icloud : {mail: true, calendar: true};
     setAttempt({provider, id: account?.id, email: account?.email}); setLogin(account?.email || ''); setPassword(''); setError('');
@@ -108,7 +112,7 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
   }
   async function connect(event: FormEvent) {
     event.preventDefault();
-    if (!attempt || busy) return;
+    if (!attempt || busy || !(services.mail || services.calendar)) return;
     setBusy('connect'); setError(''); setNotice('');
     try {
       const bridge = desktopBridge();
@@ -156,14 +160,14 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
   }, []);
 
   const accounts = state?.accounts.filter(row => !selection || row.provider === selection.provider) ?? [];
-  const available = selection && (selection.provider === 'icloud' ? configured?.icloud[selection.service] : configured?.[selection.provider]);
+  const available = selection && canConnect(configured, selection.provider, selection.service);
+  const choices = providers.filter(provider => canConnect(configured, provider));
   return <section className={styles.accounts} aria-label="Connected accounts">
     <header className={styles.moduleHeader}><div><h2>{selection?.name ?? 'Connected accounts'}</h2><p>Mail and calendars are private to you in this workspace.</p></div>
-      {selection && !attempt && <button type="button" disabled={Boolean(busy) || !available} onClick={() => begin(selection.provider)}>Add account</button>}
-      {state && !selection && <details className={styles.menu} data-add-account><summary>Add account</summary><div>{providers.map(provider => {
-        const available = provider === 'icloud' ? configured?.icloud?.mail || configured?.icloud?.calendar : configured?.[provider];
-        return <button key={provider} type="button" disabled={!available || Boolean(busy)} onClick={event => {event.currentTarget.closest('details')?.removeAttribute('open'); begin(provider);}}>
-          <span className={styles.providerBadge} data-provider={provider}>{providerInitial[provider]}</span>{providerNames[provider]}{!available && <small>Setup required</small>}
+      {selection && available && !attempt && <button type="button" disabled={Boolean(busy)} onClick={() => begin(selection.provider)}>Add account</button>}
+      {!selection && choices.length > 0 && <details className={styles.menu} data-add-account><summary>Add account</summary><div>{choices.map(provider => {
+        return <button key={provider} type="button" disabled={Boolean(busy)} onClick={event => {event.currentTarget.closest('details')?.removeAttribute('open'); begin(provider);}}>
+          <span className={styles.providerBadge} data-provider={provider}>{providerInitial[provider]}</span>{providerNames[provider]}
         </button>;
       })}</div></details>}
     </header>
@@ -171,19 +175,19 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
     {configured && !configured.storage && <p className={styles.notice}>This deployment needs connected account storage before it can accept provider grants.</p>}
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {state?.legacy?.filter(provider => !selection || selection.provider === provider).map(provider => <div className={styles.legacy} key={provider}>
+    {state?.legacy?.filter(provider => choices.includes(provider) && (!selection || selection.provider === provider)).map(provider => <div className={styles.legacy} key={provider}>
       <p>Your existing {providerNames[provider]} calendar sync target is available in Calendar settings. Connect it here to grant personal calendar access.</p>
       <button type="button" disabled={!configured?.[provider] || Boolean(busy)} onClick={() => begin(provider)}>Connect {providerNames[provider]} calendar</button>
     </div>)}
-    {attempt && <form autoComplete="off" onSubmit={connect} className={styles.connectForm}>
+    {attempt && (mailReady || calendarReady) && <form autoComplete="off" onSubmit={connect} className={styles.connectForm}>
       <h3>{attempt.id ? 'Reconnect ' + attempt.email : 'Connect ' + providerNames[attempt.provider]}</h3>
       <fieldset><legend>Services</legend>
-        <label><input type="checkbox" checked={services.mail} disabled={attempt.provider === 'icloud' && !configured?.icloud?.mail}
-          onChange={event => setServices(old => ({...old, mail: event.target.checked, mailWrite: event.target.checked && old.mailWrite}))}/> Mail</label>
-        <label><input type="checkbox" checked={services.calendar} disabled={attempt.provider === 'icloud' && !configured?.icloud?.calendar}
-          onChange={event => setServices(old => ({...old, calendar: event.target.checked}))}/> Calendar</label>
-        <label><input type="checkbox" checked={services.mailWrite} disabled={!services.mail}
-          onChange={event => setServices(old => ({...old, mailWrite: event.target.checked}))}/> Allow explicit mailbox actions</label>
+        {mailReady && <label><input type="checkbox" checked={services.mail}
+          onChange={event => setServices(old => ({...old, mail: event.target.checked, mailWrite: event.target.checked && old.mailWrite}))}/> Mail</label>}
+        {calendarReady && <label><input type="checkbox" checked={services.calendar}
+          onChange={event => setServices(old => ({...old, calendar: event.target.checked}))}/> Calendar</label>}
+        {mailReady && <label><input type="checkbox" checked={services.mailWrite} disabled={!services.mail}
+          onChange={event => setServices(old => ({...old, mailWrite: event.target.checked}))}/> Allow explicit mailbox actions</label>}
       </fieldset>
       {attempt.provider === 'icloud' && <div className={styles.appleCredentials}>
         <label>Primary iCloud Mail address<input required type="email" autoComplete="off" value={login} onChange={event => setLogin(event.target.value)}/></label>
@@ -193,7 +197,7 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
       <div className={styles.buttons}><button type="submit" className={styles.primary} disabled={Boolean(busy) || !(services.mail || services.calendar)}>{busy === 'connect' ? 'Connecting…' : 'Continue'}</button>
         <button type="button" disabled={Boolean(busy)} onClick={() => {setAttempt(null); setPassword(''); if (!accounts.length) onClose?.();}}>Cancel</button></div>
     </form>}
-    {state && !accounts.length && !attempt && <p className={styles.empty}>Add an account to start syncing your mail and calendars.</p>}
+    {state && !accounts.length && !attempt && <p className={styles.empty}>{choices.length ? 'Add an account to start syncing your mail and calendars.' : 'No connected mail or calendar accounts.'}</p>}
     <div className={styles.accountList}>{accounts.slice(0, shown).map(account =>
       <article className={styles.account} key={account.id}>
         <header><span className={styles.providerBadge} data-provider={account.provider}>{providerInitial[account.provider]}</span><div><h3>{account.name || account.email}</h3>
@@ -204,7 +208,7 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
         <div className={styles.buttons}><button type="button" disabled={Boolean(busy) || account.state === 'reconnect'} onClick={() => void update(account, 'sync')}>{busy === account.id ? 'Working…' : 'Sync now'}</button>
           {selection && available && !account.enabled[selection.service] && <button type="button" disabled={Boolean(busy)}
             onClick={() => begin(account.provider, account, selection.service)}>Add {selection.service} access</button>}
-          <button type="button" disabled={Boolean(busy)} onClick={() => begin(account.provider, account)}>Reconnect</button>
+          {choices.includes(account.provider) && <button type="button" disabled={Boolean(busy)} onClick={() => begin(account.provider, account)}>Reconnect</button>}
           <button type="button" disabled={Boolean(busy)} onClick={() => void update(account, 'disconnect')}>Disconnect</button></div>
         <details className={styles.options}><summary>Permissions and views</summary>
           <div className={styles.checks}>{(['mail', 'calendar', 'mailWrite'] as const).map(service => <label key={service}>

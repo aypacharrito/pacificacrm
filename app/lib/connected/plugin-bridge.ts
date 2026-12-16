@@ -85,7 +85,11 @@ export function pluginBridge(config: Bridge, owner: Owner) {
       if (query) params.set('q', query);
       const result = await call('apps?' + params);
       if (!Array.isArray(result.data)) throw failure();
-      const apps = result.data.filter((app: {auth_type?: string}) => app.auth_type !== 'none').map(appInfo);
+      // A listing alone does not guarantee a working sign-in. This project
+      // uses the provider's default client for OAuth, or key-based auth.
+      const apps = result.data.filter((app: {auth_type?: string; oauth_app_id?: string; name?: string}) =>
+        !/chatgpt/i.test(app?.name ?? '') && (app?.auth_type === 'keys' ||
+          (app?.auth_type === 'oauth' && Boolean(app.oauth_app_id)))).map(appInfo);
       return {apps, more: page * 30 < result.page_info?.total_count};
     },
     async connect(slug: string) {
