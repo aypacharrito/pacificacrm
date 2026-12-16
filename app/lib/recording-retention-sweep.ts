@@ -1,6 +1,7 @@
 import {expiredRecordingSids,markRecordingsDeleted} from "./call-recording-retention";
 import {logError,logEvent} from "./observability";
 import {deleteTelnyxRecording} from "./telnyx";
+import {recordingOwnership} from "./recording-ownership";
 import {readStoredWorkspace,updateStoredWorkspace} from "./workspace-storage";
 
 /** Removes this workspace's recordings older than the retention window. */
@@ -9,7 +10,13 @@ export async function sweepWorkspaceRecordings(workspaceId:string,now=Date.now()
   const sids=expiredRecordingSids(workspace.callLogs,now).slice(0,limit);if(!sids.length)return {deleted:0,failed:0};
   const deleted:string[]=[];let failed=0;
   for(const sid of sids){
-    try{if(await deleteTelnyxRecording(sid))deleted.push(sid);else failed++}
+    try{
+      // Never delete a recording another workspace owns because its ID was saved onto this workspace's call log.
+      const ownership=await recordingOwnership(sid,workspaceId,now);
+      if(ownership==="unknown"){failed++;continue}
+      if(ownership==="other"){deleted.push(sid);logEvent("recording_delete_skipped_not_owned",{workspaceId,recordingSidLast6:sid.slice(-6)});continue}
+      if(await deleteTelnyxRecording(sid))deleted.push(sid);else failed++;
+    }
     catch(error){failed++;logError("recording_delete_failed",error,{workspaceId,recordingSidLast6:sid.slice(-6)})}
   }
   if(deleted.length){

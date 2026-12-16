@@ -62,7 +62,7 @@ const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const response = await route(request, env, ctx);
     // Every page and API answer gets HSTS, nosniff, anti-framing and a referrer policy (see request-guard).
-    return response.status === 101 || response.webSocket ? response : withSecurityHeaders(response, new URL(request.url).protocol === "https:");
+    return response.status === 101 || response.webSocket ? response : withSecurityHeaders(response, new URL(request.url).protocol === "https:", new URL(request.url).pathname);
   },
 
   // Cloudflare's 5-minute trigger keeps connected mail and calendars in sync while every window is closed. Cove's net

@@ -10,12 +10,13 @@ test('the manifest is MV3 and only Pacifica pages get the bridge', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.background.type, 'module');
   assert.deepEqual(manifest.content_scripts[0].js, ['bridge.js']);
-  assert.ok(manifest.content_scripts[0].matches.every(match => /^https:\/\/(\*\.)?pacificacrm\.com\//.test(match)));
+  assert.ok(manifest.content_scripts[0].matches.every(match => /^https:\/\/((www|app)\.)?pacificacrm\.com\/\*$/.test(match)));
 });
 
 test('Pacifica origins, usable tabs and safe addresses', () => {
   assert.ok(isPacificaOrigin('https://pacificacrm.com') && isPacificaOrigin('https://app.pacificacrm.com') && !isPacificaOrigin('http://localhost:3000') && !isPacificaOrigin('http://127.0.0.1:8787') && !isPacificaOrigin('http://pacificacrm.com'));
   assert.ok(!isPacificaOrigin('https://pacificacrm.com.evil.io') && !isPacificaOrigin('http://pacificacrm.com'));
+  assert.ok(!isPacificaOrigin('https://preview.pacificacrm.com') && !isPacificaOrigin('https://a.b.pacificacrm.com'), 'no wildcard subdomains');
   assert.ok(usableUrl('https://www.progressive.com/quote'));
   for (const url of ['chrome://settings', 'https://pacificacrm.com/dashboard', 'file:///C:/x', 'https://user:pw@site.com']) assert.ok(!usableUrl(url), url);
   assert.equal(safeNavigation('javascript:alert(1)'), null);
