@@ -16,18 +16,23 @@ Cove's net turns every new email, text, call and lead into a short "Needs you" l
 
 Each item offers what fits: Open email, Review or Draft reply (a reviewed draft in Cove's normal send card; nothing sends without Send), Add to calendar or Add Meet to calendar, Call, Open contact, Add contact (the normal review card), Done and Dismiss. Urgent items also show a desktop pop-up once, if notifications are allowed.
 
-## When it runs (pings, not scanning)
+## When Cove runs
 
-- **Gmail push** (`/api/connected/google/push`) pings the members who connected that mailbox: `pingMailbox`.
+- **Google Calendar** sends channel notifications to `/api/connected/google/calendar-push`. Pacifica checks the channel and reads only that calendar from its saved cursor. A changed link can refresh Calendar, the brief and existing scheduling tasks without a mail or AI call.
+- **Gmail push** (`/api/connected/google/push`) uses the existing mailbox index and Gmail history. It requires the authenticated subscription described in [Connected accounts](connected-accounts.md).
 - **Incoming text** (`/api/telnyx/messages`) pings the workspace: `pingWorkspace(…, 'sms')`.
 - **Missed incoming call**: the TeXML dial result (`/api/telnyx/voice?step=dial-result`) records the call and pings the workspace when nobody answered.
 - **New lead** (`/api/integrations/leads`, `/api/lead-capture`) pings the workspace.
-- **Mail without push** (Outlook, iCloud, Gmail before Pub/Sub is set up): after each connected-mail sync, `/api/cron/cove-net?changed=1` pings only members whose synced mail changed.
+- **Connected accounts** publish completed, changed revisions in the same storage operation as the encrypted cache. Manual sync, provider notices and scheduled recovery use this path. A quiet sync only retries an outstanding delivery. The retired `?changed=1` call does nothing.
 - **Safety pass**: `/api/cron/cove-net` once an hour (catches a lost ping, renewals, the brief).
 
-A ping that arrives during a run sets a flag, and the run checks once more before stopping. One run per member at a time (`withRunLock`).
+Each member has a single run lock. Workspace pings during a run set a flag for another pass. Mail and calendar changes have separate receipts. If delivery is busy or fails, the next successful sync can retry it. Acknowledging an earlier change cannot erase a newer one.
 
-The Worker's `scheduled()` handler (every 5 minutes) calls `/api/cron/connected-accounts`, then `/api/cron/cove-net?changed=1`, and on the hour `/api/cron/cove-net`. It needs the `CRON_SECRET` secret. The follow-up engine (`/api/cron/follow-ups`) can text and email customers on saved rules, so it only runs when `PACIFICA_SCHEDULE_FOLLOW_UPS` is `true`.
+The shared Worker trigger fires every five minutes. `worker/schedule.ts` runs `/api/cron/connected-accounts` at quarter hours and `/api/cron/cove-net` and the property feed on the hour. Other ticks return without I/O when scheduled follow-ups are disabled. The scheduler needs `CRON_SECRET`. The follow-up engine (`/api/cron/follow-ups`) can text and email customers on saved rules, so it only runs when `PACIFICA_SCHEDULE_FOLLOW_UPS` is `true`.
+
+## Adding a source
+
+Use a verified provider notice or the existing write operation. Resolve the workspace and member from server records, check current access, and do only the work that source requires. Commit a new receipt with the saved result when the content changes. Deliver after releasing the write lock. Ignore repeated notices and acknowledge only the version actually processed. Document a recovery path for missed notices. Test a quiet save, a duplicate, a busy recipient, a later write and a disconnected account before enabling the source.
 
 ## Storage and privacy
 

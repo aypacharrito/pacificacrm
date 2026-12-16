@@ -29,6 +29,13 @@ const messages: Record<string, string> = {
   failed: 'The provider connection could not finish. Check permissions and try again.',
 };
 
+function syncLabel(account: AccountRow) {
+  const last = account.lastSync ? 'Last synced ' + new Date(account.lastSync).toLocaleString() : 'First sync pending';
+  if (account.calendarDelivery === 'push') return last + ' · Google Calendar notifications registered';
+  if (account.calendarDelivery === 'scheduled') return last + ' · Calendar updates on a schedule';
+  return last;
+}
+
 export function ConnectedHealth({onSettings}: {onSettings: () => void}) {
   const [state, setState] = useState<AccountOverview | null>(null);
   const [error, setError] = useState('');
@@ -45,7 +52,7 @@ export function ConnectedHealth({onSettings}: {onSettings: () => void}) {
     <header><h3>Connected mail and calendars</h3><button type="button" onClick={onSettings}>Manage accounts</button></header>
     {error ? <p role="status">{error}</p> : !state ? <p role="status">Checking accounts…</p> : !state.accounts.length ? <p>No personal accounts connected.</p> :
       <ul>{state.accounts.map(account => <li key={account.id}><b>{account.email}</b><span>{stateLabel[account.state]}</span>
-        <small>{account.lastSync ? 'Last synced ' + new Date(account.lastSync).toLocaleString() : 'First sync pending'}</small></li>)}</ul>}
+        <small>{syncLabel(account)}</small></li>)}</ul>}
   </section>;
 }
 
@@ -203,7 +210,7 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
         <header><span className={styles.providerBadge} data-provider={account.provider}>{providerInitial[account.provider]}</span><div><h3>{account.name || account.email}</h3>
           <p>{account.email} · {providerNames[account.provider]}</p></div><span className={styles.statusPill} data-state={account.state}>{stateLabel[account.state]}</span></header>
         <p>{[account.enabled.mail && 'Mail', account.enabled.calendar && 'Calendar', account.enabled.mailWrite && 'Mailbox actions'].filter(Boolean).join(' · ')}</p>
-        <small>{account.lastSync ? 'Last synced ' + new Date(account.lastSync).toLocaleString() : 'First sync pending'}
+        <small>{syncLabel(account)}
           {account.retryAt && account.retryAt > Date.now() ? ' · Retry after ' + new Date(account.retryAt).toLocaleTimeString() : ''}</small>
         <div className={styles.buttons}><button type="button" disabled={Boolean(busy) || account.state === 'reconnect'} onClick={() => void update(account, 'sync')}>{busy === account.id ? 'Working…' : 'Sync now'}</button>
           {selection && available && !account.enabled[selection.service] && <button type="button" disabled={Boolean(busy)}

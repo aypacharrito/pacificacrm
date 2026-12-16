@@ -15,7 +15,7 @@ export function connectedPushConfig() {
 export async function gmailPush(request: Request) {
   const config = connectedPushConfig();
   if (!await authenticateGmailPush(request.headers.get('authorization'), config)) return new Response(null, {status: 401});
-  let email: string;
+  let email: string, historyId: string;
   try {
     if (Number(request.headers.get('content-length')) > 8192) return new Response(null, {status: 413});
     const text = await request.text();
@@ -26,12 +26,24 @@ export async function gmailPush(request: Request) {
     const notice = JSON.parse(Buffer.from(data, 'base64').toString()) as {emailAddress?: string; historyId?: string};
     if (!/^\d{1,40}$/.test(notice.historyId || '') || !/^[^@\s]+@[^@\s]+$/.test(notice.emailAddress || '')) return new Response(null, {status: 400});
     email = notice.emailAddress!.toLowerCase();
+    historyId = notice.historyId!;
   } catch { return new Response(null, {status: 400}); }
   // The delivery is a hint. The account lease owns the Gmail history cursor, so
   // replays, duplicate hints and reordered push messages cannot skip mail changes.
-  // Right after the response: sync that mailbox now, then Cove's net checks the new mail.
-  try { await signalGmail(email); }
+  let watchers;
+  try { watchers = await signalGmail(email); }
   catch { return new Response(null, {status: 503}); }
-  try { after(async () => (await import('../cove-net/ping')).syncAndPingMailbox(email)); } catch { /* no request scope (tests, scripts): the hourly pass catches it */ }
+  if (watchers.length) {
+    const targets = watchers;
+    try {
+      after(async () => {
+        const {connectedAutomationAccess} = await import('../clerk-access');
+        const {syncAccount} = await import('./service');
+        await Promise.allSettled(targets.map(async ({owner, id}) => {
+          if (await connectedAutomationAccess(owner.workspace, owner.member)) await syncAccount(owner, id, false, {mailbox: email, historyId});
+        }));
+      });
+    } catch { /* The existing job is already due. */ }
+  }
   return new Response(null, {status: 204});
 }

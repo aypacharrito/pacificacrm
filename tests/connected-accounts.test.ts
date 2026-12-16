@@ -7,12 +7,15 @@ import {runComparison, readComparison, saveDotResult} from '../app/lib/cove-comp
 import {imapList} from '../app/lib/connected/apple';
 import {parseAppleEvents} from '../app/lib/connected/caldav';
 import {gmailMessage, googleEvent} from '../app/lib/connected/google';
+import {calendarPush} from '../app/lib/connected/calendar-push';
+import {isSessionApi} from '../app/lib/account-access-policy';
+import {scheduledJobs} from '../worker/schedule';
 import {gmailPush} from '../app/lib/connected/gmail-push';
 import {graphContinuation, graphEvent, graphMessage} from '../app/lib/connected/microsoft';
 import {htmlText, matchesMail} from '../app/lib/connected/normalize';
 import {authorizationUrl, grantedServices, newFlow} from '../app/lib/connected/oauth';
 import {accountOverview, calendarRange, disconnect, enroll, inbox, readAttachment, readMail, setAccountOptions, setMailPreferences, syncAccount, writeMail} from '../app/lib/connected/service';
-import {accountLease, decodeSource, encodeSource, getGrant, loadCache, saveGrant} from '../app/lib/connected/store';
+import {accountLease, acknowledgeChanges, decodeSource, encodeSource, getGrant, loadCache, saveGrant} from '../app/lib/connected/store';
 import type {Identity, Owner, Services} from '../app/lib/connected/types';
 
 const owner: Owner = {workspace: 'agencyFixture', member: 'staffFixture'};
@@ -77,6 +80,7 @@ function memoryRedis() {
     const [operation, ...args] = cmd.map(String);
     const [a, b, c, d] = args;
     if (operation === 'GET') return keys.get(a) ?? null;
+    if (operation === 'DEL') return Number(keys.delete(a));
     if (operation === 'HMGET') return args.slice(1).map(field=>comparisons.get(a)?.get(field) ?? null);
     if (operation === 'MGET') return args.map(key => keys.get(key) ?? null);
     if (operation === 'SMEMBERS') return [...set(a)];
@@ -90,8 +94,13 @@ function memoryRedis() {
       if (a.includes("'trial',ARGV[1]")) {comparisons.set(c,new Map([['trial',d]]));return 1;}
       if (a.includes("'dot',ARGV[1]")) {const trial=comparisons.get(c);if(!trial)return 0;trial.set('dot',d);return 1;}
       const count = Number(b);
-      const [lease, grant, index, , cache] = args.slice(2, count + 2);
-      const [lock, value, id, due, job, data] = args.slice(count + 2);
+      const [lease, grant, index, , cache, mailKey, calendarKey] = args.slice(2, count + 2);
+      const [lock, value, id, due, job, data, mail, calendar, sync, hint] = args.slice(count + 2);
+      if (a.startsWith('local n=redis.call(\'GET\'')) {
+        if ((keys.get(lease) || '') >= lock) return 0;
+        keys.set(lease, lock);
+        return 1;
+      }
       if (a.includes("redis.call('INCR'")) {
         const n = Number(keys.get(lease) || '0') + 1;
         keys.set(lease, String(n));
@@ -102,11 +111,16 @@ function memoryRedis() {
       if (count === 1) return Number(keys.delete(lease));
       if (a.includes("redis.call('DEL'")) {
         keys.delete(grant); keys.delete(index); set(args[5]).delete(value); sorted.delete(id);
+        keys.delete(mailKey); keys.delete(calendarKey);
         return 1;
       }
       keys.set(grant, value); set(index).add(id);
-      if (due) sorted.set(job, Number(due)); else sorted.delete(job);
+      if (!due) sorted.delete(job);
+      else if (hint !== 'hint' || (sorted.get(job) || 0) > Number(due)) sorted.set(job, Number(due));
       if (data) keys.set(cache, data);
+      if (mail) keys.set(mailKey, mail);
+      if (calendar) keys.set(calendarKey, calendar);
+      if (sync === 'sync') return [keys.get(mailKey) || '', keys.get(calendarKey) || ''];
       return 1;
     }
     if (operation === 'ZRANGEBYSCORE') return [...sorted].filter(([, at]) => at <= Number(c)).map(([job]) => job);
@@ -368,6 +382,22 @@ test('a mailbox list comes from the synced copy and older mail continues live fr
   assert.ok(gmail.some(call => call.includes('invoice')), 'a search still asks Gmail');
 });
 
+test('quiet ticks skip account work, while follow-ups and hourly safety keep their cadence', () => {
+  const jobs = (active: boolean) => Array.from({length: 288}, (_, tick) => {
+    const {first, hourly} = scheduledJobs(tick * 300_000, active);
+    return [...first, ...hourly];
+  });
+  const quiet = jobs(false);
+  assert.equal(quiet.filter(paths => paths.length === 0).length, 192);
+  assert.equal(quiet.flat().filter(path => path.endsWith('/connected-accounts')).length, 96);
+  assert.equal(quiet.flat().filter(path => path.endsWith('/cove-net')).length, 24);
+  assert.equal(quiet.flat().filter(path => path.endsWith('/property-feed')).length, 24);
+  assert.equal(quiet.flat().some(path => path.includes('changed') || path.includes('follow-ups')), false);
+  assert.equal(jobs(true).flat().filter(path => path.endsWith('/follow-ups')).length, 288);
+  assert.equal(isSessionApi('/api/connected/google/calendar-push', 'POST'), false);
+  assert.equal(isSessionApi('/api/connected/google/calendar-push/more', 'POST'), true);
+});
+
 test('a link-only change travels from the saved token to Calendar and Cove exactly once, with no historical reads', async t => {
   const env = {
     PACIFICA_CONNECTED_ENCRYPTION_KEY: 'cd'.repeat(32), PACIFICA_CONNECTED_ORIGIN: 'https://preview.example.test',
@@ -382,7 +412,15 @@ test('a link-only change travels from the saved token to Calendar and Cove exact
     for (const [name, value] of Object.entries(prior)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
   });
   const {readNet, updateControl, writeRun, withRunLock} = await import('../app/lib/cove-net/store');
-  const {pingChangedAccounts} = await import('../app/lib/cove-net/ping');
+  const oldSync = process.env.PACIFICA_CONNECTED_SYNC_ENABLED, oldUrl = process.env.ONYX_URL;
+  process.env.PACIFICA_CONNECTED_SYNC_ENABLED = 'true';
+  process.env.ONYX_URL = env.PACIFICA_CONNECTED_ORIGIN;
+  t.after(() => {
+    if (oldSync === undefined) delete process.env.PACIFICA_CONNECTED_SYNC_ENABLED; else process.env.PACIFICA_CONNECTED_SYNC_ENABLED = oldSync;
+    if (oldUrl === undefined) delete process.env.ONYX_URL; else process.env.ONYX_URL = oldUrl;
+  });
+  const watches: Array<{id: string; address: string; token: string}> = [];
+  let history = 0, runs = 0, sweeps = 0, stopped = 0, refuse = false;
   const redis = memoryRedis(), requests: URL[] = [];
   const now = Date.now(), start = new Date(now + 7200000).toISOString(), end = new Date(now + 9000000).toISOString();
   const event = {id: 'event', summary: 'Oak Group meeting', start: {dateTime: start}, end: {dateTime: end},
@@ -392,9 +430,21 @@ test('a link-only change travels from the saved token to Calendar and Cove exact
   let delta: unknown = {items: [event], nextSyncToken: 'a'};
   globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-    if (url.hostname === 'redis.example.test') return Response.json({result: redis(JSON.parse(String(init?.body)))});
+    if (url.hostname === 'redis.example.test') {
+      const cmd = JSON.parse(String(init?.body));
+      if (cmd[0] === 'SET' && cmd[1].endsWith(':state')) runs++;
+      if (cmd[0] === 'SMEMBERS' && cmd[1].endsWith(':owners')) sweeps++;
+      return Response.json({result: redis(cmd)});
+    }
+    if (url.hostname === 'www.googleapis.com' && url.pathname.endsWith('/calendars/c/events/watch')) {
+      const watch = JSON.parse(String(init?.body));
+      watches.push(watch);
+      if (refuse) return Response.json({}, {status: 403});
+      return Response.json({id: watch.id, resourceId: 'events-c', expiration: String(now + 5 * 86400_000)});
+    }
+    if (url.hostname === 'www.googleapis.com' && url.pathname.endsWith('/channels/stop')) { stopped++; return new Response(null, {status: 204}); }
     if (url.hostname === 'www.googleapis.com' && url.pathname.endsWith('/events')) { requests.push(url); return Response.json(delta); }
-    if (url.hostname === 'gmail.googleapis.com' && url.pathname.endsWith('/history')) return Response.json({history: [], historyId: '20'});
+    if (url.hostname === 'gmail.googleapis.com' && url.pathname.endsWith('/history')) { history++; return Response.json({history: [], historyId: '20'}); }
     unexpected.push(url.hostname + url.pathname);
     throw Error('Unexpected request to ' + url.hostname);
   };
@@ -407,7 +457,6 @@ test('a link-only change travels from the saved token to Calendar and Cove exact
     grant.calendars = [{id: 'c', name: 'Calendar', primary: true}];
     await saveGrant({...grant, mailSync: now, state: 'connected'}, lease, now, {mail, events: [], mailAnchor: '10', mailDiscovered: now, calendarDiscovered: now});
   });
-  await syncAccount(local, account.id);
   await updateControl(local, control => { control.enabled = true; control.enabledAt = now; });
   const state = await readNet(local);
   const seen = 'mail:' + account.id + ':mail';
@@ -419,23 +468,49 @@ test('a link-only change travels from the saved token to Calendar and Cove exact
       createdAt: now, updatedAt: now, from: 'Lee', summary: 'Oak Group meeting', evidence: 'Pick a time', mailSource});
   }
   await withRunLock(local, 30, () => writeRun(local, state));
-  const tick = () => pingChangedAccounts(async (workspace, member) => workspace === local.workspace && member === local.member, Date.now() + 40000);
-  assert.equal(await tick(), 1);
+  await syncAccount(local, account.id);
+  assert.equal(watches.length, 1);
+  const overview = await accountOverview(local);
+  assert.equal(overview.accounts[0].calendarDelivery, 'push');
+  assert.ok(!JSON.stringify(overview).includes('events-c'));
+  const watch = watches[0];
+  assert.equal(watch.address, env.PACIFICA_CONNECTED_ORIGIN + '/api/connected/google/calendar-push');
+  assert.equal(JSON.stringify(watch).includes('fixture@'), false);
+  const hints: Array<{channel: string; calendar: string; version: string}> = [];
+  const notice = async (number: string, state = 'exists', token = watch.token, resource = 'events-c') => {
+    const response = await calendarPush(new Request(watch.address, {method: 'POST', headers: {
+      'x-goog-channel-id': watch.id, 'x-goog-channel-token': token, 'x-goog-resource-id': resource,
+      'x-goog-resource-state': state, 'x-goog-message-number': number,
+    }}), target => { assert.deepEqual(target.owner, local); assert.equal(target.id, account.id); hints.push(target); });
+    return response.status;
+  };
+  assert.equal(await notice('1', 'sync'), 204);
+  assert.equal(await notice('2', 'exists', 'x'.repeat(48)), 401);
+  assert.equal(await notice('2', 'exists', watch.token, 'wrong'), 401);
+  assert.equal(await notice('2', 'unknown'), 400);
+  assert.equal(hints.length, 0);
+  assert.equal(await notice('9007199254740993'), 204);
+  assert.equal(await notice('9007199254740993'), 204);
+  assert.equal(await notice('9007199254740992'), 204);
+  assert.equal(hints.length, 1);
+  const hint = hints[0];
+  assert.equal(runs, 2);
   assert.equal((await readNet(local)).items.filter(row => row.status === 'open').length, 1);
   const before = await calendarRange(local, start, end);
   assert.equal(before.events[0].meeting, undefined);
   assert.ok(!JSON.stringify(before).includes('lee@example.test'));
-  assert.equal(await tick(), 0);
   delta = {items: [{...event, hangoutLink: meeting}], nextPageToken: 'more'};
-  await syncAccount(local, account.id);
-  assert.equal(await tick(), 0, 'never consume partial pages');
+  await syncAccount(local, account.id, false, hint);
+  assert.equal(runs, 2, 'never consume partial pages');
   delta = {items: [], nextSyncToken: 'b'};
-  await syncAccount(local, account.id);
+  await withRunLock(local, 30, async () => { await syncAccount(local, account.id, false, hint); });
+  assert.equal(runs, 2, 'busy delivery remains pending');
+  await syncAccount(local, account.id, false, hint);
+  assert.equal(history, 1, 'calendar notifications never read Gmail');
   assert.equal(requests[1].searchParams.get('syncToken'), 'a');
   assert.equal(requests[2].searchParams.get('pageToken'), 'more');
   assert.equal(requests[2].searchParams.get('timeMin'), null);
-  await withRunLock(local, 30, async () => assert.equal(await tick(), 0, 'busy read must be retried'));
-  assert.equal(await tick(), 1);
+  assert.equal(runs, 3, 'a quiet delta retries only an unacknowledged change');
   const after = await calendarRange(local, start, end);
   assert.notEqual(before.revision, after.revision);
   assert.equal(after.events[0].meeting, meeting);
@@ -447,12 +522,57 @@ test('a link-only change travels from the saved token to Calendar and Cove exact
   assert.ok(!JSON.stringify(saved).includes(meeting));
   delta = {items: [{...event, hangoutLink: meeting}], nextSyncToken: 'c'};
   await syncAccount(local, account.id);
-  assert.equal(await tick(), 0, 'replayed delta does not wake Cove');
+  assert.equal(runs, 3, 'replayed delta does not wake Cove');
   delta = {items: [{id: 'event', status: 'cancelled'}], nextSyncToken: 'd'};
   await syncAccount(local, account.id);
-  assert.equal(await tick(), 1);
+  assert.equal(runs, 4);
   assert.equal((await readNet(local)).items.filter(row => row.status === 'open').length, 2);
   assert.equal((await calendarRange(local, start, end)).events.length, 0);
-  assert.equal(requests.length, 5, 'one bounded initialization and four token requests');
+  assert.equal(requests.length, 6, 'one bounded initialization and five token requests');
+  await syncAccount(local, account.id, false, {mailbox: 'fixture@example.test', historyId: '21'});
+  const afterMail = history;
+  await syncAccount(local, account.id, false, {mailbox: 'fixture@example.test', historyId: '20'});
+  assert.equal(afterMail, 4, 'mail notice fetches only Gmail history');
+  assert.equal(history, afterMail, 'receipt for the committed Gmail cursor is a no-op');
+  assert.equal(requests.length, 6, 'mail notifications never read calendars');
+  assert.equal(sweeps, 0);
+  assert.equal(watches.length, 1, 'renewal is not attempted on every sync');
+  await accountLease(local, account.id, async lease => {
+    const grant = (await getGrant(local, account.id))!;
+    const cache = await loadCache(local, account.id);
+    const record = cache.calendars![0];
+    record.watch!.expires = now + 60000;
+    record.watchRetryAt = now - 1000;
+    await saveGrant(grant, lease, now, cache);
+  });
+  await syncAccount(local, account.id);
+  assert.equal(watches.length, 2);
+  assert.equal(stopped, 1);
+  assert.equal(await notice('9007199254740994'), 204);
+  assert.equal(hints.length, 1, 'retired channel ignored');
+  const count = requests.length;
+  await syncAccount(local, account.id, false, hint);
+  assert.equal(requests.length, count, 'stale delivery rejected under account lease');
+  await setAccountOptions(local, account.id, {calendar: 'c', visible: true});
+  assert.equal(stopped, 2);
+  refuse = true;
+  delta = {items: [], nextSyncToken: 'fallback'};
+  await syncAccount(local, account.id);
+  await syncAccount(local, account.id);
+  assert.equal(watches.length, 3, 'watch denial backs off');
+  assert.equal((await accountOverview(local)).accounts[0].calendarDelivery, 'scheduled');
+  assert.equal((await loadCache(local, account.id)).calendars![0].anchor, 'fallback', 'delta sync survives watch denial');
+  const publish = (changed: boolean) => accountLease(local, account.id, async lease => {
+    const grant = (await getGrant(local, account.id))!;
+    return saveGrant(grant, lease, now, await loadCache(local, account.id), {calendar: changed, mail: false});
+  });
+  const first = (await publish(true))!, second = (await publish(true))!;
+  assert.notEqual(first.calendar, second.calendar);
+  await acknowledgeChanges(local, account.id, first);
+  assert.deepEqual(await publish(false), second, 'old receipt cannot clear a newer change');
+  await acknowledgeChanges(local, account.id, second);
+  assert.equal(await publish(false), undefined);
+  await disconnect(local, account.id);
+  await assert.rejects(syncAccount(local, account.id, false, hint), /could not be found/);
   assert.deepEqual(unexpected, [], 'no historical mailbox request, model, calendar range refresh or external action');
 });

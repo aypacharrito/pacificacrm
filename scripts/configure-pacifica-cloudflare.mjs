@@ -35,7 +35,7 @@ config.name = deployment.name;
 config.workers_dev = deployment.workers_dev;
 config.preview_urls = false;
 config.keep_vars = true;
-// Every five minutes: follow-ups, connected mail/calendar sync and Cove's net (see worker/index.ts scheduled()).
+// Shared tick for optional follow-ups. worker/schedule.ts gates account recovery and hourly work.
 config.triggers = { crons: ["*/5 * * * *"] };
 config.vars = {
   ...config.vars,

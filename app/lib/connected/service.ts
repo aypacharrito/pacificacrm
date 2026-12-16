@@ -1,12 +1,14 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {appleAvailable, appleClient} from './apple';
 import {googleClient} from './google';
+import {after} from 'next/server';
+import {maintainWatch, retireWatches, type CalendarHint} from './calendar-push';
 import {connectedPushConfig} from './gmail-push';
 import {microsoftClient} from './microsoft';
 import {concurrent, eventOverlap, matchesMail, textLimit, writableFolder} from './normalize';
 import {freshCredentials, grantedServices, oauthConfigured} from './oauth';
 import {
-  accountLease, connectionId, decodeSource, deleteGrant, emptyCache, encodeSource, getGrant, indexGmailWatch, isConnectedConfigured, listGrants, loadCache,
+  accountLease, acknowledgeChanges, type PendingChanges, connectionId, decodeSource, deleteGrant, emptyCache, encodeSource, getGrant, indexGmailWatch, isConnectedConfigured, listGrants, loadCache,
   loadPreferences, readCursor, requireGrant, saveCursor, saveGrant, savePreferences, unindexGmailWatch, type SyncCache,
 } from './store';
 import {
@@ -69,6 +71,8 @@ export function publicAccount(grant: Grant): Account & {actions: MailAction[]} {
         ...(provider === 'google' || folders.some(folder => folder.special === 'trash') ? ['trash' as const] : [])];
   return {id, provider, email, name, enabled, granted, state, lastSync, mailSync, calendarSync, retryAt,
     folders: enabled.mail && granted.mail ? folders : [], calendars: enabled.calendar && granted.calendar ? calendars : [],
+    calendarDelivery: provider === 'google' && canUse(grant, 'calendar') && visibleCalendars(grant).some(row => !row.busyOnly)
+      ? (grant.calendarWatchUntil || 0) > Date.now() ? 'push' : 'scheduled' : undefined,
     calendarChoices, updates, actions};
 }
 
@@ -104,7 +108,9 @@ export async function enroll(owner: Owner, provider: Provider, identity: Identit
     };
     current.state = stateFor(current, true);
     // Record consent first. Discovery is retryable through the per-account job.
+    const old = previous?.provider === 'google' ? await loadCache(owner, id).catch(() => null) : null;
     await saveGrant(current, lease, Date.now(), emptyCache());
+    if (previous && old) await retireWatches(previous, old);
     return publicAccount(current);
   });
 }
@@ -114,7 +120,9 @@ export async function disconnect(owner: Owner, id: string) {
     const grant = await requireGrant(owner, id);
     // OAuth grants may be shared by the same external account across private workspaces. An
     // account-level revocation can also remove another recipient's consent. Remove our copy.
+    const old = grant.provider === 'google' ? await loadCache(owner, id).catch(() => null) : null;
     await deleteGrant(owner, id, lease);
+    if (old) await retireWatches(grant, old);
     if (grant.provider === 'google') await unindexGmailWatch(grant).catch(() => undefined);
   });
 }
@@ -124,6 +132,8 @@ export async function setAccountOptions(owner: Owner, id: string, options: {
 }) {
   return accountLease(owner, id, async lease => {
     const grant = await requireGrant(owner, id);
+    const old = grant.provider === 'google' && (options.services !== undefined || typeof options.calendar === 'string')
+      ? await loadCache(owner, id) : undefined;
     let cache: SyncCache | undefined;
     if (options.services !== undefined) {
       const services = readServices(options.services);
@@ -145,11 +155,13 @@ export async function setAccountOptions(owner: Owner, id: string, options: {
       if (!grant.calendars.some(calendar => calendar.id === options.calendar)) throw new ConnectedError(404, 'Calendar not found.');
       const color = typeof options.color === 'string' && /^#[a-f0-9]{6}$/i.test(options.color) ? options.color : undefined;
       grant.calendarChoices = {...grant.calendarChoices, [options.calendar]: {visible: options.visible === true, color}};
-      cache ||= await loadCache(owner, id);
+      cache ||= old ? {...old} : await loadCache(owner, id);
       cache.calendars = [];
       grant.version = randomUUID();
     }
+    if (old) delete grant.calendarWatchUntil;
     await saveGrant(grant, lease, grant.state === 'reconnect' ? undefined : Date.now(), cache);
+    if (old) await retireWatches(grant, old);
     return publicAccount(grant);
   });
 }
@@ -208,8 +220,8 @@ async function syncMail(grant: Grant, cache: SyncCache, client: Client, now: num
   return Boolean(cache.mailPage || cache.historyPage);
 }
 
-async function syncCalendar(grant: Grant, cache: SyncCache, client: Client, now: number) {
-  if (!cache.calendarDiscovered || now - cache.calendarDiscovered >= day) {
+async function syncCalendar(grant: Grant, cache: SyncCache, client: Client, now: number, target?: string) {
+  if (!target && (!cache.calendarDiscovered || now - cache.calendarDiscovered >= day)) {
     grant.calendars = await client.discoverCalendars();
     cache.calendarDiscovered = now;
   }
@@ -219,7 +231,7 @@ async function syncCalendar(grant: Grant, cache: SyncCache, client: Client, now:
   cache.events = cache.events.filter(event => ids.has(event.calendar));
   const todo = resources.filter(calendar => (records.get(calendar.id)?.retryAt || 0) <= now).sort((a, b) =>
     (records.get(a.id)?.checked || 0) - (records.get(b.id)?.checked || 0));
-  const calendar = todo[0];
+  const calendar = target ? todo.find(row => row.id === target) : todo[0];
   if (!calendar) return false;
   const record: NonNullable<SyncCache['calendars']>[number] = records.get(calendar.id) || {id: calendar.id, from: '', to: ''};
   records.set(calendar.id, record);
@@ -231,6 +243,7 @@ async function syncCalendar(grant: Grant, cache: SyncCache, client: Client, now:
   }
   const next = () => todo.some(item => !records.get(item.id)?.checked || Boolean(records.get(item.id)?.page));
   try {
+    if (!target && !calendar.busyOnly) await maintainWatch(grant, record, now);
     const delta = client.calendarChanges
       ? await client.calendarChanges(calendar, record.from, record.to, record.anchor, record.page)
       : await client.events(calendar, record.from, record.to, record.page);
@@ -270,7 +283,11 @@ async function syncCalendar(grant: Grant, cache: SyncCache, client: Client, now:
   } catch (error) {
     record.retryAt = error instanceof ConnectedError ? Math.max(error.retryAt || 0, now + 15 * 60_000) : now + 15 * 60_000;
     throw error;
-  } finally {cache.calendars = [...records.values()];}
+  } finally {
+    cache.calendars = [...records.values()];
+    const visible = resources.filter(row => !row.busyOnly);
+    grant.calendarWatchUntil = visible.length ? Math.min(...visible.map(row => records.get(row.id)?.watch?.expires || 0)) : undefined;
+  }
 }
 
 function issueState(error: unknown): Account['state'] {
@@ -278,28 +295,54 @@ function issueState(error: unknown): Account['state'] {
     : error instanceof ConnectedError && error.status === 403 ? 'limited' : 'unavailable';
 }
 
-export async function syncAccount(owner: Owner, id: string, manual = false) {
-  return accountLease(owner, id, async lease => {
+type Hint = CalendarHint | {mailbox: string; historyId: string};
+
+async function deliverChanges(owner: Owner, id: string, changes: PendingChanges, manual: boolean) {
+  try {
+    if (manual) {
+      const {connectedAutomationAccess} = await import('../clerk-access');
+      if (!await connectedAutomationAccess(owner.workspace, owner.member)) return;
+    }
+    const {runNet} = await import('../cove-net/run');
+    const result = await runNet(owner, {changed: changes.mail ? 'mail' : 'calendar'});
+    if (result.status === 'off' || (result.status === 'done' && !result.errors.length)) {
+      await acknowledgeChanges(owner, id, changes);
+    }
+  } catch { console.info('[connected sync] Cove delivery deferred'); }
+}
+
+export async function syncAccount(owner: Owner, id: string, manual = false, hint?: Hint) {
+  let changes: PendingChanges | undefined;
+  const account = await accountLease(owner, id, async lease => {
     const grant = await requireGrant(owner, id);
     const now = Date.now();
     if (grant.state === 'reconnect') throw new ConnectedError(401, 'Reconnect this account to resume syncing.');
     if ((grant.retryAt || 0) > now) {
       if (manual) throw new ConnectedError(429, 'This account is waiting to retry.', grant.retryAt);
+      if (hint) return publicAccount(grant);
       await saveGrant(grant, lease, grant.retryAt);
       return publicAccount(grant);
     }
     const cache = await loadCache(owner, id);
+    const calendar = hint && 'channel' in hint ? hint : undefined;
+    const mail = hint && 'mailbox' in hint ? hint : undefined;
+    if (hint && grant.provider !== 'google') return publicAccount(grant);
+    if (calendar && (calendar.version !== grant.version || !canUse(grant, 'calendar') ||
+        !visibleCalendars(grant).some(row => row.id === calendar.calendar && !row.busyOnly) ||
+        !cache.calendars?.some(row => row.id === calendar.calendar && row.watch?.id === calendar.channel && row.watch.expires > now))) return publicAccount(grant);
+    if (mail && (!canUse(grant, 'mail') || grant.email.toLowerCase() !== mail.mailbox ||
+        (!cache.historyPage && cache.mailAnchor === mail.historyId))) return publicAccount(grant);
     try {
       const {current, client} = await getClient(grant);
       const results = await Promise.allSettled([
-        canUse(current, 'mail') ? syncMail(current, cache, client, now) : false,
-        canUse(current, 'calendar') ? syncCalendar(current, cache, client, now) : false,
+        !calendar && canUse(current, 'mail') ? syncMail(current, cache, client, now) : false,
+        !mail && canUse(current, 'calendar') ? syncCalendar(current, cache, client, now, calendar?.calendar) : false,
       ]);
       const errors = results.filter(result => result.status === 'rejected');
       const unknown = errors.find(result => issueState(result.reason) === 'reconnect') || errors[0];
       const pending = results.some(result => result.status === 'fulfilled' && result.value);
       const push = connectedPushConfig();
-      if (push.pushReady && canUse(current, 'mail') && client.watch && (cache.watchUntil || 0) < now + 3 * day) {
+      if (!hint && push.pushReady && canUse(current, 'mail') && client.watch && (cache.watchUntil || 0) < now + 3 * day) {
         try {await indexGmailWatch(current); cache.watchUntil = await client.watch(push.topic);}
         catch {console.info('[connected sync]', {provider: current.provider, push: 'using scheduled reconciliation'});}
       }
@@ -309,14 +352,16 @@ export async function syncAccount(owner: Owner, id: string, manual = false) {
           status: reason instanceof ConnectedError ? reason.status : undefined, name: reason instanceof Error ? reason.name : typeof reason,
           message: reason instanceof ConnectedError ? reason.message : undefined});
       }
-      current.state = unknown ? issueState(unknown.reason) : stateFor(current, pending);
-      if (!unknown && !pending) current.lastSync = now;
+      current.state = unknown ? issueState(unknown.reason) : hint ? grant.state : stateFor(current, pending);
+      if (!hint && !unknown && !pending) current.lastSync = now;
       current.retryAt = errors.reduce((latest, result) => result.reason instanceof ConnectedError ? Math.max(latest, result.reason.retryAt || 0) : latest, 0) || undefined;
-      // The Worker runs every five minutes. Only shorten the interval for incremental calendars.
-      const incremental = !unknown && current.state === 'connected' && canUse(current, 'calendar') &&
-        client.calendarChanges && cache.calendars?.some(record => record.anchor);
-      const next = pending && !unknown ? now + 3000 : now + (incremental ? 270_000 : delay(current.state) * 60_000);
-      await saveGrant(current, lease, current.state === 'reconnect' ? undefined : Math.max(current.retryAt || 0, next), cache);
+      // Leave headroom for scheduler jitter. A hint may bring recovery forward, never postpone it.
+      const next = pending && !unknown ? now + 3000 : now + (delay(current.state) * 60_000 - 30_000);
+      changes = await saveGrant(current, lease, current.state === 'reconnect' ? undefined : Math.max(current.retryAt || 0, next), cache, {
+        mail: current.mailRevision !== grant.mailRevision,
+        calendar: current.calendarRevision !== grant.calendarRevision,
+        scope: calendar ? 'calendar' : mail ? 'mail' : undefined,
+      });
       console.info('[connected sync]', {provider: current.provider, state: current.state, incomplete: pending, elapsed: Date.now() - now});
       return publicAccount(current);
     } catch (error) {
@@ -326,6 +371,15 @@ export async function syncAccount(owner: Owner, id: string, manual = false) {
       return publicAccount(grant);
     }
   });
+  // Never hold a provider lease during a Cove run. Failed or busy deliveries stay pending in Redis.
+  const pending = changes;
+  if (pending) {
+    const deliver = () => deliverChanges(owner, id, pending, manual);
+    if (manual) {
+      try { after(deliver); } catch { /* Outside a request, the next account sync delivers it. */ }
+    } else await deliver();
+  }
+  return account;
 }
 
 type Stream = {connection: string; version: string; rows: Message[]; page?: string; done?: boolean; partial?: boolean; before?: number};

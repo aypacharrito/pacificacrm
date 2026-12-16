@@ -93,7 +93,7 @@ export async function runNet(owner: Owner, options: {deadline?: number; email?: 
     const state = await readNet(owner);
     const preferences = control.preferences;
     const inputs = await syncedInputs(owner);
-    const workspace = await readStoredWorkspace(owner.workspace).catch(() => null);
+    const workspace = options.changed === 'calendar' && !preferences.brief ? null : await readStoredWorkspace(owner.workspace).catch(() => null);
     const leads = (workspace?.leads || []) as NetLead[];
     const profile = workspace?.profile;
     const timezone = profile?.automationTimezone || 'America/Los_Angeles';

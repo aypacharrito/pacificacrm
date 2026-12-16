@@ -3,12 +3,11 @@ import {connectedAutomationAccess} from '../../../lib/clerk-access';
 import {concurrent} from '../../../lib/connected/normalize';
 import {runNet} from '../../../lib/cove-net/run';
 import {netOwners, netStorageReady} from '../../../lib/cove-net/store';
-import {pingChangedAccounts} from '../../../lib/cove-net/ping';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-/** ?changed=1 runs after account sync and consumes changed mail and calendar revisions. Without it: the hourly safety pass. */
+/** Hourly recovery, time-based reminders and the daily brief. */
 export async function GET(request: Request) {
   const secret = Buffer.from(process.env.CRON_SECRET?.trim() || '');
   const supplied = Buffer.from(request.headers.get('authorization') || '');
@@ -17,8 +16,8 @@ export async function GET(request: Request) {
   if (!netStorageReady()) return Response.json({enabled: false}, {headers: {'Cache-Control': 'no-store'}});
   const deadline = Date.now() + 50_000;
   if (new URL(request.url).searchParams.get('changed') === '1') {
-    try { return Response.json({enabled: true, pinged: await pingChangedAccounts(connectedAutomationAccess, deadline)}, {headers: {'Cache-Control': 'no-store'}}); }
-    catch { return Response.json({error: 'Cove could not check synced accounts.'}, {status: 503}); }
+    // Retired scheduler calls must never fall through to a full sweep.
+    return Response.json({enabled: true, pinged: 0});
   }
   try {
     const owners = await netOwners();

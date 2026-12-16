@@ -1,4 +1,5 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
+import {scheduledJobs} from "./schedule";
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 import { withSecurityHeaders } from "../app/lib/request-guard";
@@ -65,12 +66,10 @@ const worker = {
     return response.status === 101 || response.webSocket ? response : withSecurityHeaders(response, new URL(request.url).protocol === "https:", new URL(request.url).pathname);
   },
 
-  // Cloudflare's 5-minute trigger keeps connected mail and calendars in sync while every window is closed. Cove's net
-  // is event-driven (Gmail push, incoming texts, finished calls and new leads ping it); the scheduler only runs its
-  // hourly safety pass, which catches a lost ping and the daily items (renewals, the morning brief). Mailboxes without
-  // push (Outlook, iCloud) ping Cove when the sync stores new mail. The follow-up
-  // engine can text and email customers on saved rules, so it only joins when PACIFICA_SCHEDULE_FOLLOW_UPS is "true".
+  // The shared trigger also serves optional time-sensitive follow-ups. Quiet ticks do no I/O.
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const {first, hourly} = scheduledJobs(controller.scheduledTime, env.PACIFICA_SCHEDULE_FOLLOW_UPS === "true");
+    if (!first.length && !hourly.length) return;
     const secret = env.CRON_SECRET?.trim();
     if (!secret) {
       console.warn("[scheduler] CRON_SECRET is not set; scheduled jobs skipped");
@@ -87,17 +86,10 @@ const worker = {
       }
     };
     ctx.waitUntil((async () => {
-      const first = env.PACIFICA_SCHEDULE_FOLLOW_UPS === "true" ? [...scheduledJobs.first, "/api/cron/follow-ups"] : scheduledJobs.first;
       await Promise.all(first.map(run));
-      await run("/api/cron/cove-net?changed=1");
-      if (new Date(controller.scheduledTime).getUTCMinutes() < 5) await Promise.all(scheduledJobs.hourly.map(run));
+      await Promise.all(hourly.map(run));
     })());
   },
-};
-
-export const scheduledJobs = {
-  first: ["/api/cron/connected-accounts"],
-  hourly: ["/api/cron/cove-net", "/api/cron/property-feed"],
 };
 
 export default worker;
