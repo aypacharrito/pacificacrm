@@ -68,10 +68,25 @@ export const securityHeaders: Record<string, string> = {
   "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), interest-cohort=()",
   // Not a full script policy (the app and its sign-in provider use inline bootstraps): it stops framing (clickjacking),
   // plugins and <base> hijacking without touching how pages load.
-  "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+  "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests",
+  // A page Pacifica opens (a carrier site, a link in an email) can't reach back through window.opener and swap this tab
+  // for a look-alike sign-in page (reverse tabnabbing); popups Pacifica itself opens keep working.
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "X-Permitted-Cross-Domain-Policies": "none",
 };
 
-export function withSecurityHeaders(response: Response, secure = true): Response {
+/**
+ * API answers other sites must never load as a resource (an <img>/<script> tag on an attacker's page that would pull a
+ * signed-in user's JSON into a cross-origin process). Links meant to be opened from outside Pacifica keep working:
+ * message attachments (opened from texts and email) and the calendar feed (fetched by calendar apps' servers).
+ */
+export function resourcePolicyFor(path: string) {
+  if (!path.startsWith("/api/")) return null;
+  if (path.startsWith("/api/message-media/") || path === "/api/calendar/feed" || path === "/api/carriers/logo") return null;
+  return "same-origin";
+}
+
+export function withSecurityHeaders(response: Response, secure = true, path = ""): Response {
   let headers: Headers;
   try { headers = response.headers; headers.set("X-Pacifica-Check", "1"); headers.delete("X-Pacifica-Check"); }
   catch { // immutable headers (a fetched asset): copy the response
@@ -82,6 +97,8 @@ export function withSecurityHeaders(response: Response, secure = true): Response
     if (name === "Strict-Transport-Security" && !secure) continue;
     if (!headers.has(name)) headers.set(name, value);
   }
+  const resource = resourcePolicyFor(path);
+  if (resource && !headers.has("Cross-Origin-Resource-Policy")) headers.set("Cross-Origin-Resource-Policy", resource);
   return response;
 }
 

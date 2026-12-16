@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pacifica for Chrome",
   "short_name": "Pacifica",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lets Cove, Pacifica's assistant, read your tabs and work in them, asking before it acts on a site and before anything is submitted.",
   "minimum_chrome_version": "121",
   "icons": {
@@ -39,7 +39,8 @@
     {
       "matches": [
         "https://pacificacrm.com/*",
-        "https://*.pacificacrm.com/*"
+        "https://www.pacificacrm.com/*",
+        "https://app.pacificacrm.com/*"
       ],
       "js": [
         "bridge.js"

@@ -5,7 +5,28 @@ import {archonWorkspaceUrl,canOpenArchon} from '../../app/lib/archon-owner.ts';
 import ArchonPage from '../../app/dashboard/archon/page.tsx';
 import {GET as privateGet, POST as privatePost} from '../../app/api/ai/archon/route.ts';
 import {POST as computerPost} from '../../app/api/integrations/archon/route.ts';
+import {GET as getPlugins, POST as changePlugins} from '../../app/api/connected/plugins/route.ts';
 const owner=metadata=>({id:'owner-id',primaryEmailAddress:{emailAddress:'test@example.com'},emailAddresses:[],privateMetadata:metadata});
+test('plugin accounts require full workspace access and same-origin changes even when the bridge is disabled',async t=>{
+  const saved=process.env.PACIFICA_PIPEDREAM_CLIENT_ID;
+  delete process.env.PACIFICA_PIPEDREAM_CLIENT_ID;
+  t.after(()=>{if(saved!==undefined)process.env.PACIFICA_PIPEDREAM_CLIENT_ID=saved;});
+  const permissions={pacificaManaged:true,pacificaPermanentAccess:true};
+  const origin='https://preview.example.test', url=origin+'/api/connected/plugins';
+  const post=source=>new Request(url,{method:'POST',headers:{origin:source},body:'{}'});
+  for(const identity of [undefined,owner({...permissions,pacificaAccessScope:'read-only'}),
+    owner({...permissions,pacificaAccessScope:'miner-only'}),owner({...permissions,pacificaAccessPaused:true})]){
+    globalThis.identity=identity;
+    assert.equal((await getPlugins(new Request(url))).status,403);
+    assert.equal((await changePlugins(post(origin))).status,403);
+  }
+  globalThis.identity=owner(permissions);
+  const response=await getPlugins(new Request(url));
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await response.json(),{configured:false,accounts:[]});
+  assert.equal((await changePlugins(post('https://other.test'))).status,403);
+  assert.equal((await changePlugins(post(origin))).status,503);
+});
 test('private activity, pairing and benchmark routes enforce the exact owner and origin',async t=>{
   const permissions={pacificaManaged:true,pacificaPermanentAccess:true};
   const old=[process.env.PACIFICA_ARCHON_OWNER_USER_ID,process.env.PACIFICA_ARCHON_WORKSPACE_ID];
