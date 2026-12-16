@@ -38,6 +38,26 @@ const button = label => [...document.querySelectorAll('button')].find(el =>
 const click = label => act(async()=>{const target=button(label);assert.ok(target,label);target.click();});
 const permissions = () => [...document.querySelectorAll('form input[type=checkbox]')].map(el=>el.checked);
 
+test('a stalled account check times out independently and Retry restores account status',async t=>{
+  const {window}=await fixture(t,true);
+  const respond=globalThis.fetch;
+  t.mock.timers.enable({apis:['setTimeout']});
+  globalThis.fetch=(url,init)=>url.endsWith('/accounts')?new Promise((_,reject)=>{
+    init.signal.addEventListener('abort',()=>reject(init.signal.reason),{once:true});
+  }):respond(url,init);
+  await click('Refresh');
+  await act(async()=>t.mock.timers.tick(15000));
+  assert.match(window.document.querySelector('[role=alert]')?.textContent || '',/timed out/i);
+  assert.ok(button('Dropbox, Connected'));
+  await click('Manage');
+  assert.doesNotMatch(window.document.body.textContent,/Loading connected accounts/);
+  globalThis.fetch=respond;
+  await click('Retry');
+  assert.equal(window.document.querySelector('[role=alert]'),null);
+  await click('Discover');
+  assert.ok(button('Gmail, Connected'));
+});
+
 test('catalog scopes new grants, preserves existing access and never asks for an unavailable iCloud service', async t=>{
   const {calls}=await fixture(t);
   assert.equal(button('Workspace'),undefined);
