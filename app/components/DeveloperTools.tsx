@@ -1,7 +1,6 @@
 'use client';
 
 import {createContext, useContext, useSyncExternalStore} from 'react';
-import styles from './DeveloperTools.module.css';
 
 export const DeveloperToolsContext = createContext(false);
 export const useDeveloperTools = () => useContext(DeveloperToolsContext);
@@ -46,12 +45,4 @@ export function useDeveloperPreference(allowed: boolean, workspace: string, memb
     window.dispatchEvent(new window.Event(changed));
   }
   return {enabled, toggle};
-}
-
-export function DeveloperSwitch({onToggle}: {onToggle: () => void}) {
-  const enabled = useDeveloperTools();
-  return <button type="button" className={styles.control} role="switch" aria-checked={enabled}
-    title="Show technical details on this device" onClick={onToggle}>
-    <b>Developer tools</b><span className={styles.track} aria-hidden="true"/>
-  </button>;
 }
