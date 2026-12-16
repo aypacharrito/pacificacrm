@@ -22,6 +22,7 @@ import GmailTriagePanel from "./components/GmailTriagePanel";
 import {ConnectedHealth} from "./components/connected/ConnectedAccounts";
 import CovePage,{CoveHeading} from './components/connected/CovePage';
 import {defaultAssistantName,type AssistantActivity} from "./components/connected/AssistantLauncher";
+import {DeveloperSwitch,DeveloperToolsContext,useDeveloperPreference} from "./components/DeveloperTools";
 import CoveBubble from "./components/CoveBubble";
 import CoveMark from "./components/connected/CoveMark";
 import type {CarrierRequest} from "./components/CarrierWorkspace";
@@ -219,7 +220,7 @@ function normalizeSavedLeads(value:unknown):Lead[]{
 
 
 
-export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,workspaceGallery=false,archonOwner=false,privateStudio,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;privateStudio?:string;isPlatformOwner?:boolean;workspaceGallery?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
+export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,workspaceGallery=false,developerAccess=false,archonOwner=false,privateStudio,featureAccess=defaultPlatformFeatures,workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;privateStudio?:string;isPlatformOwner?:boolean;workspaceGallery?:boolean;developerAccess?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
   const [view,setView]=useState<View>("today");
   const canPreview=workspaceGallery&&isPlatformOwner&&userRole==="owner"&&memberId===workspaceId;
   const [preview,setPreview]=useState<PreviewType>();
@@ -274,7 +275,10 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [enabledTools,setEnabledTools]=useState(featureAccess);
   useEffect(()=>{if(!platformToolOn(view,enabledTools,isPlatformOwner))setView("leads")},[view,enabledTools,isPlatformOwner]);
   const [quoteRequestLeadId,setQuoteRequestLeadId]=useState<number|null>(null);
-  const [settingsSection,setSettingsSection]=useState<SettingsSection>("workspace");
+  const canDevelop=developerAccess&&clerkEnabled&&isPlatformOwner&&isOwner&&userRole==="owner"&&memberId===workspaceId;
+  const {enabled:developerTools,toggle:toggleDeveloperTools}=useDeveloperPreference(canDevelop,workspaceId,memberId);
+  const [selectedSection,setSettingsSection]=useState<SettingsSection>("workspace");
+  const settingsSection=selectedSection==="system"&&!developerTools?"workspace":selectedSection;
   const [allLeads,setLeads]=useState<Lead[]>(starterLeads);
   const activeWorkspaceLeads=useMemo(()=>allLeads.filter(lead=>!lead.deletedAt),[allLeads]);
   const minerLeads=useMemo(()=>allLeads.filter(item=>!item.deletedAt&&/^Pacifica Miner\b/i.test(item.source)),[allLeads]);
@@ -317,7 +321,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [leadSort,setLeadSort]=useState("Newest");
   const [contactPage,setContactPage]=useState({key:"",page:0});
   const [phoneReady,setPhoneReady]=useState(false);
-  const [phoneStatus,setPhoneStatus]=useState("Checking phone setup…");
+  const [phoneDetail,setPhoneStatus]=useState("Checking phone setup…");
+  const phoneStatus=!developerTools&&phoneDetail==="Secure API key still needed"?"Calling setup incomplete":phoneDetail;
   const [muted,setMuted]=useState(false);
 
   const [dtmfDisplay,setDtmfDisplay]=useState("");
@@ -1535,7 +1540,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
   if(canPreview&&preview)return <PreviewSession type={preview} change={setPreview}
     exit={()=>{returnToGallery.current=preview;setPreview(undefined)}}/>;
 
-  return <main data-pacifica-workspace="" data-view={view} className={`app-shell${view==="dialer"?" is-dialer":""}${sidebarCollapsed?" sidebar-collapsed":""}`} onDragEnter={clientOffice?undefined:onFileDragEnter} onDragOver={clientOffice?e=>e.preventDefault():onFileDragOver} onDragLeave={onFileDragLeave} onDrop={clientOffice?e=>{e.preventDefault();setToast("Open the client file and choose Add file to attach a scan.")}:onFileDrop}>
+  return <DeveloperToolsContext.Provider value={developerTools}><main data-pacifica-workspace="" data-view={view} className={`app-shell${view==="dialer"?" is-dialer":""}${sidebarCollapsed?" sidebar-collapsed":""}`} onDragEnter={clientOffice?undefined:onFileDragEnter} onDragOver={clientOffice?e=>e.preventDefault():onFileDragOver} onDragLeave={onFileDragLeave} onDrop={clientOffice?e=>{e.preventDefault();setToast("Open the client file and choose Add file to attach a scan.")}:onFileDrop}>
     <WorkspaceChromeMetrics/>
     <MobileNavigation items={archonLink ? [...mobileItems, archonLink] : mobileItems} active={view==="app"&&appTab?appTab.id:view} onNavigate={id=>openTab(id)} unread={messageUnreadCount} syncStatus={workspaceSyncStatus}/>
     {!workspaceHydrated&&<WorkspaceLoadGate error={workspaceLoadError} onRetry={()=>setWorkspaceLoadAttempt(value=>value+1)}/>}
@@ -1678,10 +1683,14 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
               ["team","Team & routing"],
               ["phone","Calling"],
               ["plugins","Plugins"],
-              ["system","System health"],
               ["billing","Plans & Billing"],
             ] as const).map(([section,label])=><button key={section} type="button" className={settingsSection===section?"active":""} aria-current={settingsSection===section?"page":undefined} onClick={()=>{setConnectedCallback("");setSettingsSection(section)}}><span><b>{label}</b></span></button>)}
             {isPlatformOwner&&<button type="button" className={settingsSection==="accounts"?"active":""} aria-current={settingsSection==="accounts"?"page":undefined} onClick={()=>setSettingsSection("accounts")}><span><b>Accounts & trials</b></span></button>}
+            {canDevelop&&<DeveloperSwitch onToggle={()=>{
+              if(selectedSection==="system")setSettingsSection("workspace");
+              toggleDeveloperTools();
+            }}/>}
+            {developerTools&&<button type="button" className={settingsSection==="system"?"active":""} aria-current={settingsSection==="system"?"page":undefined} onClick={()=>{setConnectedCallback("");setSettingsSection("system")}}><span><b>System health</b></span></button>}
             <div className="settings-nav-update"><SettingsUpdateCheck busy={dialing||Boolean(incomingCall)||Boolean(postCallLeadId)||showNewLead||Boolean(selectedLead)||!/saved|synced/i.test(workspaceSyncStatus)}/></div>
           </nav>
           <div className="settings-content">
@@ -1690,8 +1699,8 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
             {settingsSection==="workspace"&&<section className="settings-section"><WorkspaceProfileSettings profile={workspaceProfile} onChange={setWorkspaceProfile} onPreview={canPreview?setPreview:undefined}/></section>}
             {settingsSection==="team"&&<section className="settings-section"><TeamManagement profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="phone"&&<section className="settings-section"><div className="phone-setup-layout"><PhoneSettings ensureDevice={ensureDevice}/><div className="phone-setup-side"><PhoneWorkspaceSetup phoneNumber={callerId} areaCodeHint={workspaceProfile.callbackNumber.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"").slice(0,3)} onAssigned={refreshPhoneStatus}/></div></div>{isPlatformOwner&&<PhoneNumberCenter onAssignmentChange={refreshPhoneStatus}/>}</section>}
-            {settingsSection==="plugins"&&<section className="settings-section"><PluginDirectory key={JSON.stringify([workspaceId,memberId,connectedCallback])} callback={connectedCallback} onInstagram={enabledTools.vyra?()=>openView("vyra"):undefined}>
-              <div className="settings-integrations">{isPlatformOwner&&<ProviderSecretSettings/>}{isPlatformOwner&&<article className="smart-connect"><header><div><span>Lead delivery</span><h2>Inbound API</h2></div><strong className="connected"><i/> READY</strong></header><dl className="lead-api-details"><div><dt>Posting URL</dt><dd>https://pacificacrm.com/api/integrations/leads?workspace={workspaceId}&amp;source=PROVIDER_NAME</dd></div><div><dt>Method</dt><dd>POST · application/json</dd></div><div><dt>Header name</dt><dd>x-pacifica-webhook-secret</dd></div><div><dt>Header value</dt><dd>LEAD_WEBHOOK_SECRET in the server environment</dd></div></dl><div><button onClick={saveLeadFeedConnection}>Check leads</button><small>{leadFeedStatus}</small></div></article>}<EmailWorkspaceSetup/><GmailTriagePanel/></div>
+            {settingsSection==="plugins"&&<section className="settings-section"><PluginDirectory accountSettings={<GmailTriagePanel/>} key={JSON.stringify([workspaceId,memberId,connectedCallback])} callback={connectedCallback} onInstagram={enabledTools.vyra?()=>openView("vyra"):undefined}>
+              {developerTools&&<div className="settings-integrations"><ProviderSecretSettings/><article className="smart-connect"><header><div><span>Lead delivery</span><h2>Inbound API</h2></div><strong className="connected"><i/> READY</strong></header><dl className="lead-api-details"><div><dt>Posting URL</dt><dd>https://pacificacrm.com/api/integrations/leads?workspace={workspaceId}&amp;source=PROVIDER_NAME</dd></div><div><dt>Method</dt><dd>POST · application/json</dd></div><div><dt>Header name</dt><dd>x-pacifica-webhook-secret</dd></div><div><dt>Header value</dt><dd>LEAD_WEBHOOK_SECRET in the server environment</dd></div></dl><div><button onClick={saveLeadFeedConnection}>Check leads</button><small>{leadFeedStatus}</small></div></article><EmailWorkspaceSetup/></div>}
             </PluginDirectory></section>}
       {settingsSection==="billing"&&<div className="settings-section billing-view"><header className="module-bar"><span className="eyebrow">Plans &amp; billing</span></header><div className="pricing-grid">{(Object.keys(pacificaPlans) as Array<keyof typeof pacificaPlans>).map(key=>{const plan=pacificaPlans[key];return <article key={key} className={key==="team"?"featured":""}>{key==="team"&&<em>Most popular</em>}<span>{plan.name.toUpperCase()}</span><h2>${plan.monthlyPrice}<small>/month</small></h2><p>{plan.description}</p><ul><li>{plan.seats}</li><li>Contacts, calendar and reporting</li><li>Power dialer, SMS and email</li><li>AI drafts and document intake</li><li>Industry workspace settings</li></ul><button disabled={Boolean(checkoutPlan)} onClick={()=>void subscribe(key)}>{checkoutPlan===key?"Opening secure checkout…":`Choose ${plan.name}`}</button></article>})}</div><PlanComparison/><div className="membership-actions"><button onClick={()=>void manageMembership()}>Manage subscription</button><span>Update payment details, download invoices, or manage your plan securely through Stripe.</span></div><section className="billing-compliance"><div><span>RESPONSIBLE OUTREACH, BUILT IN</span><h2>Clear safeguards protect your team and your customers.</h2><p>Every account agrees to follow consent, Do Not Call, calling-hour, licensing, and recording requirements. Pacifica automatically blocks several unsafe actions and may suspend noncompliant campaigns.</p></div><a href="/terms" target="_blank">View compliance terms ↗</a></section><p className="billing-note">Each user gets a business number plus 1,000 call minutes and 500 texts a month. Extra usage, AI call answering, applicable taxes, and optional carrier-data integrations are billed separately. Billing and subscription management are securely processed by Stripe.</p></div>}
             {settingsSection==="system"&&<section className="settings-section"><SystemHealthPanel admin={isPlatformOwner}/><ConnectedHealth onSettings={openConnectedSettings}/></section>}
@@ -1718,5 +1727,5 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     {growthLead&&<div className="quote-modal-backdrop" onMouseDown={()=>setGrowthLeadId(null)}><div ref={quoteDialogRef} tabIndex={-1} className="quote-modal-shell" role="dialog" aria-modal="true" aria-label={`Quote workspace for ${growthLead.name}`} onMouseDown={event=>event.stopPropagation()}><button className="quote-modal-close" type="button" aria-label="Close quote workspace" onClick={()=>setGrowthLeadId(null)}>×</button><LeadGrowthPanel lead={growthLead} teamMembers={workspaceProfile.teamMembers} onPatch={patch=>{const won=patch.outcome==="Sold / Won";updateLead(growthLead.id,{...patch,status:won?"Closed":growthLead.status,sourceDisposition:won?sourceDispositionForOutcome(growthLead.source,"Sold / Won",growthLead.sourceDisposition):growthLead.sourceDisposition,closedAt:won?new Date().toISOString():growthLead.closedAt} as Partial<Lead>);if(won)setToast(`${growthLead.name} marked won`)}} onGoogleCalendar={()=>{const url=googleCalendarUrl(growthLead);if(url)window.open(url,"_blank","noopener,noreferrer");else setToast("Choose a follow-up date first")}} onDownloadCalendar={()=>downloadCalendar(growthLead)}/></div></div>}
     {workspaceHydrated&&!assistantOpen&&<CoveBubble activity={aiActivity} key={"cove"+JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} synced={clerkEnabled} view={view} name={visibleAssistantName}/>}
     {toast&&<div className="toast" role="status" aria-live="polite">{toast}</div>}
-  </main>
+  </main></DeveloperToolsContext.Provider>
 }

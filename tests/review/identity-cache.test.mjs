@@ -12,7 +12,7 @@ registerHooks({resolve(specifier,context,next){let source;
 }});
 const test=(await import('node:test')).default;
 const assert=(await import('node:assert/strict')).default;
-const {getPacificaAccess,canPreviewWorkspaceTypes}=await import('../../app/lib/clerk-access.ts');
+const {getPacificaAccess,canPreviewWorkspaceTypes,isPrimaryWorkspaceOwner}=await import('../../app/lib/clerk-access.ts');
 const {clearIdentityCaches,forgetClerkUser}=await import('../../app/lib/identity-cache.ts');
 
 const user=(id,email,meta={})=>({id,firstName:'T',lastName:id,primaryEmailAddress:{emailAddress:email},emailAddresses:[{emailAddress:email}],privateMetadata:meta});
@@ -23,17 +23,20 @@ function setup(){
  globalThis.users={owner:user('owner','owner@example.test'),agent:user('agent','agent@example.test',{pacificaWorkspaceId:'owner',pacificaRole:'agent'})};
 }
 
-test('workspace samples are only for the primary platform administrator in their own workspace',async()=>{
+test('developer tools and workspace samples are only for the primary platform administrator in their own workspace',async()=>{
  setup();
  globalThis.session='owner';
  const ordinary=await getPacificaAccess();
  assert.equal(canPreviewWorkspaceTypes(ordinary),false);
+ assert.equal(isPrimaryWorkspaceOwner(ordinary),false);
  globalThis.users.owner=user('owner','pacificalegalinsurance@gmail.com');
  clearIdentityCaches();
  const primary=await getPacificaAccess();
  assert.equal(canPreviewWorkspaceTypes(primary),true);
+ assert.equal(isPrimaryWorkspaceOwner(primary),true);
  for(const denied of [{allowed:false},{role:'manager'},{role:'agent'},{teamRole:'agent'},{userId:'another-office'},{accountUserId:'team'},{email:'davidscarinsurance@gmail.com'},{memberMetadata:{pacificaAccessPaused:true}}]){
   assert.equal(canPreviewWorkspaceTypes({...primary,...denied}),false);
+  assert.equal(isPrimaryWorkspaceOwner({...primary,...denied}),false);
  }
 });
 

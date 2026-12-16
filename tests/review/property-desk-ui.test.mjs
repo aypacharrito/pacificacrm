@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {DeveloperToolsContext} from '../../app/components/DeveloperTools.tsx';
 import PropertyDesk from '../../app/components/PropertyDesk.tsx';
 import {dayPT} from '../../app/lib/property-desk.ts';
 test('daily deals, dated review, no outreach, nested editing and one-per-day selection',async()=>{
@@ -41,5 +42,26 @@ test('daily deals, dated review, no outreach, nested editing and one-per-day sel
   assert.match(host.textContent,/Property review/);
   await click('Cancel');
   assert.ok(paths.every(p=>['/api/crm/properties','/api/crm/properties/feed'].includes(p)));
+ }finally{globalThis.fetch=old;await act(async()=>root.unmount())}
+});
+
+test('property outages show one useful warning without the source diagnostics by default',async()=>{
+ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const host=document.createElement('div'),root=createRoot(host),old=globalThis.fetch;
+ const today=dayPT();
+ const render=enabled=>act(async()=>root.render(React.createElement(DeveloperToolsContext.Provider,{value:enabled},React.createElement(PropertyDesk))));
+ globalThis.fetch=async url=>Response.json(url.endsWith('/feed')?{at:Date.now(),courtOk:false,notices:[],listings:'failed',cachedAt:Date.now(),
+  homes:[{origin:'sample',name:'Example residence',type:'House',kind:'deal',zip:'90001',posted:today,backup:today}]}:{rows:[]});
+ try{
+  await render(false);
+  assert.match(host.textContent,/Some listings may be missing or out of date/);
+  assert.match(host.textContent,/Example residence/);
+  assert.doesNotMatch(host.textContent,/Court index offline|Bedrock|Listing feed unavailable|alternate prospects|successful index/);
+  await render(true);
+  assert.match(host.textContent,/Court index offline/);
+  assert.match(host.textContent,/Bedrock/);
+  await render(false);
+  assert.doesNotMatch(host.textContent,/Court index offline|Bedrock/);
+  assert.match(host.textContent,/Review property/);
  }finally{globalThis.fetch=old;await act(async()=>root.unmount())}
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import {useDeveloperTools} from './DeveloperTools';
 import { useEffect, useRef, useState } from "react";
 import { useDialogFocus } from "../hooks/use-dialog-focus";
 import type { PhoneDevice as Device } from "../lib/telnyx-device";
@@ -36,6 +37,7 @@ export default function PhoneSettings({ ensureDevice, compact = false, onClose }
   compact?: boolean;
   onClose?: () => void;
 }) {
+  const developerTools=useDeveloperTools();
   const dialogRef=useRef<HTMLElement>(null);
   useDialogFocus(dialogRef,compact,onClose);
   const [inputs,setInputs]=useState<AudioChoice[]>([]);
@@ -53,7 +55,7 @@ export default function PhoneSettings({ ensureDevice, compact = false, onClose }
   const [clearVoiceEngine,setClearVoiceEngine]=useState(clearVoiceEngineInfo(defaultAudioPreferences.clearVoiceMode).label);
   const [clearVoiceMetrics,setClearVoiceMetrics]=useState<ClearVoiceMetrics>(emptyMetrics);
   const [testing,setTesting]=useState(false);
-  const [message,setMessage]=useState("Run the connection test, or start Live Monitor to hear the selected microphone instantly.");
+  const [result,setMessage]=useState<string|{summary:string;details:string}>("Run the connection test, or start Live Monitor to hear the selected microphone instantly.");
   const [meter,setMeter]=useState(0);
   const [listening,setListening]=useState<MonitorMode>(null);
   const monitorStreamRef=useRef<MediaStream|null>(null);
@@ -188,13 +190,18 @@ export default function PhoneSettings({ ensureDevice, compact = false, onClose }
     catch(error){stopMonitor();setMessage(`Live monitor: ${microphoneError(error)}`)}
   }
 
+  const message=typeof result==="string"?result:developerTools?result.details:result.summary;
   async function runTest(){
     if(testing)return;setTesting(true);setMessage("Checking microphone, devices, and Pacifica phone connection…");
     try{
       const started=performance.now();const stream=await requestMicrophone(false);await loadDevices(stream);stream.getTracks().forEach(track=>track.stop());
-      const [device,response]=await Promise.all([ensureDevice(),fetch("/api/phone/token",{cache:"no-store"})]);void device;
-      if(!response.ok){const data=await response.json().catch(()=>({})) as {error?:string};throw new Error(data.error||`Token check failed (${response.status})`)}
-      setMessage(`Phone ready · API ${Math.round(performance.now()-started)} ms · microphone recognized · ${clearVoiceEnabled&&clearVoiceSupported?"ClearVoice ready":"native audio ready"}.`);
+      try{
+        const [,response]=await Promise.all([ensureDevice(),fetch("/api/phone/token",{cache:"no-store"})]);
+        if(!response.ok){const data=await response.json().catch(()=>({})) as {error?:string};throw new Error(data.error||`Token check failed (${response.status})`)}
+        setMessage({summary:"Your microphone and calling are ready.",details:`Phone ready · API ${Math.round(performance.now()-started)} ms · microphone recognized · ${clearVoiceEnabled&&clearVoiceSupported?"ClearVoice ready":"native audio ready"}.`});
+      }catch(error){
+        setMessage({summary:"Calling isn’t ready. Check your phone setup.",details:`Test failed: ${microphoneError(error)}`});
+      }
     }catch(error){setMessage(`Test failed: ${microphoneError(error)}`)}finally{setTesting(false)}
   }
 
