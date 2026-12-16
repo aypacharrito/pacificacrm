@@ -1,0 +1,59 @@
+.breakdown {
+  display: grid;
+  gap: 9px;
+  margin: 16px 0 0;
+}
+.breakdown > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+}
+.breakdown dt {
+  color: var(--a-label-2);
+}
+.breakdown dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+}
+.equation {
+  border-top: 1px solid var(--a-fill-hover);
+  margin-top: 15px;
+  padding-top: 12px;
+}
+.field:has(input[aria-invalid="true"]) {
+  color: var(--loss);
+}
+.plot {
+  display: grid;
+  gap: 14px;
+  margin-top: 15px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  font-size: 13px;
+}
+.track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--a-fill);
+}
+.track span {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+}
+.track .zero {
+  z-index: 1;
+  inset-block: -1px;
+  width: 1px;
+  background: var(--a-label-2);
+}
+.net { background: var(--profit); }
+.loss { background: var(--loss); }
+.target { background: var(--a-blue); }

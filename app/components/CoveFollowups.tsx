@@ -332,9 +332,9 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
   const recent = tab === 'today' && (view === 'meetings' || view === 'followups') ?
     byTab('done').filter(row => row.item?.resolution && now - row.item.updatedAt < 86_400_000) : [];
   const empty = tab === 'done' ? 'Finished follow-ups show here for 30 days.' : tab === 'dismissed' ? 'Removed follow-ups stay here for reference.'
-    : tab === 'later' ? 'Nothing set for later.' : view === 'email' ? (state.net?.enabled ? 'No email needs you.' : 'Turn on “What Cove watches” in the sidebar and emails that need you show up here.')
+    : tab === 'later' ? 'Nothing set for later.' : view === 'email' ? (state.net?.enabled ? 'No email needs you.' : 'Enable email in “What Cove watches”.')
     : view === 'meetings' ? 'No more meetings today.' : view === 'calls' ? 'No texts, calls or leads waiting on you.'
-    : 'You’re all caught up. Tell Cove anything, like “remind me to send Dan the Hartford PDF Tuesday”, and it lands here.';
+    : 'You’re all caught up.';
   const tabs: Array<[Tab, string]> = [['today', 'Today'], ['later', 'Later'], ['done', 'Done'], ['dismissed', 'Removed']];
   return <section className="cove-list" aria-labelledby="cove-list-title">
     <header className="cove-list-head"><div><h1 id="cove-list-title">{title}</h1><p>{date}</p></div></header>
