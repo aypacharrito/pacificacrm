@@ -4,7 +4,8 @@ import VoiceDictation from './VoiceDictation';
 import type {Conversation} from '../lib/cove-conversation';
 import {useEffect,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
-import CoveMark from './connected/CoveMark';
+import CoveMark,{setCoveLevel} from './connected/CoveMark';
+import type {AssistantActivity} from './connected/AssistantLauncher';
 import s from './CoveBubble.module.css';
 
 type Control=HTMLInputElement|HTMLSelectElement;
@@ -45,9 +46,9 @@ function plan(text:string,fields:Control[]){
  }
  return edits;
 }
-type Props={view:string;name:string;scope:string;synced:boolean};
+type Props={view:string;name:string;scope:string;synced:boolean;activity?:AssistantActivity};
 const api='/api/ai/studio?area=page';
-export default function CoveBubble({view,name,scope,synced}:Props){
+export default function CoveBubble({view,name,scope,synced,activity}:Props){
  const [open,toggle]=useState(false),[text,write]=useState(''),[message,say]=useState('');
  const [busy,wait]=useState(false),[recording,listen]=useState(false),[offline,warn]=useState(false);
  const [chat,update]=useState<Conversation>({turns:[],generation:''});
@@ -144,7 +145,7 @@ export default function CoveBubble({view,name,scope,synced}:Props){
  return <div className={s.corner} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){if(menu)options(undefined);else close()}}}>
  <button className={s.icon} style={position.icon} type="button" ref={button} aria-expanded={open} aria-label={'Ask '+name+' on this page'}
   title={'Open '+name+' · Drag or use arrow keys to move'} {...position.events}
-  onClick={e=>{if(e.detail&&position.moved.current)return;if(open)close();else toggle(true)}}><CoveMark size={50}/></button>
+  onClick={e=>{if(e.detail&&position.moved.current)return;if(open)close();else toggle(true)}}><CoveMark size={44} open={open} activity={busy?'working':recording?'listening':activity}/></button>
  {open&&<form style={position.panel} aria-label={'Ask '+name} onSubmit={e=>{e.preventDefault();void ask()}}>
  <header><strong>{name}</strong>
  <button type="button" aria-label="Conversation and privacy" aria-expanded={menu==='info'} onClick={()=>options(menu==='info'?undefined:'info')}>ⓘ</button>
@@ -168,7 +169,7 @@ export default function CoveBubble({view,name,scope,synced}:Props){
   onChange={e=>draft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void ask()}}}/>
  <footer>
  {!!fields.length&&!recording&&<button type="button" title="Fill a draft" aria-label="Fill a draft" aria-expanded={menu==='fields'} disabled={busy} onClick={()=>options(menu==='fields'?undefined:'fields')}>+</button>}
- <VoiceDictation compact disabled={busy||text.length>=3000} onActiveChange={listen} onText={words=>{
+ <VoiceDictation compact onLevel={setCoveLevel} disabled={busy||text.length>=3000} onActiveChange={listen} onText={words=>{
    const next=[text.trimEnd(),words].filter(Boolean).join(' ');
    draft(next.slice(0,3000));if(next.length>3000)say('Message trimmed to 3,000 characters. Review before sending.');
    input.current?.focus();

@@ -15,10 +15,10 @@ import PrivateWorkspace from '../../app/dashboard/archon/PrivateWorkspace.tsx';
 async function setup(){
   const dom=new JSDOM('<div id="root"></div>',{url:'https://preview.example.test/dashboard',pretendToBeVisual:true});
   const {window}=dom;
-  const original=Object.fromEntries(['window','document','HTMLElement','Event','KeyboardEvent','requestAnimationFrame','fetch','MediaRecorder','SpeechSynthesisUtterance','speechSynthesis','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,globalThis[key]]));
+  const original=Object.fromEntries(['window','document','HTMLElement','Event','KeyboardEvent','requestAnimationFrame','cancelAnimationFrame','fetch','MediaRecorder','SpeechSynthesisUtterance','speechSynthesis','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,globalThis[key]]));
   const navigatorDescriptor=Object.getOwnPropertyDescriptor(globalThis,'navigator');
   Object.assign(globalThis,{window,document:window.document,HTMLElement:window.HTMLElement,Event:window.Event,
-    KeyboardEvent:window.KeyboardEvent,requestAnimationFrame:window.requestAnimationFrame.bind(window),IS_REACT_ACT_ENVIRONMENT:true});
+    KeyboardEvent:window.KeyboardEvent,requestAnimationFrame:window.requestAnimationFrame.bind(window),cancelAnimationFrame:window.cancelAnimationFrame.bind(window),IS_REACT_ACT_ENVIRONMENT:true});
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:window.navigator});
   const root=createRoot(document.getElementById('root'));
   return {
@@ -206,14 +206,38 @@ for (const {browser, supportedType, blobType, filename} of [
       leads: [{id: 5, name: 'Taylor', phone: '8185550105', smsConsent: true}], recentCalls: [],
       onActivity(){}, onApply(){}, onCreateLead(){}, onOpen(){}, onCall(){}};
     try {
-      const assistant = callBusy => React.createElement(AssistantLauncher, {
-        open: true, activity: 'idle', onOpen(){}, onClose(){}, away: false, blocked: false,
-      }, React.createElement(AiCommandCenter, {...props, callBusy}));
+      function VoiceAssistant({callBusy}) {
+        const [activity,onActivity]=useState('idle');
+        return React.createElement(AssistantLauncher, {
+          open: true, activity, onOpen(){}, onClose(){}, away: false, blocked: false,
+        }, React.createElement(AiCommandCenter, {...props, callBusy, onActivity}));
+      }
+      const assistant = callBusy => React.createElement(VoiceAssistant,{callBusy});
+      let sample=128, frame;
+      if (browser==='Android Chrome') {
+        globalThis.requestAnimationFrame=callback=>{frame=callback;return 1};
+        ui.window.AudioContext=class {
+          createAnalyser(){return {getByteTimeDomainData(buffer){buffer.fill(sample)}}}
+          createMediaStreamSource(){return {connect(){}}}
+          async close(){}
+        };
+      }
       await ui.render(assistant(false));
       assert.equal(document.getElementById('assistant-label').textContent, 'Cove');
       await act(async () => button('Voice input').click());
       assert.equal(button('Send to Cove').disabled, true);
+      const mark=document.querySelector('#pacifica-assistant [data-cove-mark]');
+      assert.equal(mark.dataset.coveActivity,'listening');
+      if (browser==='Android Chrome') {
+        frame(60);
+        assert.equal(mark.style.getPropertyValue('--cove-level'),'0');
+        sample=170;
+        frame(120);
+        assert.ok(Number(mark.style.getPropertyValue('--cove-level'))>0.8);
+      }
       await act(async () => button('Finish recording').click());
+      assert.equal(mark.style.getPropertyValue('--cove-level'),'');
+      assert.equal(mark.dataset.coveActivity,'idle');
       assert.equal(stops, 1);
       assert.deepEqual(requests.map(request => request.path), ['/api/ai/transcribe']);
       const audio = requests[0].body.get('audio');
@@ -234,6 +258,7 @@ for (const {browser, supportedType, blobType, filename} of [
       await act(async () => button('Read aloud').click());
       assert.deepEqual(spoken, [document.querySelector('.ai-assistant-message p').textContent]);
       assert.ok(button('Stop playback'));
+      assert.equal(mark.dataset.coveActivity,'speaking');
       await act(async () => button('Voice input').click());
       assert.equal(playbackStops, 1);
       assert.ok(button('Finish recording'));

@@ -9,7 +9,8 @@
 .corner button:disabled{opacity:.48}
 .corner header button,.corner footer>button,.history button{display:grid;place-items:center;min-width:38px;min-height:38px;padding:0;border-radius:50%;color:inherit;background:transparent;border:0;font:20px/1 system-ui}
 .corner button.icon,.corner button.icon:hover,.corner button.icon:active{display:grid;place-items:center;width:52px;height:52px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;touch-action:none;user-select:none;cursor:grab;-webkit-app-region:no-drag}
-.icon svg{pointer-events:none;filter:drop-shadow(0 3px 5px #0c3a5850)}
+.icon svg{pointer-events:none;color:#087687;filter:drop-shadow(0 1px 3px #ffffffb0)}
+:global(html[data-theme=dark]) .icon svg{color:#8ceadd;filter:drop-shadow(0 2px 4px #06141b)}
 .corner button.icon:active{cursor:grabbing}
 .corner button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .corner footer>button:first-child:not([type=submit]){margin-right:auto}
