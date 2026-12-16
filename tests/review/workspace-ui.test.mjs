@@ -94,6 +94,7 @@ test('Cove opens as an integrated navigation page with follow-ups and a composer
   assert.equal(dialog.querySelector('button[aria-label="Close Cove"]'),null);
   assert.equal(document.querySelector('.workspace > .topbar [data-cove-mark]').dataset.coveFace,'true');
   assert.equal(nav.querySelector('[data-cove-mark]').dataset.coveFace,'true');
+  assert.equal(document.querySelector('button[aria-label="Ask Cove on this page"]'),null,'the full page already has a mark and its Send button must stay clear');
   assert.equal(document.querySelectorAll('#cove-page-title').length,1);
   assert.equal(dialog.querySelector('#cove-page-title'),null);
   await act(async()=>document.querySelector('.sidebar nav button[aria-label="Today"]').click());
