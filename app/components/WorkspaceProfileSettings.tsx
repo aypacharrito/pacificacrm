@@ -2,7 +2,7 @@
 
 import {useState} from "react";
 import {COVE_INSTRUCTIONS_MAX, type WorkspaceProfile} from "../lib/workspace-profile";
-import WorkspaceGallery from "./WorkspaceGallery";
+import WorkspaceGallery, {type PreviewType} from "./WorkspaceGallery";
 import {industryLabels} from "../lib/business-context";
 
 function ListInput({values,onChange,placeholder}:{values:string[];onChange:(values:string[])=>void;placeholder:string}){
@@ -10,12 +10,12 @@ function ListInput({values,onChange,placeholder}:{values:string[];onChange:(valu
   return <input value={draft??values.join(", ")} placeholder={placeholder} onFocus={event=>setDraft(event.target.value)} onChange={event=>{setDraft(event.target.value);onChange(event.target.value.split(",").map(value=>value.trim()).filter(Boolean))}} onBlur={()=>setDraft(null)}/>;
 }
 
-export default function WorkspaceProfileSettings({profile,onChange,gallery=false}:{gallery?:boolean;profile:WorkspaceProfile;onChange:(profile:WorkspaceProfile)=>void}){
+export default function WorkspaceProfileSettings({profile,onChange,onPreview}:{onPreview?:(type:PreviewType)=>void;profile:WorkspaceProfile;onChange:(profile:WorkspaceProfile)=>void}){
   function update(patch:Partial<WorkspaceProfile>){onChange({...profile,...patch})}
   return <section className="workspace-profile-settings">
     <header><div><span>{profile.businessTypeLabel||industryLabels[profile.industry]}</span><h2>{profile.businessName||"Account profile"}</h2></div></header>
 
-    {gallery&&<WorkspaceGallery/>}
+    {onPreview&&<WorkspaceGallery select={onPreview}/>}
     <div className="workspace-profile-fields">
       <label>Industry<select value={profile.industry} onChange={event=>{const industry=event.target.value as WorkspaceProfile["industry"];update({industry,businessTypeLabel:industryLabels[industry],mode:industry==="insurance"?"insurance":"sales"})}}>{Object.entries(industryLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       <label>Representative name<input value={profile.agentName} onChange={event=>update({agentName:event.target.value})} placeholder="David"/></label>

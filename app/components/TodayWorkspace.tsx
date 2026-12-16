@@ -13,7 +13,7 @@ type Source = {name:string; count:number; cost:number; appointments:number};
 type Props = ReminderInspector & {
   leads:TodayLead[]; assistantName:string; isOwner?:boolean;
   onOpen:(id:number)=>void; onCall:(id:number)=>void; onImport:()=>void; onAdd:()=>void;
-  onAssistant:()=>void; onAssistantIntent:()=>void; cacheScope?:string;
+  onAssistant:()=>void; onAssistantIntent:()=>void; cacheScope?:string; sampleTasks?:React.ReactNode;
 };
 
 const day = 24 * 60 * 60 * 1000;
@@ -43,7 +43,7 @@ function overview(leads:TodayLead[], now:number) {
   };
 }
 
-export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwner,assistantName,onAssistant,onAssistantIntent,selectedLeadId,inspectorHost,cacheScope}:Props) {
+export default function TodayWorkspace({sampleTasks,leads,onOpen,onCall,onImport,onAdd,isOwner,assistantName,onAssistant,onAssistantIntent,selectedLeadId,inspectorHost,cacheScope}:Props) {
   const {language,t} = useLanguage();
   const dateFormat = useMemo(()=>new Intl.DateTimeFormat(language,{weekday:"long",month:"long",day:"numeric"}),[language]);
   const [now,setNow] = useState(Date.now);
@@ -68,12 +68,12 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
       {metrics.map(([label,count])=><div key={label}><dt>{t(label)}</dt><dd>{count.toLocaleString(language)}</dd></div>)}
     </dl>
     <div className="day-split">
-      <NoteReminders leads={leads} onOpen={onOpen} selectedLeadId={selectedLeadId} inspectorHost={inspectorHost} cacheScope={cacheScope}/>
+      {sampleTasks??<NoteReminders leads={leads} onOpen={onOpen} selectedLeadId={selectedLeadId} inspectorHost={inspectorHost} cacheScope={cacheScope}/>}
       <aside className="day-secondary">
         <section className="day-tools" aria-label="Contact actions">
-          <button type="button" onClick={onAdd}><span><Icon name="plus"/></span>{t("New lead")}</button>
-          <button type="button" onClick={onImport}><span><Icon name="upload"/></span>{t("Import contacts")}</button>
-          <AttachmentReview leads={leads}/>
+          <button type="button" disabled={!!sampleTasks} onClick={onAdd}><span><Icon name="plus"/></span>{t("New lead")}</button>
+          <button type="button" disabled={!!sampleTasks} onClick={onImport}><span><Icon name="upload"/></span>{t("Import contacts")}</button>
+          {!sampleTasks&&<AttachmentReview leads={leads}/>}
         </section>
         <section className="day-sources" aria-labelledby="day-sources-title">
           <header className="day-section-heading"><h2 id="day-sources-title">{t("Lead sources")}</h2></header>
@@ -83,7 +83,7 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
           </article>)}
           {!sources.length&&<p className="day-empty">{t("Sources appear when you add a lead.")}</p>}
         </section>
-        {isOwner&&<GmailTriagePanel today/>}
+        {isOwner&&!sampleTasks&&<GmailTriagePanel today/>}
       </aside>
     </div>
     <section className="day-queue" aria-labelledby="day-queue-title">
@@ -98,7 +98,7 @@ export default function TodayWorkspace({leads,onOpen,onCall,onImport,onAdd,isOwn
             <span><strong data-contact-label="">{name}</strong><small>{[lead.product,lead.source].filter(Boolean).join(" · ")}</small></span>
           </button>
           <span className="day-reason" title={priority.detail}>{priority.reason}</span>
-          <button className="day-call" type="button" aria-label={"Call "+lead.name} onClick={()=>onCall(lead.id)}><Icon name="dial"/></button>
+          <button className="day-call" type="button" disabled={!!sampleTasks} aria-label={"Call "+lead.name} onClick={()=>onCall(lead.id)}><Icon name="dial"/></button>
         </article>;
       })}
       {!ranked.length&&<p className="day-empty">{t("Your queue is clear.")}</p>}

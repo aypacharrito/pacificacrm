@@ -605,8 +605,12 @@ export default function FinanceDesk({
   admin,
   brand,
   previewBook,
+  onSampleChange,
+  sampleState,
 }: {
+  sampleState?: Book;
   previewBook?: Book;
+  onSampleChange?: (book?: Book) => void;
   workspace: string;
   entry: string;
   admin: boolean;
@@ -625,7 +629,7 @@ export default function FinanceDesk({
       } as Record<string, string>
     )[entry],
   );
-  const [book, update] = useState<Book | undefined>(previewBook),
+  const [book, update] = useState<Book | undefined>(sampleState ?? previewBook),
     [directory, sources] = useState<Source[]>([]),
     [busy, wait] = useState(!previewBook),
     [error, fail] = useState(''),
@@ -635,6 +639,7 @@ export default function FinanceDesk({
   const load = useCallback(
     async (signal?: AbortSignal) => {
       if (previewBook) {
+        onSampleChange?.();
         update(previewBook);
         search('');
         select(0);
@@ -671,7 +676,7 @@ export default function FinanceDesk({
         if (!signal?.aborted) wait(false);
       }
     },
-    [workspace, previewBook],
+    [workspace, previewBook, onSampleChange],
   );
   useEffect(() => {
     if (previewBook) return;
@@ -693,6 +698,7 @@ export default function FinanceDesk({
       try {
         const sample = applySampleCommand(book, command, d?.id);
         update(sample);
+        onSampleChange?.(sample);
         if (command.action === 'new') choose(sample.deals[0].id);
         fail('');
         if (next) go(next);

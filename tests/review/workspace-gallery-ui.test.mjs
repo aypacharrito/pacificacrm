@@ -8,6 +8,7 @@ import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
 
 async function setup(t){
   globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+  for(const key of ['HTMLElement','HTMLSelectElement','Element','requestAnimationFrame','cancelAnimationFrame'])globalThis[key]=window[key];
   const host=document.createElement('div');
   document.body.append(host);
   const root=createRoot(host);
@@ -26,13 +27,17 @@ async function setup(t){
 
 test('the workspace profile only offers the built previews with the server grant',async t=>{
   const {host,render}=await setup(t);
-  const show=gallery=>render(React.createElement(WorkspaceProfileSettings,{profile:defaultWorkspaceProfile,onChange:()=>assert.fail('Preview changed the profile'),gallery}));
+  let choice;
+  const show=gallery=>render(React.createElement(WorkspaceProfileSettings,{profile:defaultWorkspaceProfile,onChange:()=>assert.fail('Preview changed the profile'),onPreview:gallery?type=>{choice=type}:undefined}));
   await show(false);
   assert.equal(host.querySelector('[aria-label="Workspace previews"]'),null);
   await show(true);
   const gallery=host.querySelector('[aria-label="Workspace previews"]');
   assert.match(gallery.textContent,/3 types/);
   assert.equal(gallery.querySelectorAll('button').length,3);
+  await act(async()=>gallery.querySelector('[data-preview="tax"]').click());
+  assert.equal(choice,'tax');
+  assert.equal(document.querySelector('dialog'),null);
   for(const title of ['Tax preparation','Legal office','Dealership'])assert.ok(gallery.textContent.includes(title));
 });
 
@@ -40,20 +45,36 @@ test('tax and legal examples have read-only files, sample balances, and their ow
   const {host,render,click}=await setup(t);
   for(const type of ['tax','legal']){
     await render(React.createElement(WorkspaceExample,{key:type,type}));
-    const drawer=host.querySelector('aside');
+    assert.ok(host.querySelector('main.app-shell[data-view="clients"] .sidebar'));
+    assert.ok(host.querySelector('.mobile-navigation'));
+    assert.equal(host.querySelector('dialog,.drawer-backdrop'),null);
+    assert.doesNotMatch(host.querySelector('.sidebar').textContent,/Quoter|Miner|Accounts & trials/);
+    await click('Sofia Rivera');
+    const drawer=host.querySelector('.contact-drawer');
     assert.match(drawer.textContent,type==='tax'?/Federal worksheet/:/Immigration court/);
     assert.ok(drawer.querySelector('fieldset:disabled'));
     await click('Balance');
     assert.match(drawer.textContent,/Office fees outstanding/);
     assert.match(drawer.textContent,type==='tax'?/450\.00/:/1,050\.00/);
+    await act(async()=>drawer.querySelector('button[aria-label="Close contact"]').click());
     await click('Jordan Ellis');
-    assert.match(host.querySelector('aside').textContent,/Jordan Ellis/);
+    assert.match(host.querySelector('.contact-drawer').textContent,/Jordan Ellis/);
+    await act(async()=>host.querySelector('button[aria-label="Close contact"]').click());
+    await click('Calendar');
+    assert.ok(host.querySelector('[data-calendar-toolbar]'));
+    await click('Today');
+    assert.ok(host.querySelector('.daybook'));
+    await click('Clients');
   }
 });
 
 test('dealership stock, deals and financing can be explored without a live workspace',async t=>{
   const {host,render,click}=await setup(t);
-  await render(React.createElement(WorkspaceExample,{type:'automotive'}));
+  let changed,exited=false;
+  await render(React.createElement(WorkspaceExample,{type:'automotive',change:t=>{changed=t},exit:()=>{exited=true}}));
+  assert.ok(host.querySelector('main.app-shell[data-view="leads"] .crm-view'));
+  assert.match(host.querySelector('.sidebar').textContent,/Customers/);
+  await click('Inventory');
   assert.match(host.textContent,/Start deal/);
   await click('Applications');
   assert.equal(host.querySelectorAll('.pf-case').length,3);
@@ -63,10 +84,15 @@ test('dealership stock, deals and financing can be explored without a live works
   await click('Inventory');
   await click('Start deal');
   await click('Create application');
-  await click('Applications');
+  await click('Deals');
   assert.equal(host.querySelectorAll('.pf-case').length,4);
   await click('Reset sample');
   assert.match(host.textContent,/Start deal/);
   await click('Applications');
   assert.equal(host.querySelectorAll('.pf-case').length,3);
+  const selector=host.querySelector('.topbar select');
+  await act(async()=>{selector.value='legal';selector.dispatchEvent(new window.Event('change',{bubbles:true}))});
+  assert.equal(changed,'legal');
+  await click('Back to my workspace');
+  assert.equal(exited,true);
 });
