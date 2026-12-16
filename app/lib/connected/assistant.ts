@@ -56,7 +56,7 @@ export async function answerConnected(owner: Owner, intent: Intent): Promise<{su
         href: '/dashboard?calendar=1&day=' + first + '&appointment=' + encodeURIComponent(item.id), at: item.allDayDate || item.dueAt})),
     ].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 12);
     return {summary: sources.length ? 'Here’s your calendar for ' + first + ' (' + timezone + ').' : 'No events were found for ' + first + ' (' + timezone + ').',
-      sources, notice: result.errors.length ? 'Some calendars could not be checked. ' + result.errors.slice(0, 3).join(' ') : undefined};
+      sources, notice: result.errors.length ? 'Some calendars couldn’t be checked. Events may be missing.' : undefined};
   }
   const prefs = await selectedPreferences(owner);
   const result = await inbox(owner, {view: intent === 'starred' ? 'starred' : 'all', after: Date.now() - (intent === 'carrier' ? 14 : 30) * 86_400_000,
@@ -66,8 +66,10 @@ export async function answerConnected(owner: Owner, intent: Intent): Promise<{su
   return {
     summary: rows.length ? intent === 'starred' ? 'I found starred, unread messages in your selected accounts that may need a reply.'
       : 'I found these possible carrier follow-ups in your selected accounts.' : 'I found no matching messages in the accounts and dates checked.',
-    notice: result.next || result.coverage.some(row => row.status !== 'searched')
-      ? 'Results are partial. Connected mail shows search coverage and older messages.' : undefined,
+    notice: result.coverage.some(row => row.status === 'unavailable')
+      ? 'Some accounts couldn’t be checked. Messages may be missing.'
+      : result.next || result.coverage.some(row => row.status !== 'searched')
+        ? 'There may be more messages. Open Email to see older mail.' : undefined,
     sources: rows.slice(0, 8).map(row => ({label: row.subject || '(No subject)',
       detail: new Date(row.at).toLocaleDateString() + ' · ' + row.sender + ' · ' + row.account, href: mailLink(row.source)})),
   };

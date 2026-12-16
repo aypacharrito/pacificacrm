@@ -33,7 +33,7 @@ export default function ConnectedCalendarChoices({accounts, focus, pending, onFo
             onChange={event => onChange(account, calendar, visible, event.target.value)}/>
         </div>;
       })}
-      {!account.calendars.length && <p>Discovery pending. Check account status in Settings.</p>}
+      {!account.calendars.length && <p>No calendars found yet. Check your connection in Settings.</p>}
     </section>)}
     {onSettings && <button type="button" onClick={onSettings}>Manage accounts</button>}
   </details>;

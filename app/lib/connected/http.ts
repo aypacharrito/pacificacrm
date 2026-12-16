@@ -30,7 +30,7 @@ export const fail = (error: unknown) => {
     stack: error instanceof Error ? error.stack?.split('\n').slice(0, 4).join(' | ') : undefined,
   });
   if (error instanceof WorkspaceLoadError)
-    return json({error: 'Connected accounts could not reach Pacifica storage (' + error.code + '). Try again shortly.'}, 503);
+    return json({error: 'Connected accounts are temporarily unavailable. Try again shortly.'}, 503);
   return json({error: 'Connected accounts could not complete this request. Try again shortly.'}, 503);
 };
 export async function objectBody(request: Request): Promise<Record<string, unknown>> {

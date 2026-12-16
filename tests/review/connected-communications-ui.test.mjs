@@ -7,6 +7,9 @@ import AssistantLauncher from '../../app/components/connected/AssistantLauncher.
 import VoiceDictation from '../../app/components/VoiceDictation.tsx';
 import AiCommandCenter from '../../app/components/AiCommandCenter.tsx';
 import {defaultWorkspaceProfile} from '../../app/lib/workspace-profile.ts';
+import {DeveloperToolsContext} from '../../app/components/DeveloperTools.tsx';
+import MinerStudio from '../../app/components/MinerStudio.tsx';
+import CloudAutomationStatus from '../../app/components/CloudAutomationStatus.tsx';
 import ConnectedMail from '../../app/components/connected/ConnectedMail.tsx';
 import CarrierWorkspace from '../../app/components/CarrierWorkspace.tsx';
 import {saveWorksheet,worksheetFields,worksheetSummary} from '../../app/lib/auto-worksheet.ts';
@@ -122,6 +125,94 @@ test('connected mail starts Starred, saves the chosen view and opens an unread m
     assert.match(message.textContent,/Unread/);
     assert.equal(requests.filter(request=>request.method==='POST').length,1);
   }finally{await ui.close();}
+});
+
+test('Email hides search reports for two mailboxes, including after a developer turns them off',async()=>{
+  const ui=await setup();
+  const accounts=['work','office'].map(id=>({id,provider:'google',email:id+'@example.test',enabled:{mail:true},actions:[],folders:[]}));
+  const preferences={view:'inbox',selected:accounts.map(a=>a.id)};
+  let lookups=0;
+  globalThis.fetch=async path=>{
+    if(path==='/api/connected/accounts')return Response.json({accounts,preferences,providers:{storage:true}});
+    lookups++;
+    return Response.json({rows:[],coverage:accounts.map(a=>({connection:a.id,account:a.email,status:'searched'}))});
+  };
+  const render=enabled=>ui.render(React.createElement(DeveloperToolsContext.Provider,{value:enabled},React.createElement(ConnectedMail,{onSettings(){}})));
+  try{
+    await render(false);
+    assert.match(document.body.textContent,/2 selected accounts/);
+    assert.doesNotMatch(document.body.textContent,/Search coverage|Searched|No mapping|Updates sources/);
+    const loaded=lookups;
+    await render(true);
+    const summary=[...document.querySelectorAll('summary')].find(s=>s.textContent==='Search coverage');
+    assert.ok(summary);
+    summary.click();
+    assert.equal(summary.parentElement.querySelectorAll('li').length,2);
+    await render(false);
+    assert.equal(summary.isConnected,false);
+    assert.equal(lookups,loaded);
+    assert.ok(button('Filters'));
+    assert.ok(button('Inbox'));
+  }finally{await ui.close()}
+});
+
+test('Email keeps partial results, actionable folder setup and outage warnings without diagnostic reasons',async()=>{
+  const ui=await setup();
+  let opened=0;
+  const accounts=['work','office'].map((id,i)=>({id,provider:i?'microsoft':'google',email:id+'@example.test',enabled:{mail:true},actions:[],folders:[]}));
+  const preferences={view:'inbox',selected:[]};
+  let outage=false;
+  globalThis.fetch=async(path,opts)=>{
+    if(path==='/api/connected/accounts')return Response.json(opts?.method==='POST'?JSON.parse(opts.body):{accounts,preferences,providers:{storage:true}});
+    return Response.json({rows:outage?[]:[{id:'1',source:'signed',account:'work@example.test',sender:'Test',subject:'Renewal reminder',at:Date.now(),connection:'work',preview:'Reminder'}],
+      coverage:accounts.map((a,i)=>({connection:a.id,account:a.email,status:i||outage?'unavailable':'searched',reason:'Debug trace'}))});
+  };
+  const render=enabled=>ui.render(React.createElement(DeveloperToolsContext.Provider,{value:enabled},React.createElement(ConnectedMail,{onSettings(){opened++}})));
+  try{
+    await render(false);
+    assert.match(document.body.textContent,/Messages may be missing/);
+    assert.match(document.body.textContent,/Renewal reminder/);
+    await act(async()=>button('Updates').click());
+    assert.doesNotMatch(document.body.textContent,/Debug trace|Search coverage|No mapping|Updates sources/);
+    await act(async()=>button('Choose folder').click());
+    assert.equal(opened,1);
+    await render(true);
+    assert.match(document.body.textContent,/Updates sources/);
+    assert.match(document.body.textContent,/Debug trace/);
+    await render(false);
+    outage=true;
+    await act(async()=>button('Inbox').click());
+    assert.match(document.body.textContent,/Couldn’t load mail/);
+    assert.doesNotMatch(document.body.textContent,/No messages in this view|Search coverage|Debug trace|Renewal reminder/);
+    outage=false;
+    await act(async()=>button('Retry').click());
+    assert.match(document.body.textContent,/Renewal reminder/);
+    assert.doesNotMatch(document.body.textContent,/Couldn’t load mail|Debug trace/);
+  }finally{await ui.close()}
+});
+
+test('Miner and follow-ups keep actionable warnings when source and scheduler diagnostics are hidden',async()=>{
+  const ui=await setup();
+  globalThis.fetch=async(path,options)=>{
+    if(path==='/api/automation/run')return Response.json({healthy:false,serverSchedule:'Scheduler v4',attention:[{leadId:1,name:'Taylor',channel:'SMS',error:'Service diagnostic'}]});
+    if(options?.method==='POST')return Response.json({records:[],partial:true,sourceStatus:[{available:false,name:'Source diagnostic',count:0}]});
+    return Response.json({prospects:[],campaigns:[],searches:[],inquiries:[]});
+  };
+  const render=enabled=>ui.render(React.createElement(DeveloperToolsContext.Provider,{value:enabled},React.createElement(MinerStudio),React.createElement(CloudAutomationStatus)));
+  try{
+    await render(false);
+    await act(idle);
+    await act(async()=>document.querySelector('.miner-card form').dispatchEvent(new ui.window.Event('submit',{bubbles:true,cancelable:true})));
+    assert.match(document.body.textContent,/Results may be incomplete/);
+    assert.match(document.body.textContent,/Taylor · SMS/);
+    assert.doesNotMatch(document.body.textContent,/Scheduler v4|diagnostic|sources searched/);
+    await render(true);
+    assert.match(document.body.textContent,/Scheduler v4/);
+    assert.match(document.body.textContent,/Source diagnostic/);
+    assert.match(document.body.textContent,/Service diagnostic/);
+    await render(false);
+    assert.doesNotMatch(document.body.textContent,/Scheduler v4|diagnostic|sources searched/);
+  }finally{await ui.close()}
 });
 
 test('the floating assistant keeps its session and releases the microphone on Escape',async()=>{

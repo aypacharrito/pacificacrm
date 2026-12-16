@@ -1,4 +1,5 @@
 'use client';
+import {serviceNotice,useDeveloperTools} from './DeveloperTools';
 import {useLanguage} from "./LanguageProvider";
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {CaseEntry} from '../lib/client-cases';
@@ -31,6 +32,7 @@ const label=(kind:Entry['kind'])=>kind==='payment'?'Payment':kind==='task'?'Toda
 const blank=(date=new Date())=>({allDayDate:'',id:'',leadId:'0',kind:'appointment',title:'',dueAt:dateKey(date)+'T09:00',amount:'',durationMinutes:30,staffReminderMinutes:15,reminder:false,reminderAt:''});
 
 export default function OfficeDesk({sampleItems,caseDates,onOpenCase,leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday,cacheScope='',visible:visibleTab=true}:{sampleItems?:OfficeItem[];caseDates?:CaseEntry[];onOpenCase?:(leadId:number,id:string)=>void;cacheScope?:string;visible?:boolean;workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
+  const developerTools = useDeveloperTools();
  const {t,language}=useLanguage();
  const weekdays=Array.from({length:7},(_,i)=>new Date(2026,0,4+i).toLocaleDateString(language,{weekday:"short"}));
  // Last calendar this person saw on this device: shown at once, replaced when the live copy arrives.
@@ -167,8 +169,8 @@ export default function OfficeDesk({sampleItems,caseDates,onOpenCase,leads,profi
     <footer className={styles.wide}><button type="button" disabled={busy} onClick={()=>setEditor(false)}>Cancel</button><button className={styles.primary} disabled={busy}>{busy?'Saving…':form.id?'Save changes':'Save to calendar'}</button></footer>
    </form>}<p role="status">{message}</p>
   </div></div>}
-  {calendarNotice&&<p role="status" className={styles.status}>{calendarNotice}</p>}
-  {externalMessage&&<p role="status" className={styles.status}>{externalMessage}</p>}
+  {calendarNotice&&<p role="status" className={styles.status}>{serviceNotice(calendarNotice,developerTools,'Some calendar events may be missing. Check your accounts in Settings.')}</p>}
+  {externalMessage&&<p role="status" className={styles.status}>{serviceNotice(externalMessage,developerTools,'Some calendars couldn’t be checked. Check your connections in Calendar settings.')}</p>}
   {!editor&&!settings&&message&&<p role="status" className={styles.status}>{message}</p>}
  </section>;
 }

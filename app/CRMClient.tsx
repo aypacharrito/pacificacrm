@@ -22,7 +22,7 @@ import GmailTriagePanel from "./components/GmailTriagePanel";
 import {ConnectedHealth} from "./components/connected/ConnectedAccounts";
 import CovePage,{CoveHeading} from './components/connected/CovePage';
 import {defaultAssistantName,type AssistantActivity} from "./components/connected/AssistantLauncher";
-import {DeveloperSwitch,DeveloperToolsContext,useDeveloperPreference} from "./components/DeveloperTools";
+import {DeveloperSwitch,DeveloperToolsContext,serviceNotice,useDeveloperPreference} from "./components/DeveloperTools";
 import CoveBubble from "./components/CoveBubble";
 import CoveMark from "./components/connected/CoveMark";
 import type {CarrierRequest} from "./components/CarrierWorkspace";
@@ -322,7 +322,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [contactPage,setContactPage]=useState({key:"",page:0});
   const [phoneReady,setPhoneReady]=useState(false);
   const [phoneDetail,setPhoneStatus]=useState("Checking phone setup…");
-  const phoneStatus=!developerTools&&phoneDetail==="Secure API key still needed"?"Calling setup incomplete":phoneDetail;
+  const phoneStatus=serviceNotice(phoneDetail,developerTools,"Calling isn’t ready. Check your phone settings.");
   const [muted,setMuted]=useState(false);
 
   const [dtmfDisplay,setDtmfDisplay]=useState("");

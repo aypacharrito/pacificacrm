@@ -13,7 +13,7 @@ export function cleanMinerState(value:unknown):MinerState{
  return {campaigns:Array.isArray(v.campaigns)?v.campaigns.filter(x=>x&&typeof x.id==='string'&&isLeadKind(x.kind)&&typeof x.name==='string').slice(-100):[],inquiries:Array.isArray(v.inquiries)?v.inquiries.filter(x=>x&&typeof x.id==='string'&&isLeadKind(x.kind)&&typeof x.name==='string').slice(-1000):[],searches:Array.isArray(v.searches)?v.searches.filter(x=>x&&typeof x.id==='string'&&isLeadKind(x.kind)&&minerSources.some(s=>s.id===x.source&&s.kinds.includes(x.kind))&&/^\d{5}$/.test(x.zip)).slice(0,12):[]};
 }
 export const minerSources:{id:MinerSource;name:string;kinds:LeadKind[];detail:string}[]=[
- {id:'all',name:'All available sources',kinds:['auto','home','commercial','real-estate'],detail:'Searches this category’s sources together. Each result keeps its origin; unavailable sources are reported separately.'},
+ {id:'all',name:'All available sources',kinds:['auto','home','commercial','real-estate'],detail:'Search across this category. Each record includes its source.'},
  {id:'permits',name:'LA residential building permits',kinds:['home','real-estate'],detail:'Issued permits from 2020 onward: renovations, additions and construction. A permit is a property signal, not an insurance request.'},
  {id:'occupancy',name:'LA certificates of occupancy',kinds:['home','real-estate'],detail:'Residential completion records. Occupancy dates do not establish ownership, contact permission or policy renewal dates.'},
  {id:'roof-solar',name:'LA roof, solar and ADU projects',kinds:['home','real-estate'],detail:'Home improvements that may warrant a coverage review. Verify project completion and underwriting details with the customer.'},

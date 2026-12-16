@@ -38,6 +38,7 @@ function syncLabel(account: AccountRow) {
 }
 
 export function ConnectedHealth({onSettings}: {onSettings: () => void}) {
+  const developerTools = useDeveloperTools();
   const [state, setState] = useState<AccountOverview | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -53,7 +54,7 @@ export function ConnectedHealth({onSettings}: {onSettings: () => void}) {
     <header><h3>Connected mail and calendars</h3><button type="button" onClick={onSettings}>Manage accounts</button></header>
     {error ? <p role="status">{error}</p> : !state ? <p role="status">Checking accounts…</p> : !state.accounts.length ? <p>No personal accounts connected.</p> :
       <ul>{state.accounts.map(account => <li key={account.id}><b>{account.email}</b><span>{stateLabel[account.state]}</span>
-        <small>{syncLabel(account)}</small></li>)}</ul>}
+        {developerTools && <small>{syncLabel(account)}</small>}</li>)}</ul>}
   </section>;
 }
 
@@ -185,7 +186,7 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {state?.legacy?.filter(provider => choices.includes(provider) && (!selection || selection.provider === provider)).map(provider => <div className={styles.legacy} key={provider}>
-      <p>Your existing {providerNames[provider]} calendar sync target is available in Calendar settings. Connect it here to grant personal calendar access.</p>
+      <p>Your existing {providerNames[provider]} calendar is available in Calendar settings. Connect it here to grant personal calendar access.</p>
       <button type="button" disabled={!configured?.[provider] || Boolean(busy)} onClick={() => begin(provider)}>Connect {providerNames[provider]} calendar</button>
     </div>)}
     {attempt && (mailReady || calendarReady) && <form autoComplete="off" onSubmit={connect} className={styles.connectForm}>
@@ -210,10 +211,10 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
     <div className={styles.accountList}>{accounts.slice(0, shown).map(account =>
       <article className={styles.account} key={account.id}>
         <header><span className={styles.providerBadge} data-provider={account.provider}>{providerInitial[account.provider]}</span><div><h3>{account.name || account.email}</h3>
-          <p>{account.email} · {providerNames[account.provider]}</p></div><span className={styles.statusPill} data-state={account.state}>{stateLabel[account.state]}</span></header>
+          <p>{account.name && account.name !== account.email && account.email + ' · '}{providerNames[account.provider]}</p></div><span className={styles.statusPill} data-state={account.state}>{stateLabel[account.state]}</span></header>
         <p>{[account.enabled.mail && 'Mail', account.enabled.calendar && 'Calendar', account.enabled.mailWrite && 'Mailbox actions'].filter(Boolean).join(' · ')}</p>
-        <small>{syncLabel(account)}
-          {account.retryAt && account.retryAt > Date.now() ? ' · Retry after ' + new Date(account.retryAt).toLocaleTimeString() : ''}</small>
+        {developerTools && <small>{syncLabel(account)}</small>}
+        {account.retryAt && account.retryAt > Date.now() ? <small>Retry after {new Date(account.retryAt).toLocaleTimeString()}</small> : null}
         <div className={styles.buttons}><button type="button" disabled={Boolean(busy) || account.state === 'reconnect'} onClick={() => void update(account, 'sync')}>{busy === account.id ? 'Working…' : 'Sync now'}</button>
           {selection && available && !account.enabled[selection.service] && <button type="button" disabled={Boolean(busy)}
             onClick={() => begin(account.provider, account, selection.service)}>Add {selection.service} access</button>}
@@ -226,9 +227,9 @@ export default function ConnectedAccounts({callback, selection, overview, onClos
               service === 'calendar' && !account.enabled.mail && account.enabled.calendar}
               onChange={event => void update(account, 'options', {services: {...account.enabled, [service]: event.target.checked}})}/>
               {{mail: 'Mail', calendar: 'Calendar', mailWrite: 'Mailbox actions'}[service]}</label>)}</div>
-          {account.provider !== 'google' && account.enabled.mail && <label className={styles.mapping}>Updates mapping
+          {account.provider !== 'google' && account.enabled.mail && <label className={styles.mapping}>Updates folder
             <select value={account.updates || ''} disabled={Boolean(busy)} onChange={event => void update(account, 'options', {updates: event.target.value})}>
-              <option value="">No mapping</option>{account.folders.filter(folder => !['drafts', 'junk', 'trash'].includes(folder.special || '')).map(folder =>
+              <option value="">Choose a folder</option>{account.folders.filter(folder => !['drafts', 'junk', 'trash'].includes(folder.special || '')).map(folder =>
                 <option key={folder.id} value={folder.id}>{folder.path || folder.name}</option>)}
             </select></label>}
           {account.provider === 'google' && account.enabled.mail && <p>The Updates mailbox shows Gmail’s own Updates tab.</p>}
