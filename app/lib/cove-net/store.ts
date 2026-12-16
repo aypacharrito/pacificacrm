@@ -60,7 +60,11 @@ export function cleanState(raw: unknown): NetState {
 export function applyDecisions(state: NetState, control: NetControl) {
   for (const item of state.items) {
     const decision = control.decisions[item.id];
-    if (decision && decision.at >= item.updatedAt) { item.status = decision.status; item.closedBy = decision.status === 'open' ? undefined : 'owner'; item.updatedAt = decision.at; }
+    if (decision && decision.at >= item.updatedAt) {
+      item.status = decision.status; item.closedBy = decision.status === 'open' ? undefined : 'owner'; item.updatedAt = decision.at;
+      item.reopened = decision.status === 'open';
+      delete item.resolution;
+    }
   }
   state.enabled = control.enabled; state.enabledAt = control.enabledAt; state.preferences = control.preferences;
   return state;

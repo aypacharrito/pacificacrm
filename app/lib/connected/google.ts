@@ -1,4 +1,4 @@
-import {decodeEntities, eventOverlap, htmlText, pathPart, satisfied, short} from './normalize';
+import {decodeEntities, eventOverlap, htmlText, pathPart, safeLink, satisfied, short} from './normalize';
 import {providerJson} from './oauth';
 import {ConnectedError, maxAttachment, type Attachment, type Calendar, type Client, type Event, type Grant, type MailQuery, type Message} from './types';
 
@@ -20,6 +20,9 @@ type GoogleEvent = {
   id: string; status?: string; summary?: string; location?: string; htmlLink?: string; hangoutLink?: string; visibility?: string;
   start?: {date?: string; dateTime?: string; timeZone?: string}; end?: {date?: string; dateTime?: string; timeZone?: string};
   extendedProperties?: {private?: {pacificaId?: string}};
+  conferenceData?: {entryPoints?: Array<{entryPointType?: string; uri?: string}>};
+  organizer?: {email?: string; self?: boolean};
+  attendees?: Array<{email?: string; self?: boolean; responseStatus?: Event['response']}>;
 };
 
 function parts(part?: Part): Part[] { return part ? [part, ...(part.parts || []).flatMap(parts)] : []; }
@@ -67,19 +70,24 @@ export function googleEvent(raw: GoogleEvent, cal: Calendar): Event | null {
   const allDay = Boolean(raw.start?.date);
   const privateEvent = !raw.summary && raw.visibility === 'private';
   const busyOnly = Boolean(cal.busyOnly || privateEvent);
+  const self = raw.attendees?.find(person => person.self);
+  const participants = busyOnly || raw.visibility === 'private' ? undefined :
+    [raw.organizer, ...(raw.attendees || [])].flatMap(person => person?.email && !person.self ? [person.email.toLowerCase()] : []).slice(0, 25);
+  const video = raw.conferenceData?.entryPoints?.find(point => point.entryPointType === 'video');
   return {
     id: raw.id, calendar: cal.id, start, end, allDay, busyOnly,
     title: busyOnly ? 'Busy' : short(raw.summary, 240) || 'Busy',
     timezone: raw.start?.timeZone || cal.timezone, privacy: busyOnly ? 'free/busy' : raw.visibility,
     location: busyOnly ? undefined : short(raw.location, 400),
-    meeting: busyOnly ? undefined : safeGoogleMeeting(raw.hangoutLink),
+    meeting: busyOnly ? undefined : safeGoogleMeeting(raw.hangoutLink) || safeGoogleMeeting(video?.uri),
+    ...(!busyOnly && {participants, tentative: raw.status === 'tentative', response: self?.responseStatus || (raw.organizer?.self ? 'accepted' : undefined)}),
     link: busyOnly ? undefined : safeGoogleCalendarLink(raw.htmlLink),
     crmId: busyOnly ? undefined : raw.extendedProperties?.private?.pacificaId,
   };
 }
 function safeGoogleMeeting(url?: string) {
-  try { return url && new URL(url).origin === 'https://meet.google.com' ? url : undefined; }
-  catch { return undefined; }
+  const safe = safeLink(url, ['meet.google.com']);
+  return safe && new URL(safe).origin === 'https://meet.google.com' ? safe : undefined;
 }
 function safeGoogleCalendarLink(url?: string) {
   try { return url && new URL(url).origin === 'https://calendar.google.com' ? url : undefined; }

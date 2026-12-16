@@ -2,6 +2,7 @@
 
 import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
 import Icon from './Icon';
+import {watchCalendar} from './connected/client';
 import {ago, netMailHref, type NetHandlers} from './CoveNet';
 import type {PublicNet} from '../lib/cove-net/public';
 import type {NetItem} from '../lib/cove-net/types';
@@ -12,7 +13,7 @@ import {describeDue, dueGroup, dueTime, localDay, newTaskId, trimTasks, type Cov
  * leads, renewals, quotes from Cove's net) and his meetings. */
 
 export type CoveView = 'followups' | 'tasks' | 'email' | 'meetings' | 'calls' | 'activity' | 'net' | 'stars' | 'tools';
-type Meeting = {id: string; title: string; start: string; end: string; allDay?: boolean; meeting?: string; link?: string; location?: string; source: string; calendarName?: string; account?: string};
+type Meeting = {id: string; connection?: string; calendar?: string; response?: string; linkChangedAt?: number; title: string; start: string; end: string; allDay?: boolean; meeting?: string; link?: string; location?: string; source: string; calendarName?: string; account?: string};
 
 export type Followup = {
   key: string;
@@ -88,32 +89,43 @@ export function useCoveFollowups({visible, workspaceId, calendar}: {visible: boo
     } catch { /* the net is optional */ }
   }, []);
 
-  const loadMeetings = useCallback(async () => {
-    if (!calendar) return;
+  const lastCalendar = useRef({date: '', revision: ''});
+  const calendarRequest = useRef<AbortController | null>(null);
+  const loadMeetings = useCallback(async (force = true) => {
+    if (!calendar || (!force && calendarRequest.current)) return;
+    calendarRequest.current?.abort();
+    const controller = new AbortController(); calendarRequest.current = controller;
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const end = new Date(start); end.setDate(end.getDate() + 3);
-    const last = new Date(end); last.setDate(last.getDate() - 1);
     try {
-      const query = new URLSearchParams({start: start.toISOString(), end: end.toISOString(), first: localDay(start), last: localDay(last)});
-      const response = await fetch('/api/connected/calendars?' + query, {cache: 'no-store', credentials: 'same-origin'});
-      const data = await json<{events?: Meeting[]}>(response);
-      if (response.ok && Array.isArray(data.events)) setMeetings(data.events.filter(event => event && typeof event.title === 'string' && typeof event.start === 'string'));
-    } catch { /* no calendar connected */ }
-  }, [calendar]);
+      const date = localDay(start);
+      const query = new URLSearchParams({start: start.toISOString(), end: end.toISOString(), first: date, last: localDay(end)});
+      const last = lastCalendar.current;
+      if (!force && last.date === date && last.revision) query.set('since', last.revision);
+      const response = await fetch('/api/connected/calendars?' + query, {cache: 'no-store', credentials: 'same-origin', signal: controller.signal});
+      const data = await json<{events?: Meeting[]; revision?: string; errors?: string[]}>(response);
+      if (!controller.signal.aborted && response.ok && Array.isArray(data.events)) {
+        lastCalendar.current = {date, revision: data.errors?.length ? '' : data.revision || ''};
+        setMeetings(data.events.filter(event => event && event.response !== 'declined' && typeof event.title === 'string' && typeof event.start === 'string'));
+        if (!force) void loadNet();
+      }
+    } catch { /* keep the last good calendar while offline */ }
+    finally { if (calendarRequest.current === controller) calendarRequest.current = null; }
+  }, [calendar, loadNet]);
 
-  // Light refresh while Cove is open: tasks and the net every two minutes, the calendar every ten.
   useEffect(() => {
     if (!visible) return;
-    firstLoad.current = loadTasks(); void loadNet(); void loadMeetings();
-    let ticks = 0;
-    const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      ticks++;
-      void loadTasks(); void loadNet();
-      if (ticks % 5 === 0) void loadMeetings();
-    }, 120_000);
-    return () => window.clearInterval(timer);
-  }, [visible, loadTasks, loadNet, loadMeetings]);
+    firstLoad.current = loadTasks();
+    const initial = window.setTimeout(() => { void loadNet(); void loadMeetings(); }, 0);
+    const refresh = () => { if (!document.hidden) { void loadTasks(); void loadNet(); } };
+    const timer = window.setInterval(refresh, 120_000);
+    const stop = watchCalendar(force => { void loadMeetings(force); if (force) void loadNet(); });
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(initial); window.clearInterval(timer); stop(); calendarRequest.current?.abort();
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [visible, workspaceId, loadTasks, loadNet, loadMeetings]);
 
   const apply = useCallback((next: CoveTask[]) => {
     const rows = trimTasks(next);
@@ -184,7 +196,7 @@ export function followupsFrom(state: Pick<CoveFollowupsState, 'tasks' | 'net' | 
   for (const meeting of state.meetings) {
     const start = Date.parse(meeting.start), end = Date.parse(meeting.end || meeting.start);
     if (!Number.isFinite(start) || (Number.isFinite(end) && end < now && !meeting.allDay)) continue;
-    rows.push({key: 'cal:' + meeting.source + meeting.id, origin: 'calendar', kind: 'meeting', title: meeting.title || '(No title)',
+    rows.push({key: 'cal:' + JSON.stringify([meeting.connection, meeting.calendar, meeting.id]), origin: 'calendar', kind: 'meeting', title: meeting.title || '(No title)',
       detail: [meeting.location, meeting.calendarName].filter(Boolean).join(' · '), when: meeting.allDay ? start + 86_399_000 : start, allDay: Boolean(meeting.allDay), urgent: false, meeting});
   }
   return rows.sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.when ?? Infinity) - (b.when ?? Infinity) || a.title.localeCompare(b.title));
@@ -236,7 +248,15 @@ const meetingTime = (meeting: Meeting, language: string) => {
   if (meeting.allDay) return today ? 'All day today' : start.toLocaleDateString(language, {weekday: 'short', month: 'short', day: 'numeric'});
   return (today ? 'today at ' : start.toLocaleDateString(language, {weekday: 'short'}) + ' at ') + start.toLocaleTimeString(language, {hour: 'numeric', minute: '2-digit'});
 };
-const timeOf = (row: Followup, language: string) => row.meeting ? meetingTime(row.meeting, language)
+function resolutionText(item: NetItem, language: string) {
+  const reason = item.resolution;
+  if (!reason) return '';
+  if (reason.reason === 'reply') return 'Reply found in Sent';
+  const time = new Date(reason.start).toLocaleString(language, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+  return (reason.reason === 'link' ? 'Join link available' : 'On your calendar') + ' · ' + time;
+}
+const timeOf = (row: Followup, language: string) => row.item?.resolution ? resolutionText(row.item, language)
+  : row.meeting ? meetingTime(row.meeting, language)
   : row.task && row.task.status !== 'open' ? ago(row.task.updatedAt) : row.task?.due ? describeDue(row.task.due, language) : row.item ? ago(row.item.at) : 'No date';
 
 /** The selected card's details and every next step, like the inspector on Today. */
@@ -252,6 +272,7 @@ function Inspector({row, state, handlers, language, onOpenSource, onAsk}: {row: 
     <h3>{row.title}</h3>
     {task?.detail && task.kind !== 'request' && <p>{task.detail}</p>}
     {task?.answer && <p className="cove-answer">{task.answer}</p>}
+    {item?.resolution && <p>Moved to Done · {resolutionText(item, language)}</p>}
     {item?.summary && <p>{item.summary}</p>}
     {item?.from && <small>{item.from}</small>}
     {item?.evidence && <blockquote>“{item.evidence}”</blockquote>}
@@ -306,6 +327,8 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
   const shown = byTab(tab).slice(0, 60);
   const title = view === 'tasks' ? 'Tasks' : view === 'email' ? 'Email' : view === 'meetings' ? 'Meetings' : view === 'calls' ? 'Texts & calls' : 'Follow-ups';
   const active = shown.find(row => row.key === selected);
+  const recent = tab === 'today' && (view === 'meetings' || view === 'followups') ?
+    byTab('done').filter(row => row.item?.resolution && now - row.item.updatedAt < 86_400_000) : [];
   const empty = tab === 'done' ? 'Finished follow-ups show here for 30 days.' : tab === 'dismissed' ? 'Removed follow-ups stay here for reference.'
     : tab === 'later' ? 'Nothing set for later.' : view === 'email' ? (state.net?.enabled ? 'No email needs you.' : 'Turn on “What Cove watches” in the sidebar and emails that need you show up here.')
     : view === 'meetings' ? 'No more meetings today.' : view === 'calls' ? 'No texts, calls or leads waiting on you.'
@@ -319,11 +342,18 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
       return <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); setSelected(''); }}>{label}{count > 0 && <span>{count}</span>}</button>;
     })}</div>
     {state.error && <p className="cove-empty" role="alert">{state.error} <button type="button" className="cove-quiet" onClick={state.clearError}>OK</button></p>}
+    {recent.length > 0 && <p role="status" className="cove-brief">
+      {recent.length === 1 ? 'Moved to Done · ' + recent[0].title + ' · ' + resolutionText(recent[0].item!, language)
+        : recent.length + ' scheduling reminders moved to Done.'}{' '}
+      <button type="button" className="cove-quiet" onClick={() => { setTab('done'); setSelected(recent[0].key); }}>View</button>
+    </p>}
     {tab === 'today' && <Working working={working}/>}
     {shown.length > 0 && <div className="cove-board">{shown.map(row => <Fragment key={row.key}><button type="button" className={`cove-card kind-${row.kind}`}
       data-selected={row.key === selected} data-urgent={row.urgent || undefined} aria-expanded={row.key === selected} onClick={() => setSelected(current => current === row.key ? '' : row.key)}>
       <span className="cove-card-head"><span className="cove-badge" aria-hidden="true"><Icon name={kindIcon[row.kind]}/></span><strong>{row.title}</strong></span>
-      <small className="cove-card-meta" data-due={(tab === 'today' && row.when !== null && dueGroup(row.when, now, row.allDay) === 'Overdue') || row.urgent || undefined}>{kindLabel[row.kind]} · {timeOf(row, language)}</small>
+      <small className="cove-card-meta" data-due={(tab === 'today' && row.when !== null && dueGroup(row.when, now, row.allDay) === 'Overdue') || row.urgent || undefined}>{kindLabel[row.kind]} · {timeOf(row, language)}
+        {row.meeting?.meeting && (row.meeting.linkChangedAt && now - row.meeting.linkChangedAt < 86_400_000 ? ' · Join link updated' : ' · Join link available')}
+        {row.meeting?.response === 'needsAction' && ' · RSVP pending'}</small>
     </button>
     {row.key === selected && active && <Inspector row={active} state={state} handlers={handlers} language={language} onOpenSource={onOpenSource} onAsk={onAsk}/>}</Fragment>)}</div>}
     {!shown.length && !(tab === 'today' && working.length) && <div className="cove-empty cove-empty-big"><span aria-hidden="true">✦</span><p>{empty}</p></div>}

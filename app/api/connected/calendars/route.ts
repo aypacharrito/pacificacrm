@@ -1,6 +1,6 @@
 import {connectedOwner, fail, json} from '../../../lib/connected/http';
-import {calendarRange, eventIdentity} from '../../../lib/connected/service';
-import {quota} from '../../../lib/connected/store';
+import {calendarRange, connectedRevision, eventIdentity} from '../../../lib/connected/service';
+import {listGrants, quota} from '../../../lib/connected/store';
 import {ConnectedError} from '../../../lib/connected/types';
 import {removeCrmDuplicates} from '../../../lib/connected/legacy';
 
@@ -12,6 +12,8 @@ export async function GET(request: Request) {
     const owner = await connectedOwner(request);
     await quota(owner, 'calendar', 80);
     const query = new URL(request.url).searchParams;
+    const since = query.get('since');
+    if (since && since === connectedRevision(await listGrants(owner), 'calendar')) return json({unchanged: true});
     const start = Date.parse(query.get('start') || ''), end = Date.parse(query.get('end') || '');
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 63 * 86_400_000)
       throw new ConnectedError(400, 'Choose a calendar period of up to 63 days.');

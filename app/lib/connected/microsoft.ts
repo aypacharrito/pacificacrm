@@ -1,6 +1,6 @@
 import {concurrent, emailLabel, eventOverlap, htmlText, pathPart, safeLink, satisfied, short, timestamp} from './normalize';
 import {providerJson} from './oauth';
-import {ConnectedError, maxAttachment, type Calendar, type Client, type Event, type Grant, type MailQuery, type Message, type Resource} from './types';
+import {ConnectedError, maxAttachment, type Calendar, type Client, type Event, type Grant, type Message, type Resource} from './types';
 
 const graphRoot = 'https://graph.microsoft.com/v1.0/';
 const mailFields = 'id,conversationId,from,sender,toRecipients,ccRecipients,subject,receivedDateTime,sentDateTime,createdDateTime,bodyPreview,isRead,flag,parentFolderId,isDraft,hasAttachments,categories,inferenceClassification,webLink';
@@ -20,6 +20,7 @@ type GraphEvent = {
   id: string; subject?: string; isCancelled?: boolean; isAllDay?: boolean; sensitivity?: string; webLink?: string;
   originalStartTimeZone?: string; originalEndTimeZone?: string; start?: {dateTime?: string; timeZone?: string}; end?: {dateTime?: string; timeZone?: string};
   location?: {displayName?: string}; onlineMeeting?: {joinUrl?: string}; onlineMeetingUrl?: string;
+  organizer?: Contact; attendees?: Contact[]; responseStatus?: {response?: string};
   '@removed'?: unknown;
 };
 const label = (item?: Contact) => emailLabel(item?.emailAddress?.name, item?.emailAddress?.address);
@@ -76,6 +77,11 @@ export function graphEvent(raw: GraphEvent, cal: Calendar): Event | null {
     timezone: raw.originalStartTimeZone || raw.start?.timeZone, busyOnly: hidden, privacy: hidden ? 'free/busy' : raw.sensitivity,
     location: hidden ? undefined : short(raw.location?.displayName, 400),
     meeting: hidden ? undefined : safeLink(raw.onlineMeeting?.joinUrl || raw.onlineMeetingUrl),
+    ...(!hidden && {
+      participants: [raw.organizer, ...(raw.attendees || [])].flatMap(person => person?.emailAddress?.address?.toLowerCase() || []).slice(0, 25),
+      response: new Map<string, Event['response']>([['accepted', 'accepted'], ['organizer', 'accepted'], ['declined', 'declined'],
+        ['tentativelyAccepted', 'tentative'], ['notResponded', 'needsAction']]).get(raw.responseStatus?.response || ''),
+    }),
     link: hidden ? undefined : safeLink(raw.webLink, outlookHosts),
   };
 }
@@ -239,7 +245,7 @@ export function microsoftClient(grant: Grant, token: string): Client {
       const path = 'me/calendars/' + pathPart(cal.id) + '/calendarView';
       const result = await get<Collection<GraphEvent>>(page ? graphContinuation(page, path) : queryPath(path, new URLSearchParams({
         startDateTime: start, endDateTime: end, '$top': '100',
-        '$select': 'id,subject,start,end,isAllDay,isCancelled,sensitivity,originalStartTimeZone,originalEndTimeZone,location,onlineMeeting,onlineMeetingUrl,webLink',
+        '$select': 'id,subject,start,end,isAllDay,isCancelled,sensitivity,originalStartTimeZone,originalEndTimeZone,location,onlineMeeting,onlineMeetingUrl,webLink,organizer,attendees,responseStatus',
       })), {}, 'calendar');
       return {rows: (result.value || []).flatMap(raw => { const item = graphEvent(raw, cal); return item ? [item] : []; }),
         next: result['@odata.nextLink']};

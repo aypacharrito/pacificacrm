@@ -15,7 +15,7 @@ import Linkified from './Linkified';
 import CalendarMonth from './CalendarMonth';
 import CalendarAgenda from './CalendarAgenda';
 import ConnectedCalendarChoices,{calendarChoiceKey} from './connected/ConnectedCalendarChoices';
-import {connectedPost,connectedRequest,connectionChanged,errorText,type AccountRow} from './connected/client';
+import {connectedPost,connectedRequest,connectionChanged,watchCalendar,errorText,type AccountRow} from './connected/client';
 import {providerNames,type Calendar,type CalendarEvent} from '../lib/connected/types';
 import {calendarTitle,isTypingTarget,miniMonthDays,monthGridDays} from '../lib/calendar-navigation';
 import type {NoteReminder} from '../lib/note-reminders';
@@ -88,12 +88,17 @@ export default function OfficeDesk({caseDates,onOpenCase,leads,profile,onProfile
  const firstDay=dateKey(days[0]),lastDate=dateKey(new Date(lastDay.getFullYear(),lastDay.getMonth(),lastDay.getDate()+1));
  useEffect(()=>{
   if(!canConnect)return;
-  const controller=new AbortController();
-  function refresh(){
+  let active:AbortController|undefined,revision='';
+  function refresh(force=false){
+   if(!force&&active)return;
+   active?.abort();
+   const controller=new AbortController();active=controller;
    const query=new URLSearchParams({start:rangeStart,end:rangeEnd,first:firstDay,last:lastDate});
+   if(!force&&revision)query.set('since',revision);
    if(linked&&!autoOpen.current)query.set('source',linked);
-   void connectedRequest<{events:CalendarEvent[];accounts:AccountRow[];errors:string[];open?:string}>('calendars?'+query,{signal:controller.signal}).then(data=>{
-    if(controller.signal.aborted)return;
+   void connectedRequest<{events:CalendarEvent[];accounts:AccountRow[];errors:string[];open?:string;revision?:string;unchanged?:boolean}>('calendars?'+query,{signal:controller.signal}).then(data=>{
+    if(controller.signal.aborted||data.unchanged)return;
+    revision=data.errors.length?'':data.revision||'';
     const rows=data.events.map((event):Entry=>({
      id:'linked:'+JSON.stringify([event.connection,event.calendar,event.id]),leadId:0,kind:'appointment',title:event.title,
      dueAt:event.allDay?event.start+'T12:00:00':event.start,endAt:event.allDay?undefined:event.end,
@@ -104,11 +109,13 @@ export default function OfficeDesk({caseDates,onOpenCase,leads,profile,onProfile
     }));
     setLinkedEvents(rows);setAccountRows(data.accounts);setCalendarNotice(data.errors.join(' '));
     if(!autoOpen.current&&data.open){const target=rows.find(row=>row.cal?.source===data.open);if(target){autoOpen.current=true;setSelected(target.id);}}
-   }).catch(error=>{if(!controller.signal.aborted)setCalendarNotice(errorText(error));});
+   }).catch(error=>{if(!controller.signal.aborted)setCalendarNotice(errorText(error));}).finally(()=>{if(active===controller)active=undefined;});
   }
-  refresh();window.addEventListener(connectionChanged,refresh);
-  return()=>{controller.abort();window.removeEventListener(connectionChanged,refresh);};
- },[canConnect,firstDay,lastDate,linked,rangeStart,rangeEnd,workspaceId]);
+  if(!visibleTab)return;
+  refresh();
+  const stop=watchCalendar(refresh);
+  return()=>{active?.abort();stop();};
+ },[canConnect,firstDay,lastDate,linked,rangeStart,rangeEnd,workspaceId,visibleTab]);
  async function calendarPreference(account:AccountRow,calendar:Calendar,visible:boolean,color?:string){
   if(calendarPending)return;
   setCalendarPending(calendarChoiceKey(account.id,calendar.id));setCalendarNotice('');

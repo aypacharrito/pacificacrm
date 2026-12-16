@@ -502,3 +502,53 @@ test('Life and Home & Auto show distinct questions and retain edits across line 
   await render('home-auto');assert.equal(desk().querySelector('[aria-label="Collision"]').value,'$500');
  }finally{await ui.close();}
 });
+
+test('an open Cove meeting gains its Join action in place and reports resolved scheduling work',async()=>{
+  const ui=await setup();
+  try{
+    const {useCoveFollowups,CoveFollowupList,countsFor}=await import('../../app/components/CoveFollowups.tsx');
+    let stage=0;
+    const queries=[];
+    const now=Date.now();
+    const event={id:'fixture',connection:'work',calendar:'primary',title:'Oak Group meeting',response:'needsAction',
+      start:new Date(now-1000).toISOString(),end:new Date(now+3600000).toISOString()};
+    const task={id:'net-id',source:'email',kind:'meeting',level:'action',title:'Find Oak Group meeting link',at:now-3600000,
+      summary:'Check the invitation',evidence:'Find a link',from:'Lee',createdAt:now-3600000,updatedAt:now,status:'open'};
+    globalThis.fetch=async input=>{
+      const url=new URL(String(input),ui.window.location.href);
+      if(url.pathname==='/api/ai/tasks')return Response.json({ready:true,tasks:[]});
+      if(url.pathname==='/api/ai/net')return Response.json(stage?{enabled:true,items:[],closed:[{...task,status:'done',resolution:{reason:'link',start:event.start}}]}:{enabled:true,items:[task],closed:[]});
+      if(url.pathname==='/api/connected/calendars'){
+        queries.push(url.searchParams.get('since'));
+        if(stage===2)return Response.json({unchanged:true});
+        return Response.json({revision:stage?'two':'one',events:[{...event,source:'rotated-'+stage,
+          ...(stage?{meeting:'https://meet.google.com/aaa-bbbb-ccc',linkChangedAt:now}:{})}]});
+      }
+      throw Error('Unexpected request');
+    };
+    function Board(){
+      const state=useCoveFollowups({visible:true,workspaceId:'work',calendar:true});
+      return React.createElement('div',{'data-count':countsFor(state).meetings},React.createElement(CoveFollowupList,
+        {view:'meetings',state,handlers:{},language:'en-US',working:[],onOpenSource:()=>{},onAsk:()=>{}}));
+    }
+    await ui.render(React.createElement(Board));
+    await act(idle);
+    const meeting=[...document.querySelectorAll('.cove-card')].find(node=>node.querySelector('strong')?.textContent===event.title);
+    await act(async()=>meeting.click());
+    assert.equal(document.querySelector('.cove-inspector a'),null);
+    assert.equal(document.querySelector('[data-count]').dataset.count,'2');
+    const back=()=>act(async()=>{document.dispatchEvent(new ui.window.Event('visibilitychange'));await idle();});
+    stage=1;await back();
+    assert.equal(document.querySelector('.cove-inspector a').href,'https://meet.google.com/aaa-bbbb-ccc');
+    assert.match(document.body.textContent,/Join link updated/);
+    assert.match(document.body.textContent,/RSVP pending/);
+    assert.equal(document.querySelector('[data-count]').dataset.count,'1');
+    assert.match(document.querySelector('[role=status]').textContent,/Moved to Done/);
+    stage=2;await back();
+    assert.deepEqual(queries,[null,'one','two']);
+    assert.ok(document.querySelector('.cove-inspector a'));
+    await act(async()=>button('View').click());
+    assert.match(document.querySelector('.cove-inspector').textContent,/Join link available/);
+    assert.ok(button('Reopen'));
+  }finally{await ui.close();}
+});
