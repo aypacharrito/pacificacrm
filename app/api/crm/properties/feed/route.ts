@@ -12,6 +12,6 @@ export async function GET(request:Request){
   if(!validFile(file)||!feed.notices.some(n=>n.file===file))return json({error:'Notice no longer current.'},404);
   const data=await readPublic(pdfRoot+file,5000000);
   if(!data.subarray(0,5).equals(Buffer.from('%PDF-')))return json({error:'Notice unavailable.'},502);
-  return new Response(new Uint8Array(data),{headers:{'Content-Type':'application/pdf','X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=1800','Content-Disposition':'attachment'}});
+  return new Response(new Uint8Array(data),{headers:{'Content-Type':'application/pdf','X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=1800','Content-Disposition':'attachment','Content-Security-Policy':"sandbox; default-src 'none'"}});
  }catch(error){return fail(error)}
 }
