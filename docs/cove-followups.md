@@ -3,10 +3,14 @@
 Cove opens as a full-height window docked on the right (double-click its top bar to dock it again after moving it).
 There is no chat history and there are no suggestion buttons. Everything David hands Cove becomes a follow-up.
 
-- **Sidebar:** Follow-ups, Tasks, Email, Meetings, Texts & calls, Activity, plus "What Cove watches" (Cove's net
-  setup and sources) and Tools (Scan folder, Start AI calling, Pages & connections, quoter, quote requests, outreach
-  rules, Use CRM context). Under 600 px wide it shows icons only; on phones it becomes a row on top.
-- **Follow-ups board** (same tabs as Today: Today · Later · Done · Removed). Rows come from:
+- **Top bar** (was a second sidebar, redesigned 2026-12-17): Follow-ups, Tasks, Email, Meetings, Texts & calls, Activity
+  as pills, with Stars, "What Cove watches" (Cove's net setup and sources) and Shortcuts (Scan folder, Start AI calling,
+  Pages & connections, quoter, quote requests, outreach rules, Use CRM context) as icons on the right. It scrolls
+  sideways in a narrow window or on a phone.
+- **Look:** one centered column (880 px, 960 px as a page): date, title, a one-line count ("13 things need you today ·
+  1 meeting"), Cove's brief folded into one line that opens, then the follow-ups as one list with a tick circle to
+  finish a row in one click. The message box is a slim pill at the bottom.
+- **Follow-ups list** (same tabs as Today: Today · Later · Done · Removed). Rows come from:
   - tasks David gives Cove ("remind me to…", "add a task…", "todo:", "follow up with Dan Tuesday", "recuérdame…"),
     parsed locally with the day and time (`app/lib/cove-tasks.ts` `taskIntent`, no AI call);
   - every other request: kept with Cove's answer (and draft text). "Needs you" (open) while a draft, contact change,
