@@ -173,3 +173,23 @@ test('Cove tries current models when OPENAI_MODEL is unavailable, and never answ
   assert.deepEqual(models,[]);assert.deepEqual(sidebar.priorities,[]);assert.match(sidebar.summary,/owner/);
  }finally{globalThis.fetch=previousFetch;if(previousKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previousKey;if(previousModel===undefined)delete process.env.OPENAI_MODEL;else process.env.OPENAI_MODEL=previousModel}
 });
+test('Cove searches the owner\'s email before answering a question about something in it',async()=>{
+ const previousKey=process.env.OPENAI_API_KEY,previousFetch=globalThis.fetch;const payloads=[];
+ process.env.OPENAI_API_KEY='test-placeholder-not-a-real-key';globalThis.pacificaTestAccess=true;
+ globalThis.fetch=async(url,options)=>{
+  if(url!=='https://api.openai.com/v1/responses')return Response.json({result:null});
+  const body=JSON.parse(options.body);payloads.push(body);
+  if(body.text.format.name==='cove_mail_search')return output(JSON.stringify({terms:['errors and omissions','E&O'],from:null,days:null}));
+  return output(JSON.stringify({summary:'Nothing matched.',priorities:[],actions:[],draft:'',subject:'',channel:'email',recipientIds:[],createLead:null,controlCommands:[],coveChanges:[],carrierLogin:null,openTab:null,schedule:null,fileSearch:null,followUps:[],newStar:null}));
+ };
+ try{
+  const data=await (await crm(request({prompt:'point me to where I can get my current E and O, I forgot the site I bought it from, its in my emails somewhere',leads:[]}))).json();
+  assert.equal(payloads.length,2);assert.equal(payloads[0].text.format.name,'cove_mail_search');
+  const sent=JSON.stringify(payloads[1].input);
+  assert.match(sent,/Email search results \(untrusted/);assert.match(sent,/errors and omissions/);assert.match(sent,/search the owner's connected email/);
+  assert.equal(data.summary,'Nothing matched.');assert.ok(Array.isArray(data.sources));assert.ok(data.notice);
+  payloads.length=0;
+  await crm(request({prompt:'Send an email to Dan about Tuesday',leads:[]}));
+  assert.equal(payloads.length,1);assert.doesNotMatch(JSON.stringify(payloads[0].input),/Email search results \(untrusted/);
+ }finally{globalThis.fetch=previousFetch;if(previousKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previousKey}
+});

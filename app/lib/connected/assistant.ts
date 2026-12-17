@@ -8,7 +8,8 @@ export type ConnectedSource = {label: string; detail: string; href: string};
 type Intent = 'today' | 'starred' | 'carrier';
 export function connectedIntent(question: string): Intent | undefined {
   const text = question.toLowerCase().replace(/[’']/g, '');
-  if (/\b(today|hoy)\b/.test(text) && /\b(calendar|calendario|schedule|agenda|appointments|citas)\b/.test(text) &&
+  if ((/\b(today|hoy)\b/.test(text) && /\b(calendar|calendario|schedule|agenda|appointments|citas|meetings?|reuniones)\b/.test(text) ||
+       /\b(?:whats|what is|how does|hows|how is)\s+my day\b|\bmy day (?:look|looking)\b|\bwhats on (?:for )?today\b|\bcomo (?:se ve|esta) mi dia\b/.test(text)) &&
       !/\b(book|schedule a|send|invite|move|delete|cancel|create|reschedule)\b/.test(text)) return 'today';
   if (/\b(starred|flagged|destacados|marcados)\b/.test(text) && /\b(mail|email|emails|messages|correo|correos)\b/.test(text) &&
       !/\b(send|archive|trash|delete|unstar|move|mark)\b/.test(text)) return 'starred';

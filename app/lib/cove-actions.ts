@@ -43,8 +43,11 @@ export function cleanFileSearch(raw: unknown): CoveFileSearch | null {
 
 /** "What needs me?" and similar questions are answered from the net without asking the AI. */
 export function netQuestion(text: string) {
-  const value = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ¿?¡!.,]/g, '').replace(/\s+/g, ' ').trim();
-  return /^(?:(?:hey )?cove )?(?:what needs (?:me|my attention)(?: today| now)?|what do i need to (?:do|handle|answer)(?: today)?|anything (?:important|urgent|new)(?: today| for me| in my (?:email|emails|inbox|messages|texts))?|whats? (?:important|urgent|new)(?: today| in my (?:email|emails|inbox))?|(?:show|open)(?: me)? (?:my )?(?:net|inbox summary|brief|morning brief|to-?dos?)|(?:give me )?(?:my )?(?:morning )?brief(?:ing)?|what did i miss|que necesita mi atencion(?: hoy)?|que tengo pendiente(?: hoy)?|algo importante(?: hoy)?)$/.test(value);
+  const value = text.toLowerCase().replace(/[’‘]/g, "'").normalize('NFD').replace(/[̀-ͯ¿?¡!.,]/g, '').replace(/\s+/g, ' ').trim();
+  return /^(?:(?:hey )?cove )?(?:what needs (?:me|my attention)(?: today| now)?|what do i need to (?:do|handle|answer)(?: today)?|anything (?:important|urgent|new)(?: today| for me| in my (?:email|emails|inbox|messages|texts))?|whats? (?:important|urgent|new)(?: today| in my (?:email|emails|inbox))?|(?:show|open)(?: me)? (?:my )?(?:net|inbox summary|brief|morning brief|to-?dos?)|(?:give me )?(?:my )?(?:morning )?brief(?:ing)?|what did i miss|que necesita mi atencion(?: hoy)?|que tengo pendiente(?: hoy)?|algo importante(?: hoy)?)$/.test(value) ||
+    // "Go through my emails and tell me what I haven't responded to" (how David asks Dot).
+    /\b(?:what|which|anything|any|emails?|messages?|who)\b.*\b(?:haven'?t|have not|didn'?t|did not|never|still (?:need to|have to)|owe|waiting on me to)\b.*\b(?:respon(?:d|ded)|repl(?:y|ied)|answer(?:ed)?|(?:get|gotten|got) back)\b/.test(value) ||
+    /\b(?:need|needs|waiting (?:for|on)) (?:a |my )?(?:reply|response|answer)\b/.test(value) && /\b(?:emails?|inbox|messages?|who|what|which|anything)\b/.test(value);
 }
 
 /** Local datetime value for an <input type="datetime-local"> in the browser's time zone. */
