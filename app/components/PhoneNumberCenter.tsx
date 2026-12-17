@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Assignment={provider:"telnyx";workspaceId:string;workspaceEmail:string;workspaceName:string;phoneNumber:string;phoneSid:string;smsStatus:string;assignedAt:string;assignedBy:string};
+type Assignment={provider:"telnyx";workspaceId:string;workspaceEmail:string;workspaceName:string;phoneNumber:string;phoneSid:string;smsStatus:string;assignedAt:string;assignedBy:string;textingDetail?:string;canJoinCampaign?:boolean};
 type OwnedNumber={id:string;phoneNumber:string;problems:string[]};
 type CenterData={assignments:Assignment[];numbers:OwnedNumber[]};
 
@@ -44,6 +44,18 @@ export default function PhoneNumberCenter({onAssignmentChange}:{onAssignmentChan
     finally{setBusy("")}
   }
 
+  async function joinCampaign(assignment:Assignment){
+    if(!window.confirm(`Add ${formatted(assignment.phoneNumber)} to your approved 10DLC texting campaign? Telnyx charges a few cents once.`))return;
+    setBusy(assignment.phoneSid);setMessage("");
+    try{
+      const response=await fetch("/api/admin/phone-numbers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"join-campaign",phoneSid:assignment.phoneSid,confirmed:true})});
+      const body=await response.json() as {error?:string;message?:string};
+      if(!response.ok)throw new Error(body.error||"Couldn't add the number to the campaign");
+      setMessage(body.message||"");await load();onAssignmentChange();
+    }catch(error){setMessage(error instanceof Error?error.message:"Couldn't add the number to the campaign")}
+    finally{setBusy("")}
+  }
+
   const rows=data?.numbers||[];
   return <section className="number-center">
     <header><div><span>Admin</span><h2>Customer numbers</h2></div></header>
@@ -51,8 +63,9 @@ export default function PhoneNumberCenter({onAssignmentChange}:{onAssignmentChan
     {data&&<div className="owned-number-list">
       {!rows.length&&<p>No numbers yet.</p>}
       {rows.map(number=>{const assignment=assignmentsByPhone.get(number.phoneNumber);const texting=assignment?.smsStatus==="registered";return <article key={number.id}>
-        <div><b>{formatted(number.phoneNumber)}</b><span>{assignment?`${assignment.workspaceName} · ${texting?"texting on":"texting pending approval"}`:"Not in a workspace"}</span>{number.problems.length>0&&<small>Needs fixing in Telnyx: {number.problems.join("; ")}</small>}</div>
-        {assignment&&!texting&&<button disabled={busy!==""} onClick={()=>void markTextingApproved(assignment)}>{busy===assignment.phoneSid?"Saving…":"Mark texting approved"}</button>}
+        <div><b>{formatted(number.phoneNumber)}</b><span>{assignment?`${assignment.workspaceName} · ${texting?"texting on":"texting pending approval"}`:"Not in a workspace"}</span>{assignment&&!texting&&assignment.textingDetail&&<small>{assignment.textingDetail}</small>}{number.problems.length>0&&<small>Needs fixing in Telnyx: {number.problems.join("; ")}</small>}</div>
+        {assignment&&!texting&&assignment.canJoinCampaign&&<button disabled={busy!==""} onClick={()=>void joinCampaign(assignment)}>{busy===assignment.phoneSid?"Adding…":"Add to approved campaign"}</button>}
+        {assignment&&!texting&&!assignment.canJoinCampaign&&<button disabled={busy!==""} onClick={()=>void markTextingApproved(assignment)}>{busy===assignment.phoneSid?"Saving…":"Mark texting approved"}</button>}
       </article>})}
     </div>}
   </section>;
