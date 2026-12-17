@@ -359,7 +359,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       const proposed=review.resolved?review.selected:review.available.filter(lead=>data.recipientIds?.includes(lead.id));
       setSelectedRecipients(proposed.map(lead=>lead.id));setAudienceMode(review.audience);setRequestLeadIds(review.scope.map(lead=>lead.id));
       if(data.draft&&review.resolved)setResult(previous=>previous?{...previous,summary:proposed.length?`Draft ready for ${proposed.length} ${review.audience==="follow-ups"?"follow-up contacts":"contacts"}. Review the message and recipients before sending.`:"Choose an audience below to select eligible recipients."}:previous);
-      if(!data.sources)setHistory(items=>[...items,{role:"user" as const,content:question},{role:"assistant" as const,content:data.summary+(data.draft?`\nDraft: ${data.draft}`:"")}].slice(-6));
+      if(!data.sources||data.mode==="ai")setHistory(items=>[...items,{role:"user" as const,content:question},{role:"assistant" as const,content:data.summary+(data.draft?`\nDraft: ${data.draft}`:"")}].slice(-6));
 
     }catch(err){const message=err instanceof Error?err.message:"Cove could not complete that request";setError(message);if(!quote&&eligible.length&&!result?.draft){setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult(browserAnalysis(eligible.slice(0,100),"Cove used local suggestions because the AI service did not answer."))}}
     finally{setLoading(false)}
