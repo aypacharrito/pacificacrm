@@ -19,3 +19,15 @@ jobs:
       - run: npm run verify
       - name: Source must not be rewritten by verification
         run: git diff --exit-code
+  apps-helper:
+    # The "Your apps" helper (apps-helper/): the cross-platform core and its tests. The Windows exe is built on Windows.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test apps-helper/tests/Core.Tests
+      - name: The Windows exe compiles
+        run: dotnet build apps-helper/src/App -c Release
