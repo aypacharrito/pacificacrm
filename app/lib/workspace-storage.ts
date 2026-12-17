@@ -1,3 +1,4 @@
+import {cleanInboundState,type InboundState} from "./inbound";
 import { isHostedRuntime } from "./hosted-runtime";
 import {cleanSmsLedger,type SmsLedger} from "./sms-budget";
 import {cleanVoicePilot,cleanVoiceHistory,type VoicePilotRun,type VoiceCallHistory} from "./voice-pilot";
@@ -37,6 +38,8 @@ export type StoredWorkspace = {
   conversationCalendar?: ConversationCalendar;
   aiControl?: AiControl;
   quoteIntake?: QuoteIntakeState;
+  /** Public inbound offer pages (see lib/inbound). Server-only, like quoteIntake. */
+  inbound?: InboundState;
   autoWorksheets?: import('./auto-worksheet').AutoWorksheet[];
   officeItems?: OfficeItem[];
   leads: unknown[];
@@ -94,6 +97,7 @@ export function cleanWorkspacePayload(value: unknown): StoredWorkspace {
     ...(body.aiControl?{aiControl:cleanAiControl(body.aiControl)}:{}),
     ...(body.officeItems?{officeItems:cleanOfficeItems(body.officeItems)}:{}),
     ...(body.quoteIntake?{quoteIntake:cleanQuoteIntake(body.quoteIntake)}:{}),
+    ...(body.inbound?{inbound:cleanInboundState(body.inbound)}:{}),
     ...(Array.isArray(body.autoWorksheets)?{autoWorksheets:body.autoWorksheets}:{}),
   };
 }
@@ -327,6 +331,7 @@ export function mergeStoredWorkspace(
     conversationCalendar:server.conversationCalendar,
     officeItems:reconcileCallCalendar(rawServerLeads,leads,server.officeItems),
     ...(server.quoteIntake?{quoteIntake:server.quoteIntake}:{}),
+    ...(server.inbound?{inbound:server.inbound}:{}),
     ...(server.autoWorksheets?{autoWorksheets:server.autoWorksheets}:{}),
   });
 }
