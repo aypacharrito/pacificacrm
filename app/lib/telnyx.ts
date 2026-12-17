@@ -431,3 +431,51 @@ export async function recordTelnyxCall(workspaceId:string,call:TelnyxCallRecord,
   calls.push(call);
   await telephonySet(historyKey(workspaceId),JSON.stringify(calls.sort((a,b)=>a.startedAt-b.startedAt).slice(-300)),historyWindowMs/1000);
 }
+
+/**
+ * 10DLC: whether a number may text US cell phones. Read-only except assignTelnyxCampaign.
+ * A number can text once Telnyx shows it ASSIGNED to a campaign; the campaign can only take numbers once carriers approve it.
+ */
+export type TelnyxTexting={ready:boolean;state:"assigned"|"assigning"|"failed"|"unassigned";detail:string;approvedCampaignId:string};
+type NumberCampaign={phoneNumber?:string;campaignId?:string;assignmentStatus?:string;failureReasons?:string};
+type Campaign={campaignId?:string;status?:string;campaignStatus?:string;submissionStatus?:string};
+type Brand={brandId?:string;status?:string;identityStatus?:string};
+
+const CAMPAIGN_APPROVED=new Set(["MNO_PROVISIONED"]);
+const CAMPAIGN_REJECTED=new Set(["TCR_FAILED","TCR_SUSPENDED","TCR_EXPIRED","TELNYX_FAILED","MNO_REJECTED","MNO_PROVISIONING_FAILED"]);
+
+export function campaignApproved(campaign:Campaign){return CAMPAIGN_APPROVED.has(String(campaign.campaignStatus||""))&&String(campaign.status||"ACTIVE")!=="EXPIRED"}
+
+async function numberCampaign(phoneNumber:string){
+  try{return await telnyxRequest<NumberCampaign>(`/10dlc/phone_number_campaigns/${encodeURIComponent(normalizePhone(phoneNumber))}`)}
+  catch(error){if(error instanceof TelnyxError&&error.status===404)return null;throw error}
+}
+
+/** Every campaign on the account's brands, so a missing assignment can be explained (still in review, rejected, or approved). */
+async function accountCampaigns(){
+  const brands=(await telnyxRequest<{records?:Brand[]}>("/10dlc/brand?recordsPerPage=50")).records||[];
+  const lists=await Promise.all(brands.filter(brand=>brand.brandId).map(brand=>telnyxRequest<{records?:Campaign[]}>(`/10dlc/campaign?${new URLSearchParams({brandId:String(brand.brandId),recordsPerPage:"50"})}`).then(result=>result.records||[]).catch(()=>[] as Campaign[])));
+  return {brands,campaigns:lists.flat()};
+}
+
+/** Plain-words texting status of one number, straight from Telnyx. */
+export async function telnyxTextingStatus(phoneNumber:string):Promise<TelnyxTexting>{
+  const assigned=await numberCampaign(phoneNumber);
+  const status=String(assigned?.assignmentStatus||"");
+  if(assigned&&status==="ASSIGNED")return {ready:true,state:"assigned",detail:"Texting is approved for this number.",approvedCampaignId:String(assigned.campaignId||"")};
+  if(assigned&&status==="PENDING_ASSIGNMENT")return {ready:false,state:"assigning",detail:"Your texting campaign is approved. Carriers are adding this number to it, which usually takes a few minutes to a day.",approvedCampaignId:String(assigned.campaignId||"")};
+  if(assigned&&status==="FAILED_ASSIGNMENT")return {ready:false,state:"failed",detail:`Telnyx couldn't add this number to the texting campaign${assigned.failureReasons?`: ${assigned.failureReasons}`:"."}`,approvedCampaignId:""};
+  const {brands,campaigns}=await accountCampaigns();
+  const approved=campaigns.filter(campaignApproved);
+  const approvedCampaignId=approved.length===1?String(approved[0].campaignId||""):"";
+  if(approved.length)return {ready:false,state:"unassigned",detail:approved.length===1?"Your texting campaign is approved, but this number isn't on it yet.":"More than one texting campaign is approved. Add this number to the right one in Telnyx (Messaging → 10DLC).",approvedCampaignId};
+  if(campaigns.some(campaign=>CAMPAIGN_REJECTED.has(String(campaign.campaignStatus||""))))return {ready:false,state:"unassigned",detail:"Carriers didn't approve the texting campaign. Open Telnyx → Messaging → 10DLC to see why and resubmit.",approvedCampaignId:""};
+  if(campaigns.length)return {ready:false,state:"unassigned",detail:"Your business is verified. The texting campaign is still waiting for carrier approval.",approvedCampaignId:""};
+  if(brands.length)return {ready:false,state:"unassigned",detail:"Your business is registered. Create a texting campaign in Telnyx (Messaging → 10DLC) to finish.",approvedCampaignId:""};
+  return {ready:false,state:"unassigned",detail:"Texting to cell phones turns on once carrier registration is approved.",approvedCampaignId:""};
+}
+
+/** Adds a number to an approved 10DLC campaign (Telnyx charges a few cents once). Platform owner only. */
+export async function assignTelnyxCampaign(phoneNumber:string,campaignId:string){
+  return telnyxRequest<NumberCampaign>("/10dlc/phone_number_campaigns",{method:"POST",body:{phoneNumber:normalizePhone(phoneNumber),campaignId}});
+}

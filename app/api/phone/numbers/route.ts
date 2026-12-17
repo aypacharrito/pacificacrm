@@ -4,6 +4,7 @@ import {isHostedRuntime} from "../../../lib/hosted-runtime";
 import {phoneAssignmentForMember,phoneAssignmentForWorkspace,teammateId} from "../../../lib/phone-assignments";
 import {normalizePhone} from "../../../lib/phone-format";
 import {MAX_MONTHLY_USD,MAX_UPFRONT_USD,NumberAlreadyAssigned,NumberBusy,buyNumberForWorkspace,ordinaryLocalNumber,provisionWorkspaceNumber,provisioningAvailable} from "../../../lib/phone-provisioning";
+import {syncTextingStatus} from "../../../lib/texting-sync";
 import {TelnyxError,cleanAreaCode,quoteTelnyxNumber,searchTelnyxNumbers} from "../../../lib/telnyx";
 
 export const runtime="nodejs";
@@ -19,13 +20,14 @@ const money=(value:string)=>{const amount=Number(value);return Number.isFinite(a
 export async function GET(){
   const access=await workspaceOwner();
   if(!access)return Response.json({error:"An active Pacifica subscription is required."},{status:403});
-  const assignment=await phoneAssignmentForMember(access.userId,teammateId(access)).catch(()=>null);
+  const {assignment,texting}=await syncTextingStatus(await phoneAssignmentForMember(access.userId,teammateId(access)).catch(()=>null));
   const canManage=access.role==="owner";
   const available=provisioningAvailable();
   return Response.json({
     phoneNumber:assignment?.phoneNumber||"",
     provider:assignment?.provider||"",
     smsStatus:assignment?.smsStatus||"",
+    textingDetail:texting&&!texting.ready?texting.detail:"",
     canBuy:available&&canManage&&!assignment,
     canManage,
     available,

@@ -3,6 +3,7 @@ import { getPacificaAccess } from "../../../lib/clerk-access";
 import { isClerkConfigured } from "../../../lib/clerk-config";
 import { phoneAssignmentForMember, teammateId } from "../../../lib/phone-assignments";
 import { telnyxConfigured, telnyxLiveCall, validCallControlId } from "../../../lib/telnyx";
+import { syncTextingStatus } from "../../../lib/texting-sync";
 
 export const runtime = "nodejs";
 
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
       : null;
     return Response.json({ result }, { headers: { "Cache-Control": "no-store" } });
   }
-  const assignment = await phoneAssignmentForMember(access.userId, teammateId(access)).catch(() => null);
+  const { assignment } = await syncTextingStatus(await phoneAssignmentForMember(access.userId, teammateId(access)).catch(() => null));
   const phoneNumber = assignment?.phoneNumber || "";
   return Response.json(
     {

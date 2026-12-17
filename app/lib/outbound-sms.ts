@@ -8,6 +8,7 @@ import {assertAutomatedContact} from "./automated-contact";
 import {logEvent} from "./observability";
 import {smsReadiness} from "./sms-readiness";
 import {phoneAssignmentForMember} from "./phone-assignments";
+import {syncTextingStatus} from "./texting-sync";
 import {validateSmsLinks} from "./sms-content-policy";
 import {assertSmsDeliveryHistory,savedDeliveryRecords} from "./sms-preflight";
 
@@ -21,7 +22,7 @@ function normalized(value:string){
 /** `memberId`: a teammate texting by hand sends from their own number when they have one. Automations use the workspace number. */
 export async function outboundSmsStatus(workspaceId:string,_email="",memberId=""){
   void _email;
-  const assignment=await phoneAssignmentForMember(workspaceId,memberId);
+  const {assignment}=await syncTextingStatus(await phoneAssignmentForMember(workspaceId,memberId));
   let credentialError="";
   if(!(process.env.TELNYX_API_KEY||"").trim())credentialError="Texting isn’t available right now."
   const sendingEnabled=process.env.PACIFICA_SMS_SENDING_ENABLED!=="false";

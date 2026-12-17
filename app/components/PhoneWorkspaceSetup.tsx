@@ -3,7 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 
 type Available={phoneNumber:string;locality:string;region:string;monthlyCost:string;upfrontCost:string;currency:string};
-type NumberStatus={phoneNumber:string;provider:string;smsStatus:string;canBuy:boolean;canManage:boolean;available:boolean;reason:string};
+type NumberStatus={phoneNumber:string;provider:string;smsStatus:string;textingDetail?:string;canBuy:boolean;canManage:boolean;available:boolean;reason:string};
 
 function formatted(phone:string){
   const digits=phone.replace(/\D/g,"");
@@ -75,7 +75,7 @@ export default function PhoneWorkspaceSetup({phoneNumber,areaCodeHint="",onAssig
   const texting=status?.smsStatus==="registered";
   return <section className="phone-workspace-setup">
     <header><div><span>Your number</span><h2>{shown?formatted(shown):autoState==="working"?"Getting your number…":"No number yet"}</h2></div>{shown&&<strong className={texting?"ready":"waiting"}>{texting?"TEXTING ON":"TEXTING PENDING"}</strong>}</header>
-    {shown&&!texting&&<p>Calls work now. Texting to cell phones turns on once carrier registration is approved.</p>}
+    {shown&&!texting&&<p>Calls work now. {status?.textingDetail||"Texting to cell phones turns on once carrier registration is approved."}</p>}
     {!shown&&status&&!status.canBuy&&status.available&&!status.canManage&&<p>Your workspace owner’s number is used for calls.</p>}
     {!shown&&status?.canBuy&&autoState==="failed"&&<div className="get-number">
       <p>Pick an area code for your number.</p>
