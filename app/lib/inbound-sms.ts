@@ -5,6 +5,7 @@ import {sendExpoPush} from "./expo-push";
 import {after} from "next/server";
 import {isSmsStopReply,isSmsStartReply} from "./message-inbox";
 import type {MessageAttachment} from "./message-attachments";
+import {bareAttribution,offerCopy,textKeywordAttribution} from "./inbound";
 
 // Loaded only when a ping is due, so the webhook itself stays light.
 const pingWorkspace=async(workspaceId:string,reason:'sms'|'call'|'lead')=>(await import("./cove-net/ping")).pingWorkspace(workspaceId,reason);
@@ -80,7 +81,9 @@ export async function saveInboundSms(input:{workspaceId:string;workspace:StoredW
     );
     if (!matched) {
       const sentAt = new Date().toISOString(),
-        optedOut = isStop;
+        optedOut = isStop,
+        // A text that opens with an inbound page keyword (REVIEW, REVISION) came from that page's Text us button.
+        keyword = textKeywordAttribution(body);
       leads.unshift({
         id: Date.now(),
         name: `Inbound text · ${from.slice(-4)}`,
@@ -99,7 +102,9 @@ export async function saveInboundSms(input:{workspaceId:string;workspace:StoredW
         line: "life",
         source: "Inbound SMS",
         leadCost: 0,
-        product: "Inbound inquiry",
+        product: keyword?.offer ? `${offerCopy[keyword.offer].en.title} (text)` : "Inbound inquiry",
+        inboundAt: sentAt,
+        attribution: bareAttribution("text", new Date(sentAt), keyword ? {source: "Inbound page", offer: keyword.offer, language: keyword.language} : {}),
         sourceDisposition: optedOut ? "Lost - Not Interested" : "New",
         importedAt: sentAt,
         received: sentAt,

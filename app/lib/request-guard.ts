@@ -110,6 +110,7 @@ export function withSecurityHeaders(response: Response, secure = true, path = ""
 export const PUBLIC_WRITE_LIMITS: Record<string, number> = {
   "/api/lead-capture": 20,
   "/api/quote-intake": 20,
+  "/api/inbound": 60,
   "/api/stripe/checkout": 10,
   "/api/desktop/sign-in": 30,
 };
