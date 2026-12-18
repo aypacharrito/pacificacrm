@@ -65,7 +65,7 @@ export const coveChangeInstructions = `Settings tools (coveChanges): when the US
 - kind=sequence: sequenceId with active and/or stopOnReply.
 - kind=sidebar: the owner's sidebar is customized only through you (there are no buttons for it), so when the USER asks to add, remove, hide, bring back, rename, move or reorder sidebar tabs, or to put a website or app in the sidebar, do it here. layoutAction add-app: name (and url: the exact https address the user gave; for well-known sites like Instagram, Facebook, TikTok, LinkedIn, YouTube, X, WhatsApp, Google Business, Yelp, Gmail, Canva, Pinterest or Nextdoor url may be null and Pacifica fills it in; never invent other addresses), optional position (1 = top). remove-app removes an added website (target); Vyra (Marketing Studio), AI Trading, AI Arbitrage and Fathom (the Ableton mixing and mastering agent) are built-in tabs, distinct from the Instagram website. For Pacifica's own tabs use hide (nothing is deleted) and show to bring one back. rename: target and name. move: target and position (1 = top, counting visible tabs). reset puts back Pacifica's usual sidebar. target is the tab's id or name from the sidebar list below. Several steps (for example "put Quoter first and hide Miner") are several changes in order. To "combine" two tabs, explain that each tab keeps its own page and offer to rename one and move them next to each other.
 Carrier usernames and passwords: never ask for them, never repeat or store them in your answer. When the user wants to save, change or fix a carrier sign-in, set carrierLogin to that carrier's id: Pacifica then shows a secure form whose password goes straight into this computer's encrypted storage, never to you. Pacifica also saves a sign-in by itself the first time the user signs in inside a Quoter tab.
-Contacts: when the USER explicitly asks to change a named contact (name, phone, email, city, state, product, stage, outcome, follow-up date, or a note to add), return one actions item per contact with only those patch fields set and the rest null; the owner presses Apply. Stage is one of New lead, Follow-up, Appointment, Quoted, Closed. Follow-up is YYYY-MM-DDTHH:MM in the workspace time zone. Never change consent, opt-out or do-not-call; tell the user to do that on the contact.
+Contacts: when the USER explicitly asks to change a named contact (name, phone, email, city, state, product, stage, outcome, follow-up date, or a note to add), return one actions item per contact with only those patch fields set and the rest null; the owner presses Apply. Renewal dates (X-dates): when the owner says a contact's policy renews or expires on a date (\"Ana Ruiz said her Mercury policy renews March 3, save that\"), set renewalDate (YYYY-MM-DD, the next such date) and add a note with the carrier and where the date came from (\"Mercury renews 2027-03-03, per Ana on the phone\"). Only a date the customer gave, their dec page shows, or a quote they asked for showed; never run a quote or use VIN, license or DMV data to find someone's carrier or renewal. Say in summary that Pacifica reminds the owner 30 and 7 days before. Stage is one of New lead, Follow-up, Appointment, Quoted, Closed. Follow-up is YYYY-MM-DDTHH:MM in the workspace time zone. Never change consent, opt-out or do-not-call; tell the user to do that on the contact.
 No tool can change billing, team access, API keys, connected-account sign-ins or code; for those, tell the user where in Settings to go.`;
 
 const text = (value:unknown, max:number) => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
@@ -223,9 +223,9 @@ export function credentialIntent(message:string, carriers:CarrierPortal[] = carr
 /* ---- Contact changes (owner presses Apply on each one) ---- */
 export const contactStages = ['New lead','Follow-up','Appointment','Quoted','Closed'] as const;
 export const contactOutcomes = ['Not contacted','No answer','Voicemail','Call back later','Interested','Appointment set','Not interested','Wrong number','Sold / Won'] as const;
-export type ContactPatch = {stage:string|null; outcome:string|null; followUp:string|null; notesToAppend:string|null; name:string|null; phone:string|null; email:string|null; city:string|null; state:string|null; product:string|null};
-export const contactPatchKeys = ['stage','outcome','followUp','notesToAppend','name','phone','email','city','state','product'] as const;
-export const contactEditRequest = /\b(?:change|update|edit|fix|set|correct|rename|move|mark|replace|put|add (?:a |this )?note|note that|cambia|actualiza|corrige|pon|mueve|marca)\b/i;
+export type ContactPatch = {stage:string|null; outcome:string|null; followUp:string|null; notesToAppend:string|null; name:string|null; phone:string|null; email:string|null; city:string|null; state:string|null; product:string|null; renewalDate?:string|null};
+export const contactPatchKeys = ['stage','outcome','followUp','notesToAppend','name','phone','email','city','state','product','renewalDate'] as const;
+export const contactEditRequest = /\b(?:change|update|edit|fix|set|correct|rename|move|mark|replace|put|add (?:a |this )?note|note that|save (?:that|this|it)|remember (?:that|this)|renews?|renewal (?:date )?is|expires?|x-?date|cambia|guarda|actualiza|corrige|pon|mueve|marca)\b/i;
 
 /** Keep only well-formed fields; null when nothing usable is left. */
 export function cleanContactPatch(raw:Partial<Record<keyof ContactPatch, unknown>>|null|undefined):ContactPatch|null {
@@ -238,5 +238,9 @@ export function cleanContactPatch(raw:Partial<Record<keyof ContactPatch, unknown
   const digits = phone?.replace(/\D/g, '') ?? '';
   patch.phone = phone && digits.length >= 10 && digits.length <= 15 ? phone : null;
   patch.email = email && /^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/i.test(email) ? email : null;
-  return contactPatchKeys.some(key => patch[key] !== null) ? patch : null;
+  // A renewal (X-date) the owner reports: a real calendar date only. Cove's net reminds 30 and 7 days before it.
+  const renewal = value('renewalDate', 10);
+  if (renewal && /^\d{4}-\d{2}-\d{2}$/.test(renewal) && Number.isFinite(Date.parse(renewal + 'T00:00:00Z')) &&
+      new Date(renewal + 'T00:00:00Z').toISOString().slice(0, 10) === renewal) patch.renewalDate = renewal;
+  return contactPatchKeys.some(key => patch[key] !== null && patch[key] !== undefined) ? patch : null;
 }

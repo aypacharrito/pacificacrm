@@ -85,3 +85,26 @@ test('"what haven\'t I answered" goes to Cove\'s net, and "what\'s my day look l
   for (const ask of ['What’s my day look like?', 'how does my day look', 'What meetings do I have today?']) assert.equal(connectedIntent(ask), 'today', ask);
   assert.equal(connectedIntent('Schedule a meeting today with Dan'), undefined);
 });
+
+test('PDFs attached to the emails Cove read are loaded for document questions, at most two, and only real PDFs', async () => {
+  const {attachedPdfs} = await import('../app/lib/connected/mail-search');
+  const result = await searchMailWith({terms: ['E&O'], from: null, days: null}, {
+    search: async () => ({rows: [row('dec', 300, 'Your E&O declarations'), row('other', 200, 'Renewal notice')], coverage: [{status: 'searched'}]}),
+    read: async source => ({text: 'See attached.', attachments: [
+      {name: 'Declarations.pdf', size: 1000, download: '/api/connected/attachment?source=' + source + '-pdf'},
+      {name: 'photo.jpg', size: 1000, download: '/api/connected/attachment?source=' + source + '-jpg'},
+      {name: 'huge.pdf', size: 50_000_000, download: '/api/connected/attachment?source=' + source + '-huge'}]}),
+  });
+  assert.deepEqual(result.found[0].pdfs, [{name: 'Declarations.pdf', source: 'src-dec-pdf'}]);
+  assert.deepEqual(mailSearchContext(result).emails[0].attachedPdfs, ['Declarations.pdf']);
+  const loaded: string[] = [];
+  const files = await attachedPdfs(result, 'when does my E&O policy renew?', async source => {
+    loaded.push(source);
+    return {name: 'x.pdf', content: source === 'src-other-pdf' ? Buffer.from('not a pdf') : Buffer.from('%PDF-1.7 test')};
+  });
+  assert.deepEqual(loaded, ['src-dec-pdf', 'src-other-pdf']);
+  assert.deepEqual(files.map(file => [file.n, file.name]), [[1, 'Declarations.pdf']]);
+  assert.match(files[0].dataUrl, /^data:application\/pdf;base64,/);
+  const longBody = {...result, found: result.found.map(mail => ({...mail, body: 'x'.repeat(500)}))};
+  assert.deepEqual(await attachedPdfs(longBody, 'who did I talk to last week?', async () => { throw new Error('not read'); }), []);
+});
