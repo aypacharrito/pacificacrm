@@ -28,6 +28,17 @@ export function safeAdvance(label) {
   return Boolean(value) && SAFE_ADVANCE.test(value) && !COMMIT.test(value);
 }
 
+// A driver's license box (2026-12-18): Mercury and others need the number to quote. Cove fills it only from the
+// quote's own licenseNumber, only into a box whose label is about the license and nothing else private, and it is
+// never recorded while watching (the preload blanks its value). Passwords, SSNs, card and bank boxes stay off-limits.
+const LICENSE_LABEL = /driver'?s?\s*lic(?:en[cs]e)?(?:\s*(?:number|no\.?|#))?|licen[cs]e\s*(?:number|no\.?|#)|\bdln?\b/i;
+export function licenseField(field) {
+  if (!field || typeof field !== 'object') return false;
+  if (/password/i.test(field.type || '') || /^cc-|one-time-code|new-password|current-password/i.test(field.autocomplete || '')) return false;
+  const words = [field.label, field.name, field.autocomplete].filter(Boolean).join(' ');
+  return LICENSE_LABEL.test(words) && !SENSITIVE_LABEL.test(words.replace(new RegExp(LICENSE_LABEL.source, 'gi'), ' '));
+}
+
 export function sensitiveField(field) {
   if (!field || typeof field !== 'object') return true;
   if (/password/i.test(field.type || '') || /^cc-|one-time-code|new-password|current-password/i.test(field.autocomplete || '')) return true;
@@ -74,11 +85,25 @@ export function clientValues(fields = {}) {
   add('vehicle', fields.vehicle);
   add('vin', fields.vin);
   add('annualMiles', fields.annualMiles);
+  // Driver and current insurance (2026-12-18). Dates: 0 = YYYY-MM-DD, 1 = MM/DD/YYYY.
+  for (const key of ['dateOfBirth', 'priorExpiration']) if (/^\d{4}-\d{2}-\d{2}$/.test(fields[key] || '')) {
+    const [y, m, d] = fields[key].split('-');
+    add(key, fields[key], `${m}/${d}/${y}`);
+  }
+  add('street', fields.street);
+  add('city', fields.city);
+  add('state', fields.state);
+  add('licenseNumber', fields.licenseNumber);
+  add('licenseState', fields.licenseState);
+  for (const key of ['maritalStatus', 'gender', 'ownership', 'vehicleUse', 'priorCarrier', 'yearsLicensed', 'yearsInsured']) add(key, fields[key]);
+  if (fields.priorBodilyInjury) add('priorBodilyInjury', fields.priorBodilyInjury);
   for (const key of COVERAGES) if (fields[key] && fields[key] !== 'Not requested') add(key, fields[key]);
   return out;
 }
 export const COVERAGES = ['bodilyInjury', 'propertyDamage', 'comprehensive', 'collision', 'uninsuredInjury', 'medicalPayments', 'towing'];
-export const CLIENT_KEYS = ['firstName','lastName','name','phone','email','zip','effectiveDate','vehicleYear','vehicleMake','vehicleModel','vehicle','vin','annualMiles',...COVERAGES];
+export const DRIVER_KEYS = ['dateOfBirth','street','city','state','licenseNumber','licenseState','maritalStatus','gender','ownership','vehicleUse',
+  'priorCarrier','priorBodilyInjury','priorExpiration','yearsLicensed','yearsInsured'];
+export const CLIENT_KEYS = ['firstName','lastName','name','phone','email','zip','effectiveDate','vehicleYear','vehicleMake','vehicleModel','vehicle','vin','annualMiles',...COVERAGES,...DRIVER_KEYS];
 
 // "$100,000 / $300,000", "100/300" and "100K/300K" are the same limits.
 export function choiceNumbers(value) {
@@ -102,7 +127,7 @@ export function matchClientValue(value, fields = {}, kind = 'text') {
   for (const key of CLIENT_KEYS) {
     const list = values[key];
     if (!list) continue;
-    if (COVERAGES.includes(key)) {
+    if (COVERAGES.includes(key) || key === 'priorBodilyInjury') {
       if (kind !== 'text' && sameChoice(list[0], typed)) return {key, format:0};
       continue;
     }
@@ -218,8 +243,9 @@ export function fillPlan(recipe, page, fields) {
     let value = '';
     if (step.source === 'client' || step.source === 'ai') value = clientValue(step.key, step.format, fields);
     else if (step.source === 'choice') value = step.value;
-    if (!value || sensitiveValue(value, fields)) continue;
-    out.push({selector:step.selector, label:step.label, kind:step.kind, value, guess:step.source === 'choice'});
+    if (!value) continue;
+    if (step.key === 'licenseNumber' ? !licenseField(step) : sensitiveValue(value, fields)) continue;
+    out.push({selector:step.selector, label:step.label, kind:step.kind, value, guess:step.source === 'choice', ...(step.key ? {key:step.key} : {})});
   }
   const advance = learned.advance && safeAdvance(learned.advance.label) ? learned.advance : null;
   return {fields:out, advance, known:true};
@@ -231,7 +257,9 @@ export function cleanMappings(items, unknown) {
   const out = [];
   for (const item of Array.isArray(items) ? items : []) {
     const field = allowed.get(item?.selector);
-    if (!field || sensitiveField(field)) continue;
+    if (!field) continue;
+    // The license box takes only the license number; every other private box takes nothing.
+    if (licenseField(field) ? item.key !== 'licenseNumber' : sensitiveField(field) || item.key === 'licenseNumber') continue;
     if (CLIENT_KEYS.includes(item.key)) out.push({kind:field.kind, page:field.page, selector:field.selector, label:field.label, source:'ai', key:item.key, format:Number.isInteger(item.format) ? item.format : 0});
     else if (typeof item.choice === 'string' && field.kind !== 'text' && !PERSONAL_LABEL.test(field.label) &&
       (field.options || []).includes(item.choice)) out.push({kind:field.kind, page:field.page, selector:field.selector, label:field.label, source:'choice', value:item.choice});
@@ -332,7 +360,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
       // OpenAI is asked about new boxes only on pages Cove learned from a quote, never on search, billing or document pages.
       s.unknown = (Array.isArray(payload.unknown) ? payload.unknown : []).filter(u => s.lessonPages.has(text(u?.page, 200))).slice(0, 25).map(u => ({
         selector:text(u?.selector, 200), page:text(u?.page, 200), label:text(u?.label, 120), kind:KINDS.has(u?.kind) ? u.kind : 'text',
-        options:Array.isArray(u?.options) ? u.options.slice(0, 30).map(o => text(o, 80)).filter(Boolean) : []})).filter(u => u.selector && u.label && !sensitiveField(u));
+        options:Array.isArray(u?.options) ? u.options.slice(0, 30).map(o => text(o, 80)).filter(Boolean) : []})).filter(u => u.selector && u.label && (licenseField(u) || !sensitiveField(u)));
       if (filled) s.message = `Cove filled ${filled} box${filled === 1 ? '' : 'es'} here. Check them before you continue.`;
       onChange(id);
       return;
@@ -341,7 +369,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
       s.filled += Math.max(0, Math.min(200, Number(payload.filled) || 0));
       s.unknown = (Array.isArray(payload.unknown) ? payload.unknown : []).slice(0, 25).map(u => ({
         selector:text(u?.selector, 200), page:text(u?.page, 200), label:text(u?.label, 120), kind:KINDS.has(u?.kind) ? u.kind : 'text',
-        options:Array.isArray(u?.options) ? u.options.slice(0, 30).map(o => text(o, 80)).filter(Boolean) : []})).filter(u => u.selector && u.label && !sensitiveField(u));
+        options:Array.isArray(u?.options) ? u.options.slice(0, 30).map(o => text(o, 80)).filter(Boolean) : []})).filter(u => u.selector && u.label && (licenseField(u) || !sensitiveField(u)));
       if (payload.advanced) { s.message = 'Filled this page and moved on…'; }
       else if (s.unknown.length) s.message = `Filled ${s.filled} boxes. ${s.unknown.length} box${s.unknown.length === 1 ? '' : 'es'} Cove hasn't learned yet.`;
       else s.message = `Filled ${s.filled} boxes. Check them, then continue in the portal.`;

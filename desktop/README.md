@@ -66,3 +66,23 @@ Some carriers move a quote across websites: Farmers' Agency Dashboard opens **Ap
 - **Sharp dark mode**: carrier pages are darkened with Chromium's own automatic dark mode (`Emulation.setAutoDarkModeOverride` on the tab's debugger), which keeps ClearType text. The old whole-page CSS invert made text slightly blurry; it is only a fallback now.
 - **Map the whole site** (2026-12-12): besides one quote, Cove can map a carrier's whole portal. It opens every top menu, tab, side menu and link (Homepage, Queues, New Quote, Account, Policy, Search…), going back along links it already knows (a top-menu item leads to the same page from anywhere) and pressing Back if a link leaves the carrier's websites. It never presses buttons that act: save, add, new, upload, go/search, payment, delete, cancel, log out, or anything bind/pay/sign/submit/email/print (`SITE_SKIP` + `COMMIT`), and it skips links that open new windows. Limits: 150 pages, 400 presses. Upload boxes (`input[type=file]`, with what they accept) are kept, every page gets a **route** (the menu presses that reach it), and `mapTasks` indexes service pages (uploads, proof of insurance, underwriting/pending items, documents, billing, policy changes, claims, search, quotes) so Cove can later be told "upload this proof for <client>" from a photo.
 - **No Cove buttons** (2026-12-13): the carrier toolbar is Back, Reload and the saved sign-in only. The Quoter tells each carrier tab which client's quote is open (`quote(id,'auto',{client})`, debounced); Cove then works by itself (`createQuoteCoach().auto`): it watches like Teach Cove and saves one lesson per quote as the quote moves on (`store.put`, same id), fills the boxes it already knows on each page (empty boxes only; checkboxes only on a page nobody started; never presses Next, bind, pay or submit), and asks OpenAI about new boxes (labels only) only on pages it learned from a quote. Every page the owner opens is mapped quietly about 1.5 s after it settles (`mapper.start(..., 'page', {quiet:true})`, once a minute per page; it only reads). The manual actions (teach, fill, map, map the whole site, export) are still in the desktop API but no longer shown. The toolbar shows one muted line when Cove filled boxes or the portal shows a premium.
+
+## Cove runs a carrier quote from chat (2026-12-18)
+
+David asked Cove for a Mercury quote; it asked the right questions, then said it couldn't operate Mercury. Now:
+
+- **Cove's chat** (`/api/ai/crm`, `app/lib/cove-carrier-quote.ts`): in the Windows app (the page sends `carrierTabs:true` when
+  `carrierTabs.quote` exists) Cove collects the details a carrier needs (`REQUIRED_FOR_QUOTE`), then answers with
+  `carrierQuote {carrier, fields}`. The server keeps it only for a carrier in the workspace and a worksheet that validates
+  with every required detail; otherwise it says what's still needed. A contact named in the request brings its last 12
+  texts/emails as `recentMessages`, so "quote Ana from her texts" works.
+- **The Quoter**: the answers are saved as a Quoter quote (new fields: date of birth, gender, license number and state,
+  ownership, current carrier, current limits, expiration, years insured). Pacifica opens the carrier's tab, and once the page
+  has loaded runs `quote(id,'fill',{client, auto:true})`: fill and continue, pressing only `SAFE_ADVANCE` buttons, up to
+  `MAX_RUN_PAGES`. The premium the portal shows (or where it stopped, after 4 minutes) goes back to Cove's chat.
+- **License number**: filled only from the quote's `licenseNumber`, only into a box whose label is about the license and
+  nothing else private (`licenseField` / `licenseBox`); its label may be sent to OpenAI for mapping, never its value, and
+  watching still never reads it. Passwords, SSNs, card and bank boxes stay off-limits.
+- **Texts**: backup replies now ask for the next missing quoting detail when a customer wants a quote or says the renewal is
+  too high, and still never give a price.
+- Tests: `tests/cove-carrier-quote.test.mjs`, `tests/cove-quote-lessons.test.mjs` (driver keys, license box only).

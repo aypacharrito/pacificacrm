@@ -225,6 +225,14 @@ function privateBox(el) {
   return secrets.has(el) || el.type === 'password' || /^cc-|one-time-code|password/i.test(el.autocomplete || '') ||
     SENSITIVE_LABEL.test([labelOf(el), el.name, el.id, el.autocomplete].join(' '));
 }
+// A box that asks only for the driver's license number (see licenseField in quote-lessons.mjs). Cove fills it from the
+// quote's licenseNumber in a fill run; while watching, its value is still never read.
+const LICENSE_LABEL = /driver'?s?\s*lic(?:en[cs]e)?(?:\s*(?:number|no\.?|#))?|licen[cs]e\s*(?:number|no\.?|#)|\bdln?\b/i;
+function licenseBox(el) {
+  if (secrets.has(el) || el.type === 'password' || /^cc-|one-time-code|password/i.test(el.autocomplete || '')) return false;
+  const words = [labelOf(el), el.name, el.id, el.autocomplete].join(' ');
+  return LICENSE_LABEL.test(words) && !SENSITIVE_LABEL.test(words.replace(new RegExp(LICENSE_LABEL.source, 'gi'), ' '));
+}
 function step(el) {
   const kind = kindOf(el);
   if (!kind) return null;
@@ -325,7 +333,8 @@ function pickOne(item) {
 function fillOne(item) {
   if (item.kind === 'pick') return pickOne(item);
   let el = find(item.selector);
-  if (!el || !shown(el) || privateBox(el)) return false;
+  if (!el || !shown(el)) return false;
+  if (item.key === 'licenseNumber' ? !licenseBox(el) : privateBox(el)) return false;
   if (item.kind === 'select' && el instanceof HTMLSelectElement) {
     if (el.selectedIndex > 0 && el.value) return false; // owner already chose
     const option = [...el.options].find(o => same(o.textContent, item.value) || same(o.value, item.value)) || [...el.options].find(o => sameChoice(o.textContent, item.value));
@@ -355,7 +364,7 @@ function unknownBoxes(known) {
   const out = [];
   for (const el of document.querySelectorAll('input,select,textarea')) {
     const kind = kindOf(el);
-    if (!kind || !shown(el) || privateBox(el) || el.type === 'hidden') continue;
+    if (!kind || !shown(el) || (privateBox(el) && !licenseBox(el)) || el.type === 'hidden') continue;
     const selector = selectorOf(el);
     if (known.has(selector)) continue;
     if (kind === 'radio' ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')].some(r => r.checked) : kind === 'checkbox' ? true : el.value) continue;
