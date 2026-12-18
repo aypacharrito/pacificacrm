@@ -217,3 +217,27 @@ test('Cove drafts a one-to-one email for review and the send route only sends on
   assert.equal(foreign.status,403);
  }finally{globalThis.fetch=previousFetch;if(previousKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previousKey}
 });
+test('Cove adds web search for public questions, links the cited pages, and answers without it if the model refuses the tool',async()=>{
+ const previousKey=process.env.OPENAI_API_KEY,previousFetch=globalThis.fetch;const payloads=[];let refuse=true;
+ process.env.OPENAI_API_KEY='test-placeholder-not-a-real-key';globalThis.pacificaTestAccess=true;
+ const answer={summary:'Porting takes about 2 weeks (telnyx.example).',priorities:[],actions:[],draft:'',subject:'',channel:'email',recipientIds:[],createLead:null,controlCommands:[],coveChanges:[],carrierLogin:null,openTab:null,schedule:null,fileSearch:null,followUps:[],newStar:null,emailDraft:null};
+ globalThis.fetch=async(url,options)=>{
+  if(url!=='https://api.openai.com/v1/responses')return Response.json({result:null});
+  const body=JSON.parse(options.body);payloads.push(body);
+  if(refuse&&body.tools)return Response.json({error:{message:'Tool not supported',type:'invalid_request_error'}},{status:400});
+  return Response.json({id:'resp_test',object:'response',created_at:1,status:'completed',model:'gpt-5-mini',output:[{type:'message',id:'msg_1',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify(answer),annotations:[{type:'url_citation',start_index:0,end_index:1,url:'https://telnyx.example/porting?utm_source=openai',title:'Porting'}]}]}]});
+ };
+ try{
+  refuse=false;
+  const data=await (await crm(request({prompt:'Google how long Telnyx toll-free porting takes',leads:[]}))).json();
+  assert.deepEqual(payloads[0].tools,[{type:'web_search'}]);
+  assert.deepEqual(data.sources,[{label:'Porting',detail:'telnyx.example',href:'https://telnyx.example/porting'}]);
+  payloads.length=0;refuse=true;
+  const fallback=await (await crm(request({prompt:'Google how long Telnyx toll-free porting takes',leads:[]}))).json();
+  assert.equal(payloads.length,2);assert.ok(payloads[0].tools);assert.equal(payloads[1].tools,undefined);assert.equal(payloads[0].model,payloads[1].model);
+  assert.equal(fallback.summary,answer.summary);assert.equal(fallback.sources,undefined);
+  payloads.length=0;
+  await crm(request({prompt:'who should I call first?',leads:[]}));
+  assert.equal(payloads[0].tools,undefined);
+ }finally{globalThis.fetch=previousFetch;if(previousKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previousKey}
+});
