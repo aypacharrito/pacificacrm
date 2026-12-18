@@ -118,7 +118,7 @@ public sealed class Tools
             {
                 var windows = desktop.ListWindows().Where(w => !w.Blocked).Select(w => (JsonNode)new JsonObject
                 {
-                    ["window_id"] = w.WindowId, ["app"] = w.App, ["title"] = Safety.CleanAppText(w.Title, 160), ["process"] = w.Process,
+                    ["window_id"] = w.WindowId, ["app"] = w.App, ["title"] = Safety.SafeTitle(w.Title, 160), ["process"] = w.Process,
                     ["focused"] = w.Focused, ["minimized"] = w.Minimized, ["bounds"] = BoundsJson(w.Bounds), ["elevated"] = w.Elevated,
                     ["can_act"] = !w.Elevated && ActApps.Contains(w.Process),
                 }).ToArray();
@@ -161,7 +161,7 @@ public sealed class Tools
                 return new JsonObject
                 {
                     ["started"] = known.Name,
-                    ["window"] = window is null || window.Blocked ? null : new JsonObject { ["window_id"] = window.WindowId, ["title"] = Safety.CleanAppText(window.Title, 160), ["process"] = window.Process },
+                    ["window"] = window is null || window.Blocked ? null : new JsonObject { ["window_id"] = window.WindowId, ["title"] = Safety.SafeTitle(window.Title, 160), ["process"] = window.Process },
                 };
             }
             case "focus_window":

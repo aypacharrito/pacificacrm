@@ -85,7 +85,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
         // Windows' own apps (several are packaged on Windows 11 and have no Start-menu shortcut file).
         foreach (var (name, target) in new[]
         {
-            ("Notepad", "notepad.exe"), ("Calculator", "calc.exe"), ("Paint", "mspaint.exe"),
+            ("Notepad", "notepad.exe"), ("Calculator", "calc.exe"), ("Paint", "ms-paint:"),
             ("File Explorer", "explorer.exe"), ("Settings", "ms-settings:"),
         })
         { appTargets["windows:" + name] = target; apps.Add(new AppInfo("windows:" + name, name, "windows")); }
@@ -248,26 +248,69 @@ public sealed class UiaDesktop : IDesktop, IDisposable
 
     private static UiaRef Ref(UiNode node) => node.Handle as UiaRef ?? throw new ToolException("stale_element", "That element is gone.", "Take a new snapshot.");
 
-    public void Verify(UiNode node)
+    /// <summary>
+    /// The live element for a snapshot number. Tries the element read in the snapshot; if Windows won't answer for it
+    /// (some apps, like Windows 11 Notepad, hand out references that only work inside the read), finds it again in the
+    /// window by role, name and automation id, picking the one where the snapshot saw it.
+    /// </summary>
+    private AutomationElement Resolve(UiNode node)
     {
         var target = Ref(node);
+        if (!Native.IsWindow(target.Window)) throw new ToolException("stale_element", "The window closed.", "Call list_windows.");
+        string firstError;
         try
         {
             using (CacheRequest.ForceNoCache())
             {
-                if (!Native.IsWindow(target.Window)) throw new ToolException("stale_element", "The window closed.", "Call list_windows.");
                 var type = target.Element.Properties.ControlType.Value;
-                if (type != target.Type) throw new ToolException("stale_element", "That element changed.", "Take a new snapshot.");
+                if (type == target.Type) return target.Element;
+                firstError = "type changed";
+            }
+        }
+        catch (Exception error) { firstError = Describe(error); }
+
+        try
+        {
+            using (CacheRequest.ForceNoCache())
+            {
+                var conditions = automation.ConditionFactory;
+                FlaUI.Core.Conditions.ConditionBase condition = conditions.ByControlType(target.Type);
+                if (node.Name.Length > 0) condition = condition.And(conditions.ByName(node.Name));
+                if (node.AutomationId.Length > 0) condition = condition.And(conditions.ByAutomationId(node.AutomationId));
+                var window = automation.FromHandle(target.Window);
+                var candidates = window.FindAllDescendants(condition);
+                var cx = node.Bounds.X + node.Bounds.Width / 2.0; var cy = node.Bounds.Y + node.Bounds.Height / 2.0;
+                AutomationElement? best = null; var bestDistance = double.MaxValue;
+                foreach (var candidate in candidates)
+                {
+                    var r = candidate.Properties.BoundingRectangle.ValueOrDefault;
+                    var distance = Math.Abs(r.X + r.Width / 2.0 - cx) + Math.Abs(r.Y + r.Height / 2.0 - cy);
+                    if (distance < bestDistance) { best = candidate; bestDistance = distance; }
+                }
+                if (best is not null && (candidates.Length == 1 || bestDistance < 60)) return best;
+                throw new ToolException("stale_element", $"That element is no longer on screen ({firstError}; {candidates.Length} matches now).", "Take a new snapshot and use a number from it.");
             }
         }
         catch (ToolException) { throw; }
-        catch (Exception) { throw new ToolException("stale_element", "That element is no longer on screen.", "Take a new snapshot and use a number from it."); }
+        catch (Exception error)
+        {
+            throw new ToolException("stale_element", $"That element is no longer on screen ({firstError}, then {Describe(error)}).", "Take a new snapshot and use a number from it.");
+        }
+    }
+
+    public void Verify(UiNode node) => Resolve(node);
+
+    private static string Describe(Exception error)
+    {
+        var inner = error.InnerException is null ? "" : " ← " + error.InnerException.GetType().Name;
+        var text = $"{error.GetType().Name}{inner}: {error.Message} (0x{error.HResult:X8})";
+        return text.Length <= 220 ? text : text[..220];
     }
 
     public string Click(UiNode node)
     {
         var target = Ref(node);
-        var element = target.Element;
+        var element = Resolve(node);
         using (CacheRequest.ForceNoCache())
         {
             var patterns = element.Patterns;
@@ -297,7 +340,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
     public string SetValue(UiNode node, string text)
     {
         var target = Ref(node);
-        var element = target.Element;
+        var element = Resolve(node);
         using (CacheRequest.ForceNoCache())
         {
             var value = element.Patterns.Value;
@@ -330,7 +373,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
 
     public string ReadText(UiNode node, int maxChars)
     {
-        var element = Ref(node).Element;
+        var element = Resolve(node);
         using (CacheRequest.ForceNoCache())
         {
             try

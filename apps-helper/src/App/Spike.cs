@@ -14,7 +14,7 @@ internal static class Spike
         Console.OutputEncoding = Encoding.UTF8;
         if (launch)
         {
-            foreach (var target in new[] { "notepad.exe", "calc.exe", "mspaint.exe", "explorer.exe", "ms-settings:" })
+            foreach (var target in new[] { "notepad.exe", "calc.exe", "ms-paint:", "explorer.exe", "ms-settings:" })
             {
                 Console.WriteLine($"Starting {target}…");
                 try { desktop.StartAndWait(target, null, TimeSpan.FromSeconds(8)); } catch (ToolException error) { Console.WriteLine("  " + error.Message); }

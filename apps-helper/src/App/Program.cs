@@ -12,7 +12,7 @@ namespace PacificaApps;
 /// </summary>
 public static class Program
 {
-    public const string Version = "0.1.0";
+    public const string Version = "0.1.1";
 
     public static int Main(string[] args)
     {

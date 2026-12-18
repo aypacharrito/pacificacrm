@@ -29,5 +29,10 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - run: dotnet test apps-helper/tests/Core.Tests
-      - name: The Windows exe compiles
-        run: dotnet build apps-helper/src/App -c Release
+      - name: Publish pacifica-apps.exe (self-contained win-x64) for testing on a PC
+        run: dotnet publish apps-helper/src/App -c Release -o apps-helper-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacifica-apps-win-x64
+          path: apps-helper-out/pacifica-apps.exe
+          retention-days: 14

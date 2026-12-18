@@ -22,7 +22,8 @@ public static class Safety
     private static readonly Regex Sensitive = new(
         @"(pass(word|code|phrase)?|ssn|social security|social sec|tax ?id|\bitin\b|\bein\b|card ?number|credit card|" +
         @"debit card|cc-?num|cvv|cvc|security code|routing|account ?number|bank|\bpin\b|one-time|otp|2fa|" +
-        @"verification code|contrase[nñ]a|seguro social|n[uú]mero de tarjeta|c[oó]digo de verificaci[oó]n)",
+        @"verification code|recovery[ _.-]?(codes?|key|phrase)|backup[ _.-]?codes?|\bmfa\b|seed[ _.-]?phrase|" +
+        @"private[ _.-]?key|secret[ _.-]?key|api[ _.-]?key|\b(passwords?|credentials?)\b|contrase[nñ]a|seguro social|n[uú]mero de tarjeta|c[oó]digo de verificaci[oó]n)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Programs that are never listed, read or touched (lower-case process names without .exe).</summary>
@@ -46,6 +47,15 @@ public static class Safety
 
     public static bool IsCommitText(string? text) => !string.IsNullOrWhiteSpace(text) && Commit.IsMatch(text);
     public static bool IsSensitiveText(string? text) => !string.IsNullOrWhiteSpace(text) && Sensitive.IsMatch(text);
+    /// <summary>A window title, with a sensitive name hidden ("recovery-codes.txt - Notepad" → "[sensitive] - Notepad").</summary>
+    public static string SafeTitle(string? title, int max)
+    {
+        var cleaned = CleanAppText(title, max);
+        if (!IsSensitiveText(cleaned)) return cleaned;
+        var dash = cleaned.LastIndexOf(" - ", StringComparison.Ordinal);
+        return dash > 0 && !IsSensitiveText(cleaned[dash..]) ? "[sensitive]" + cleaned[dash..] : "[sensitive window]";
+    }
+
     public static bool IsBlocked(string process, string windowClass = "") =>
         BlockedProcesses.Contains(process) || BlockedWindowClasses.Contains(windowClass);
 

@@ -47,7 +47,8 @@ internal static class Demo
         Step($"set_value on [{editor}] (the text area)");
         var note = "Hi Ana, your auto policy renews on January 15.\nWant me to compare rates before then? A 10-minute call works.\n— David, Pacifica";
         var filled = Call(server, "set_value", new JsonObject { ["window_id"] = id, ["element"] = editor, ["text"] = note, ["operation"] = "demo-fill-1" });
-        Say($"filled {filled?["characters"]} characters by {filled?["how"]}");
+        if (filled?["characters"] is null) { Say("✗ Couldn't fill the text area. Stopping."); return 1; }
+        Say($"filled {filled["characters"]} characters by {filled["how"]}");
 
         Step("snapshot + read_text: check what's really in Notepad now");
         text = Call(server, "snapshot", new JsonObject { ["window_id"] = id, ["max_tokens"] = 3000 })?["text"]?.GetValue<string>() ?? "";

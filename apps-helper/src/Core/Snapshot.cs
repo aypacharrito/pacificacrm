@@ -30,6 +30,11 @@ public sealed class Snapshot
     {
         "invoke", "toggle", "value", "selectionitem", "expandcollapse", "rangevalue",
     };
+    private static readonly HashSet<string> TextFields = new(StringComparer.OrdinalIgnoreCase) { "edit", "document", "combobox" };
+    private static readonly HashSet<string> ItemRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "tabitem", "listitem", "treeitem", "dataitem", "hyperlink", "menuitem", "titlebar", "window",
+    };
     private static readonly HashSet<string> WrapperRoles = new(StringComparer.OrdinalIgnoreCase)
     {
         "pane", "group", "custom", "",
@@ -46,6 +51,8 @@ public sealed class Snapshot
     public static Snapshot Build(string windowId, string title, UiNode root, int budgetChars = 24_000, string filter = "")
     {
         var raw = root.Count();
+        // A window showing a sensitive file or page ("recovery-codes.txt - Notepad"): every field and document in it is masked.
+        var sensitiveWindow = Safety.IsSensitiveText(title);
         var kept = Prune(root, insideScrollable: false) ?? new UiNode { Role = root.Role, Name = root.Name, Bounds = root.Bounds };
         if (!string.IsNullOrWhiteSpace(filter)) kept = Filter(kept, filter.Trim()) ?? new UiNode { Role = kept.Role, Name = kept.Name, Bounds = kept.Bounds };
 
@@ -55,10 +62,10 @@ public sealed class Snapshot
         var keptCount = 0;
         var number = 0;
 
-        void Walk(UiNode node, int depth, string labelBefore)
+        void Walk(UiNode node, int depth, string labelBefore, string parentRole)
         {
             keptCount++;
-            var line = Describe(node, labelBefore, out var sensitive, out var numbered);
+            var line = Describe(node, labelBefore, parentRole, sensitiveWindow, out var sensitive, out var numbered);
             if (numbered) { number++; elements[number] = new SnapshotElement(number, node, sensitive); line = $"[{number}] " + line; }
             var indent = new string(' ', Math.Min(depth, 12) * 2);
             if (body.Length + indent.Length + line.Length + 1 <= budgetChars) body.Append(indent).Append(line).Append('\n');
@@ -66,13 +73,13 @@ public sealed class Snapshot
             var label = "";
             foreach (var child in node.Children)
             {
-                Walk(child, depth + 1, label);
+                Walk(child, depth + 1, label, node.Role);
                 label = child.Role.Equals("text", StringComparison.OrdinalIgnoreCase) ? child.Name : "";
             }
         }
-        Walk(kept, 0, "");
+        Walk(kept, 0, "", "");
 
-        var header = $"<app_content window=\"{windowId}\" title=\"{Safety.CleanAppText(title, 120).Replace("\"", "'")}\">\n";
+        var header = $"<app_content window=\"{windowId}\" title=\"{Safety.SafeTitle(title, 120).Replace("\"", "'")}\">\n";
         var footer = omitted > 0
             ? $"… {omitted} more elements not shown. Use find, or snapshot with a filter.\n</app_content>"
             : "</app_content>";
@@ -80,13 +87,18 @@ public sealed class Snapshot
     }
 
     /// <summary>One line for an element. Numbered when the model can act on it.</summary>
-    private static string Describe(UiNode node, string labelBefore, out bool sensitive, out bool numbered)
+    private static string Describe(UiNode node, string labelBefore, string parentRole, bool sensitiveWindow, out bool sensitive, out bool numbered)
     {
+        var field = TextFields.Contains(node.Role);
         sensitive = node.IsPassword || Safety.IsSensitiveText(node.Name) || Safety.IsSensitiveText(node.AutomationId) ||
-                    (node.Role.Equals("edit", StringComparison.OrdinalIgnoreCase) && Safety.IsSensitiveText(labelBefore));
+                    (field && (sensitiveWindow || Safety.IsSensitiveText(labelBefore)));
         numbered = IsInteractive(node);
         var parts = new List<string> { string.IsNullOrEmpty(node.Role) ? "element" : node.Role.ToLowerInvariant() };
         var name = Safety.CleanAppText(node.Name, 160);
+        // Names of tabs, files and list rows can themselves give away a secret ("Backup-codes-<account>.txt"); a
+        // field's label ("Password") is fine to show.
+        var namesAnItem = ItemRoles.Contains(node.Role) || (node.Role.Equals("text", StringComparison.OrdinalIgnoreCase) && ItemRoles.Contains(parentRole));
+        if (namesAnItem && Safety.IsSensitiveText(name)) name = "[sensitive name]";
         if (name.Length > 0) parts.Add($"\"{name}\"");
         if (node.AutomationId.Length > 0 && node.AutomationId.Length <= 60 && !int.TryParse(node.AutomationId, out _))
             parts.Add("id=" + Safety.CleanAppText(node.AutomationId, 60));

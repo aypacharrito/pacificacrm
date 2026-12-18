@@ -16,6 +16,8 @@ public class SafetyTests
 
     [Theory]
     [InlineData("Password", true)] [InlineData("SSN", true)] [InlineData("Card number", true)] [InlineData("Routing", true)]
+    [InlineData("recovery-codes.txt", true)] [InlineData("Backup-codes-someone@example.com.txt", true)] [InlineData("EIN.txt", true)]
+    [InlineData("seed phrase.txt", true)] [InlineData("Notes.txt", false)] [InlineData("Recovery plan.docx", false)]
     [InlineData("Verification code", true)] [InlineData("Contraseña", true)] [InlineData("Driver name", false)] [InlineData("Address", false)]
     public void SensitiveWords(string label, bool sensitive) => Assert.Equal(sensitive, Safety.IsSensitiveText(label));
 
@@ -62,7 +64,7 @@ public class SnapshotTests
         Assert.DoesNotContain("123-45-6789", snap.Text);
         Assert.DoesNotContain("hunter2", snap.Text);
         Assert.Equal(2, snap.Elements.Values.Count(e => e.Sensitive));
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(snap.Text, "</app_content>").Count);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(snap.Text, "</app_content>"));
     }
 
     [Fact]
@@ -83,6 +85,51 @@ public class SnapshotTests
         Assert.Single(snap.Elements);
         Assert.Contains("menubar", snap.Text);
         Assert.DoesNotContain("Save", snap.Text);
+    }
+}
+
+public class SensitiveFileTests
+{
+    private static UiNode NotepadWith(string title) => FakeDesktop.Node("window", title, children: new[]
+    {
+        FakeDesktop.Node("tab", "", children: new[]
+        {
+            FakeDesktop.Node("tabitem", "recovery-codes.txt. Unmodified.", patterns: new[] { "selectionitem" }, children: new[] { FakeDesktop.Node("text", "recovery-codes.txt") }),
+            FakeDesktop.Node("tabitem", "Backup-codes-someone@example.com.txt. Unmodified.", patterns: new[] { "selectionitem" }),
+            FakeDesktop.Node("tabitem", "Quote notes.txt", patterns: new[] { "selectionitem" }),
+        }),
+        FakeDesktop.Node("document", "Text editor", value: "1234-5678 9876-5432", patterns: new[] { "value", "text" }),
+    });
+
+    [Fact]
+    public void HidesSensitiveFileNamesInTabsButKeepsOthers()
+    {
+        var snap = Snapshot.Build("0x1", "Quote notes.txt - Notepad", NotepadWith("Quote notes.txt - Notepad"));
+        Assert.DoesNotContain("recovery-codes", snap.Text);
+        Assert.DoesNotContain("someone@example.com", snap.Text);
+        Assert.Contains("Quote notes.txt", snap.Text);
+        Assert.Contains("1234-5678", snap.Text); // a normal file's text is readable
+    }
+
+    [Fact]
+    public void AWindowShowingASensitiveFileMasksItsText()
+    {
+        var title = "recovery-codes.txt - Notepad";
+        var snap = Snapshot.Build("0x1", title, NotepadWith(title));
+        Assert.DoesNotContain("1234-5678", snap.Text);
+        Assert.DoesNotContain("recovery-codes", snap.Text);
+        Assert.Contains("title=\"[sensitive] - Notepad\"", snap.Text);
+
+        var desktop = new FakeDesktop();
+        desktop.Windows[0] = desktop.Windows[0] with { Title = title };
+        desktop.Trees["0x10"] = NotepadWith(title);
+        var tools = new Tools(desktop, new[] { "notepad" });
+        var windows = tools.Call("list_windows", null)["structuredContent"]!["windows"]!.ToJsonString();
+        Assert.DoesNotContain("recovery-codes", windows);
+        var text = tools.Call("snapshot", JsonNode.Parse("{\"window_id\":\"0x10\"}"))["structuredContent"]!["text"]!.GetValue<string>();
+        var n = int.Parse(text.Split('\n').First(l => l.Contains("document")).Trim().Split(']')[0].TrimStart('['));
+        var read = tools.Call("read_text", JsonNode.Parse($"{{\"window_id\":\"0x10\",\"element\":{n}}}"));
+        Assert.Equal("forbidden", read["structuredContent"]!["code"]!.GetValue<string>());
     }
 }
 
