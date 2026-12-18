@@ -247,11 +247,11 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   }
 
   function links(sources:ConnectedSource[]|undefined){
-    return sources?.length?<ul className="ai-source-list">{sources.map(source=><li key={source.href}><a href={source.href} onClick={event=>{
+    return sources?.length?<ul className="ai-source-list">{sources.map(source=><li key={source.href}>{/^https:\/\//.test(source.href)?<a href={source.href} target="_blank" rel="noopener noreferrer">{source.label}</a>:<a href={source.href} onClick={event=>{
       const lead=Number(new URL(source.href,window.location.origin).searchParams.get("lead"));
       if(lead&&event.button===0){event.preventDefault();onOpen(lead);return}
       if(onSource&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onSource(source.href)}
-    }}>{source.label}</a><small>{source.detail}</small></li>)}</ul>:null;
+    }}>{source.label}</a>}<small>{source.detail}</small></li>)}</ul>:null;
   }
   // "What needs me?" is answered from Cove's net: no AI call, and the answer links straight to each email or contact.
   async function answerFromNet(question:string){
