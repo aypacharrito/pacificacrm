@@ -56,7 +56,9 @@ internal static class Demo
         var read = editor is null ? null : Call(server, "read_text", new JsonObject { ["window_id"] = id, ["element"] = editor });
         var got = read?["text"]?.GetValue<string>() ?? "";
         Say("Notepad says: " + got);
-        Say(got.Contains("Ana") && got.Contains("January 15") ? "✓ The note is in Notepad." : "✗ The text didn't match.");
+        var exact = UiaDesktop.Same(got.Replace("<app_content>", "").Replace("</app_content>", ""), note.Replace("\n", " "));
+        var lines = UiaDesktop.Same(got.Replace("<app_content>", "").Replace("</app_content>", "").Replace(" ", ""), note.Replace("\n", "").Replace(" ", ""));
+        Say(exact || lines ? "✓ Notepad shows exactly the note." : "✗ Notepad's text doesn't match the note exactly.");
 
         Step("find \"File\" and open the menu");
         var found = Call(server, "find", new JsonObject { ["window_id"] = id, ["text"] = "File" })?["text"]?.GetValue<string>() ?? "";

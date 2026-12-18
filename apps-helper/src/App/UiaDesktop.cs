@@ -3,8 +3,6 @@ using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Identifiers;
-using FlaUI.Core.Input;
-using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 
 namespace PacificaApps;
@@ -88,7 +86,11 @@ public sealed class UiaDesktop : IDesktop, IDisposable
             ("Notepad", "notepad.exe"), ("Calculator", "calc.exe"), ("Paint", "ms-paint:"),
             ("File Explorer", "explorer.exe"), ("Settings", "ms-settings:"),
         })
-        { appTargets["windows:" + name] = target; apps.Add(new AppInfo("windows:" + name, name, "windows")); }
+        {
+            if (target.EndsWith(':') && !ProtocolRegistered(target)) continue;   // e.g. Paint removed from this PC
+            appTargets["windows:" + name] = target;
+            apps.Add(new AppInfo("windows:" + name, name, "windows"));
+        }
 
         var roots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), Environment.GetFolderPath(Environment.SpecialFolder.StartMenu) };
         foreach (var root in roots.Where(Directory.Exists))
@@ -107,6 +109,17 @@ public sealed class UiaDesktop : IDesktop, IDisposable
             }
         }
         return apps.OrderBy(a => a.Kind == "windows" ? 0 : 1).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Whether Windows knows a link like "ms-paint:" (otherwise starting it opens "Pick an app").</summary>
+    internal static bool ProtocolRegistered(string scheme)
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(scheme.TrimEnd(':'));
+            return key?.GetValue("URL Protocol") is not null;
+        }
+        catch { return false; }
     }
 
     public WindowInfo? Launch(string appId, TimeSpan wait)
@@ -344,12 +357,12 @@ public sealed class UiaDesktop : IDesktop, IDisposable
         using (CacheRequest.ForceNoCache())
         {
             var value = element.Patterns.Value;
-            if (value.IsSupported && !value.Pattern.IsReadOnly.Value && !text.Contains('\n'))
+            if (value.IsSupported && !value.Pattern.IsReadOnly.ValueOrDefault)
             {
                 try
                 {
                     value.Pattern.SetValue(text);
-                    if (value.Pattern.Value.ValueOrDefault == text) return "value pattern";
+                    if (Same(Current(element), text)) return "value pattern";
                 }
                 catch (Exception) { /* fall back to typing */ }
             }
@@ -358,17 +371,34 @@ public sealed class UiaDesktop : IDesktop, IDisposable
             if (!element.Properties.HasKeyboardFocus.ValueOrDefault) { element.Click(moveMouse: false); Thread.Sleep(80); }
             if (Native.Root(Native.GetForegroundWindow()) != target.Window)
                 throw new ToolException("unavailable", "Another window took the front before typing.", "Try again.");
-            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
-            Keyboard.Press(VirtualKeyShort.DELETE); Keyboard.Release(VirtualKeyShort.DELETE);
-            var lines = text.Replace("\r\n", "\n").Split('\n');
-            for (var i = 0; i < lines.Length; i++)
+            Native.ReleaseModifiers();
+            Native.PressKey(0x41, 0x11);   // Ctrl+A
+            Native.PressKey(0x2E);         // Delete
+            Thread.Sleep(40);
+            Native.TypeText(text);
+            Native.ReleaseModifiers();
+            // Check what's really there: typing can be dropped by a busy app.
+            for (var i = 0; i < 10; i++)
             {
-                if (i > 0) { Keyboard.Press(VirtualKeyShort.RETURN); Keyboard.Release(VirtualKeyShort.RETURN); }
-                if (lines[i].Length > 0) Keyboard.Type(lines[i]);
+                Thread.Sleep(100);
+                if (Same(Current(element), text)) return "typed (checked)";
             }
-            Thread.Sleep(50);
-            return "typed";
+            throw new ToolException("unavailable", "Typed it, but the field doesn't show the same text afterwards.", "Take a new snapshot and read the field before trying again.");
         }
+    }
+
+    private static string Current(AutomationElement element)
+    {
+        try { if (element.Patterns.Text.IsSupported) return element.Patterns.Text.Pattern.DocumentRange.GetText(100_000); } catch { /* use the value */ }
+        try { if (element.Patterns.Value.IsSupported) return element.Patterns.Value.Pattern.Value.ValueOrDefault ?? ""; } catch { /* nothing readable */ }
+        return "";
+    }
+
+    /// <summary>Same text, ignoring line-ending style and a trailing newline some editors add.</summary>
+    internal static bool Same(string actual, string expected)
+    {
+        static string Norm(string s) => s.Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd('\n');
+        return Norm(actual) == Norm(expected);
     }
 
     public string ReadText(UiNode node, int maxChars)

@@ -38,6 +38,64 @@ internal static partial class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left, Top, Right, Bottom; }
 
+    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT { public uint Type; public InputUnion U; }
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion { [FieldOffset(0)] public MOUSEINPUT Mouse; [FieldOffset(0)] public KEYBDINPUT Keyboard; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT { public ushort Vk; public ushort Scan; public uint Flags; public uint Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT { public int X; public int Y; public uint Data; public uint Flags; public uint Time; public IntPtr Extra; }
+
+    private const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 0x2, KEYEVENTF_UNICODE = 0x4;
+
+    private static INPUT Key(ushort vk, ushort scan, uint flags) =>
+        new() { Type = INPUT_KEYBOARD, U = new InputUnion { Keyboard = new KEYBDINPUT { Vk = vk, Scan = scan, Flags = flags } } };
+
+    private static void Send(params INPUT[] inputs)
+    {
+        if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) != inputs.Length)
+            throw new ToolException("unavailable", "Windows blocked the keystrokes (another window or a secure screen may be in front).", "Try again; if it keeps failing, David may need to unlock the screen.");
+    }
+
+    /// <summary>Lets go of Shift, Ctrl, Alt and Windows if anything (us or a lost key-up) left them down.</summary>
+    public static void ReleaseModifiers()
+    {
+        foreach (var vk in new ushort[] { 0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5 })
+            if ((GetAsyncKeyState(vk) & 0x8000) != 0) Send(Key(vk, 0, KEYEVENTF_KEYUP));
+    }
+
+    public static void PressKey(ushort vk, params ushort[] modifiers)
+    {
+        var inputs = new List<INPUT>();
+        foreach (var m in modifiers) inputs.Add(Key(m, 0, 0));
+        inputs.Add(Key(vk, 0, 0));
+        inputs.Add(Key(vk, 0, KEYEVENTF_KEYUP));
+        foreach (var m in modifiers.Reverse()) inputs.Add(Key(m, 0, KEYEVENTF_KEYUP));
+        Send(inputs.ToArray());
+    }
+
+    /// <summary>
+    /// Types text as Unicode characters (no Shift, so a lost key-up can't leave capitals on), a few at a time with a
+    /// short pause so apps that read input slowly (Windows 11 Notepad) don't drop any. Newlines become Enter.
+    /// </summary>
+    public static void TypeText(string text)
+    {
+        var batch = new List<INPUT>();
+        void Flush() { if (batch.Count == 0) return; Send(batch.ToArray()); batch.Clear(); Thread.Sleep(12); }
+        foreach (var ch in text.Replace("\r\n", "\n").Replace('\r', '\n'))
+        {
+            if (ch == '\n') { Flush(); PressKey(0x0D); Thread.Sleep(12); continue; }
+            batch.Add(Key(0, ch, KEYEVENTF_UNICODE));
+            batch.Add(Key(0, ch, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
+            if (batch.Count >= 8) Flush();
+        }
+        Flush();
+    }
+
     private const uint GW_OWNER = 4;
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x80;

@@ -16,6 +16,7 @@ internal static class Spike
         {
             foreach (var target in new[] { "notepad.exe", "calc.exe", "ms-paint:", "explorer.exe", "ms-settings:" })
             {
+                if (target.EndsWith(':') && !UiaDesktop.ProtocolRegistered(target)) { Console.WriteLine($"Skipping {target} (not installed on this PC)"); continue; }
                 Console.WriteLine($"Starting {target}…");
                 try { desktop.StartAndWait(target, null, TimeSpan.FromSeconds(8)); } catch (ToolException error) { Console.WriteLine("  " + error.Message); }
             }
