@@ -24,7 +24,9 @@ const additionalCovers=[
 ] as const;
 type CoverageControl=(typeof covers)[number]|(typeof additionalCovers)[number];
 type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'saved';id:string};
-type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
+type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};
+  /** A quote Cove saved from a conversation (2026-12-18): shown here while Cove runs it in the carrier's tab. */
+  requestedQuote?:{worksheet:AutoWorksheet;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
 type ScanFields={name:string;zip:string};
 type VinDecode={vehicle?:string;details?:{modelYear?:string;bodyClass?:string;trim?:string};warning?:string;error?:string};
 const dollars=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
@@ -37,7 +39,7 @@ async function quoteRequest<T,>(url:string,init?:RequestInit):Promise<T>{
   return result as T;
 }
 
-export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft,line}:Props){
+export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQuote,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft,line}:Props){
   const isLife=line==='life';
   const readEndpoint=endpoint+'?line='+(isLife?'life':'home-auto');
   const blank=(contact?:WorksheetContact):AutoWorksheet=>{
@@ -55,6 +57,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
   const [scan,setScan]=useState<ScanFields|null>(null);
   const running=useRef(false);
   const [handledContact,setHandledContact]=useState<number|null>(null);
+  const [handledQuote,setHandledQuote]=useState<number|null>(null);
   const [reload,setReload]=useState(0);
   const [quote,setQuote]=useState<RateResult|null>(null),[quoteError,setQuoteError]=useState(''),[quoting,setQuoting]=useState(false);
   const [vinStatus,setVinStatus]=useState('');
@@ -127,6 +130,11 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
       if(dirty)setPending({kind:'contact',contact});
       else show(blank(contact),true);
     }
+  }
+  if(requestedQuote&&requestedQuote.serial!==handledQuote&&!busy){
+    setHandledQuote(requestedQuote.serial);setReload(n=>n+1);
+    if(dirty)setPending({kind:'saved',id:requestedQuote.worksheet.id});
+    else show(requestedQuote.worksheet);
   }
   async function save(event:FormEvent){
     event.preventDefault();if(running.current)return;
@@ -227,6 +235,16 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
         {choice('maritalStatus','Marital status')}
         <label>Years licensed<input inputMode="numeric" maxLength={2} value={fields.yearsLicensed} onChange={e=>edit('yearsLicensed',e.target.value.replace(/\D/g,''))} placeholder="e.g. 8"/></label>
         {choice('points','Violation points',<small>Points from tickets and at-fault accidents in the last 3 years. 0 points and 3+ years licensed is a California good driver.</small>)}
+        <label>Date of birth<input type="date" value={fields.dateOfBirth} onChange={e=>edit('dateOfBirth',e.target.value)}/></label>
+        {choice('gender','Gender')}
+        <label>Driver’s license number<input autoComplete="off" maxLength={20} autoCapitalize="characters" value={fields.licenseNumber} onChange={e=>edit('licenseNumber',e.target.value.toUpperCase().replace(/\s/g,''))} placeholder="e.g. A1234567"/><small>Cove types it only into the carrier’s own quote.</small></label>
+        <label>License state<input autoComplete="off" maxLength={2} value={fields.licenseState} onChange={e=>edit('licenseState',e.target.value.toUpperCase())} placeholder="CA"/></label>
+      </div></fieldset>
+      <fieldset disabled={busy}><legend>Current insurance</legend><div className={styles.fieldPairs}>
+        <label>Current carrier<input autoComplete="off" maxLength={80} value={fields.priorCarrier} onChange={e=>edit('priorCarrier',e.target.value)} placeholder="None, or the carrier’s name"/></label>
+        {choice('priorBodilyInjury','Current bodily injury limits')}
+        <label>Current policy expires<input type="date" value={fields.priorExpiration} onChange={e=>edit('priorExpiration',e.target.value)}/></label>
+        <label>Years continuously insured<input inputMode="numeric" maxLength={2} value={fields.yearsInsured} onChange={e=>edit('yearsInsured',e.target.value.replace(/\D/g,''))} placeholder="e.g. 3"/></label>
       </div></fieldset>
       <fieldset disabled={busy}><legend>Vehicle &amp; term</legend><div className={styles.fieldPairs}>
         <label>VIN<input maxLength={17} autoCapitalize="characters" value={fields.vin} onChange={e=>{const vin=e.target.value.toUpperCase().replace(/\s/g,'');edit('vin',vin);void decodeVin(vin);}} placeholder="17 characters"/>{vinStatus&&<small role="status">{vinStatus}</small>}</label>
@@ -235,6 +253,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,onCarrier,
         {choice('bodyType','Body type')}
         <label>Annual miles<input inputMode="numeric" maxLength={6} value={fields.annualMiles} onChange={e=>edit('annualMiles',e.target.value.replace(/\D/g,''))}/></label>
         {choice('vehicleUse','Vehicle use')}
+        {choice('ownership','Ownership')}
         <label>Effective date<input type="date" value={fields.effectiveDate} onChange={e=>edit('effectiveDate',e.target.value)}/></label>
         {choice('term','Policy term')}
         <label>Liability symbol<input inputMode="numeric" maxLength={2} value={fields.liabilitySymbol} onChange={e=>edit('liabilitySymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 11"/><small>From the carrier’s VIN lookup (1–16)</small></label>

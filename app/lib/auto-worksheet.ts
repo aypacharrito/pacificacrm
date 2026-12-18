@@ -13,6 +13,9 @@ export const emptyWorksheet = {
   name:'', phone:'', email:'', street:'', city:'', state:'', zip:'', effectiveDate:'', vehicle:'', vin:'', annualMiles:'',
   modelYear:'', bodyType:'', liabilitySymbol:'', physicalDamageSymbol:'', vehicleUse:'', term:'',
   maritalStatus:'', yearsLicensed:'', points:'',
+  // Driver and current insurance (2026-12-18): what a carrier portal asks before it shows a premium.
+  dateOfBirth:'', gender:'', licenseNumber:'', licenseState:'', ownership:'',
+  priorCarrier:'', priorBodilyInjury:'', priorExpiration:'', yearsInsured:'',
   bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:'', medicalPayments:'', towing:'',
 };
 /** Rating choices for the Home & Auto quoter (see rate-books/coast-national-ca.ts). */
@@ -21,6 +24,9 @@ export const ratingChoices = {
   vehicleUse: ['Pleasure / commute','Business','Artisan','Rideshare'],
   term: ['6 months','12 months'],
   maritalStatus: ['Single','Married'],
+  gender: ['Male','Female','Not specified'],
+  ownership: ['Owned','Financed','Leased'],
+  priorBodilyInjury: ['No prior insurance', ...injuryLimits],
   points: ['0','2','3','4','5','6','7','8','9','10','11','12','13','14','15+'],
 } as const;
 export const lifeDefaults={product:'Final expense',tier:'',benefit:'',state:'',birthDate:'',age:'',sex:'',nicotine:'',faceAmount:'',amountBasis:'Face amount',premium:'',termLength:'',returnOfPremium:''};
@@ -59,6 +65,17 @@ export function worksheetFields(raw:unknown):WorksheetFields {
   if(fields.state&&!/^[A-Z]{2}$/.test(fields.state))throw new WorksheetError('Enter a two-letter state.');
   if(fields.modelYear&&!/^(19|20)\d{2}$/.test(fields.modelYear))throw new WorksheetError('Check the model year.');
   if(fields.yearsLicensed&&!/^\d{1,2}$/.test(fields.yearsLicensed))throw new WorksheetError('Enter years licensed as a whole number.');
+  if(fields.yearsInsured&&!/^\d{1,2}$/.test(fields.yearsInsured))throw new WorksheetError('Enter years continuously insured as a whole number.');
+  fields.licenseState=fields.licenseState.toUpperCase();
+  if(fields.licenseState&&!/^[A-Z]{2}$/.test(fields.licenseState))throw new WorksheetError('Enter a two-letter license state.');
+  fields.licenseNumber=fields.licenseNumber.toUpperCase().replace(/[\s-]/g,'');
+  if(fields.licenseNumber&&!/^[A-Z0-9]{4,20}$/.test(fields.licenseNumber))throw new WorksheetError('Check the driver’s license number.');
+  for(const [key,label] of [['dateOfBirth','date of birth'],['priorExpiration','current policy’s expiration date']] as const){
+    const value=fields[key];if(!value)continue;
+    const date=new Date(value+'T00:00:00Z');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value)throw new WorksheetError('Check the '+label+'.');
+    if(key==='dateOfBirth'&&+date>Date.now())throw new WorksheetError('Check the date of birth.');
+  }
   for(const key of ['liabilitySymbol','physicalDamageSymbol'] as const)if(fields[key]&&!/^\d{1,2}$/.test(fields[key]))throw new WorksheetError('Vehicle symbols are whole numbers.');
   for(const key of Object.keys(ratingChoices) as (keyof typeof ratingChoices)[]){
     if(fields[key]&&!(ratingChoices[key] as readonly string[]).includes(fields[key]))throw new WorksheetError('Choose a listed driver or vehicle option.');
