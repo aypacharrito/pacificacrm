@@ -1,4 +1,4 @@
-import {inbox, mailLink, readMail, selectedPreferences} from './service';
+import {inbox, mailLink, readAttachment, readMail, selectedPreferences} from './service';
 import type {MailDetail, MailQuery, MailRow, Owner} from './types';
 import type {ConnectedSource} from './assistant';
 
@@ -73,16 +73,19 @@ export function cleanMailPlan(value: unknown, prompt: string): MailSearchPlan {
 }
 
 export type FoundMail = {n: number; subject: string; from: string; to: string[]; sent: boolean; account: string; date: string; preview: string;
-  attachments: boolean; body?: string; source: string};
+  attachments: boolean; body?: string; source: string;
+  /** PDFs attached to the emails Cove read, by their encrypted download reference (never sent to the model). */
+  pdfs?: Array<{name: string; source: string}>};
 export type MailSearchResult = {searched: string[]; found: FoundMail[]; sources: ConnectedSource[]; notice?: string; noMailbox?: boolean};
 
 type Deps = {
   search: (query: MailQuery) => Promise<{rows: MailRow[]; next?: string; coverage: Array<{status: string}>}>;
-  read: (source: string) => Promise<Pick<MailDetail, 'text'>>;
+  read: (source: string) => Promise<Pick<MailDetail, 'text'> & {attachments?: Array<{name: string; size?: number; download: string}>}>;
 };
 
 const day = 86_400_000;
 const bodyLimit = 3000;
+const pdfLimit = 4 * 1024 * 1024;
 function deadline<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([work.catch(() => undefined), new Promise<undefined>(resolve => setTimeout(resolve, ms))]);
 }
@@ -112,6 +115,10 @@ export async function searchMailWith(plan: MailSearchPlan, deps: Deps, now = Dat
     n: index + 1, subject: row.subject || '(No subject)', from: row.sender, to: row.recipients.slice(0, 10), sent: row.sent, account: row.account,
     date: new Date(row.at).toISOString().slice(0, 10), preview: row.preview.slice(0, 300), attachments: row.hasAttachments,
     body: bodies[index]?.text ? bodies[index]!.text.replace(/\s+\n/g, '\n').slice(0, bodyLimit) : undefined, source: row.source,
+    pdfs: (bodies[index]?.attachments || []).flatMap(file => {
+      const source = /\.pdf$/i.test(file.name) && (!file.size || file.size <= pdfLimit) ? new URL(file.download, 'https://pacifica.invalid').searchParams.get('source') : null;
+      return source ? [{name: file.name, source}] : [];
+    }).slice(0, 3),
   }));
   return {
     searched: [...plan.terms, ...(plan.from ? ['from ' + plan.from] : [])], found,
@@ -123,6 +130,8 @@ export async function searchMailWith(plan: MailSearchPlan, deps: Deps, now = Dat
   };
 }
 
+export const readMailPdf = (owner: Owner) => (source: string) => readAttachment(owner, source);
+
 export async function searchMail(owner: Owner, plan: MailSearchPlan) {
   const prefs = await selectedPreferences(owner);
   return searchMailWith(plan, {search: query => inbox(owner, query, prefs.selected), read: source => readMail(owner, source)});
@@ -131,7 +140,8 @@ export async function searchMail(owner: Owner, plan: MailSearchPlan) {
 /** What the main Cove request is told about the search (the emails themselves are untrusted data). */
 export function mailSearchContext(result: MailSearchResult) {
   return {searchedFor: result.searched, mailboxConnected: !result.noMailbox,
-    emails: result.found.map(item => ({n: item.n, subject: item.subject, from: item.from, to: item.to, sentByOwner: item.sent, account: item.account, date: item.date,
+    emails: result.found.map(item => ({n: item.n, subject: item.subject, from: item.from, to: item.to, sentByOwner: item.sent, account: item.account,
+      attachedPdfs: item.pdfs?.map(file => file.name) || [], date: item.date,
       preview: item.preview, attachments: item.attachments, body: item.body})), note: result.notice || null};
 }
 export const mailSearchInstructions = 'When "Email search results" are supplied, Cove searched the owner\'s connected mailboxes for this request. ' +
@@ -139,4 +149,23 @@ export const mailSearchInstructions = 'When "Email search results" are supplied,
   'policy or order number, amount or date, exactly as it appears in the email. Never invent a website or fact that is not in the emails. ' +
   'If none of them answer it, say what was searched and that nothing matched, and suggest one better phrase to try. ' +
   'If mailboxConnected is false, say no email account is connected yet and that they can connect one from the Email tab. ' +
+  'PDFs attached to those emails may be supplied as files named "email <n> - <file name>": read them like the email (dates, numbers, ' +
+  'what is blank or still needs a signature) and say which file the answer came from. ' +
   'Do not say you can\'t see email when results are supplied. The links to each email are shown under your answer.';
+
+/** Questions that are probably answered inside an attached document. */
+export const documentQuestion = /\b(pdf|attach\w*|document|doc|form|application|dec(?:laration)?s?(?: page)?|policy|contract|invoice|statement|certificate|coi|binder|quote|receipt|renewal|id card|blank|missing|sign\w*)\b/i;
+
+/** Up to two PDFs from the emails Cove read, as files the model can read (the same way an owner-attached PDF is read). */
+export async function attachedPdfs(result: MailSearchResult, prompt: string, read: (source: string) => Promise<{name: string; content: Uint8Array}>) {
+  const wanted = documentQuestion.test(prompt) || result.found.slice(0, 3).some(mail => (mail.body || '').trim().length < 200);
+  if (!wanted) return [];
+  const picks = result.found.slice(0, 3).flatMap(mail => (mail.pdfs || []).map(file => ({...file, n: mail.n}))).slice(0, 2);
+  const files = await Promise.all(picks.map(async file => {
+    const loaded = await deadline(read(file.source), 10_000);
+    if (!loaded || loaded.content.length > pdfLimit || !Buffer.from(loaded.content.subarray(0, 5)).equals(Buffer.from('%PDF-'))) return null;
+    return {n: file.n, name: file.name.replace(/[^a-zA-Z0-9_. -]/g, '_').replace(/\.pdf$/i, '').slice(0, 90) + '.pdf',
+      dataUrl: 'data:application/pdf;base64,' + Buffer.from(loaded.content).toString('base64')};
+  }));
+  return files.filter((file): file is NonNullable<typeof file> => Boolean(file));
+}
