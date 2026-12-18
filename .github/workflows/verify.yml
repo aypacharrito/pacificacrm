@@ -19,3 +19,20 @@ jobs:
       - run: npm run verify
       - name: Source must not be rewritten by verification
         run: git diff --exit-code
+  apps-helper:
+    # The "Your apps" helper (apps-helper/): the cross-platform core and its tests, then the self-contained Windows exe as a downloadable artifact.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test apps-helper/tests/Core.Tests
+      - name: Publish pacifica-apps.exe (self-contained win-x64) for testing on a PC
+        run: dotnet publish apps-helper/src/App -c Release -o apps-helper-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacifica-apps-win-x64
+          path: apps-helper-out/pacifica-apps.exe
+          retention-days: 14
