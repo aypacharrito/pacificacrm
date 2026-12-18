@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 import {serviceNotice, useDeveloperTools} from './DeveloperTools';
+import type {AutoWorksheet,WorksheetFields} from '../lib/auto-worksheet';
+import {CARRIER_QUOTE_RESULT,carrierQuoteResultText,type CarrierQuoteResult} from '../lib/cove-carrier-quote';
 import {useLanguage} from "./LanguageProvider";
 import {quoteLinkIntent} from "../lib/quote-link-intent";
 import {folderScanIntent} from "../lib/folder-ai";
@@ -57,7 +59,7 @@ type AiAction={leadId:number;leadName:string;title:string;reason:string;patch:Co
 const patchLabels:Record<keyof ContactPatch,string>={name:"Name",phone:"Phone",email:"Email",city:"City",state:"State",product:"Product",stage:"Stage",outcome:"Outcome",followUp:"Follow-up",notesToAppend:"Add note",renewalDate:"Renewal date"};
 const patchLines=(patch:ContactPatch)=>(Object.keys(patchLabels) as Array<keyof ContactPatch>).filter(key=>patch[key]).map(key=>`${patchLabels[key]}: ${patch[key]}`);
 export type AiCreateLead=ContactIntakeDetails&{name:string;phone:string;email:string;city:string;state:string;product:string;line:"life"|"home-auto";source:string;notes:string;otherFields:Array<{label:string;value:string}>};
-type AiResult={newStar?:Star|null;stars?:Array<{id:string;name:string;kind:string}>;code?:string;followUps?:Array<{title:string;due:string;kind:"task"|"email"|"meeting"|"call"|"text";leadId:number|null}>;net?:boolean;schedule?:CoveSchedule|null;fileSearch?:CoveFileSearch|null;coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;openTab?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[];emailDraft?:CoveEmailDraftValue|null};
+type AiResult={newStar?:Star|null;stars?:Array<{id:string;name:string;kind:string}>;code?:string;followUps?:Array<{title:string;due:string;kind:"task"|"email"|"meeting"|"call"|"text";leadId:number|null}>;net?:boolean;schedule?:CoveSchedule|null;fileSearch?:CoveFileSearch|null;coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;carrierQuote?:{carrier:string;fields:WorksheetFields}|null;openTab?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[];emailDraft?:CoveEmailDraftValue|null};
 type AiImage={id:string;name:string;dataUrl:string};
 const isPdf=(file:AiImage)=>file.dataUrl.startsWith("data:application/pdf;");
 async function attachmentForAi(file:File){
@@ -98,7 +100,11 @@ export type CoveRemoteAsk={id:string;text:string};
 export type CoveRemoteReply={id:string;text:string;review?:boolean;error?:boolean};
 // Plain text for the desktop Cove bubble: the summary plus the top contacts. Drafts,
 // suggested updates and new contacts stay in Pacifica for review.
-export function coveReplyText(result:{summary:string;code?:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown;covePlan?:unknown[];carrierLogin?:string|null;schedule?:unknown;fileSearch?:unknown;sources?:Array<{label:string;detail:string}>;net?:boolean}){
+/** Pacifica for Windows with carrier tabs that can fill a quote. */
+function carrierTabsReady(){
+  return typeof window!=='undefined'&&typeof (window as Window&{pacificaDesktop?:{carrierTabs?:{quote?:unknown}}}).pacificaDesktop?.carrierTabs?.quote==='function';
+}
+export function coveReplyText(result:{summary:string;code?:string;priorities?:Array<{leadName:string;nextStep:string}>;draft?:string;actions?:unknown[];createLead?:unknown;covePlan?:unknown[];carrierLogin?:string|null;carrierQuote?:unknown;schedule?:unknown;fileSearch?:unknown;sources?:Array<{label:string;detail:string}>;net?:boolean}){
   const lines=[result.summary.trim()];
   if(result.code)lines.push("Open Pacifica to view and copy the complete code.");
   const top=(result.priorities||[]).slice(0,3).map((item,index)=>`${index+1}. ${item.leadName}${item.nextStep?` · ${item.nextStep}`:""}`);
@@ -106,13 +112,14 @@ export function coveReplyText(result:{summary:string;code?:string;priorities?:Ar
   if(result.draft)lines.push("A draft is ready. Review the message and recipients in Pacifica before anything is sent.");
   else if(result.actions?.length||result.createLead||result.covePlan?.length)lines.push("Suggested changes are waiting in Pacifica for your OK.");
   if(result.carrierLogin)lines.push("The secure sign-in form is open in Pacifica. Type the password there, not here.");
+  if(result.carrierQuote)lines.push("The quote is running in Pacifica's Quoter. The premium shows here when the carrier returns it.");
   if(result.schedule)lines.push("The meeting is ready in Pacifica. Press Save to add it to your calendar.");
   if(result.fileSearch)lines.push("I’m searching this PC. The files show in Pacifica, with Open and Show in folder.");
   if(result.net&&result.sources?.length)lines.push(result.sources.slice(0,6).map((item,index)=>`${index+1}. ${item.label}${item.detail?` · ${item.detail}`:""}`).join("\n"));
   return lines.filter(Boolean).join("\n\n");
 }
 
-export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="",onSettings,remote=null,onRemoteReply,clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,onOpenTab,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{remote?:CoveRemoteAsk|null;onRemoteReply?:(reply:CoveRemoteReply)=>void;assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string)=>void;onOpenTab?:(target:string,request?:string)=>boolean;onNavigate?:(view:"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void;carriers?:CarrierPortal[];carrierScope?:string;onSettings?:(patch:Partial<WorkspaceProfile>)=>void}){
+export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="",onSettings,remote=null,onRemoteReply,clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,onOpenTab,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{remote?:CoveRemoteAsk|null;onRemoteReply?:(reply:CoveRemoteReply)=>void;assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string,quote?:{worksheet:AutoWorksheet})=>void;onOpenTab?:(target:string,request?:string)=>boolean;onNavigate?:(view:"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void;carriers?:CarrierPortal[];carrierScope?:string;onSettings?:(patch:Partial<WorkspaceProfile>)=>void}){
   const developerTools = useDeveloperTools();
   const {t,writingLanguage}=useLanguage();
   const assistantTitle=assistantName||defaultAssistantName;
@@ -356,8 +363,8 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     const quote=images.length?null:quoteLinkIntent(question,leads);
     try{
       if(quote){if('error' in quote)throw Error(quote.error);const response=await fetch('/api/crm/opportunities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create-link',leadId:quote.leadId,source:'Doxa quote request'})});const data=await response.json();if(!response.ok)throw Error(data.error||'Quote link could not be created.');if(typeof data.path!=='string'||!data.path.startsWith('/quote-request#'))throw Error('Quote link could not be created.');setQuoteLink(new URL(data.path,window.location.origin).href);setSubmittedPrompt(question);setSubmittedImages([]);setResult({summary:'Your new quote link is ready. Copy it to share. It expires in 7 days; this screen clears it after copying or leaving Cove.',priorities:[],actions:[],draft:''});setPrompt('');return;}
-      const response=await fetch("/api/ai/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question,includeNotes,language:writingLanguage,draftReview:previousReview,pageContexts,images:images.filter(image=>!isPdf(image)).map(image=>image.dataUrl),documents:images.filter(isPdf).map(({name,dataUrl})=>({name,dataUrl})),leads:eligible.slice(0,100),recentCalls:recentCalls.slice(0,100),history:history.slice(-6),stars:stars.local?stars.stars:undefined,followUps:followups.tasks.filter(task=>task.status==="open"&&task.kind!=="request").slice(0,40).map(({title,due,kind})=>({title,due,kind}))})});
-      const data=await response.json().catch(()=>({})) as AiResult&{error?:string};if(!response.ok)throw new Error(data.error||"Cove could not complete that request");if(data.mode==="smart-fallback"&&previousReview){setError(`${data.notice||"AI is temporarily unavailable."} Your draft and recipients are preserved.`);return}if(data.carrierLogin)setSignInFor(data.carrierLogin);if(data.openTab&&onOpenTab)onOpenTab(data.openTab);addProposed(data.followUps);setMeeting(data.schedule?{key:crypto.randomUUID(),proposal:data.schedule}:null);setFileSearch(data.fileSearch?{...data.fileSearch}:null);setDraftChannel(channel);setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult({...data,draft:channel==="sms"?cleanSmsDraft(data.draft||""):data.draft||""});setPrompt("");setImages([]);
+      const response=await fetch("/api/ai/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:question,includeNotes,language:writingLanguage,draftReview:previousReview,pageContexts,images:images.filter(image=>!isPdf(image)).map(image=>image.dataUrl),documents:images.filter(isPdf).map(({name,dataUrl})=>({name,dataUrl})),leads:eligible.slice(0,100),recentCalls:recentCalls.slice(0,100),history:history.slice(-6),carrierTabs:carrierTabsReady()||undefined,stars:stars.local?stars.stars:undefined,followUps:followups.tasks.filter(task=>task.status==="open"&&task.kind!=="request").slice(0,40).map(({title,due,kind})=>({title,due,kind}))})});
+      const data=await response.json().catch(()=>({})) as AiResult&{error?:string};if(!response.ok)throw new Error(data.error||"Cove could not complete that request");if(data.mode==="smart-fallback"&&previousReview){setError(`${data.notice||"AI is temporarily unavailable."} Your draft and recipients are preserved.`);return}if(data.carrierLogin)setSignInFor(data.carrierLogin);if(data.carrierQuote)void startCarrierQuote(data.carrierQuote);if(data.openTab&&onOpenTab)onOpenTab(data.openTab);addProposed(data.followUps);setMeeting(data.schedule?{key:crypto.randomUUID(),proposal:data.schedule}:null);setFileSearch(data.fileSearch?{...data.fileSearch}:null);setDraftChannel(channel);setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult({...data,draft:channel==="sms"?cleanSmsDraft(data.draft||""):data.draft||""});setPrompt("");setImages([]);
       const review=resolveDraftReview(question,leads,profile,previousReview);
       const proposed=review.resolved?review.selected:review.available.filter(lead=>data.recipientIds?.includes(lead.id));
       setSelectedRecipients(proposed.map(lead=>lead.id));setAudienceMode(review.audience);setRequestLeadIds(review.scope.map(lead=>lead.id));
@@ -431,6 +438,29 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     }finally{sendLock.current=false;setSending(false)}
   }
 
+  // Cove's carrier quote (2026-12-18): save the answers as a Quoter quote, then the carrier's tab fills and continues.
+  // The premium (or where it stopped) comes back here from CarrierWorkspace.
+  async function startCarrierQuote(quote:{carrier:string;fields:WorksheetFields}){
+    if(!onQuoter)return;
+    const id=crypto.randomUUID();
+    try{
+      const response=await fetch('/api/crm/quote-worksheet',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,revision:0,fields:quote.fields})});
+      const saved=await response.json().catch(()=>({})) as AutoWorksheet&{error?:string};
+      if(!response.ok||!saved?.id)throw Error(saved?.error||'The quote could not be saved.');
+      onQuoter(quote.carrier,{worksheet:saved});
+    }catch(e){setError(e instanceof Error?e.message:'The quote could not be saved.');}
+  }
+  useEffect(()=>{
+    const done=(event:Event)=>{
+      const detail=(event as CustomEvent<CarrierQuoteResult>).detail;if(!detail)return;
+      const text=carrierQuoteResultText(detail);
+      setResult(current=>current?{...current,summary:`${current.summary}\n\n${text}`.trim()}:current);
+      setHistory(items=>[...items,{role:'assistant' as const,content:text}].slice(-6));
+      setNotice(text);lastNotice.current=text;
+    };
+    window.addEventListener(CARRIER_QUOTE_RESULT,done);
+    return ()=>window.removeEventListener(CARRIER_QUOTE_RESULT,done);
+  },[]);
   function reset(keepNotice=false){setBrowserAsk(null);setBrowserMissing(false);setBedrockAsk(null);setBedrockConnect(null);setBedrockFiles([]);stopPlayback();setSignInFor(null);setMeeting(null);setFileSearch(null);if(!keepNotice){setNotice("");lastNotice.current=""}setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
   const seenResult=useRef<AiResult|null>(null);
   useEffect(()=>{

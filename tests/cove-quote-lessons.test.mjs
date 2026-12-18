@@ -257,3 +257,47 @@ test('in the portal page: Cove filling by itself tops up a started page and leav
   const page2 = fresh.window.document;
   assert.deepEqual([page2.getElementById('fn').value, page2.getElementById('tow').checked], ['Ben', true]);
 });
+
+// Cove runs a carrier quote from a conversation (2026-12-18): driver details and the license number reach the portal.
+test('driver details map and fill, and the license number goes only into a license box', () => {
+  const driver = {...ana, dateOfBirth:'2004-11-30', street:'100 Test St', city:'Van Nuys', state:'CA', licenseNumber:'A1234567', licenseState:'CA',
+    maritalStatus:'Single', gender:'Male', priorCarrier:'Progressive', priorBodilyInjury:'$30,000 / $60,000', yearsInsured:'3'};
+  assert.ok(CLIENT_KEYS.includes('dateOfBirth') && CLIENT_KEYS.includes('licenseNumber'));
+  assert.ok(QUOTE_FIELD_KEYS.includes('licenseNumber'));
+  const unknown = [
+    {selector:'#dob', page, label:'Date of Birth', kind:'date', options:[]},
+    {selector:'#dl', page, label:'Driver License Number', kind:'text', options:[]},
+    {selector:'#ssn', page, label:'SSN', kind:'text', options:[]},
+    {selector:'#dlexp', page, label:'Driver License Expiration', kind:'date', options:[]},
+  ];
+  const steps = cleanMappings([{selector:'#dob', key:'dateOfBirth', format:1}, {selector:'#dl', key:'licenseNumber'}, {selector:'#ssn', key:'licenseNumber'},
+    {selector:'#dlexp', key:'dateOfBirth'}, {selector:'#dl', key:'name'}], unknown);
+  assert.deepEqual(steps.map(s => [s.selector, s.key]), [['#dob', 'dateOfBirth'], ['#dl', 'licenseNumber']]);
+  const recipe = recipeFor([{id:'x', carrier:'mercury', at:'2026-12-18', steps, coverages:{}, premiums:[]}], 'mercury');
+  const plan = fillPlan(recipe, page, driver);
+  assert.deepEqual(plan.fields.map(f => [f.selector, f.value, f.key]), [['#dob', '11/30/2004', 'dateOfBirth'], ['#dl', 'A1234567', 'licenseNumber']]);
+  // A license-shaped value is still never put in any other box.
+  const sneaky = recipeFor([{id:'y', carrier:'mercury', at:'2026-12-18', steps:[{kind:'text', page, selector:'#notes', label:'Notes', source:'ai', key:'licenseNumber', format:0}], coverages:{}, premiums:[]}], 'mercury');
+  assert.deepEqual(fillPlan(sneaky, page, driver).fields, []);
+  // OpenAI may see the license box's label (labels only), never an SSN's.
+  const request = cleanQuoteFieldRequest({carrier:'mercury', fields:unknown});
+  assert.deepEqual(request.boxes.map(b => b.selector), ['#dob', '#dl', '#dlexp']);
+});
+
+test('in the portal page: the license number fills a license box only, and is never read while watching', async () => {
+  const {window, sent, emit} = portal(`<label for="dl">Driver License Number</label><input id="dl"><label for="ssn">SSN</label><input id="ssn">
+    <label for="pw">Password</label><input id="pw" type="password"><label for="dob">Date of Birth</label><input id="dob">`);
+  emit('pacifica:carrier-quote-fill', {fields:[{selector:'#dl', kind:'text', value:'A1234567', key:'licenseNumber'},
+    {selector:'#ssn', kind:'text', value:'A1234567', key:'licenseNumber'}, {selector:'#pw', kind:'text', value:'A1234567', key:'licenseNumber'},
+    {selector:'#dob', kind:'text', value:'11/30/2004', key:'dateOfBirth'}], advance:null});
+  await wait(1200);
+  const doc = window.document;
+  assert.deepEqual([doc.getElementById('dl').value, doc.getElementById('ssn').value, doc.getElementById('pw').value, doc.getElementById('dob').value], ['A1234567', '', '', '11/30/2004']);
+  const filled = sent.find(([, v]) => v.type === 'filled')[1];
+  assert.equal(filled.filled, 2);
+  // Unknown boxes may include a license box (label only), never the SSN or password.
+  const empty = portal(`<label for="dl">Driver License Number</label><input id="dl"><label for="ssn">SSN</label><input id="ssn">`);
+  empty.emit('pacifica:carrier-quote-fill', {fields:[], advance:null});
+  await wait(1200);
+  assert.deepEqual(JSON.parse(JSON.stringify(empty.sent.find(([, v]) => v.type === 'filled')[1].unknown.map(u => u.label))), ['Driver License Number']);
+});
