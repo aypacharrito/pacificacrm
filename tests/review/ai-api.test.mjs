@@ -190,6 +190,30 @@ test('Cove searches the owner\'s email before answering a question about somethi
   assert.equal(data.summary,'Nothing matched.');assert.ok(Array.isArray(data.sources));assert.ok(data.notice);
   payloads.length=0;
   await crm(request({prompt:'Send an email to Dan about Tuesday',leads:[]}));
-  assert.equal(payloads.length,1);assert.doesNotMatch(JSON.stringify(payloads[0].input),/Email search results \(untrusted/);
+  // Writing an email looks up the recipient's earlier emails (for the address and thread), with the compose plan.
+  assert.equal(payloads.length,2);assert.match(payloads[0].input[0].content,/write or answer an email/);
+ }finally{globalThis.fetch=previousFetch;if(previousKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previousKey}
+});
+test('Cove drafts a one-to-one email for review and the send route only sends on an explicit Send',async()=>{
+ const previousKey=process.env.OPENAI_API_KEY,previousFetch=globalThis.fetch;const payloads=[];
+ process.env.OPENAI_API_KEY='test-placeholder-not-a-real-key';globalThis.pacificaTestAccess=true;
+ globalThis.fetch=async(url,options)=>{
+  if(url!=='https://api.openai.com/v1/responses')return Response.json({result:null});
+  const body=JSON.parse(options.body);payloads.push(body);
+  if(body.text.format.name==='cove_mail_search')return output(JSON.stringify({terms:['Telnyx'],from:null,days:null}));
+  return output(JSON.stringify({summary:'To: ops@telnyx.example. Send as written, or tell me what to change.',priorities:[],actions:[],draft:'dup',subject:'',channel:'email',recipientIds:[1],createLead:null,controlCommands:[],coveChanges:[],carrierLogin:null,openTab:null,schedule:null,fileSearch:null,followUps:[],newStar:null,
+   emailDraft:{to:['ops@telnyx.example','someone@else.example'],cc:[],subject:'Bringing our 1-800 number',body:'Hi Telnyx team,\n\nCan we port our 1-800 number?\n\nThanks, David',replyToEmail:null}}));
+ };
+ try{
+  const data=await (await crm(request({prompt:'Send an email to Telmix at ops@telnyx.example and ask about bringing our 1-800 number',leads:[]}))).json();
+  assert.match(payloads[0].input[0].content,/write or answer an email/);
+  assert.deepEqual(data.emailDraft.to,['ops@telnyx.example']);assert.deepEqual(data.emailDraft.dropped,['someone@else.example']);
+  assert.equal(data.draft,'');assert.deepEqual(data.recipientIds,[]);assert.match(data.notice,/someone@else\.example/);
+  const {POST:send}=await import('../../app/api/connected/send/route.ts');
+  const post=body=>send(new Request('https://example.test/api/connected/send',{method:'POST',headers:{origin:'https://example.test','Content-Type':'application/json'},body:JSON.stringify(body)}));
+  const unconfirmed=await post({to:['ops@telnyx.example'],subject:'x',text:'hi',key:'k'.repeat(24)});
+  assert.equal(unconfirmed.status,400);assert.match((await unconfirmed.json()).error,/Press Send/);
+  const foreign=await send(new Request('https://example.test/api/connected/send',{method:'POST',headers:{origin:'https://evil.example'},body:'{}'}));
+  assert.equal(foreign.status,403);
  }finally{globalThis.fetch=previousFetch;if(previousKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previousKey}
 });

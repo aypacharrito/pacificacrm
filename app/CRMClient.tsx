@@ -1499,6 +1499,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     if(action.patch.stage)patch.stage=action.patch.stage;
     if(action.patch.outcome)patch.outcome=action.patch.outcome;
     if(action.patch.followUp)patch.followUp=action.patch.followUp;
+    if(action.patch.renewalDate)patch.renewalDate=action.patch.renewalDate;
     if(action.patch.notesToAppend)patch.notes=[current.notes,`Cove: ${action.patch.notesToAppend}`].filter(Boolean).join("\n");
     for(const key of ["name","phone","email","city","state","product"] as const)if(action.patch[key])patch[key]=action.patch[key]!;
     updateLead(action.leadId,patch);setToast(`Updated ${current.name}`);

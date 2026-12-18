@@ -11,6 +11,8 @@ export type GmailAttachment = {filename: string; contentType: string; content: U
 export type GmailOutgoing = {
   to: string; subject: string; text: string; html?: string; fromName?: string; replyTo?: string;
   attachments?: GmailAttachment[];
+  /** A reply in an existing conversation: the Message-ID it answers, the References chain and Gmail's thread id. */
+  cc?: string; inReplyTo?: string; references?: string; threadId?: string;
 };
 
 const send = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
@@ -36,6 +38,9 @@ export function gmailRaw(from: string, input: GmailOutgoing, boundary = 'pacific
   const headers = [
     'From: ' + (name ? quoted(name) + ' <' + from + '>' : from),
     'To: ' + clean(input.to),
+    ...(input.cc ? ['Cc: ' + clean(input.cc)] : []),
+    ...(input.inReplyTo ? ['In-Reply-To: ' + clean(input.inReplyTo)] : []),
+    ...(input.inReplyTo || input.references ? ['References: ' + clean([input.references, input.inReplyTo].filter(Boolean).join(' ')).slice(0, 4000)] : []),
     ...(input.replyTo ? ['Reply-To: ' + clean(input.replyTo)] : []),
     'Subject: ' + header(clean(input.subject)),
     'MIME-Version: 1.0',
@@ -63,11 +68,18 @@ export function gmailRaw(from: string, input: GmailOutgoing, boundary = 'pacific
 export async function sendWithGmail(workspaceId: string, input: GmailOutgoing) {
   const grant = await gmailSender(workspaceId);
   if (!grant) throw new ConnectedError(409, 'Connect Google with "Allow explicit mailbox actions" in Settings → Plugins to send email.');
+  return sendFromGrant(grant, input);
+}
+
+export const canSendFrom = canSend;
+
+/** Sends one message from this connected Google account (in its thread when `threadId` is given). */
+export async function sendFromGrant(grant: Grant, input: GmailOutgoing) {
   const credentials = await freshCredentials(grant);
   if (!credentials.access) throw new ConnectedError(401, 'Reconnect Google in Settings → Plugins to send email.');
   const result = await providerJson<{id?: string; threadId?: string}>(send, credentials.access, {
-    method: 'POST', body: JSON.stringify({raw: gmailRaw(grant.email, input)}),
+    method: 'POST', body: JSON.stringify({raw: gmailRaw(grant.email, input), ...(input.threadId ? {threadId: input.threadId} : {})}),
   });
   if (!result.id) throw new ConnectedError(502, 'Gmail did not confirm the message.');
-  return {id: result.id, from: grant.email};
+  return {id: result.id, threadId: result.threadId, from: grant.email};
 }

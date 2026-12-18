@@ -225,6 +225,15 @@ export async function readCursor<T>(owner: Owner, id: string) {
   return value;
 }
 
+/** True the first time a send key is used (a day): a double press or a retried request never sends twice. */
+export async function claimSend(owner: Owner, key: string) {
+  if (!isConnectedConfigured()) return true;
+  return await redis(['SET', ownerKey(owner) + ':send:' + digest(key), '1', 'NX', 'EX', 86_400]) === 'OK';
+}
+export async function releaseSend(owner: Owner, key: string) {
+  if (isConnectedConfigured()) await redis(['DEL', ownerKey(owner) + ':send:' + digest(key)]);
+}
+
 export async function claimOauthState(owner: Owner, nonce: string) {
   return await redis(['SET', ownerKey(owner) + ':oauth:' + digest(nonce), '1', 'NX', 'EX', 900]) === 'OK';
 }
