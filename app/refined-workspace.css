@@ -266,3 +266,7 @@ html[data-theme] .app-shell .ai-workspace.has-pages { padding-right:calc(min(48v
 .ava-dock button,.folder-panel button,.folder-dock button{padding:9px 12px;border:1px solid var(--ps-line);border-radius:10px;background:var(--ps-surface-2);color:var(--ps-text);font:inherit;font-size:12px;cursor:pointer}.ava-panel textarea{padding:12px;border:1px solid var(--ps-line);border-radius:8px;background:var(--ps-surface-2);color:var(--ps-text)}.voice-pilot-actions{flex-wrap:wrap}
 
 .folder-options{display:grid;gap:12px;margin:18px 0}.folder-options label{display:grid;gap:6px;font-size:12px}.folder-options input,.folder-options select,.folder-options textarea{width:100%;padding:10px 12px;border:1px solid var(--ps-line);border-radius:10px;background:var(--ps-surface-2);color:var(--ps-text);font:inherit}.folder-options textarea{min-height:76px;resize:vertical}.folder-panel button:disabled{opacity:.45;cursor:default}.folder-panel .primary{background:var(--ps-accent,#aac5b9);color:var(--ps-text)}
+/* Cove's one-to-one email card */
+.cove-email-draft .ai-subject select{width:100%;padding:10px 12px;border:1px solid #7b938466;border-radius:8px;background:transparent;color:inherit;font:inherit}
+.cove-email-draft .cove-email-thread{margin:0 0 12px;font-size:12px;opacity:.72;overflow-wrap:anywhere}
+.cove-email-draft>button:last-child{margin-top:4px}

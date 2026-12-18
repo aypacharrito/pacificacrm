@@ -13,6 +13,13 @@ const lookup = /\b(?:find|search|look(?:ing)?|where|which|what|who|when|check|fo
 const inMail = /\b(?:in|from|through|thru|across|on|en)\s+(?:my|our|the|mis?|el)\s+(?:e-?mails?|inbox|mailbox|gmail|outlook|correos?|mail)\b/i;
 const compose = /^\s*(?:(?:hey\s+)?cove[,\s]+)?(?:please\s+)?(?:send|write|draft|compose|reply|respond|forward|email|e-mail|text|archive|delete|trash|move|mark|unstar|star)\b/i;
 
+/** Writing one email to someone, or answering one ("email Telnyx and ask…", "reply to Dan's email"). */
+const composeEmail = /^\s*(?:(?:hey\s+)?cove[,\s]+)?(?:please\s+)?(?:(?:can|could) you\s+)?(?:(?:send|write|draft|compose)\b.*\b(?:e-?mail|email)\b|e-?mail\s+\S|(?:reply|respond)\b)/i;
+export function mailComposeRequest(text: string) {
+  const value = text.replace(/[’']/g, "'");
+  return composeEmail.test(value) && !/^\s*(?:(?:hey\s+)?cove[,\s]+)?(?:please\s+)?(?:text|sms)\b/i.test(value);
+}
+
 /** True when the owner wants Cove to look something up in their email (not write one). */
 export function mailSearchRequest(text: string) {
   const value = text.replace(/[’']/g, "'");
@@ -23,6 +30,10 @@ export function mailSearchRequest(text: string) {
 
 export type MailSearchPlan = {terms: string[]; from: string | null; days: number | null};
 
+export const composePlanInstructions = 'The owner wants to write or answer an email. Give 1 to 4 short Gmail-style phrases ' +
+  'that find the person or company\'s earlier emails (their name, company or domain, and the topic), so the reply can go in that ' +
+  'conversation and to the right address. Fix voice-to-text mistakes in names (Telmix is probably Telnyx). ' +
+  'from = null and days = null (their emails and the owner\'s own sent emails both count).';
 export const mailPlanInstructions = 'Turn the owner\'s request into Gmail-style keyword searches that will find the email they mean. ' +
   'Give 2 to 5 short phrases (1 to 4 words each) that would literally appear in that email\'s subject, sender or body: ' +
   'the full term and its abbreviation (errors and omissions, E&O), synonyms (professional liability), and words a receipt, ' +
@@ -61,7 +72,7 @@ export function cleanMailPlan(value: unknown, prompt: string): MailSearchPlan {
   return {terms: terms.length ? terms : fallbackTerms(prompt), from, days};
 }
 
-export type FoundMail = {n: number; subject: string; from: string; account: string; date: string; preview: string;
+export type FoundMail = {n: number; subject: string; from: string; to: string[]; sent: boolean; account: string; date: string; preview: string;
   attachments: boolean; body?: string; source: string};
 export type MailSearchResult = {searched: string[]; found: FoundMail[]; sources: ConnectedSource[]; notice?: string; noMailbox?: boolean};
 
@@ -98,7 +109,7 @@ export async function searchMailWith(plan: MailSearchPlan, deps: Deps, now = Dat
   const ranked = [...hits.values()].sort((a, b) => b.score - a.score || b.row.at - a.row.at).slice(0, 10).map(hit => hit.row);
   const bodies = await Promise.all(ranked.slice(0, 3).map(row => deadline(deps.read(row.source), 8_000)));
   const found = ranked.map((row, index): FoundMail => ({
-    n: index + 1, subject: row.subject || '(No subject)', from: row.sender, account: row.account,
+    n: index + 1, subject: row.subject || '(No subject)', from: row.sender, to: row.recipients.slice(0, 10), sent: row.sent, account: row.account,
     date: new Date(row.at).toISOString().slice(0, 10), preview: row.preview.slice(0, 300), attachments: row.hasAttachments,
     body: bodies[index]?.text ? bodies[index]!.text.replace(/\s+\n/g, '\n').slice(0, bodyLimit) : undefined, source: row.source,
   }));
@@ -120,7 +131,7 @@ export async function searchMail(owner: Owner, plan: MailSearchPlan) {
 /** What the main Cove request is told about the search (the emails themselves are untrusted data). */
 export function mailSearchContext(result: MailSearchResult) {
   return {searchedFor: result.searched, mailboxConnected: !result.noMailbox,
-    emails: result.found.map(item => ({n: item.n, subject: item.subject, from: item.from, account: item.account, date: item.date,
+    emails: result.found.map(item => ({n: item.n, subject: item.subject, from: item.from, to: item.to, sentByOwner: item.sent, account: item.account, date: item.date,
       preview: item.preview, attachments: item.attachments, body: item.body})), note: result.notice || null};
 }
 export const mailSearchInstructions = 'When "Email search results" are supplied, Cove searched the owner\'s connected mailboxes for this request. ' +
