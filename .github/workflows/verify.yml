@@ -20,7 +20,7 @@ jobs:
       - name: Source must not be rewritten by verification
         run: git diff --exit-code
   apps-helper:
-    # The "Your apps" helper (apps-helper/): the cross-platform core and its tests. The Windows exe is built on Windows.
+    # The "Your apps" helper (apps-helper/): the cross-platform core and its tests, then the self-contained Windows exe as a downloadable artifact.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
