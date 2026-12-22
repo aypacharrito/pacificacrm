@@ -423,7 +423,7 @@ public sealed class Tools
         }
         var opened = desktop.ListWindows().Where(w => Mine(w) && !w.Blocked && !before.Contains(w.WindowId))
             .Select(w => (JsonNode)new JsonObject { ["window_id"] = w.WindowId, ["title"] = Safety.SafeTitle(w.Title, 120), ["popup"] = w.Popup }).ToArray();
-        if (opened.Length > 0) { result["opened"] = new JsonArray(opened); result["next"] = "The app opened another window or menu: snapshot it."; }
+        if (opened.Length > 0) { result["opened"] = new JsonArray(opened); result["next"] = "The app opened another window or menu. Snapshot it only if what you need isn't shown above."; }
         return result;
     }
 
