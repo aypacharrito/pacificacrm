@@ -11,7 +11,11 @@ public interface IDesktop
     WindowInfo? Launch(string appId, TimeSpan wait);
     void Focus(string windowId);
     /// <summary>Throws <see cref="ToolException"/> (stale_element) when the element is gone or no longer matches.</summary>
-    void Verify(UiNode node);
+    /// <param name="node">The element from a snapshot.</param>
+    /// <param name="sameName">Also refuse when its label changed since the snapshot ("Next" that became "Pay").</param>
+    void Verify(UiNode node, bool sameName = false);
+    /// <summary>Presses one key (see <see cref="Tools.Keys"/>) in a window, which has to come to the front for it.</summary>
+    void PressKey(string windowId, string key);
     /// <summary>Presses an element: Invoke / Toggle / Select / ExpandCollapse first, a real click only as fallback. Returns how it was done.</summary>
     string Click(UiNode node);
     /// <summary>Replaces an element's text: ValuePattern first, focus + keystrokes as fallback. Returns how it was done.</summary>

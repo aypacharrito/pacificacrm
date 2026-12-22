@@ -20,8 +20,12 @@ public sealed class UiaDesktop : IDesktop, IDisposable
     private readonly UIA3Automation automation = new();
     private readonly Dictionary<string, string> appTargets = new(StringComparer.OrdinalIgnoreCase);
 
-    public UiaDesktop()
+    private readonly HashSet<string> unblocked;
+
+    /// <param name="unblocked">Pacifica's own window, when David's client was started with it in --act. Never set for Cove.</param>
+    public UiaDesktop(IEnumerable<string>? unblocked = null)
     {
+        this.unblocked = new HashSet<string>(unblocked ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         automation.ConnectionTimeout = TimeSpan.FromSeconds(4);
         automation.TransactionTimeout = TimeSpan.FromSeconds(8);
     }
@@ -42,7 +46,8 @@ public sealed class UiaDesktop : IDesktop, IDisposable
     {
         var foreground = Native.Root(Native.GetForegroundWindow());
         var windows = new List<WindowInfo>();
-        foreach (var hwnd in Native.TopWindows())
+        var top = Native.TopWindows();
+        foreach (var (hwnd, popup) in top.Select(h => (h, false)).Concat(Native.PopupWindows(top).Select(h => (h, true))))
         {
             var pid = Native.ProcessId(hwnd);
             var path = Native.ImagePath(pid);
@@ -54,7 +59,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
             var process = path.Length > 0 ? Path.GetFileNameWithoutExtension(path).ToLowerInvariant() : "unknown";
             windows.Add(new WindowInfo(Id(hwnd), AppName(path, process), Native.Title(hwnd), process, (int)pid,
                 hwnd == foreground, Native.IsIconic(hwnd), Native.WindowBounds(hwnd), Native.IsElevated(pid),
-                Safety.IsBlocked(process, Native.ClassName(hwnd))));
+                Safety.IsBlocked(process, Native.ClassName(hwnd)) && !unblocked.Contains(process)) { Popup = popup });
         }
         return windows;
     }
@@ -132,7 +137,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
     /// <summary>Starts a program (optionally with one argument) and returns the window that appears.</summary>
     internal WindowInfo? StartAndWait(string target, string? argument, TimeSpan wait)
     {
-        var before = ListWindows().Select(w => w.WindowId).ToHashSet();
+        var before = ListWindows().Select(w => w.WindowId).ToHashSet();   // popups included, so an old one is never "new"
         var foregroundBefore = Native.GetForegroundWindow();
         var start = new ProcessStartInfo(target) { UseShellExecute = true };
         if (argument is not null) start.ArgumentList.Add(argument);
@@ -143,7 +148,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
         {
             Thread.Sleep(250);
             var windows = ListWindows();
-            var fresh = windows.FirstOrDefault(w => !before.Contains(w.WindowId));
+            var fresh = windows.FirstOrDefault(w => !w.Popup && !before.Contains(w.WindowId));
             if (fresh is not null) return fresh;
             // Apps that reuse their window (Windows 11 Notepad opens a new tab) come to the front instead.
             var foreground = Native.GetForegroundWindow();
@@ -168,7 +173,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
         {
             library.Element.Name, library.Element.ControlType, library.Element.AutomationId, library.Element.ClassName,
             library.Element.BoundingRectangle, library.Element.IsEnabled, library.Element.IsOffscreen, library.Element.IsPassword,
-            library.Element.HasKeyboardFocus,
+            library.Element.HasKeyboardFocus, library.Element.RuntimeId,
             library.PatternAvailability.IsInvokePatternAvailable, library.PatternAvailability.IsTogglePatternAvailable,
             library.PatternAvailability.IsValuePatternAvailable, library.PatternAvailability.IsSelectionItemPatternAvailable,
             library.PatternAvailability.IsExpandCollapsePatternAvailable, library.PatternAvailability.IsScrollPatternAvailable,
@@ -255,8 +260,15 @@ public sealed class UiaDesktop : IDesktop, IDisposable
             Patterns = patterns,
             State = state,
             Children = children,
+            Key = RuntimeKey(framework),
             Handle = new UiaRef(element, hwnd, type),
         };
+    }
+
+    private string RuntimeKey(FlaUI.Core.FrameworkAutomationElementBase framework)
+    {
+        try { return framework.TryGetPropertyValue<int[]>(automation.PropertyLibrary.Element.RuntimeId, out var id) && id is { Length: > 0 } ? string.Join('.', id) : ""; }
+        catch { return ""; }
     }
 
     private static UiaRef Ref(UiNode node) => node.Handle as UiaRef ?? throw new ToolException("stale_element", "That element is gone.", "Take a new snapshot.");
@@ -311,7 +323,30 @@ public sealed class UiaDesktop : IDesktop, IDisposable
         }
     }
 
-    public void Verify(UiNode node) => Resolve(node);
+    public void Verify(UiNode node, bool sameName = false)
+    {
+        var element = Resolve(node);
+        if (!sameName) return;
+        string now;
+        using (CacheRequest.ForceNoCache()) now = element.Properties.Name.ValueOrDefault ?? "";
+        if (now != node.Name) throw new ToolException("stale_element", "That control changed since it was read.", "Take a new snapshot and check what it says now.");
+    }
+
+    private static readonly Dictionary<string, ushort> KeyCodes = new()
+    {
+        ["Tab"] = 0x09, ["Escape"] = 0x1B, ["Up"] = 0x26, ["Down"] = 0x28, ["Left"] = 0x25, ["Right"] = 0x27,
+        ["PageUp"] = 0x21, ["PageDown"] = 0x22, ["Home"] = 0x24, ["End"] = 0x23, ["Enter"] = 0x0D,
+    };
+
+    public void PressKey(string windowId, string key)
+    {
+        var hwnd = Hwnd(windowId);
+        // A menu or dialog can hold the keyboard while its app's main window is asked for: that's still the same app.
+        if (Native.ProcessId(Native.GetForegroundWindow()) != Native.ProcessId(hwnd) && !Native.Foreground(hwnd))
+            throw new ToolException("unavailable", "Windows didn't let the window come to the front for a key.", "Ask David to click the window once, then try again.");
+        Native.ReleaseModifiers();
+        if (key == "Shift+Tab") Native.PressKey(KeyCodes["Tab"], 0x10); else Native.PressKey(KeyCodes[key]);
+    }
 
     private static string Describe(Exception error)
     {
@@ -375,7 +410,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
             Native.PressKey(0x41, 0x11);   // Ctrl+A
             Native.PressKey(0x2E);         // Delete
             Thread.Sleep(40);
-            Native.TypeText(text);
+            Native.TypeText(text, plainEnter: Path.GetFileNameWithoutExtension(Native.ImagePath(Native.ProcessId(target.Window))).Equals("notepad", StringComparison.OrdinalIgnoreCase));
             Native.ReleaseModifiers();
             // Check what's really there: typing can be dropped by a busy app.
             for (var i = 0; i < 10; i++)
@@ -397,7 +432,7 @@ public sealed class UiaDesktop : IDesktop, IDisposable
     /// <summary>Same text, ignoring line-ending style and a trailing newline some editors add.</summary>
     internal static bool Same(string actual, string expected)
     {
-        static string Norm(string s) => s.Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd('\n');
+        static string Norm(string s) => s.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\v', '\n').TrimEnd('\n');
         return Norm(actual) == Norm(expected);
     }
 

@@ -43,6 +43,13 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     tools:()=>ipcRenderer.invoke("pacifica:bedrock-tools"),
     call:(name,args)=>ipcRenderer.invoke("pacifica:bedrock-call",String(name||""),args&&typeof args==="object"?args:{}),
   },
+  // One other Windows app at a time. The main process asks David for approvals; the page can't answer for him.
+  apps:{
+    status:()=>ipcRenderer.invoke("pacifica:apps-status"),
+    tools:()=>ipcRenderer.invoke("pacifica:apps-tools"),
+    call:(name,args)=>ipcRenderer.invoke("pacifica:apps-call",String(name||""),args&&typeof args==="object"?args:{}),
+    stop:()=>ipcRenderer.invoke("pacifica:apps-stop"),
+  },
   openInBrowser:url=>ipcRenderer.invoke("pacifica:open-in-browser",String(url||"")),
   openCalendarBrowser:()=>ipcRenderer.invoke("pacifica:open-calendar-browser"),
   supportsDesktopWrapUp:true,

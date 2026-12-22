@@ -6,10 +6,14 @@ using System.Text.Json.Nodes;
 namespace PacificaApps;
 
 /// <summary>
-/// The tools and the rules around them. Phase 0 (spike): reading works in every app that isn't blocked; acting works
-/// only in the apps on <see cref="ActApps"/> (Notepad and Calculator by default) and never on anything that commits
-/// (save, send, submit, pay, delete...), because there is no approval card yet. Those limits live here, in the helper,
-/// not in the model's instructions.
+/// The tools and the rules around them. Those rules live here, in the helper, not in the model's instructions.
+///
+/// One app, one job: work starts with use_app, which ties the job to one program. Nothing else can be read or touched
+/// until finish_job. Two ways to run it:
+///  - Hosted by Pacifica (<see cref="Hosted"/>): David allows the app when the job starts, and each press that commits
+///    something (save, send, submit, pay, delete...). The helper answers needsApproval with an id, Pacifica's own
+///    window asks him, and only that id lets that exact call through.
+///  - Any other client: it acts only in the apps on <see cref="ActApps"/>, and commits are refused.
 /// </summary>
 public sealed class Tools
 {
@@ -22,9 +26,43 @@ public sealed class Tools
     /// <summary>Lower-case process names where actions are allowed in phase 0.</summary>
     public IReadOnlySet<string> ActApps { get; }
     public string Client { get; }
+    /// <summary>Started by Pacifica, which can ask David.</summary>
+    public bool Hosted { get; }
+    private readonly bool jobs;
+    private readonly TimeSpan settle;
+    private readonly Dictionary<string, (string step, string action)> approvals = new();
+    /// <summary>A yes from David that couldn't be used because the control vanished (a menu closes while he answers).</summary>
+    private (string action, DateTime until)? granted;
+    private Job? job;
 
-    public Tools(IDesktop desktop, IEnumerable<string>? actApps = null, Activity? activity = null, string client = "local")
+    /// <summary>Changes one job may make, so a confused model can't run up usage or keep pressing things.</summary>
+    public const int MaxChanges = 40;
+    private static readonly TimeSpan JobIdle = TimeSpan.FromMinutes(10);
+
+    private sealed class Job
     {
+        public required string Process; public required string App;
+        public int Changes; public DateTime Last = DateTime.UtcNow;
+    }
+
+    private sealed class ApprovalNeeded(string id, string kind, string app, string action) : Exception
+    {
+        public JsonObject Body => new() { ["needsApproval"] = new JsonObject { ["id"] = id, ["kind"] = kind, ["app"] = app, ["action"] = action } };
+    }
+
+    /// <param name="desktop">Windows, or a fake in tests.</param>
+    /// <param name="actApps">Process names a client other than Pacifica may act in.</param>
+    /// <param name="activity">The local activity log.</param>
+    /// <param name="client">Who is calling, for the log.</param>
+    /// <param name="jobs">One app per job (how the program always runs).</param>
+    /// <param name="hosted">Pacifica started this helper and asks David for approvals.</param>
+    /// <param name="settle">How long a window gets to finish reacting to a change before it's read again.</param>
+    public Tools(IDesktop desktop, IEnumerable<string>? actApps = null, Activity? activity = null, string client = "local",
+        bool jobs = false, bool hosted = false, TimeSpan? settle = null)
+    {
+        this.jobs = jobs || hosted;
+        Hosted = hosted;
+        this.settle = settle ?? TimeSpan.Zero;
         this.desktop = desktop;
         this.activity = activity;
         Client = client;
@@ -34,6 +72,9 @@ public sealed class Tools
     private static readonly Param WindowId = new("window_id", "string", "The window, from list_windows (like \"0x1A2B3C\").", Required: true, MaxLength: 24);
     private static readonly Param Element = new("element", "integer", "The element number from the latest snapshot or find of that window.", Required: true, Min: 1, Max: 100_000);
     private static readonly Param Operation = new("operation", "string", "A unique id for this change (any short text). A retry with the same id returns the first result instead of acting twice.", Required: true, MaxLength: 80);
+
+    /// <summary>Keys press_key knows. Enter counts as a commit: it submits forms and sends messages.</summary>
+    public static readonly string[] Keys = { "Tab", "Shift+Tab", "Escape", "Up", "Down", "Left", "Right", "PageUp", "PageDown", "Home", "End", "Enter" };
 
     public static readonly ToolSpec[] Specs =
     {
@@ -58,16 +99,29 @@ public sealed class Tools
             new[] { WindowId, Element, Operation }, ReadOnly: false),
         new("set_value", "Fill a field", "Replaces the text in a numbered field or document. Password, SSN, card, bank and code fields are refused: David types those.",
             new[] { WindowId, Element, new Param("text", "string", "The new text.", Required: true, MaxLength: 20_000), Operation }, ReadOnly: false),
+        new("press_key", "Press a key", "Presses one key in the app's window, to move or scroll when no control does it. Enter needs David's OK.",
+            new[] { WindowId, new Param("key", "string", "The key.", Required: true, Enum: Keys), Operation }, ReadOnly: false),
+        new("use_app", "Take one app", "Starts the job: takes one app, by window_id (already open) or app_id (starts it), and shows its window. Only this app can be read or used until finish_job.",
+            new[] { new Param("window_id", "string", "An open window, from list_windows.", MaxLength: 24), new Param("app_id", "string", "A program to start, from list_apps.", MaxLength: 300), Operation }, ReadOnly: false),
+        new("finish_job", "Finish the job", "Lets go of the app when the work is done. Call it before using another app.", Array.Empty<Param>(), ReadOnly: false, Idempotent: true),
     };
 
-    public JsonArray ListDefinitions() => new(Specs.Select(s => (JsonNode)s.Definition()).ToArray());
+    // A job starts apps through use_app, and pressing and filling never need the window in front.
+    private static readonly string[] OutsideJobs = { "launch_app", "focus_window" }, OnlyInJobs = { "use_app", "finish_job" };
+    private bool Offered(ToolSpec spec) => !(jobs ? OutsideJobs : OnlyInJobs).Contains(spec.Name);
+
+    public JsonArray ListDefinitions() => new(Specs.Where(Offered).Select(s => (JsonNode)s.Definition()).ToArray());
 
     /// <summary>Runs a tool. Returns the MCP result (structuredContent, text, isError). Unknown tools throw (protocol error).</summary>
-    public JsonObject Call(string name, JsonNode? rawArgs)
+    /// <param name="name">The tool.</param>
+    /// <param name="rawArgs">The model's arguments.</param>
+    /// <param name="approval">The id David approved, from the host. Never part of the model's arguments.</param>
+    public JsonObject Call(string name, JsonNode? rawArgs, string approval = "")
     {
-        var spec = Specs.FirstOrDefault(s => s.Name == name) ?? throw new KeyNotFoundException(name);
+        var spec = Specs.FirstOrDefault(s => s.Name == name && Offered(s)) ?? throw new KeyNotFoundException(name);
         var started = DateTime.UtcNow;
         string app = "", element = "";
+        var approved = Hosted && approval.Length > 0 && approvals.TryGetValue(approval, out var yes) ? yes.action : "";
         try
         {
             var args = spec.Validate(rawArgs?.DeepClone());
@@ -84,16 +138,33 @@ public sealed class Tools
                 }
                 else
                 {
-                    result = Run(name, args, ref app, ref element);
+                    if (job is not null && DateTime.UtcNow - job.Last > JobIdle) EndJob();
+                    result = Run(name, args, Hosted ? approval : "", ref app, ref element);
+                    if (job is not null) job.Last = DateTime.UtcNow;
                     if (op.Length > 0) { operations[op] = (hash, (JsonObject)result.DeepClone()); if (operations.Count > 500) operations.Remove(operations.Keys.First()); }
                 }
             }
             activity?.Record(Client, name, app, element, "ok", DateTime.UtcNow - started);
             return Ok(result);
         }
+        catch (ApprovalNeeded ask)
+        {
+            activity?.Record(Client, name, app, element, "asked David", DateTime.UtcNow - started);
+            return new JsonObject
+            {
+                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "This needs David's OK." }),
+                ["structuredContent"] = ask.Body, ["isError"] = true,
+            };
+        }
         catch (ToolException error)
         {
             activity?.Record(Client, name, app, element, error.Code, DateTime.UtcNow - started);
+            if (approved.StartsWith("commit|") && error.Code is ("stale_element" or "not_found"))
+            {
+                approvals.Remove(approval);
+                granted = (approved, DateTime.UtcNow.AddMinutes(1));
+                return Error(error.Code, "David said yes, but the control was gone by then (a menu closes while he answers).", "Open it again and press the same control: his yes still counts for one minute.");
+            }
             return Error(error.Code, error.Message, error.Hint);
         }
         catch (Exception error) when (error is not KeyNotFoundException)
@@ -103,7 +174,7 @@ public sealed class Tools
         }
     }
 
-    private JsonObject Run(string name, JsonObject args, ref string app, ref string element)
+    private JsonObject Run(string name, JsonObject args, string approval, ref string app, ref string element)
     {
         switch (name)
         {
@@ -116,11 +187,11 @@ public sealed class Tools
             }
             case "list_windows":
             {
-                var windows = desktop.ListWindows().Where(w => !w.Blocked).Select(w => (JsonNode)new JsonObject
+                var windows = desktop.ListWindows().Where(w => !w.Blocked && (job is null ? !w.Popup : Mine(w))).Select(w => (JsonNode)new JsonObject
                 {
                     ["window_id"] = w.WindowId, ["app"] = w.App, ["title"] = Safety.SafeTitle(w.Title, 160), ["process"] = w.Process,
                     ["focused"] = w.Focused, ["minimized"] = w.Minimized, ["bounds"] = BoundsJson(w.Bounds), ["elevated"] = w.Elevated,
-                    ["can_act"] = !w.Elevated && ActApps.Contains(w.Process),
+                    ["can_act"] = !w.Elevated && CanAct(w),
                 }).ToArray();
                 return new JsonObject { ["windows"] = new JsonArray(windows) };
             }
@@ -131,17 +202,8 @@ public sealed class Tools
                 app = window.Process;
                 if (window.Elevated) throw Elevated(window);
                 var filter = name == "find" ? args.Str("text") : args.Str("filter");
-                var budget = name == "find" ? 8_000 : args.Int("max_tokens", 6_000) * 4;
-                var tree = desktop.ReadTree(window.WindowId, args.Int("max_depth", 40));
-                var snap = Snapshot.Build(window.WindowId, window.Title, tree, budget, filter);
-                snapshots[window.WindowId] = snap;
-                if (snapshots.Count > 30) snapshots.Remove(snapshots.Keys.First());
-                return new JsonObject
-                {
-                    ["window_id"] = window.WindowId, ["app"] = window.App, ["elements"] = snap.Elements.Count,
-                    ["read"] = snap.RawCount, ["shown"] = snap.KeptCount - snap.Omitted, ["omitted"] = snap.Omitted,
-                    ["can_act"] = ActApps.Contains(window.Process), ["text"] = snap.Text,
-                };
+                var budget = name == "find" ? 8_000 : args.Int("max_tokens", jobs ? 3_000 : 6_000) * 4;
+                return Read(window, filter, budget, args.Int("max_depth", 40));
             }
             case "read_text":
             {
@@ -178,12 +240,15 @@ public sealed class Tools
                 app = window.Process; element = Describe(target);
                 MayAct(window);
                 if (!target.Node.Enabled) throw new ToolException("unsupported", "That control is disabled.", "Take a new snapshot; something else may need to happen first.");
-                if (IsCommit(target.Node))
-                    throw new ToolException("needs_approval", $"\"{Safety.CleanAppText(target.Node.Name, 80)}\" saves, sends or commits something, and that needs David's OK.", "Stop here and tell David the step is ready for him to press. (Approvals come in a later phase.)");
-                desktop.Verify(target.Node);
+                var commits = IsCommit(target.Node) || Opens(window, target.Node);
+                if (commits && Hosted)
+                    Ask(approval, "commit", window.App, $"Press \"{Safety.CleanAppText(target.Node.Name, 80)}\"", $"{window.WindowId}|{element}|{target.Number}");
+                else if (commits)
+                    throw new ToolException("needs_approval", $"\"{Safety.CleanAppText(target.Node.Name, 80)}\" saves, sends or commits something, and that needs David's OK.", "Stop here and tell David the step is ready for him to press.");
+                desktop.Verify(target.Node, sameName: true);
+                var before = Before(window);
                 var how = desktop.Click(target.Node);
-                snapshots.Remove(window.WindowId);
-                return new JsonObject { ["pressed"] = element, ["how"] = how, ["next"] = "Take a new snapshot to see what changed." };
+                return After(window, before, new JsonObject { ["did"] = "Pressed " + element, ["how"] = how });
             }
             case "set_value":
             {
@@ -193,25 +258,192 @@ public sealed class Tools
                 if (target.Sensitive) throw Sensitive();
                 if (!target.Node.Enabled) throw new ToolException("unsupported", "That field is disabled.");
                 desktop.Verify(target.Node);
+                var before = Before(window);
                 var how = desktop.SetValue(target.Node, args.Str("text"));
-                snapshots.Remove(window.WindowId);
-                return new JsonObject { ["filled"] = element, ["characters"] = args.Str("text").Length, ["how"] = how };
+                return After(window, before, new JsonObject { ["did"] = "Filled " + element, ["characters"] = args.Str("text").Length, ["how"] = how });
+            }
+            case "press_key":
+            {
+                var window = Window(args.Str("window_id"));
+                app = window.Process; element = args.Str("key");
+                if (window.Elevated) throw Elevated(window);
+                MayAct(window);
+                if (element == "Enter" && Hosted) Ask(approval, "commit", window.App, "Press Enter", window.WindowId + "|Enter");
+                else if (element == "Enter") throw new ToolException("needs_approval", "Enter can submit or send, and that needs David's OK.", "Press the control you mean with click, or tell David the step is ready for him.");
+                var before = Before(window);
+                desktop.PressKey(window.WindowId, element);
+                return After(window, before, new JsonObject { ["did"] = "Pressed the " + element + " key" });
+            }
+            case "use_app": return UseApp(args, approval, ref app);
+            case "finish_job":
+            {
+                var done = job;
+                app = done?.Process ?? "";
+                EndJob();
+                return new JsonObject { ["finished"] = done?.App, ["changes"] = done?.Changes ?? 0 };
             }
         }
         throw new KeyNotFoundException(name);
     }
 
+    // ---------- One app, one job ----------
+
+    private JsonObject UseApp(JsonObject args, string approval, ref string app)
+    {
+        var windowId = args.Str("window_id"); var appId = args.Str("app_id");
+        if ((windowId.Length > 0) == (appId.Length > 0)) throw new ToolException("invalid_arguments", "Give either window_id (an open window) or app_id (a program to start).");
+        WindowInfo? window;
+        if (windowId.Length > 0)
+        {
+            window = desktop.ListWindows().FirstOrDefault(w => w.WindowId.Equals(windowId, StringComparison.OrdinalIgnoreCase));
+            if (window is null || window.Blocked) throw new ToolException("not_found", "That window isn't open.", "Call list_windows for the current windows.");
+            app = window.Process;
+            if (window.Elevated) throw Elevated(window);
+            if (job is not null && job.Process != window.Process) throw Busy();
+            if (job is null && Hosted) Ask(approval, "app", window.App, $"Use {window.App}", "app|" + window.Process);
+        }
+        else
+        {
+            var known = desktop.ListApps().FirstOrDefault(a => a.AppId.Equals(appId, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ToolException("not_found", "That app isn't in list_apps.", "Call list_apps and use an app_id from it.");
+            app = known.Name;
+            if (job is not null) throw Busy();
+            if (Hosted) Ask(approval, "app", known.Name, $"Open {known.Name}", "start|" + known.AppId);
+            window = desktop.Launch(known.AppId, TimeSpan.FromSeconds(10));
+            // David allowed this program, not whatever window happened to open at the same moment.
+            if (window is null || window.Blocked || window.Elevated || !SameApp(known.Name, window))
+                throw new ToolException("unavailable", $"{known.Name} was started, but its window couldn't be told apart yet.", "Call list_windows, then use_app with its window_id.");
+        }
+        job ??= new Job { Process = window.Process, App = window.App };
+        var shown = Read(window, "", 12_000, 40);
+        shown["job"] = $"Working in {window.App} only. Call finish_job when you're done.";
+        return shown;
+    }
+
+    private static bool SameApp(string name, WindowInfo window)
+    {
+        var seen = $"{window.App} {window.Process} {window.Title}";
+        return System.Text.RegularExpressions.Regex.Split(name, @"[^\p{L}\p{N}]+").Any(word => word.Length >= 4 && seen.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void EndJob() { job = null; granted = null; snapshots.Clear(); approvals.Clear(); }
+    private bool Mine(WindowInfo window) => job is not null && window.Process == job.Process;
+    private bool CanAct(WindowInfo window) => Hosted ? Mine(window) : ActApps.Contains(window.Process) && (!jobs || Mine(window));
+    private ToolException Busy() => new("one_app", $"This job is working in {job!.App}. Only one app at a time.", "Finish there and call finish_job first.");
+
+    /// <summary>Passes when David approved this exact step; otherwise asks for it. Each approval works once.</summary>
+    private void Ask(string approval, string kind, string app, string action, string step)
+    {
+        var what = $"{kind}|{app}|{action}";
+        if (approval.Length > 0 && approvals.Remove(approval, out var approved) && approved.step == kind + "|" + step) return;
+        if (granted is { } yes && yes.action == what && yes.until > DateTime.UtcNow) { granted = null; return; }
+        if (approvals.Count > 50) approvals.Clear();
+        var id = Guid.NewGuid().ToString("N");
+        approvals[id] = (kind + "|" + step, what);
+        throw new ApprovalNeeded(id, kind, app, action);
+    }
+
+    // ---------- Reading ----------
+
+    private JsonObject Read(WindowInfo window, string filter, int budget, int depth)
+    {
+        snapshots.TryGetValue(window.WindowId, out var last);
+        var tree = desktop.ReadTree(window.WindowId, depth);
+        var full = Snapshot.Build(window.WindowId, window.Title, tree, budget, "", last);
+        // A filtered read shows less, but every number in the window stays usable.
+        var shown = filter.Length == 0 ? full : Snapshot.Build(window.WindowId, window.Title, tree, budget, filter, full);
+        Keep(full);
+        var result = new JsonObject
+        {
+            ["window_id"] = window.WindowId, ["app"] = window.App, ["elements"] = shown.Elements.Count,
+            ["read"] = full.RawCount, ["shown"] = shown.KeptCount - shown.Omitted, ["omitted"] = shown.Omitted,
+            ["can_act"] = CanAct(window), ["full"] = filter.Length == 0, ["text"] = shown.Text,
+        };
+        if (filter.Length == 0 && full.Elements.Count < 4)
+            result["hint"] = "This window shows almost no controls to Windows. It may still be loading: read it once more. If it stays like this, the app can't be operated this way; tell David.";
+        return result;
+    }
+
+    private void Keep(Snapshot snap)
+    {
+        snapshots.Remove(snap.WindowId);
+        snapshots[snap.WindowId] = snap;
+        if (snapshots.Count > 30) snapshots.Remove(snapshots.Keys.First());
+    }
+
+    // ---------- After a change ----------
+
+    private HashSet<string> Before(WindowInfo window)
+    {
+        if (job is null) return new();
+        if (job.Changes >= MaxChanges) throw new ToolException("limit", $"This job already made {MaxChanges} changes.", "Stop here and tell David what's done and what's left.");
+        job.Changes++;
+        return desktop.ListWindows().Where(Mine).Select(w => w.WindowId).ToHashSet();
+    }
+
+    /// <summary>
+    /// Waits for the app to settle and adds what changed, so the model doesn't have to read the window again. Outside a
+    /// job the old numbers are dropped instead and the client takes its own snapshot.
+    /// </summary>
+    private JsonObject After(WindowInfo window, HashSet<string> before, JsonObject result)
+    {
+        if (job is null || !snapshots.TryGetValue(window.WindowId, out var last))
+        {
+            snapshots.Remove(window.WindowId);
+            result["next"] = "Take a new snapshot to see what changed.";
+            return result;
+        }
+        try
+        {
+            Snapshot? now = null;
+            var until = DateTime.UtcNow + settle;
+            while (true)
+            {
+                if (settle > TimeSpan.Zero) Thread.Sleep(200);
+                var current = desktop.ListWindows().FirstOrDefault(w => w.WindowId == window.WindowId);
+                if (current is null) { snapshots.Remove(window.WindowId); result["window"] = "closed"; break; }
+                var read = Snapshot.Build(window.WindowId, current.Title, desktop.ReadTree(window.WindowId, 40), 12_000, "", now ?? last);
+                var still = now is not null && read.Text == now.Text;
+                now = read;
+                if (still || DateTime.UtcNow >= until) break;
+            }
+            if (now is not null && result["window"] is null)
+            {
+                Keep(now);
+                var changes = now.ChangesSince(last);
+                if (changes is null || changes.Length > 12_000) { result["window_id"] = window.WindowId; result["full"] = true; result["text"] = now.Text; }
+                else result["changes"] = changes.Length == 0 ? "Nothing in this window changed." : changes;
+            }
+        }
+        catch (ToolException error)
+        {
+            // The change itself happened: say so, and that the window couldn't be read yet.
+            snapshots.Remove(window.WindowId);
+            result["next"] = error.Message + " Take a new snapshot.";
+        }
+        var opened = desktop.ListWindows().Where(w => Mine(w) && !w.Blocked && !before.Contains(w.WindowId))
+            .Select(w => (JsonNode)new JsonObject { ["window_id"] = w.WindowId, ["title"] = Safety.SafeTitle(w.Title, 120), ["popup"] = w.Popup }).ToArray();
+        if (opened.Length > 0) { result["opened"] = new JsonArray(opened); result["next"] = "The app opened another window or menu: snapshot it."; }
+        return result;
+    }
+
+    /// <summary>Opening an item in File Explorer can start a program, whatever it's called.</summary>
+    private static bool Opens(WindowInfo window, UiNode node) =>
+        window.Process == "explorer" && node.Patterns.Contains("invoke") && node.Role is ("listitem" or "dataitem" or "treeitem");
+
     /// <summary>A menu item that only opens a submenu isn't a commit, even when it's called "Format" or "Save".</summary>
     public static bool IsCommit(UiNode node)
     {
         var opensMenu = node.Patterns.Contains("expandcollapse") && !node.Patterns.Contains("invoke");
-        return !opensMenu && (Safety.IsCommitText(node.Name) || Safety.IsCommitText(node.AutomationId));
+        return !opensMenu && (Safety.IsCommitText(node.Name) || Safety.IsCommitText(node.AutomationId) || Safety.IsProgramFile(node.Name));
     }
 
     private WindowInfo Window(string id)
     {
         var window = desktop.ListWindows().FirstOrDefault(w => w.WindowId.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (window is null || window.Blocked) throw new ToolException("not_found", "That window isn't open.", "Call list_windows for the current windows.");
+        if (jobs && job is null) throw new ToolException("no_job", "No app is in use yet.", "Call use_app with this window_id first.");
+        if (jobs && !Mine(window)) throw Busy();
         return window;
     }
 
@@ -226,7 +458,7 @@ public sealed class Tools
 
     private void MayAct(WindowInfo window)
     {
-        if (!ActApps.Contains(window.Process))
+        if (!CanAct(window))
             throw new ToolException("forbidden", $"Acting in {window.App} isn't turned on yet.", $"For now only these apps can be controlled: {string.Join(", ", ActApps)}. Reading works everywhere.");
     }
 

@@ -1,51 +1,56 @@
-# Your apps helper (`pacifica-apps.exe`) — phase 0
+# Your apps helper (`pacifica-apps.exe`)
 
-The engine behind the **Your apps** Star: one Windows program that Cove, Claude and ChatGPT use to operate the
-programs installed on David's PC. Build prompt and research: project file `apps-star/Apps_Star_Build_Prompt.md`.
-This is the **phase 0 spike**: it proves reading and acting through Windows UI Automation and measures which apps it
-covers. It is not wired into Pacifica yet, and it lives outside `desktop/` on purpose: pushing `desktop/**` to
-`fix/host-neutral` cuts a new installer.
+The engine behind the **Your apps** Star: one Windows program that lets Cove (and David's own Claude) operate the
+programs installed on his PC. Build prompt and research: project file `apps-star/Apps_Star_Build_Prompt.md`.
 
-## What it does now
+Pacifica's Windows app ships it (`desktop/package.json` extraResources, built by the desktop release workflow) and runs
+it through `desktop/app-control.mjs`. The page side is `app/lib/app-control.ts`; the model step is `/api/ai/browser` with
+`surface: "apps"`. Pushing `src/**` to `fix/host-neutral` cuts a new installer.
 
-An MCP server over stdio (protocol 2025-11-25, also 2025-06-18 / 2025-03-26) with nine tools:
+## One app, one job
+
+An MCP server over stdio (protocol 2025-11-25, also 2025-06-18 / 2025-03-26). A job is `use_app` → work → `finish_job`:
 
 | Tool | What it does |
 |---|---|
-| `list_apps` | Start-menu programs + Windows' own apps (Notepad, Calculator, Paint, File Explorer, Settings) |
-| `list_windows` | Open windows: app, title, process, focused, bounds, `elevated`, `can_act` |
-| `snapshot` | The window's accessibility tree, pruned for a model, actionable controls numbered `[n]`, inside `<app_content>` |
-| `find` | Same, filtered to controls whose name, id or value contains the text |
-| `read_text` | Full text of a numbered element (TextPattern → Value → Name) |
-| `launch_app` | Starts a program from `list_apps` and returns its window |
-| `focus_window` | Brings a window to the front |
-| `click` | Presses a control: Invoke / Toggle / Select / ExpandCollapse first, a real click only as fallback |
-| `set_value` | Replaces a field's text: ValuePattern first, focus + keystrokes as fallback |
+| `list_apps`, `list_windows` | What can be started; what's open |
+| `use_app` | Takes one app (an open window, or starts it) and shows its window. Every other app is off limits until `finish_job` |
+| `snapshot`, `find`, `read_text` | The window as text with numbered controls; only the matching ones; one element's full text |
+| `click`, `set_value`, `press_key` | Act on a number (control patterns first, real input only as fallback) and answer with what changed |
+| `finish_job` | Lets go of the app |
 
-Rules enforced in the helper (not in a prompt):
+**Low usage.** No screenshots. An element keeps its number for the whole job (Windows' runtime id), so a change answers
+with only the new, changed and gone lines instead of the whole window; dialogs and menus that open are named. The page
+also stops resending old readings of a window (`lightItems`). A job may make 40 changes.
 
-- **Reads** work in every app except the blocked ones; **actions** only in the apps passed with `--act`
-  (default Notepad and Calculator) until phase 2 adds per-app levels and approval cards.
-- Anything that saves, sends, submits, pays, signs, deletes, prints… (`Safety.IsCommitText`, English + Spanish) is
-  refused with `needs_approval`. A menu that only opens (File, Format) is fine.
-- Password fields (UIA `IsPassword`) and fields named or labelled SSN / card / bank / PIN / code are masked in
-  snapshots and refused by `set_value` and `read_text`.
-- Blocked, never listed: Pacifica and this helper, password managers, Windows Security / credential prompts,
-  regedit / mmc, terminals. Windows of apps run as administrator are listed as `elevated` and can't be read
-  (Windows' UIPI; see phase 6 in the prompt).
-- Element numbers belong to the latest snapshot of that window; after any change, or if the element is gone, the
-  tool answers `stale_element` instead of pressing the wrong thing.
+**Rules enforced here** (not in a prompt):
+
+- `--host` (Pacifica): David allows the app when the job starts, and each control that saves, sends, submits, pays,
+  signs, deletes, prints, allows… (`Safety.IsCommitText`, English + Spanish), the Enter key, program files and opening
+  items in File Explorer. The helper answers `needsApproval` with an id; Pacifica's main process asks in a Windows
+  dialog and repeats the call with `_meta["pacifica/approval"]`. An id fits that one step, once. If the menu closed
+  while he answered, his yes holds one minute for the same control.
+- Without `--host` nobody can be asked: actions only in the apps on `--act`, and commits are refused.
+- Password fields and fields named or labelled SSN / card / bank / PIN / code are masked and refused.
+- Blocked, never listed: Pacifica, this helper, password managers, Windows Security / credential prompts, regedit / mmc,
+  terminals. `--act pacifica` unblocks Pacifica's window for David's own Claude; it has no effect with `--host`, so Cove
+  can never press its own approvals. Apps run as administrator can't be read (Windows' UIPI).
+- A control that's gone, or whose label changed since it was read, is `stale_element`, never a wrong press.
 - Every change needs an `operation` id; a retry with the same id replays the first result.
 - Activity log: `%LOCALAPPDATA%\Pacifica\apps-helper\activity.jsonl` (tool, app, element, result, time). Never typed
   text, values or window contents.
+
+Not built: apps that show no controls to Windows (would need pictures), per-app permission settings, the on-screen
+overlay.
 
 ## Run
 
 ```powershell
 pacifica-apps.exe                 # MCP server on stdin/stdout
+pacifica-apps.exe check           # a whole job in a real Notepad, with approvals (CI runs this on Windows)
 pacifica-apps.exe demo            # Notepad demo through the MCP server (opens a new empty temp file)
 pacifica-apps.exe spike --launch  # measure UIA coverage of every open window → apps-spike-results.md
-claude mcp add pacifica-apps -- "C:\path\pacifica-apps.exe" --client claude
+claude mcp add pacifica-apps -- "C:\path\pacifica-apps.exe" --client claude --act pacifica,notepad
 ```
 
 ## Build and test

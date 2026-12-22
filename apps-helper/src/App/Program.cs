@@ -7,12 +7,15 @@ namespace PacificaApps;
 ///   (no arguments) or serve   MCP server on stdin/stdout (what Pacifica, Claude and other clients start)
 ///   spike [--launch]          measures how well Windows' accessibility tree covers each open window
 ///   demo                      runs the Notepad demo through the same MCP server the AI clients use
+///   check                     runs a whole job in Notepad as Pacifica would, on a temporary file, and exits 1 if a step fails (CI)
 ///   --version
-/// Options: --client NAME (shown in Activity), --act notepad,calculatorapp (apps where actions are allowed in phase 0).
+/// Options: --client NAME (shown in Activity), --act notepad,calculatorapp (apps this client may act in; add "pacifica"
+/// to let David's own Claude work in the Pacifica window), --host (started by Pacifica, which asks David for each app and
+/// each commit; --act is ignored).
 /// </summary>
 public static class Program
 {
-    public const string Version = "0.1.2";
+    public const string Version = "0.2.0";
 
     public static int Main(string[] args)
     {
@@ -30,8 +33,10 @@ public static class Program
         var logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pacifica", "apps-helper");
         var activity = new Activity(Path.Combine(logDir, "activity.jsonl"));
 
-        using var desktop = new UiaDesktop();
-        var tools = new Tools(desktop, act, activity, client);
+        var hosted = args.Contains("--host");
+        // Cove must never reach Pacifica's own window, where David's approvals are.
+        using var desktop = new UiaDesktop(hosted ? null : act.Where(a => a.Equals("pacifica", StringComparison.OrdinalIgnoreCase)));
+        var tools = new Tools(desktop, hosted ? Array.Empty<string>() : act, activity, client, jobs: command == "serve", hosted: hosted, settle: TimeSpan.FromSeconds(2.5));
         switch (command)
         {
             case "serve":
@@ -44,8 +49,10 @@ public static class Program
                 return Spike.Run(desktop, args.Contains("--launch"), Option("--out", "apps-spike-results.md"));
             case "demo":
                 return Demo.Run(desktop, tools);
+            case "check":
+                return Check.Run(desktop);
             default:
-                Console.Error.WriteLine($"Unknown command: {command}. Use serve, spike or demo.");
+                Console.Error.WriteLine($"Unknown command: {command}. Use serve, spike, demo or check.");
                 return 2;
         }
     }

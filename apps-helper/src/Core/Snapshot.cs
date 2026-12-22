@@ -18,8 +18,18 @@ public sealed class Snapshot
     public int KeptCount { get; }
     public int Omitted { get; }
 
-    private Snapshot(string windowId, string text, Dictionary<int, SnapshotElement> elements, int raw, int kept, int omitted)
-    { WindowId = windowId; Text = text; Elements = elements; RawCount = raw; KeptCount = kept; Omitted = omitted; }
+    /// <summary>What each element looked like (by identity), in reading order, for <see cref="ChangesSince"/>.</summary>
+    private readonly List<(string key, string line)> lines;
+    /// <summary>Numbers already given out in this window. An element keeps its number for as long as the window is worked on.</summary>
+    private readonly Dictionary<string, int> numbers;
+    private readonly int highest;
+
+    private Snapshot(string windowId, string text, Dictionary<int, SnapshotElement> elements, int raw, int kept, int omitted,
+        List<(string, string)> lines, Dictionary<string, int> numbers, int highest)
+    {
+        WindowId = windowId; Text = text; Elements = elements; RawCount = raw; KeptCount = kept; Omitted = omitted;
+        this.lines = lines; this.numbers = numbers; this.highest = highest;
+    }
 
     private static readonly HashSet<string> InteractiveRoles = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -47,26 +57,38 @@ public sealed class Snapshot
     public static bool IsInteractive(UiNode node) =>
         node.Enabled && (InteractiveRoles.Contains(node.Role) || node.Patterns.Any(ActionPatterns.Contains));
 
-    /// <summary>Builds the snapshot. <paramref name="budgetChars"/> is about 4 characters per token.</summary>
-    public static Snapshot Build(string windowId, string title, UiNode root, int budgetChars = 24_000, string filter = "")
+    /// <summary>
+    /// Builds the snapshot. <paramref name="budgetChars"/> is about 4 characters per token. With <paramref name="previous"/>
+    /// (the last snapshot of the same window) elements keep their numbers, so a reader only needs to hear what changed.
+    /// </summary>
+    public static Snapshot Build(string windowId, string title, UiNode root, int budgetChars = 24_000, string filter = "", Snapshot? previous = null)
     {
         var raw = root.Count();
         // A window showing a sensitive file or page ("recovery-codes.txt - Notepad"): every field and document in it is masked.
         var sensitiveWindow = Safety.IsSensitiveText(title);
         var kept = Prune(root, insideScrollable: false) ?? new UiNode { Role = root.Role, Name = root.Name, Bounds = root.Bounds };
+        Identify(kept);
         if (!string.IsNullOrWhiteSpace(filter)) kept = Filter(kept, filter.Trim()) ?? new UiNode { Role = kept.Role, Name = kept.Name, Bounds = kept.Bounds };
 
         var elements = new Dictionary<int, SnapshotElement>();
         var body = new StringBuilder();
         var omitted = 0;
         var keptCount = 0;
-        var number = 0;
+        var numbers = previous is null ? new Dictionary<string, int>() : new Dictionary<string, int>(previous.numbers);
+        var highest = previous?.highest ?? 0;
+        var lines = new List<(string, string)>();
 
         void Walk(UiNode node, int depth, string labelBefore, string parentRole)
         {
             keptCount++;
             var line = Describe(node, labelBefore, parentRole, sensitiveWindow, out var sensitive, out var numbered);
-            if (numbered) { number++; elements[number] = new SnapshotElement(number, node, sensitive); line = $"[{number}] " + line; }
+            if (numbered)
+            {
+                if (!numbers.TryGetValue(node.Key, out var number)) numbers[node.Key] = number = ++highest;
+                elements[number] = new SnapshotElement(number, node, sensitive);
+                line = $"[{number}] " + line;
+            }
+            lines.Add((node.Key, line));
             var indent = new string(' ', Math.Min(depth, 12) * 2);
             if (body.Length + indent.Length + line.Length + 1 <= budgetChars) body.Append(indent).Append(line).Append('\n');
             else omitted++;
@@ -83,7 +105,59 @@ public sealed class Snapshot
         var footer = omitted > 0
             ? $"… {omitted} more elements not shown. Use find, or snapshot with a filter.\n</app_content>"
             : "</app_content>";
-        return new Snapshot(windowId, header + body + footer, elements, raw, keptCount, omitted);
+        return new Snapshot(windowId, header + body + footer, elements, raw, keptCount, omitted, lines, numbers, highest);
+    }
+
+    /// <summary>
+    /// Only what's different from an earlier snapshot of the window: new and changed lines, and the numbers that are
+    /// gone. "" when nothing changed; null when so much changed that the whole snapshot is the shorter answer.
+    /// </summary>
+    public string? ChangesSince(Snapshot before)
+    {
+        var old = before.lines.ToDictionary(l => l.key, l => l.line);
+        var now = lines.Select(l => l.key).ToHashSet();
+        var text = new StringBuilder();
+        foreach (var (key, line) in lines)
+        {
+            if (!old.TryGetValue(key, out var was)) text.Append("+ ").Append(line).Append('\n');
+            else if (was != line) text.Append("~ ").Append(line).Append('\n');
+        }
+        var gone = before.Elements.Keys.Where(n => !Elements.ContainsKey(n)).OrderBy(n => n).ToList();
+        if (gone.Count > 0) text.Append("- gone: ").Append(Ranges(gone)).Append('\n');
+        var words = before.lines.Count(l => !now.Contains(l.key) && !l.line.StartsWith('['));
+        if (words > 0) text.Append($"- {words} text line{(words == 1 ? "" : "s")} gone\n");
+        if (text.Length == 0) return "";
+        return text.Length > Text.Length * 0.7 ? null : "<app_content>\n" + text + "</app_content>";
+    }
+
+    private static string Ranges(List<int> values)
+    {
+        var parts = new List<string>();
+        for (var i = 0; i < values.Count; i++)
+        {
+            var start = values[i];
+            while (i + 1 < values.Count && values[i + 1] == values[i] + 1) i++;
+            parts.Add(start == values[i] ? $"{start}" : $"{start}-{values[i]}");
+        }
+        return string.Join(", ", parts);
+    }
+
+    /// <summary>
+    /// Gives every element an identity that survives the next read: Windows' runtime id, or else its place (parent,
+    /// role, name, id and position among look-alikes).
+    /// </summary>
+    private static void Identify(UiNode root)
+    {
+        var used = new HashSet<string>();
+        void Name(UiNode node, string parent)
+        {
+            var key = node.Key.Length > 0 ? $"{node.Key}|{node.Role}" : $"{parent}/{node.Role}:{node.AutomationId}:{node.Name}";
+            var unique = key;
+            for (var i = 2; !used.Add(unique); i++) unique = $"{key}#{i}";
+            node.Key = unique;
+            foreach (var child in node.Children) Name(child, unique);
+        }
+        Name(root, "");
     }
 
     /// <summary>One line for an element. Numbered when the model can act on it.</summary>
@@ -100,7 +174,8 @@ public sealed class Snapshot
         var namesAnItem = ItemRoles.Contains(node.Role) || (node.Role.Equals("text", StringComparison.OrdinalIgnoreCase) && ItemRoles.Contains(parentRole));
         if (namesAnItem && Safety.IsSensitiveText(name)) name = "[sensitive name]";
         if (name.Length > 0) parts.Add($"\"{name}\"");
-        if (node.AutomationId.Length > 0 && node.AutomationId.Length <= 60 && !int.TryParse(node.AutomationId, out _))
+        // The id only helps when there's no name to go by, and every word here is paid for on each read.
+        if (name.Length == 0 && node.AutomationId.Length > 0 && node.AutomationId.Length <= 60 && !int.TryParse(node.AutomationId, out _))
             parts.Add("id=" + Safety.CleanAppText(node.AutomationId, 60));
         if (node.Value is not null && !string.Equals(node.Value, node.Name, StringComparison.Ordinal))
         {
@@ -113,9 +188,6 @@ public sealed class Snapshot
         if (!node.Enabled) flags.Add("disabled");
         if (node.ValueReadOnly && node.Patterns.Contains("value")) flags.Add("read-only");
         if (flags.Count > 0) parts.Add("[" + string.Join(", ", flags) + "]");
-        var actions = node.Patterns.Where(ActionPatterns.Contains).ToList();
-        if (numbered && actions.Count > 0) parts.Add("(" + string.Join(" ", actions) + ")");
-        if (!node.Bounds.IsEmpty) parts.Add("@" + node.Bounds);
         return string.Join(" ", parts);
     }
 
@@ -160,6 +232,6 @@ public sealed class Snapshot
         Role = node.Role, Name = node.Name, AutomationId = node.AutomationId, ClassName = node.ClassName, Value = node.Value,
         ValueReadOnly = node.ValueReadOnly, IsPassword = node.IsPassword, Enabled = node.Enabled, Offscreen = node.Offscreen,
         Focused = node.Focused, Bounds = node.Bounds, Patterns = node.Patterns, State = node.State, Children = children,
-        Handle = node.Handle,
+        Key = node.Key, Handle = node.Handle,
     };
 }

@@ -289,7 +289,7 @@ public class McpTests
     public void ToolsAreStrictAndAnnotated()
     {
         var list = server.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}")!["result"]!["tools"]!.AsArray();
-        Assert.Equal(9, list.Count);
+        Assert.Equal(10, list.Count);
         foreach (var tool in list)
         {
             Assert.False(tool!["inputSchema"]!["additionalProperties"]!.GetValue<bool>());

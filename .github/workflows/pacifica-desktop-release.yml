@@ -6,6 +6,7 @@ on:
       - fix/host-neutral
     paths:
       - "desktop/**"
+      - "apps-helper/src/**"
       - ".github/workflows/pacifica-desktop-release.yml"
   workflow_dispatch:
 
@@ -28,6 +29,24 @@ jobs:
       - name: Install desktop dependencies
         working-directory: desktop
         run: npm ci --no-audit --no-fund
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Test and build the Your apps helper
+        shell: pwsh
+        run: |
+          dotnet test apps-helper/tests/Core.Tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Not compressed here: the installer compresses it better, and it starts faster.
+          dotnet publish apps-helper/src/App -c Release -o apps-helper-out -p:EnableCompressionInSingleFile=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath apps-helper-out/pacifica-apps.exe -Destination desktop/vendor/pacifica-apps.exe
+          # It has to start and answer on Windows, with the rules Pacifica relies on.
+          $reply = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_windows","arguments":{}}}', '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"snapshot","arguments":{"window_id":"0x1"}}}' | desktop/vendor/pacifica-apps.exe serve --host --client build
+          if (($reply -join "`n") -notmatch '"windows"' -or $reply.Count -ne 2) { throw "The app helper did not answer: $reply" }
 
       - name: Set release version
         working-directory: desktop
