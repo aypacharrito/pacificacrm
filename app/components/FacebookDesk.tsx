@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {downloadClip} from '../lib/vyra-video';
 import {LocalPreview} from './RecordingEditor';
+import FacebookAccess from './FacebookAccess';
 import css from './InstagramWorkspace.module.css';
 
 const ideas=[
@@ -65,12 +66,14 @@ export default function FacebookDesk({insurance,clip,caption,onVideo,open,active
     <button onClick={()=>open('Meta Business Suite')}>Business Suite</button>
     <button onClick={()=>open('Ads Manager')}>Ads Manager</button></div>
   </section>
+  <FacebookAccess/>
   <details className={css.launch}>
    <summary>Before you spend on a call ad</summary>
    <p>Vyra prepares drafts. Confirm the following in Meta before placing an ad.</p>
    <ol>
     <li>In Business Suite, confirm the Page and who can manage its ads.</li>
     <li>In Ads Manager, check the ad account, billing, account restrictions and destination.</li>
+    {insurance&&<li>For a US auto quote ad, review the Financial products and services category in Meta. Keep the eligible adult audience broad. Compare quote shopping, renewal and first-policy messages in separate tests.</li>}
     <li>Call the advertised number from another phone. Check who answers and what happens after hours.</li>
     <li>Watch the exported video with sound. Verify the business name, rights{insurance?', license line and any carrier permissions':''}.</li>
     <li>Check the placement preview, call button, staffed schedule and total spend limit before approving.</li>

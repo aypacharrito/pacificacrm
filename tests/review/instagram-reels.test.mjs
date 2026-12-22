@@ -20,15 +20,20 @@ test('Cove distinguishes the social sites from publishing and ad requests',()=>{
 });
 test('member and account isolation, signed upload, approval, cancellation and uncertain publish',async()=>{
  process.env.PACIFICA_CONNECTED_ENCRYPTION_KEY='a'.repeat(64);
- let member='A',account='10',lost=false,published=0,containers=0;
+ let member='A',account='10',lost=false,published=0,containers=0,usage=1;
  const db=new Map(),exports={},origin='https://example.test';
  const services={
   'node:crypto':crypto,
   '../../../lib/instagram-account':{instagramOwner:async()=>({workspace:'shared',member}),instagramReady:()=>true,instagramAccount:async()=>({id:account,token:'secret',expires:Date.now()+60000})},
   '../../../lib/instagram-stage':{stageUpload:k=>'signed/'+k,stageRead:()=> 'signed-video',stagingReady:()=>true,verifyStage:async()=>true},
   '../../../lib/connected/store':{seal,unseal},
-  '../../../lib/workspace-redis':{workspaceRedis:async([op,key,,k,old,next])=>{
+  '../../../lib/workspace-redis':{workspaceRedis:async([op,key,n,k,old,next,...rest])=>{
    if(op==='GET')return db.get(key)??null;
+   if(op==='LRANGE')return (db.get(key)||[]).slice(n,k+1);
+   if(op==='EVAL'&&n===2){
+    if(db.get(k)!==next)return 0;
+    db.set(k,rest.shift());db.set(old,[...rest.reverse(),...db.get(old)||[]]);return 1;
+   }
    if((db.get(k)||'')!==old)return 0;
    db.set(k,next);return 1
   }}
@@ -41,7 +46,7 @@ test('member and account isolation, signed upload, approval, cancellation and un
    containers++;return Response.json({id:'123'});
   }
   if(url.includes('status_code'))return Response.json({status_code:lost?'PUBLISHED':'FINISHED'});
-  if(url.includes('publishing_limit'))return Response.json({data:[{quota_usage:1,config:{quota_total:10}}]});
+  if(url.includes('publishing_limit'))return Response.json({data:[{quota_usage:usage,config:{quota_total:10}}]});
   if(url.endsWith('media_publish')){published++;if(lost)throw Error();return Response.json({id:'999'})}
   return Response.json({data:[]});
  };
@@ -50,6 +55,8 @@ test('member and account isolation, signed upload, approval, cancellation and un
  let id=crypto.randomUUID();
  const post=(action,patch={})=>exports.POST(new Request(url,{method:'POST',headers:{origin},body:JSON.stringify({account,id,action,hash,size:5000,rights:true,caption:'private hook',...patch})}));
  const read=async()=> (await (await exports.GET(new Request(url))).json()).items;
+ const query=async search=> (await exports.GET(new Request(url+'?'+search))).json();
+ assert.deepEqual((await query('quota=1')).quota,{used:1,total:10});
  assert.equal((await post('draft')).status,200);
  assert.doesNotMatch([...db.values()][0],/private hook/);
  assert.equal((await post('draft',{caption:'changed'})).status,409);
@@ -59,10 +66,18 @@ test('member and account isolation, signed upload, approval, cancellation and un
  for(const failure of [false,true]){
   id=crypto.randomUUID();await post('draft');await post('prepare');await post('prepare');await post('status');
   assert.equal((await post('publish')).status,409);
+  for(usage of [10,-1,'0',null])assert.equal((await post('publish',{approval:hash})).status,409);
+  usage=1;
   lost=failure;
   await post('publish',{approval:hash});await post('publish',{approval:hash});await post('status');
   assert.equal((await read())[0].state,lost?'check Instagram':'published');
   if(!lost){await post('insights');assert.equal((await read())[0].metrics.views,null)}
  }
  assert.equal(published,2);assert.equal(containers,2);
+ assert.equal((await post('archive')).status,200);
+ assert.deepEqual((await read()).map(r=>r.state),['check Instagram']);
+ assert.deepEqual((await query('history=0')).items.map(r=>r.state),['published','cancelled']);
+ assert.doesNotMatch(JSON.stringify([...db.values()]),/private hook/);
+ account='21';assert.deepEqual((await query('history=0')).items,[]);
+ account='10';member='B';assert.deepEqual((await query('history=0')).items,[]);
 });

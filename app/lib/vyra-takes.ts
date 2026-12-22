@@ -1,7 +1,7 @@
 import {recordingFormat} from './instagram-render';
 export type Span={start:number,end:number};
 export type Take=Span&{id:string,file:File,duration:number,focus:number,suggestions:Span[],tighten:boolean};
-export type Titles={opening:string,action:string,identity:string};
+export type Titles={opening:string,detail?:string,action:string,identity:string};
 export const maxTakes=6;
 export const toSeconds=(t:number)=>Math.round(t*100)/100;
 export const runTime=(spans:Span[])=>toSeconds(spans.reduce((total,s)=>total+s.end-s.start,0));
@@ -106,7 +106,7 @@ export function paintTake(canvas:HTMLCanvasElement,video:HTMLVideoElement,focus:
  const w=video.videoWidth*scale,h=video.videoHeight*scale;
  c.drawImage(video,(720-w)*focus/100,(1280-h)/2,w,h);
  const remaining=total-t;
- const line=(remaining<=Math.min(3.5,total*.5)?titles.action:t<3?titles.opening:'').trim();
+ const line=(remaining<=Math.min(3.5,total*.5)?titles.action:t<3?titles.opening:titles.detail||'').trim();
  if(!line&&!titles.identity.trim())return;
  c.save();
  const shade=c.createLinearGradient(0,740,0,1120);

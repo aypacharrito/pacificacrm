@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {downloadClip} from '../lib/vyra-video';
 import AppTab from './AppTab';
 import VideoComposer from './VideoComposer';
+import TrialBatch from './TrialBatch';
 import FacebookDesk from './FacebookDesk';
 import {openableSite,type SidebarApp} from '../lib/workspace-layout';
 import MemberStudio from './MemberStudio';
@@ -12,10 +13,11 @@ import TikTokWorkspace from './TikTokWorkspace';
 import type {Reel} from '../lib/instagram';
 import css from './InstagramWorkspace.module.css';
 
-type State={ready?:boolean,account:{username:string,id:string,expires:number}|null,items:Reel[],storage:boolean,upload?:string};
+type State={ready?:boolean,account:{username:string,id:string,expires:number}|null,items:Reel[],storage:boolean,upload?:string,quota?:{used:number,total:number}};
 const hash=async(file:File)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
-const tabs=['Reels','Create video','Instagram','TikTok','Facebook','Marketing Studio'];
+const tabs=['Reels','Trial batches','Create video','Instagram','TikTok','Facebook','Marketing Studio'];
 function entry(brief:string){
+ if(/\btrial batch(es)?\b/i.test(brief))return 'Trial batches';
  if(/\bmarketing studio\b/i.test(brief))return 'Marketing Studio';
  if(/\btik ?tok\b/i.test(brief))return 'TikTok';
  if(/\b(?:facebook|meta ads)\b/i.test(brief))return 'Facebook';
@@ -67,8 +69,22 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
  const account=data?.account;
  const file=edited||source;
  const lock=useRef(false);
- async function request(body?:object){
-  const response=await fetch('/api/instagram/reels',{cache:'no-store',...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
+ const draftIds=useRef(new WeakMap<File,{account:string,id:string}>());
+ const [selected,pick]=useState<string[]>([]);
+ const [history,archive]=useState<{page:number,more:boolean,items:Reel[],account:string}>();
+ const stop=useRef(false);
+ useEffect(()=>()=>{stop.current=true},[active,tab]);
+ const ready=data?.items.filter(row=>row.state==='ready')||[];
+ const group=ready.filter(row=>selected.includes(row.id));
+ async function readHistory(page:number){
+  const r=await fetch('/api/instagram/reels?history='+page,{cache:'no-store'});
+  if(!r.ok)throw Error('Could not read archived trials.');
+  const result=await r.json();
+  if(!account||result.account!==account.id)throw Error('Instagram account changed. Refresh first.');
+  archive({...result,page});
+ }
+ async function request(body?:object,quota=false){
+  const response=await fetch('/api/instagram/reels'+(quota?'?quota=1':''),{cache:'no-store',...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
   const value=await response.json();
   if(!response.ok){if(response.status===403)set(undefined);throw Error(value.error||'Could not open Instagram.')}
   set(value);return value as State;
@@ -83,20 +99,62 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
  function update(f?:File){identity.current='';url('');render(f);change(false);consent(false)}
  async function prepare(){
   if(!account||!file||!rights||file.type!=='video/mp4'||file.size>128*1024**2)throw Error('Select or render an MP4 up to 128 MB and confirm rights.');
-  const fingerprint=await hash(file);
   identity.current ||= crypto.randomUUID();
-  const id=identity.current;
-  const saved=await request({action:'draft',id,account:account.id,caption,rights,hash:fingerprint,size:file.size});
-  if(saved.upload){
-   const upload=await fetch(saved.upload,{method:'PUT',body:file,credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'video/mp4','x-amz-content-sha256':fingerprint}});
-   if(!upload.ok)throw Error('Upload failed. Retry with the same file.');
-   await request({action:'prepare',account:account.id,id});
-  }
+  await stageFile(file,caption,identity.current);
   say('Draft saved. Check processing before publishing.');
+ }
+ async function stageFile(file:File,caption:string,id:string,signal?:AbortSignal){
+  if(!account||!data?.storage)throw Error('Check Instagram and storage in Reels.');
+  const fingerprint=await hash(file);
+  signal?.throwIfAborted();
+  const saved=await request({action:'draft',id,account:account.id,caption,rights:true,hash:fingerprint,size:file.size});
+  if(saved.upload){
+   const upload=await fetch(saved.upload,{method:'PUT',body:file,signal,credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'video/mp4','x-amz-content-sha256':fingerprint}});
+   if(!upload.ok)throw Error('Upload failed. Retry with the same file.');
+   signal?.throwIfAborted();
+   await request({action:'prepare',account:account.id,id});
+  }else if(!saved.items.some(r=>r.id===id&&['processing','ready'].includes(r.state))){
+   throw Error('Check this draft in Reels before continuing.');
+  }
+ }
+ async function stageBatchClip(clip:{file:File,caption:string},signal:AbortSignal){
+  if(!account||lock.current)throw Error('Check Instagram and wait for pending work.');
+  lock.current=true;working(true);
+  try{
+   const prior=draftIds.current.get(clip.file);
+   const id=prior?.account===account.id?prior.id:crypto.randomUUID();
+   draftIds.current.set(clip.file,{account:account.id,id});
+   await stageFile(clip.file,clip.caption,id,signal);
+  }finally{lock.current=false;working(false)}
  }
  function action(row:Reel,action:string){
   if(action==='publish'&&!window.confirm('Publish this Trial Reel to @'+account?.username+' now?\n'+row.caption+'\nVideo '+row.hash.slice(0,12)))return;
   void run(()=>request({action,id:row.id,account:row.account,approval:action==='publish'?row.hash:undefined}));
+ }
+ function publishGroup(){
+  if(!account||!group.length||group.length>6||lock.current)return;
+  if(new Set(group.map(r=>r.hash)).size!==group.length){say('Remove duplicate videos before publishing.');return}
+  const list=group.map((r,i)=>(i+1)+'. Video '+r.hash.slice(0,12)+' · '+(r.caption||'No caption')).join('\n\n');
+  if(!window.confirm('Approve these '+group.length+' Trial Reels for @'+account.username+' now?\n\n'+list+'\n\nThe group stops at the first issue. Published clips stay live.'))return;
+  stop.current=false;
+  void run(async()=>{
+   const fresh=await request(undefined,true);
+   if(fresh.account?.id!==account.id||!fresh.quota||fresh.quota.total-fresh.quota.used<group.length)throw Error('Check the account and remaining API quota before publishing this group.');
+   if(!group.every(r=>fresh.items.some(x=>x.id===r.id&&x.state==='ready'&&x.hash===r.hash&&x.caption===r.caption)))throw Error('This group changed. Review the refreshed list.');
+   let done=0;
+   for(const row of group){
+    if(stop.current)break;
+    say('Publishing '+(done+1)+' of '+group.length+'…');
+    try{
+     const state=await request({action:'publish',id:row.id,account:row.account,approval:row.hash});
+     if(!state.items.some(r=>r.id===row.id&&r.state==='published'))throw Error();
+     done++;
+    }catch{
+     pick([]);throw Error(done+' confirmed. Group stopped. Check Instagram and refresh before retrying.');
+    }
+   }
+   pick([]);say(done+' of '+group.length+' confirmed.');
+  });
  }
  function attachAd(clip:File,copy:string){
   if(ad&&!window.confirm('Replace the recording currently attached to Facebook?'))return;
@@ -121,6 +179,11 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
     set(undefined);update();await request();
    })}>Disconnect</button></>:<><div><strong>Instagram account</strong><p>{data?.ready===false?'Publishing from here needs Pacifica’s Instagram app set up first. You can edit clips now, and post from Instagram itself.':'Connect a professional account to publish. You can edit locally first.'}</p></div>{data?.ready&&<a href="/api/instagram/connect">Connect Instagram</a>}</>}
    <button onClick={()=>open('Instagram')}>Open Instagram</button>
+   {account&&<div><button disabled={busy} onClick={()=>void run(async()=>{
+    const fresh=await request(undefined,true);
+    if(!fresh.quota)say('Quota unavailable. Recheck your account.');
+   })}>Check publishing limit</button>
+   {data?.quota&&<p>{data.quota.used} of {data.quota.total} API posts used in the rolling 24 hours. Trial limits may be lower.</p>}</div>}
    {data&&!data.storage&&<p>Private video storage is unavailable. You can still edit locally.</p>}
    <div role="status">{busy?'Working…':message}</div>
   </section>}
@@ -128,12 +191,15 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
   {visited.has('Facebook')&&<div hidden={tab!=='Facebook'}><FacebookDesk active={active&&tab==='Facebook'} ad={ad} clearAd={()=>setAd(undefined)} insurance={insurance} clip={dirty?undefined:file} caption={caption} onVideo={compose} open={open}/></div>}
   {visited.has('Create video')&&<div hidden={tab!=='Create video'}><VideoComposer active={active&&tab==='Create video'} script={script} onAttach={attach} onFacebook={attachAd} onWrite={()=>show('Marketing Studio')}/></div>}
   {visited.has('Marketing Studio')&&<div hidden={tab!=='Marketing Studio'}><MemberStudio area="marketing" privateStudio={owner?privateStudio:undefined} brief={entry(brief)==='Marketing Studio'&&brief!=='Marketing Studio'?brief:''} onVideo={compose} onDraft={value=>{identity.current='';write(value);show('Reels')}}/></div>}
+  {visited.has('Trial batches')&&<div hidden={tab!=='Trial batches'}><TrialBatch insurance={insurance} active={active&&tab==='Trial batches'} onAttach={attach} onFacebook={attachAd}
+    username={data?.storage?account?.username:undefined} onStage={stageBatchClip}/></div>}
   {owner&&tab==='Experiments'&&<ArchonExperiments scope={scope}/>}
   <div style={{display:tab==='Reels'?undefined:'none'}} className={css.grid}>
    <section><h2>Trial Reel</h2>{brief&&<p>From Cove · {brief}</p>}
    <fieldset disabled={busy}>
     <label>Original video<input ref={fileInput} type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>{select(e.target.files?.[0]);update()}}/></label>
     <button onClick={()=>compose(caption,true)}>Combine MP4 recordings</button>
+    <button onClick={()=>show('Trial batches')}>Make trial variations</button>
     {!source&&<button onClick={()=>compose(caption)}>Make a video from text</button>}
     {source&&<>
      <p>{source.name}</p>
@@ -147,10 +213,34 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
     <p>You approve publication separately. Followers may still see a trial Reel.</p>
    </fieldset></section>
    <section className={css.rail}><h2>Your Reels</h2>
+    {account&&<div>
+     <button disabled={busy} onClick={()=>void run(()=>readHistory(0))}>View archive</button>
+     {data?.items.some(r=>['published','cancelled','failed'].includes(r.state))&&<button disabled={busy} onClick={()=>void run(async()=>{
+      await request({action:'archive',account:account.id});archive(undefined);say('Finished trials moved to the archive.');
+     })}>Archive finished trials</button>}
+     {history&&history.account===account.id&&<div className={css.take}>
+      <h3>Trial archive</h3>
+      <p>Published, cancelled and failed trials. Metrics reflect the last refresh before archiving.</p>
+      {!history.items.length&&<p>No archived trials yet.</p>}
+      {history.items.map(r=><article key={r.id}><strong>{r.state} · {new Date(r.created).toLocaleDateString()}</strong>
+       <p>{r.caption||'No caption'}</p><small>Video {r.hash.slice(0,12)} {r.media&&' · Media '+r.media}</small>
+       {r.metrics&&<p>{Object.entries(r.metrics).map(([k,v])=>k+' '+(v??'unavailable')).join(' · ')}</p>}
+      </article>)}
+      <button disabled={busy||!history.page} onClick={()=>void run(()=>readHistory(history.page-1))}>Newer</button>
+      <button disabled={busy||!history.more} onClick={()=>void run(()=>readHistory(history.page+1))}>Older</button>
+      <button onClick={()=>archive(undefined)}>Close archive</button>
+     </div>}
+    </div>}
+    {ready.length>1&&<p>Select up to six ready clips. Check the captions and videos before approving. Trial limits can be lower than the API quota.</p>}
+    {group.length>0&&(busy?<button onClick={()=>{stop.current=true}}>Stop after current request</button>:
+     <button onClick={publishGroup}>Review and publish selected ({group.length})</button>)}
     {!data?.items.length&&<p>Your saved drafts and published trials will appear here.</p>}
     {data?.items.map(row=><article key={row.id}><strong>{row.state}</strong> · {new Date(row.created).toLocaleString()}
      <p>{row.caption||'No caption'}</p><small>Video {row.hash.slice(0,12)} · {Math.ceil(row.size/1048576)} MB</small>
      <div>
+      {row.state==='ready'&&(ready.length>1||group.length>0)&&<label><input type="checkbox" checked={selected.includes(row.id)}
+       disabled={busy||(group.length>=6&&!selected.includes(row.id))}
+       onChange={e=>pick(e.target.checked?[...group.map(r=>r.id),row.id]:selected.filter(id=>id!==row.id))}/>Include this Trial Reel</label>}
       {['ready','processing','publishing'].includes(row.state)&&<button disabled={busy} onClick={()=>action(row,'status')}>Check processing</button>}
       {row.state==='ready'&&<button className={css.primary} disabled={busy} onClick={()=>action(row,'publish')}>Publish Trial Reel</button>}
       {['ready','processing','upload'].includes(row.state)&&<button disabled={busy} onClick={()=>action(row,'cancel')}>Cancel</button>}

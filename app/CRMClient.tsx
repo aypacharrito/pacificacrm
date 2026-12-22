@@ -505,7 +505,9 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         if(canceled)return;
         setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);profileBaseRef.current=localProfile;
         const query=new URLSearchParams(window.location.search);
-        if(query.has("tiktok")){setVyraBrief("TikTok");setView("vyra");setToast(query.get("tiktok")==="connected"?"TikTok connected":"TikTok connection was not completed")}else if(query.has("instagram")){setView("vyra");setToast(query.get("instagram")==="connected"?"Instagram connected":"Instagram connection was not completed")}else if(query.has("plugins")||query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
+        if(query.has("facebook")){
+          setVyraBrief("Facebook");setView("vyra");setToast("Check Facebook access in Vyra to verify the Pages and ad accounts returned by Meta.");
+        }else if(query.has("tiktok")){setVyraBrief("TikTok");setView("vyra");setToast(query.get("tiktok")==="connected"?"TikTok connected":"TikTok connection was not completed")}else if(query.has("instagram")){setView("vyra");setToast(query.get("instagram")==="connected"?"Instagram connected":"Instagram connection was not completed")}else if(query.has("plugins")||query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")|| (query.has("connect")?"manage":query.has("gmail")&&isOwner?"gmail":query.get("plugins")||""));setSettingsSection("plugins");setView("settings");
         }else if(query.has("finance")&&isOwner&&(isPlatformOwner&&memberId===workspaceId||localProfile.industry==="automotive")){
           setView(isPlatformOwner&&memberId===workspaceId?"finance":"credit");

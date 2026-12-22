@@ -21,12 +21,46 @@ async function handle(request:Request){
   let raw=await workspaceRedis(['GET',key]);
   if(raw!==null&&typeof raw!=='string')throw Error();
   const rows=raw?unseal<Reel[]>(raw,key):[];
+  // Use the original key as the Redis hash tag for atomic history moves.
+  const history='{'+key+'}:history:'+account?.id;
   const view=()=>({ready:instagramReady(),account:account?{id:account.id,username:account.username,expires:account.expires}:null,storage:stagingReady(),items:account?rows.filter(r=>r.account===account.id):[]});
-  if(request.method==='GET')return respond(view());
+  const quotaFor=async(token:string,id:string)=>{
+   const response=await fetch('https://graph.instagram.com/v27.0/'+id+'/content_publishing_limit?fields=quota_usage,config',{
+    headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(15000),cache:'no-store'
+   });
+   const usage=response.ok?(await response.json()).data?.[0]:null;
+   const used=usage?.quota_usage,total=usage?.config?.quota_total;
+   if(!Number.isSafeInteger(used)||used<0||!Number.isSafeInteger(total)||total<1)throw new Issue('Publishing quota unavailable. Check Instagram before continuing.');
+   return {used:Number(used),total:Number(total)};
+  };
+  if(request.method==='GET'){
+   const page=new URL(request.url).searchParams.get('history');
+   if(page!==null&&account){
+    if(!/^\d{1,6}$/.test(page))throw new Issue('Invalid history page.');
+    const first=Number(page)*20;
+    const values=await workspaceRedis(['LRANGE',history,first,first+20]);
+    if(!Array.isArray(values))throw Error();
+    const items=values.slice(0,20).map(s=>unseal<Reel>(s,history)).filter(r=>r.account===account.id);
+    return respond({items,more:values.length>20,account:account.id});
+   }
+   if(account&&new URL(request.url).searchParams.get('quota')==='1'){
+    try{return respond({...view(),quota:await quotaFor(account.token,account.id)})}
+    catch{return respond({...view(),quota:null})}
+   }
+   return respond(view());
+  }
   const text=await request.text();
   if(text.length>20000)return respond({error:'Shorten the request.'},413);
   const b=JSON.parse(text),id=b?.id;
   if(!account||account.expires<=Date.now()||account.id!==b?.account)return respond({error:'Reconnect Instagram and verify the selected account.'},409);
+  if(b.action==='archive'){
+   const completed=rows.filter(r=>r.account===account.id&&['published','cancelled','failed'].includes(r.state));
+   if(!completed.length)return respond(view());
+   const active=rows.filter(r=>!completed.includes(r));
+   const move="if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end redis.call('LPUSH',KEYS[2],unpack(ARGV,3)) redis.call('SET',KEYS[1],ARGV[2]) return 1";
+   if(typeof raw!=='string'||await workspaceRedis(['EVAL',move,2,key,history,raw,seal(active,key),...completed.reverse().map(r=>seal(r,history))])!==1)throw new Issue('Draft changed. Refresh before archiving.');
+   return respond({...view(),items:active.filter(r=>r.account===account.id)});
+  }
   if(typeof id!=='string'||!/^[0-9a-f-]{36}$/.test(id))throw new Issue('Missing draft identity.');
   const save=async()=>{
    const next=seal(rows,key);
@@ -45,7 +79,7 @@ async function handle(request:Request){
    if(typeof b.hash!=='string'||!/^[a-f0-9]{64}$/.test(b.hash)||!Number.isSafeInteger(b.size)||b.size<1||b.size>128*1024**2||typeof b.caption!=='string'||b.caption.length>2200||b.rights!==true)throw new Issue('Check the MP4, caption and usage rights.');
    if(row&&(row.hash!==b.hash||row.size!==b.size||row.caption!==b.caption||row.account!==account.id))throw new Issue('This draft has different content. Start another draft.');
    if(!row){
-    if(rows.length>=250)throw new Issue('Draft capacity reached.');
+    if(rows.length>=250)throw new Issue('Archive finished trials or cancel unused drafts, then archive them to make room.');
     row={id,hash:b.hash,size:b.size,account:account.id,caption:b.caption,state:'upload',created:Date.now()};
     rows.unshift(row);await save();
    }
@@ -68,8 +102,8 @@ async function handle(request:Request){
    await save();
   }else if(b.action==='publish'&&row.state==='ready'&&row.container){
    if(b.approval!==row.hash)throw new Issue('Approve this exact video.');
-   const quota=(await graph(account.id+'/content_publishing_limit?fields=quota_usage,config')).data?.[0];
-   if(!Number.isInteger(quota?.quota_usage)||!(quota.quota_usage<quota.config?.quota_total))throw new Issue('Publishing quota unavailable or exhausted.');
+   const quota=await quotaFor(account.token,account.id);
+   if(quota.used>=quota.total)throw new Issue('Publishing quota exhausted. Wait for the rolling window to clear.');
    row.state='publishing';await save();
    const media=await graph(account.id+'/media_publish',{creation_id:row.container});
    if(!/^\d+$/.test(media.id))throw new Issue('Publication unconfirmed. Check Instagram.');
