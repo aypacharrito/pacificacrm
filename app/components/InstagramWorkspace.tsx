@@ -26,7 +26,8 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
  const [tab,setTab]=useState(()=>entry(brief));
  const [site,setSite]=useState<SidebarApp|null>(null);
  const [visited,visit]=useState(()=>new Set([entry(brief)]));
- const [script,setScript]=useState<{copy:string}>();
+ const [script,setScript]=useState<{copy:string,recordings?:boolean}>();
+ const [ad,setAd]=useState<{file:File,copy:string}>();
  const [lastBrief,remember]=useState(brief);
  const [lastSite,rememberSite]=useState<typeof requestedSite>();
  const panel=useRef<HTMLDivElement>(null);
@@ -48,8 +49,8 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
   const next=name==='Ads Manager'?{id:'ads',name,url:'https://adsmanager.facebook.com/'}:openableSite(name);
   if(next){setSite(next);show(next.name==='Instagram'?'Instagram':next.name+' site')}
  }
- function compose(copy:string){
-  setScript({copy});show('Create video');
+ function compose(copy:string,recordings=false){
+  setScript({copy,recordings});show('Create video');
  }
  const siteTab=site?.name==='Instagram'?'Instagram':site?.name+' site';
  const browsing=tab==='Instagram'||(site&&tab===siteTab);
@@ -97,6 +98,10 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
   if(action==='publish'&&!window.confirm('Publish this Trial Reel to @'+account?.username+' now?\n'+row.caption+'\nVideo '+row.hash.slice(0,12)))return;
   void run(()=>request({action,id:row.id,account:row.account,approval:action==='publish'?row.hash:undefined}));
  }
+ function attachAd(clip:File,copy:string){
+  if(ad&&!window.confirm('Replace the recording currently attached to Facebook?'))return;
+  setAd({file:clip,copy});show('Facebook');
+ }
  function attach(clip:File,copy:string){
   if((file||caption.trim())&&!window.confirm('Replace the current clip and caption in Reels?'))return;
   if(fileInput.current)fileInput.current.value='';
@@ -120,15 +125,16 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
    <div role="status">{busy?'Working…':message}</div>
   </section>}
   {visited.has('TikTok')&&<div hidden={tab!=='TikTok'}><TikTokWorkspace clip={dirty?undefined:file} caption={caption} onEdit={()=>show('Reels')} onOpenSite={open}/></div>}
-  {visited.has('Facebook')&&<div hidden={tab!=='Facebook'}><FacebookDesk insurance={insurance} clip={dirty?undefined:file} caption={caption} onVideo={compose} open={open}/></div>}
-  {visited.has('Create video')&&<div hidden={tab!=='Create video'}><VideoComposer active={active&&tab==='Create video'} script={script} onAttach={attach} onWrite={()=>show('Marketing Studio')}/></div>}
+  {visited.has('Facebook')&&<div hidden={tab!=='Facebook'}><FacebookDesk active={active&&tab==='Facebook'} ad={ad} clearAd={()=>setAd(undefined)} insurance={insurance} clip={dirty?undefined:file} caption={caption} onVideo={compose} open={open}/></div>}
+  {visited.has('Create video')&&<div hidden={tab!=='Create video'}><VideoComposer active={active&&tab==='Create video'} script={script} onAttach={attach} onFacebook={attachAd} onWrite={()=>show('Marketing Studio')}/></div>}
   {visited.has('Marketing Studio')&&<div hidden={tab!=='Marketing Studio'}><MemberStudio area="marketing" privateStudio={owner?privateStudio:undefined} brief={entry(brief)==='Marketing Studio'&&brief!=='Marketing Studio'?brief:''} onVideo={compose} onDraft={value=>{identity.current='';write(value);show('Reels')}}/></div>}
   {owner&&tab==='Experiments'&&<ArchonExperiments scope={scope}/>}
   <div style={{display:tab==='Reels'?undefined:'none'}} className={css.grid}>
    <section><h2>Trial Reel</h2>{brief&&<p>From Cove · {brief}</p>}
    <fieldset disabled={busy}>
     <label>Original video<input ref={fileInput} type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>{select(e.target.files?.[0]);update()}}/></label>
-    {!source&&<button onClick={()=>show('Create video')}>Make a video from text</button>}
+    <button onClick={()=>compose(caption,true)}>Combine MP4 recordings</button>
+    {!source&&<button onClick={()=>compose(caption)}>Make a video from text</button>}
     {source&&<>
      <p>{source.name}</p>
      <InstagramEditor key={source.name+source.lastModified} file={source} hook="" onRender={update} onEdit={()=>{update();change(true)}}/>

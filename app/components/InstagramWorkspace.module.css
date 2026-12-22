@@ -78,3 +78,15 @@
 .page .portrait+.segment{margin-inline:auto}
 .page [hidden]{display:none!important}
 @container(max-width:600px){.page .segment button{white-space:nowrap}.page .browser header{gap:4px}.page .browser header h1{display:none}}
+.page .take{margin-block:14px;padding:14px;border-radius:var(--a-radius,14px);background:var(--a-fill)!important}
+.page .take .fields{margin:8px 0;gap:12px}
+.page .take button[aria-pressed=true]{color:var(--a-label)!important;background:var(--a-select)!important}
+.page .take input[type=range]{accent-color:var(--a-blue);padding:0!important}
+.page video.takePreview{display:block;aspect-ratio:9/16;object-fit:cover;width:min(100%,32vh,310px);height:auto;max-height:none;margin:16px auto;background:#101722}
+.page .shotGuide{border-inline-start:3px solid var(--a-blue);padding:4px 16px;margin:22px 0}
+.page .shotGuide strong{font-size:14px;color:var(--a-label)}
+.page .segment~.grid{margin-top:14px}
+.page .launch{background:var(--a-fill);padding:12px 18px;border-radius:var(--a-radius,12px);margin-bottom:var(--g-gap,16px)}
+.page .launch summary{cursor:pointer;font-weight:600}
+.page .launch ol{padding-inline-start:20px;margin:10px 0;color:var(--a-label-2)}
+.page .launch li+li{margin-top:6px}

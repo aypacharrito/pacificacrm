@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {scenesFor,messageLimit} from '../../app/lib/vyra-video.ts';
+import FacebookDesk from '../../app/components/FacebookDesk.tsx';
 import Vyra from '../../app/components/InstagramWorkspace.tsx';
 
 test('three ad lines stay intact even with multiple sentences in a scene',()=>{
@@ -55,6 +56,16 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   assert.match(host.textContent,/OpenAI key is configured/);
   await type(host.querySelector('[aria-label="Marketing copy"]'),'Keep campaign');
   await click('Facebook');await click('Compare quotes');
+  await click('Upload MP4s');
+  assert.equal(host.querySelector('[aria-label="Video source"] [aria-pressed=true]').textContent,'MP4 recordings');
+  const recordings=host.querySelector('input[type=file][multiple]');
+  assert.ok(recordings.accept.includes('video/mp4'));
+  Object.defineProperty(recordings,'files',{value:[new File(['no'],'wrong.txt',{type:'text/plain'})]});
+  await act(async()=>recordings.dispatchEvent(new window.Event('change',{bubbles:true})));
+  assert.match(host.textContent,/No new recordings added/);
+  assert.equal(writes.length,0);
+  await click('Facebook');
+  assert.ok([...host.querySelectorAll('textarea')].some(field=>field.value.startsWith('Two auto quotes')));
   await click('Make video from ad');
   assert.match(host.querySelector('[aria-label="Opening question"]').value,/Two auto quotes/);
   await click('Facebook');
@@ -75,5 +86,31 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   await act(async()=>root.unmount());
   window.HTMLCanvasElement.prototype.getContext=savedCanvas;
   globalThis.fetch=old;delete window.pacificaDesktop;Object.assign(globalThis,globals);
+ }
+});
+
+test('Facebook reviews a temporary MP4 without uploading it or changing saved text',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const original=globalThis.fetch,proto=window.HTMLMediaElement.prototype,load=proto.load,pause=proto.pause;
+ const requests=[];
+ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ globalThis.fetch=async(url,options={})=>{requests.push([url,options.method||'GET']);return Response.json({records:[]})};
+ proto.pause=()=>{};proto.load=()=>{};
+ const ad={file:new File(['synthetic'],'test.mp4',{type:'video/mp4'}),copy:'Review both quotes.'};
+ const render=async active=>act(async()=>root.render(React.createElement(FacebookDesk,{active,ad,caption:'',insurance:true,onVideo(){},clearAd(){},open(){}})));
+ try{
+  await render(true);
+  const player=host.querySelector('[aria-label="Facebook ad preview"]');
+  assert.match(player.src,/^blob:/);
+  assert.match(host.textContent,/Download MP4 for Meta/);
+  assert.match(host.textContent,/Before you spend/);
+  assert.equal(host.querySelector('textarea').value,'');
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Use video caption').click());
+  await render(false);await render(true);
+  assert.equal(host.querySelector('textarea').value,ad.copy);
+  assert.deepEqual(requests,[['/api/ai/studio?area=marketing','GET']]);
+ }finally{
+  await act(async()=>root.unmount());
+  globalThis.fetch=original;proto.load=load;proto.pause=pause;
  }
 });
