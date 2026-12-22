@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {downloadClip} from '../lib/vyra-video';
+import {LocalPreview} from './RecordingEditor';
 import css from './InstagramWorkspace.module.css';
 
 const ideas=[
@@ -18,7 +19,7 @@ function cost(data:typeof initial){
  return data.spend!==''&&Number(data.qualified)>0?'$'+(Number(data.spend)/Number(data.qualified)).toFixed(2)+' per qualified call':'';
 }
 
-export default function FacebookDesk({insurance,clip,caption,onVideo,open}:{insurance:boolean,clip?:File,caption:string,onVideo:(text:string)=>void,open:(name:string)=>void}){
+export default function FacebookDesk({insurance,clip,caption,onVideo,open,active,ad,clearAd}:{active:boolean,ad?:{file:File,copy:string},clearAd:()=>void,insurance:boolean,clip?:File,caption:string,onVideo:(text:string,recordings?:boolean)=>void,open:(name:string)=>void}){
  const [name,rename]=useState(''),[copy,write]=useState(''),[results,update]=useState(initial);
  const [history,list]=useState<Row[]>([]),[busy,working]=useState(false),[message,say]=useState('');
  const pending=useRef(new Map<string,string>());
@@ -34,6 +35,10 @@ export default function FacebookDesk({insurance,clip,caption,onVideo,open}:{insu
   return ()=>controller.abort();
  },[]);
  function fill(goal:string,draft:string,values=initial){
+  if(ad){
+   if(!window.confirm('Switch drafts and detach this video? Your export stays in Create video.'))return;
+   clearAd();
+  }
   rename(goal);write(draft);update(values);say('');
  }
  const hasResults=Object.values(results).some(s=>s!=='');
@@ -60,6 +65,17 @@ export default function FacebookDesk({insurance,clip,caption,onVideo,open}:{insu
     <button onClick={()=>open('Meta Business Suite')}>Business Suite</button>
     <button onClick={()=>open('Ads Manager')}>Ads Manager</button></div>
   </section>
+  <details className={css.launch}>
+   <summary>Before you spend on a call ad</summary>
+   <p>Vyra prepares drafts. Confirm the following in Meta before placing an ad.</p>
+   <ol>
+    <li>In Business Suite, confirm the Page and who can manage its ads.</li>
+    <li>In Ads Manager, check the ad account, billing, account restrictions and destination.</li>
+    <li>Call the advertised number from another phone. Check who answers and what happens after hours.</li>
+    <li>Watch the exported video with sound. Verify the business name, rights{insurance?', license line and any carrier permissions':''}.</li>
+    <li>Check the placement preview, call button, staffed schedule and total spend limit before approving.</li>
+   </ol>
+  </details>
   <div className={css.grid}><section><h2>Draft a call ad</h2>
    {insurance&&<><p>Start with a question from a driver. Change one thing per test.</p>
     {ideas.map(([title,...lines])=><button key={title} disabled={busy} onClick={()=>fill(title,lines.join('\n'))}>{title}</button>)}</>}
@@ -67,9 +83,16 @@ export default function FacebookDesk({insurance,clip,caption,onVideo,open}:{insu
     <label>Campaign and variation<input placeholder="Call ad A" maxLength={120} value={name} onChange={e=>rename(e.target.value)}/></label>
     <label>Ad text<textarea rows={5} maxLength={2200} value={copy} onChange={e=>write(e.target.value)}/></label>
     {caption&&<button onClick={()=>write(caption)}>Use Reel caption</button>}
+    <button onClick={()=>onVideo(copy,true)}>Upload MP4s</button>
     <button disabled={!copy.trim()} onClick={()=>onVideo(copy)}>Make video from ad</button>
     <button disabled={!copy.trim()} onClick={async()=>{try{await navigator.clipboard.writeText(copy);say('Draft copied. Review before posting.')}catch{say('Select the ad text to copy it manually.')}}}>Copy ad text</button>
-    {clip?.type==='video/mp4'&&<div><p>From Reels · {clip.name}</p><button onClick={()=>downloadClip(clip)}>Download MP4 for Meta</button></div>}
+    {ad?<div>
+     <LocalPreview file={ad.file} active={active} label="Facebook ad preview"/>
+     <p>{ad.file.name} · Download this MP4 and select it in Ads Manager. Saving the draft keeps text and results only.</p>
+     {ad.copy&&ad.copy!==copy&&<button onClick={()=>{if(!copy||window.confirm('Replace the current ad text with the video caption?'))write(ad.copy.slice(0,2200))}}>Use video caption</button>}
+     <button onClick={()=>downloadClip(ad.file)}>Download MP4 for Meta</button>
+     <button onClick={clearAd}>Detach video</button>
+    </div>:clip?.type==='video/mp4'&&<div><p>From Reels · {clip.name}</p><button onClick={()=>downloadClip(clip)}>Download MP4 for Meta</button></div>}
     <p>{insurance?'Add the approved agency identity and license. Avoid carrier branding. ':''}Verify the Call Now number, staffed hours and budget before publishing in Meta.</p>
     <button className={css.primary} disabled={loading||invalid||!copy.trim()||!name.trim()} onClick={()=>void save()}>{hasResults?'Save results':'Save ad draft'}</button>
    </fieldset>
