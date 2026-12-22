@@ -87,7 +87,8 @@ David asked Cove for a Mercury quote; it asked the right questions, then said it
   something (`agreesTo`), or when the portal refuses the page (`pressed`). One-page portals that draw the next step in
   place are followed. Dropdowns match other wordings too (`otherWordings`: "CA" / "California", "Financed" / "Loan").
 - **Which system quotes whom** (`CARRIER_SYSTEMS`): Alta quotes Farmers and Bristol West together; Mercury uses
-  AgentCenter; National General is reached through First Connect.
+  AgentCenter. National General opens directly at https://natgenagency.com/. Alta opens on request only.
+  Standalone Bristol West and Hagerty entries are optional. Older startup caches are normalized before any sign-in.
 - **Several carriers or limits** (2026-12-22): `carrierQuote.more` holds up to 8 more runs of the same person and car
   (another carrier, other limits). They run one after another; each starts from the carrier's first page (`fill` with
   `fresh:true`) and its premium comes back to the chat with its limits. A carrier that stops keeps its page for the

@@ -36,7 +36,9 @@ export function siteOf(host) {
 }
 export function resolveCarrier(id, portal) {
   const base = portals.find(item => item.id === id);
-  const url = portal && typeof portal === 'object' ? portalUrl(portal.url) : '';
+  const requested = portal && typeof portal === 'object' ? portalUrl(portal.url) : '';
+  // Old renderer versions and remembered startup lists may still send the former gateway.
+  const url = id === 'national-general' && portal?.configured !== true && requested && siteOf(new URL(requested).hostname)==='firstconnectinsurance.com' ? '' : requested;
   if (base) {
     const sites = workspaceSites(portal);
     const extra = sites.length ? {sites} : {};
@@ -57,6 +59,14 @@ function workspaceSites(portal) {
 // Saved passwords stay with the website they were typed on: a carrier's usual websites share one sign-in,
 // and an address outside them (or a carrier the owner added) gets its own.
 export function signInKey(scope, carrier) {
+  // Legacy NatGen logins carried no provenance and might belong to the former gateway.
+  // Preserve the browser session below, but never send ambiguous credentials to another site.
+  if (carrier.id === 'national-general' && carrier.usual) {
+    return createHash('sha256').update(JSON.stringify([scope,'custom-pacifica-natgen-direct','natgenagency.com'])).digest('hex');
+  }
+  return partitionKey(scope,carrier);
+}
+function partitionKey(scope, carrier) {
   const parts = carrier.usual ? [scope, carrier.id] : [scope, carrier.id, new URL(carrier.url).hostname];
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
@@ -164,7 +174,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     return state();
   }
   function open(id, carrier, hash, win) {
-    const partition = session.fromPartition('persist:pacifica-carrier-' + hash);
+    const partition = session.fromPartition('persist:pacifica-carrier-' + partitionKey(member,carrier));
     partition.setPermissionRequestHandler((_wc, _permission, reply) => reply(false));
     partition.setPermissionCheckHandler(() => false);
     // Dec pages, ID cards and other documents a portal sends as a download go straight to Downloads and open.
@@ -262,6 +272,13 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!vault || !Array.isArray(items) || !win || win.isDestroyed() || typeof scope !== 'string' || !scope || scope.length > 400) return [];
     if (member && scope !== member) return [];
     member = scope;
+    // Normalize before remembering. A stale startup cache must never trigger 2FA or open retired entries.
+    items = items.slice(0,12).flatMap(item=>{
+      if(!item || typeof item.id!=='string')return [];
+      const carrier=resolveCarrier(item.id,item.portal);
+      if(!carrier || carrier.manualOpen || (carrier.optional && !item.portal?.configured))return [];
+      return [{id:item.id,portal:{...item.portal,url:carrier.url,name:carrier.name}}];
+    });
     remember(items, scope);
     const opened = [];
     for (const item of items.slice(0, 12)) {
@@ -283,7 +300,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
   function remember(items, scope) {
     if (!memory) return;
     const list = items.slice(0, 12).filter(item => item && typeof item.id === 'string' && resolveCarrier(item.id, item.portal))
-      .map(item => ({id:item.id, portal:item.portal && typeof item.portal === 'object' ? {url:String(item.portal.url || '').slice(0, 500), name:String(item.portal.name || '').slice(0, 60)} : undefined}));
+      .map(item => ({id:item.id, portal:item.portal && typeof item.portal === 'object' ? {url:String(item.portal.url || '').slice(0, 500), name:String(item.portal.name || '').slice(0, 60),...(item.portal.configured===true?{configured:true}:{})} : undefined}));
     const value = JSON.stringify({scope, items:list});
     if (value === remembered) return;
     remembered = value;
@@ -301,7 +318,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
   function keepWarm(now = Date.now()) {
     for (const tab of tabs.values()) {
       const wc = tab.view.webContents;
-      if (tab.used || tab.shown || wc.isDestroyed() || wc.isLoading() || now - tab.loadedAt < KEEP_WARM_MS) continue;
+      if (tab.carrier.manualOpen || tab.used || tab.shown || wc.isDestroyed() || wc.isLoading() || now - tab.loadedAt < KEEP_WARM_MS) continue;
       tab.loadedAt = now;
       wc.reload();
     }
@@ -446,6 +463,13 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const frame = event.senderFrame;
     // WebFrameMain wrappers aren't guaranteed to be the same object, so check for the top frame itself.
     if (!frame || frame.parent || !carrierDestination(tab.carrier, frame.url) || !carrierDestination(tab.carrier, wc.getURL())) return;
+    if (tab.carrier.id === 'national-general') {
+      // A configured external gateway gets only its own exact-site credential, even across redirects.
+      const permitted = value => tab.carrier.usual
+        ? ['natgenagency.com','nationalgeneral.com'].includes(siteOf(new URL(value).hostname))
+        : new URL(value).hostname === new URL(tab.carrier.url).hostname;
+      if (!permitted(frame.url) || !permitted(wc.getURL())) return;
+    }
     const now = Date.now();
     const recent = step => now - (tab.auto[step] || 0) < AUTO_RETRY_MS;
     if (payload.type === 'form') {

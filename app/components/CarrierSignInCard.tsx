@@ -1,11 +1,12 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import type {CarrierPortal} from '../lib/carrier-portals';
+import {nativeCarrierId,type CarrierPortal} from '../lib/carrier-portals';
 
 type Status = {id:string; name:string; host:string; saved:string; canSave:boolean};
-type Portal = {url:string; name:string};
+type Portal = {url:string; name:string; configured?:boolean};
 type SignInBridge = {
+  directNatGen?:boolean;
   status:(id:string, scope:string, portal:Portal)=>Promise<Status>;
   save:(id:string, scope:string, portal:Portal, login:{username:string; password:string})=>Promise<Status>;
   remove:(id:string, scope:string, portal:Portal)=>Promise<Status>;
@@ -27,20 +28,21 @@ export default function CarrierSignInCard({carriers, carrierId, scope, onClose}:
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const carrier = carriers.find(item => item.id === id);
-  const portal = carrier ? {url:carrier.url, name:carrier.name} : null;
+  const nativeId=nativeCarrierId(id,desktop?.directNatGen);
+  const portal = carrier ? {url:carrier.url, name:carrier.name,configured:carrier.changed} : null;
   useEffect(() => {
     if (!desktop || !portal || !scope) return;
     let live = true;
-    desktop.status(id, scope, portal).then(next => { if (live) { setStatus(next); setUsername(next.saved); } }).catch(() => { if (live) setStatus(null); });
+    desktop.status(nativeId, scope, portal).then(next => { if (live) { setStatus(next); setUsername(next.saved); } }).catch(() => { if (live) setStatus(null); });
     return () => { live = false; };
     // portal is derived from id + carriers
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desktop, id, scope, carrier?.url]);
+  }, [desktop, nativeId, scope, carrier?.url]);
   async function save() {
     if (!desktop || !portal || busy) return;
     setBusy(true); setMessage('');
     try {
-      const next = await desktop.save(id, scope, portal, {username:username.trim(), password});
+      const next = await desktop.save(nativeId, scope, portal, {username:username.trim(), password});
       setStatus(next); setMessage(`Saved. Pacifica fills it in when you open ${next.name} in the Quoter.`);
     } catch (error) { setMessage(plain(error)); }
     finally { setPassword(''); setBusy(false); }
@@ -48,7 +50,7 @@ export default function CarrierSignInCard({carriers, carrierId, scope, onClose}:
   async function remove() {
     if (!desktop || !portal || busy) return;
     setBusy(true); setMessage('');
-    try { const next = await desktop.remove(id, scope, portal); setStatus(next); setUsername(''); setMessage('Removed the saved sign-in from this computer.'); }
+    try { const next = await desktop.remove(nativeId, scope, portal); setStatus(next); setUsername(''); setMessage('Removed the saved sign-in from this computer.'); }
     catch (error) { setMessage(plain(error)); }
     finally { setBusy(false); }
   }

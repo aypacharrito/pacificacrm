@@ -118,7 +118,8 @@ test('answers carry the portal’s other wordings; text boxes keep the exact val
 test('Cove knows Alta quotes Farmers and Bristol West together', () => {
   const text = carrierQuoteInstructions(carrierPortals);
   assert.match(text, /Farmers and Bristol West are both quoted in Alta/);
-  assert.match(text, /National General is reached through First Connect/);
+  assert.match(text, /National General opens directly/);
+  assert.doesNotMatch(text,/First Connect|Hagerty|bristol-west/i);
   assert.equal(carrierNamed('run it in Alta')?.id, 'farmers');
   assert.doesNotMatch(carrierQuoteInstructions([{id:'mercury', name:'Mercury'}]), /Alta/);
 });

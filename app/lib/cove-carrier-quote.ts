@@ -52,9 +52,9 @@ export function missingForQuote(fields:Partial<WorksheetFields>):string[] {
  * "Alta", "Farmers" and "Bristol West" are one run, started from Farmers when the workspace has it.
  */
 export const CARRIER_SYSTEMS:{ids:string[]; note:string}[] = [
-  {ids:['farmers','bristol-west'], note:'Farmers and Bristol West are both quoted in Alta (Farmers: Agency Dashboard, then Apex, then Alta). One Alta quote covers both companies: use carrier farmers for “Alta”, “Farmers” or “Farmers and Bristol West”, and bristol-west only when the user asks for Bristol West’s own producer portal.'},
+  {ids:['farmers','bristol-west'], note:'Farmers and Bristol West are both quoted in Alta. Use the one Alta tab (id farmers) for either name. Keep the returned company and terms distinct. The agent handles any two-factor verification.'},
   {ids:['mercury'], note:'Mercury is quoted in its own AgentCenter (MercuryFirst).'},
-  {ids:['national-general'], note:'National General is reached through First Connect, then its own agency site (natgenagency.com).'},
+  {ids:['national-general'], note:'National General opens directly at https://natgenagency.com/ in its own agent portal.'},
 ];
 // Alta covers Farmers and Bristol West, so "every carrier" doesn't quote the same thing twice.
 const autoCarriers = (carriers:Pick<CarrierPortal,'id'|'name'>[]) => carriers
