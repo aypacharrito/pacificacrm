@@ -40,7 +40,7 @@ export function stageRead(key:string){return sign('GET',key,3600)}
 // A content type and a matching size alone do not identify the approved edit.
 export async function verifyStage(key:string,size:number,sha256:string):Promise<boolean>{
   if(!Number.isSafeInteger(size)||size<=0||size>128*1024*1024||!digest.test(sha256))return false;
-  const options={cache:'no-store',redirect:'error',signal:AbortSignal.timeout(45000)} as const;
+  const options={cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(45000)} as const;
   try{
     const head=await fetch(sign('HEAD',key,60),{...options,method:'HEAD'});
     if(head.status!==200||head.headers.get('content-length')!==String(size)||head.headers.get('content-type')!=='video/mp4')return false;

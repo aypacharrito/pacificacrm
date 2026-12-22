@@ -28,7 +28,7 @@ const sign=(secret:string,key:string,redirect:string,nonce:string)=>
 /** TikTok answered and refused, so signing in again is the fix. Network trouble is a plain Error. */
 class Refused extends Error{}
 async function oauth(path:string,fields:Record<string,string>){
-  return fetch('https://open.tiktokapis.com/v2/oauth/'+path+'/',{method:'POST',cache:'no-store',redirect:'error',
+  return fetch('https://open.tiktokapis.com/v2/oauth/'+path+'/',{method:'POST',cache:'no-store',redirect:'manual',
     headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString(),signal:AbortSignal.timeout(12000)});
 }
 async function tokens(fields:Record<string,string>){
@@ -64,7 +64,7 @@ export async function finishTikTok(owner:Owner,url:URL){
   if(url.searchParams.has('error')||!code||code.length>4096)return 'denied';
   const {scope,...grant}=await tokens({client_key:app,client_secret:secret,code,grant_type:'authorization_code',redirect_uri:redirect});
   if(!scopes.every(s=>scope.includes(s)))return 'denied';
-  const response=await fetch('https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name',{cache:'no-store',redirect:'error',
+  const response=await fetch('https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name',{cache:'no-store',redirect:'manual',
     headers:{Authorization:'Bearer '+grant.token},signal:AbortSignal.timeout(12000)});
   const user=(await response.json())?.data?.user;
   if(!response.ok||user?.open_id!==grant.id||typeof user.display_name!=='string'||!user.display_name)throw Error();

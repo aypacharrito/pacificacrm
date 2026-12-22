@@ -48,6 +48,7 @@ export const knownApps:Array<{name:string; url:string; match:RegExp}> = [
   {name:'YouTube', url:'https://www.youtube.com/', match:/^you ?tube$/},
   {name:'X', url:'https://x.com/', match:/^(?:x|twitter)$/},
   {name:'WhatsApp', url:'https://web.whatsapp.com/', match:/^(?:whats ?app|whatsapp web)$/},
+  {name:'Google Ads', url:'https://ads.google.com/', match:/^google ads$/},
   {name:'Google Business', url:'https://business.google.com/', match:/^google (?:business(?: profile)?|my business)$/},
   {name:'Yelp for Business', url:'https://biz.yelp.com/', match:/^yelp(?: for business| business)?$/},
   {name:'Gmail', url:'https://mail.google.com/', match:/^gmail$/},
@@ -155,6 +156,7 @@ export function findTab(target:unknown, tabs:SidebarTab[]):string|null {
 export function openTabIntent(request:string, tabs:SidebarTab[]):string|null {
   const value = words(request).replace(/^(?:hey |ok )?cove /, '').replace(/ (?:please|for me|now|real quick)$/, '');
   if(/^(?:(?:please|can you|could you) )*(?:post|publish|prepare|create|make|edit|upload|send) (?:a |my |this )?(?:trial (?:reels?|rules?)|tik ?tok(?: (?:video|draft|clip))?|(?:video|clip) (?:to|on) (?:my )?tik ?tok)$/.test(value))return 'vyra';
+  if(/^(?:please )?(?:open|connect|show|check) (?:my )?google ads(?: access)?$/.test(value)&&tabs.some(tab=>tab.id==='vyra'))return 'vyra';
   if(/^(?:please )?(?:open|draft|make|prepare|create) (?:a |my )?facebook (?:ad|ads|campaign)$/.test(value)&&tabs.some(tab=>tab.id==='vyra'))return 'vyra';
   const match = /^(?:please )?(?:open(?: up)?|go to|show(?: me)?|switch to|take me to|bring up|pull up|abre|ve a|muestrame)(?: up)? (.+)$/.exec(value);
   if (!match) return null;

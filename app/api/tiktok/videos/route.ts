@@ -35,7 +35,7 @@ async function handle(request:Request){
   const view=()=>({ready:tiktokReady(),account:account?{id:account.id,name:account.name}:null,
    items:account?rows.filter(r=>r.account===account.id).map(({upload,...row})=>{void upload;return row}):[]});
   const tiktok=async(path:string,body:object)=>{
-   const r=await fetch('https://open.tiktokapis.com/v2/'+path,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),
+   const r=await fetch('https://open.tiktokapis.com/v2/'+path,{method:'POST',cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(15000),
     headers:{Authorization:'Bearer '+account!.token,'Content-Type':'application/json; charset=UTF-8'},body:JSON.stringify(body)});
    const value=await r.json().catch(()=>null),code=value?.error?.code;
    if(!r.ok||code!=='ok')throw new Issue(reasons[code]||'TikTok rejected this request. Refresh and try again.');
@@ -67,7 +67,7 @@ async function handle(request:Request){
    if(Number(request.headers.get('content-length')||end-from)!==end-from)throw new Issue('The video changed while uploading. Start the clip again.');
    const piece=await request.arrayBuffer();
    if(piece.byteLength!==end-from)throw new Issue('The video changed while uploading. Start the clip again.');
-   const sent=await fetch(row.upload,{method:'PUT',redirect:'error',body:piece,signal:AbortSignal.timeout(90000),
+   const sent=await fetch(row.upload,{method:'PUT',redirect:'manual',body:piece,signal:AbortSignal.timeout(90000),
     headers:{'Content-Type':'video/mp4','Content-Range':'bytes '+from+'-'+(end-1)+'/'+row.size}});
    if(sent.status!==(end===row.size?201:206)){
     row.state='failed';row.reason='TikTok did not accept the upload.';delete row.upload;await save();

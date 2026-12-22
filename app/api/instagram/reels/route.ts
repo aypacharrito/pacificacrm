@@ -26,7 +26,7 @@ async function handle(request:Request){
   const view=()=>({ready:instagramReady(),account:account?{id:account.id,username:account.username,expires:account.expires}:null,storage:stagingReady(),items:account?rows.filter(r=>r.account===account.id):[]});
   const quotaFor=async(token:string,id:string)=>{
    const response=await fetch('https://graph.instagram.com/v27.0/'+id+'/content_publishing_limit?fields=quota_usage,config',{
-    headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(15000),cache:'no-store'
+    headers:{Authorization:'Bearer '+token},redirect:'manual',signal:AbortSignal.timeout(15000),cache:'no-store'
    });
    const usage=response.ok?(await response.json()).data?.[0]:null;
    const used=usage?.quota_usage,total=usage?.config?.quota_total;
@@ -68,7 +68,7 @@ async function handle(request:Request){
    raw=next;
   };
   const graph=async(path:string,body?:object)=>{
-   const r=await fetch('https://graph.instagram.com/v27.0/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+account.token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(15000),cache:'no-store'});
+   const r=await fetch('https://graph.instagram.com/v27.0/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+account.token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'manual',signal:AbortSignal.timeout(15000),cache:'no-store'});
    if(!r.ok)throw new Issue(r.status===401?'Reconnect Instagram. Check the account before retrying.':'Instagram rejected this request. Refresh and check the account before retrying.');
    return r.json();
   };

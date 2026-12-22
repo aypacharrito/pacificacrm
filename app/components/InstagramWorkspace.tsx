@@ -6,6 +6,7 @@ import SocialConnect from './SocialConnect';
 import VideoComposer from './VideoComposer';
 import TrialBatch from './TrialBatch';
 import FacebookDesk from './FacebookDesk';
+import GoogleAdsDesk from './GoogleAdsDesk';
 import {openableSite,type SidebarApp} from '../lib/workspace-layout';
 import MemberStudio from './MemberStudio';
 import ArchonExperiments from './ArchonExperiments';
@@ -16,8 +17,9 @@ import css from './InstagramWorkspace.module.css';
 
 type State={ready?:boolean,account:{username:string,id:string,expires:number}|null,items:Reel[],storage:boolean,upload?:string,quota?:{used:number,total:number}};
 const hash=async(file:File)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
-const tabs=['Reels','Trial batches','Create video','Instagram','TikTok','Facebook','Marketing Studio'];
+const tabs=['Reels','Trial batches','Create video','Instagram','TikTok','Facebook','Google Ads','Marketing Studio'];
 function entry(brief:string){
+ if(/\bgoogle ads\b/i.test(brief))return 'Google Ads';
  if(/\btrial batch(es)?\b/i.test(brief))return 'Trial batches';
  if(/\bmarketing studio\b/i.test(brief))return 'Marketing Studio';
  if(/\btik ?tok\b/i.test(brief))return 'TikTok';
@@ -191,6 +193,7 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
    <div role="status">{busy?'Working…':message}</div>
   </section>}
   {visited.has('TikTok')&&<div hidden={tab!=='TikTok'}><TikTokWorkspace active={active&&tab==='TikTok'} clip={dirty?undefined:file} caption={caption} onEdit={()=>show('Reels')} onOpenSite={open}/></div>}
+  {visited.has('Google Ads')&&<div hidden={tab!=='Google Ads'}><GoogleAdsDesk open={open}/></div>}
   {visited.has('Facebook')&&<div hidden={tab!=='Facebook'}><FacebookDesk active={active&&tab==='Facebook'} ad={ad} clearAd={()=>setAd(undefined)} insurance={insurance} clip={dirty?undefined:file} caption={caption} onVideo={compose} open={open}/></div>}
   {visited.has('Create video')&&<div hidden={tab!=='Create video'}><VideoComposer active={active&&tab==='Create video'} script={script} onAttach={attach} onFacebook={attachAd} onWrite={()=>show('Marketing Studio')}/></div>}
   {visited.has('Marketing Studio')&&<div hidden={tab!=='Marketing Studio'}><MemberStudio area="marketing" privateStudio={owner?privateStudio:undefined} brief={entry(brief)==='Marketing Studio'&&brief!=='Marketing Studio'?brief:''} onVideo={compose} onDraft={value=>{identity.current='';write(value);show('Reels')}}/></div>}

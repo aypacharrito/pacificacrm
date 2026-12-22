@@ -39,7 +39,7 @@ test('TikTok sign-in, renewal, draft upload and isolation between members',async
    if(b===2)db.delete(keys[0]);
    db.set(keys[b-1],argv[1]);return result(1);
   }
-  assert.equal(init.redirect,'error');
+  assert.equal(init.redirect,'manual');
   if(url.endsWith('/oauth/revoke/'))return new Response('{}');
   if(url.endsWith('/oauth/token/')){
    const f=new URLSearchParams(init.body);grants.push(f.get('grant_type'));
