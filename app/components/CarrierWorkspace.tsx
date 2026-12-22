@@ -7,6 +7,7 @@ import {avoidBox} from '../lib/native-view-bounds';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
 import type {AutoWorksheet, WorksheetContact, WorksheetFields} from '../lib/auto-worksheet';
 import {worksheetFields} from '../lib/auto-worksheet';
+import {assumedKeys,assumedLine,confirmedFields} from '../lib/quote-defaults';
 import {localQuoteMappings} from '../lib/quote-field-lookup';
 import {CARRIER_QUOTE_RESULT, limitsLine, missingForQuote, type CarrierQuoteResult} from '../lib/cove-carrier-quote';
 import styles from './CarrierWorkspace.module.css';
@@ -145,7 +146,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   // it knows and maps each page by itself. The details go to the desktop app's memory only (see quote-lessons.mjs).
   useEffect(()=>{
     if(!bridge?.quote||!active)return;
-    const timer=setTimeout(()=>{void bridge.quote?.(selectedId,'auto',{client:draft.current}).then(next=>{if(next)setNativeState(next);}).catch(()=>{/* older Windows app: no background Cove */});},400);
+    const timer=setTimeout(()=>{void bridge.quote?.(selectedId,'auto',{client:draft.current&&confirmedFields(draft.current)}).then(next=>{if(next)setNativeState(next);}).catch(()=>{/* older Windows app: no background Cove */});},400);
     return ()=>clearTimeout(timer);
   },[bridge,active,selectedId,draftKey]);
   useEffect(()=>()=>{
@@ -173,6 +174,8 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   }
   function runWorksheet(){
     if(!draft.current||!active)return;
+    // The office's starting values aren't the client's answers until someone says so.
+    if(assumedKeys(draft.current).length){setError('Check these with the client in the Quote tab, then choose Confirmed with client: '+assumedLine(draft.current)+'.');return;}
     const missing=missingForQuote(draft.current);
     if(missing.length){setError('Complete the worksheet first. Missing '+missing.join(', ')+'.');return;}
     setError('');

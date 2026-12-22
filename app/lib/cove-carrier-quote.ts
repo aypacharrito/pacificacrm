@@ -5,15 +5,16 @@
 // Next / Continue / Get quote are pressed (quote-lessons.mjs SAFE_ADVANCE); bind, pay, sign and submit never are.
 import {emptyWorksheet, worksheetFields, WorksheetError, type WorksheetFields} from './auto-worksheet';
 import type {CarrierPortal} from './carrier-portals';
+import {LICENSED_AT} from './quote-defaults';
 
 export const CARRIER_QUOTE_RESULT = 'pacifica:carrier-quote-result';
 export type CarrierQuoteResult = {carrier:string; carrierName:string; client:string; ok:boolean;
   premiums:{label:string; amount:number}[]; message:string; /** The limits this run asked for (100/300 · PD 50,000). */ limits?:string};
 
 /** What Cove's answer carries: the carrier's id and the worksheet fields (all strings, '' when unknown). */
-export type CarrierQuoteRequest = {carrier:string; fields:Record<keyof typeof emptyWorksheet, string>};
+export type CarrierQuoteRequest = {carrier:string; fields:Record<Exclude<keyof typeof emptyWorksheet, 'assumed'>, string>};
 
-const FIELD_KEYS = Object.keys(emptyWorksheet) as (keyof typeof emptyWorksheet)[];
+const FIELD_KEYS = (Object.keys(emptyWorksheet) as (keyof typeof emptyWorksheet)[]).filter(key => key !== 'assumed');
 
 /** The same person and car again: another carrier, other limits, or both (2026-12-22). */
 export const VARIANT_KEYS = ['bodilyInjury','propertyDamage','comprehensive','collision','uninsuredInjury'] as const;
@@ -73,6 +74,7 @@ export const carrierQuoteInstructions = (carriers:Pick<CarrierPortal,'id'|'name'
   `one short numbered list and set carrierQuote to null. When everything required is known, set carrierQuote to {carrier:<id>, fields:{…}} with every ` +
   `field as a string ('' when unknown). Formats: dates YYYY-MM-DD; state and licenseState two letters; phone 10 digits; vehicle "YEAR MAKE MODEL"; ` +
   `Keep practice values out of live quotes. Leave unknown facts blank. Never infer licensing age, mileage, marital status, prior limits or points. ` +
+  `When marital status, annual miles, one-way commute or years licensed is missing, offer the office's usual starting values in your question (single, 9,001 miles a year, 3 miles each way, licensed at ${LICENSED_AT}) and use them only after the user confirms them for this client. Always ask about tickets, accidents and current insurance. ` +
   `commuteMiles is one-way distance to work, separate from annualMiles. commuteMiles, annualMiles, yearsLicensed, yearsInsured, modelYear whole numbers. bodilyInjury, uninsuredInjury and priorBodilyInjury exactly one of "$30,000 / $60,000", ` +
   `"$50,000 / $100,000", "$100,000 / $300,000", "$250,000 / $500,000", "$500,000 / $500,000" (priorBodilyInjury may also be "No prior insurance"); ` +
   `propertyDamage one of "$15,000", "$25,000", "$50,000", "$100,000", "$250,000", "$500,000"; comprehensive and collision one of "Not requested", "$100", ` +
