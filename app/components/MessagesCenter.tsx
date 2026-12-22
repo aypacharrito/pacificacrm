@@ -1,4 +1,5 @@
 "use client";
+import {useHeldWhileHidden} from "../hooks/use-held-while-hidden";
 
 import {serviceNotice, useDeveloperTools} from './DeveloperTools';
 import Icon from "./Icon";
@@ -51,7 +52,10 @@ function browserDraft(lead:MessageLead,profile:WorkspaceProfile,channel:Channel)
 
 
 
-export default function MessagesCenter({workspaceId,memberId="",profile,leads,onPatch,onProfileChange,initialLeadId,initialChannel,navigationTarget,onOpenContact,onCloseLead,onOpenMail,visible=true}:{owner?:boolean;onOpenMail?:()=>void;visible?:boolean;workspaceId:string;memberId?:string;profile:WorkspaceProfile;leads:MessageLead[];onPatch:(id:number,patch:Partial<MessageLead>)=>void;onProfileChange:(profile:WorkspaceProfile)=>void;initialLeadId?:number|null;initialChannel?:Channel;navigationTarget?:{leadId:number;channel:Channel}|null;onOpenContact:(id:number)=>void;onCloseLead:(id:number)=>void}){
+export default function MessagesCenter({workspaceId,memberId="",profile,leads:liveLeads,onPatch,onProfileChange,initialLeadId,initialChannel,navigationTarget,onOpenContact,onCloseLead,onOpenMail,visible=true}:{owner?:boolean;onOpenMail?:()=>void;visible?:boolean;workspaceId:string;memberId?:string;profile:WorkspaceProfile;leads:MessageLead[];onPatch:(id:number,patch:Partial<MessageLead>)=>void;onProfileChange:(profile:WorkspaceProfile)=>void;initialLeadId?:number|null;initialChannel?:Channel;navigationTarget?:{leadId:number;channel:Channel}|null;onOpenContact:(id:number)=>void;onCloseLead:(id:number)=>void}){
+  // Hidden, this page sorts nothing: it keeps its last list and catches up when opened or after a quiet spell.
+  // Refs below keep the live contacts, so opt-outs and background loads never act on an old copy.
+  const leads=useHeldWhileHidden(liveLeads,visible,5000);
   const developerTools = useDeveloperTools();
   const {t,writingLanguage}=useLanguage();
   const scrollRoot = useScrollActivity();
@@ -148,7 +152,7 @@ export default function MessagesCenter({workspaceId,memberId="",profile,leads,on
   const deliveryTimers=useRef<number[]>([]);
   const mounted=useRef(false);
   const loadingMessages=useRef(false);
-  const leadSnapshot=useRef(leads);
+  const leadSnapshot=useRef(liveLeads);
   const patchLead=useRef(onPatch);
   const deferredSearch=useDeferredValue(contactSearch);
   const allSms=useMemo(()=>mergeConversationMessages(leads.flatMap(lead=>(lead.communications||[]).filter(message=>message.channel==="sms").map(message=>({...message,from:message.from||(message.direction==="inbound"?lead.phone:businessNumber),to:message.to||(message.direction==="inbound"?businessNumber:lead.phone)}))),smsMessages.map(message=>({...message,channel:"sms" as const,direction:/inbound/i.test(message.direction)?"inbound" as const:"outbound" as const,provider:"telnyx",providerId:message.id,errorCode:message.errorCode??undefined,failureReason:message.failureReason||undefined}))).map(message=>({...message,from:message.from||"",to:message.to||""})),[leads,smsMessages,businessNumber]);
@@ -206,7 +210,7 @@ export default function MessagesCenter({workspaceId,memberId="",profile,leads,on
   const onMediaBusyChange = useCallback((busy: boolean) => setUploadState({key: composerKey, busy}), [composerKey]);
   const mediaBusy = uploadState.key === composerKey && uploadState.busy;
 
-  useEffect(()=>{leadSnapshot.current=leads;patchLead.current=onPatch},[leads,onPatch]);
+  useEffect(()=>{leadSnapshot.current=liveLeads;patchLead.current=onPatch},[liveLeads,onPatch]);
   const load=useCallback(async()=>{
     if(loadingMessages.current||!mounted.current)return;
     loadingMessages.current=true;
