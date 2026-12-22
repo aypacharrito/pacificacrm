@@ -1,0 +1,18 @@
+/*
+  Smooth motion. Loaded last so it wins over the older theme layers.
+  Pulses animate a ring's transform and opacity, which the GPU composites, instead of box-shadow,
+  which repaints the element on every frame for as long as a call or recording lasts.
+*/
+html[data-theme] .manual-call-orbit.connected,
+html[data-theme] .recording-control.recording{animation:none}
+.manual-call-orbit.connected,
+.recording-control.recording{position:relative;isolation:isolate}
+.manual-call-orbit.connected::after,
+.recording-control.recording::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;will-change:transform,opacity}
+.manual-call-orbit.connected::after{background:color-mix(in srgb,var(--ui-accent-soft) 55%,transparent);animation:pacifica-orbit-ring 1.8s ease-in-out infinite}
+.recording-control.recording::after{background:rgba(169,47,55,.28);animation:pacifica-record-ring 1.5s ease-in-out infinite}
+@keyframes pacifica-orbit-ring{0%,100%{transform:scale(1);opacity:0}50%{transform:scale(1.4);opacity:1}}
+@keyframes pacifica-record-ring{0%,100%{transform:scale(1);opacity:0}50%{transform:scale(1.12);opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .manual-call-orbit.connected::after,.recording-control.recording::after{animation:none}
+}

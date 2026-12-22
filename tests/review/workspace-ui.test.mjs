@@ -169,3 +169,19 @@ test('local appearance changes paint immediately and pending saves flush on page
   assert.equal(JSON.parse(localStorage.getItem('pacifica:test-workspace:profile')).appearance,'dark');
  }finally{if(closed)h.dom.window.close();else await h.cleanup()}
 });
+test('pages stay mounted after their first visit so switching back is instant, while Contacts rebuilds',async()=>{
+ const h=await setup(false,undefined,{local:true});
+ const nav=label=>document.querySelector(`.sidebar nav button[aria-label="${label}"]`);
+ try{
+  const today=document.querySelector('.today-workspace');assert.ok(today);
+  await act(async()=>nav('Dialer').click());
+  assert.equal(nav('Dialer').className,'active');assert.equal(nav('Today').className,'');
+  assert.equal(document.querySelector('.today-workspace'),today,'Today stays in the page');
+  assert.equal(today.closest('[style*="display: none"]')!==null,true,'and is hidden');
+  await act(async()=>nav('Today').click());
+  assert.equal(document.querySelector('.today-workspace'),today,'the same Today comes back');
+  assert.equal(today.closest('[style*="display: none"]'),null);
+  await act(async()=>nav('Contacts').click());await act(async()=>nav('Today').click());
+  assert.equal(document.querySelector('.crm-table'),null,'Contacts still builds its table only while open');
+ }finally{await h.cleanup()}
+});
