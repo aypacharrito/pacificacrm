@@ -7,7 +7,10 @@ export function downloadClip(file:File){
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 export function scenesFor(text:string){
- const parts=text.trim().split(/\n+|(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean);
+ const rows=text.trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ // A writer may use more than one sentence within a single scene.
+ if(rows.length===3)return rows;
+ const parts=rows.flatMap(s=>s.split(/(?<=[.!?])\s+/));
  return [parts[0]||'',parts[1]||'',parts.slice(2).join(' ')];
 }
 

@@ -2,8 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {scenesFor,messageLimit} from '../../app/lib/vyra-video.ts';
 import Vyra from '../../app/components/InstagramWorkspace.tsx';
 
+test('three ad lines stay intact even with multiple sentences in a scene',()=>{
+ const lines=['Stuck on a question in an auto quote?','Tell us which part is unclear. Keep personal details out of comments.','Call our independent agency for help with your quote.'];
+ assert.deepEqual(scenesFor(lines.join('\r\n')),lines);
+ assert.deepEqual(scenesFor('First? Second. Third!'),['First?','Second.','Third!']);
+ assert.ok(scenesFor(lines.join('\n')).every(line=>line.length<=messageLimit));
+});
 test('Vyra keeps the desktop site, draft and editor together and never sends an ad',async()=>{
  const host=document.createElement('div'),root=createRoot(host),opened=[],writes=[],old=globalThis.fetch;
  const globals={};
