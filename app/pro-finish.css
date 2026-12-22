@@ -14,7 +14,9 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.dialer
 
 /* ---------- Top bar and sidebar ---------- */
 html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .inbound-availability>i { flex:none; width:7px!important; height:7px!important; border-radius:50%!important; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .workspace-sync { text-overflow:ellipsis; }
+/* The save status shows its whole text; it used to be cut off at 110px. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .workspace-sync { max-width:250px!important; flex:none!important; font-weight:500!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .workspace-sync>i { display:none!important; }
 /* The alert count sits on the bell, inside the bar, not above its edge. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .top-actions .notification>em {
   top:1px!important; right:0!important; min-width:16px!important; width:auto!important; height:16px!important; padding:0 4px!important; box-sizing:border-box;
