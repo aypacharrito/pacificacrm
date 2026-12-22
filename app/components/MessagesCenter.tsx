@@ -1,4 +1,5 @@
 "use client";
+import {useHeldWhileHidden} from "../hooks/use-held-while-hidden";
 
 import {useLanguage} from "./LanguageProvider";
 import {memo,useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from "react";
@@ -44,7 +45,8 @@ function browserDraft(lead:MessageLead,profile:WorkspaceProfile,channel:Channel)
 
 
 
-export default function MessagesCenter({workspaceId,profile,leads,onPatch,onProfileChange,initialLeadId,initialChannel,onOpenContact,onCloseLead,visible=true}:{visible?:boolean;workspaceId:string;profile:WorkspaceProfile;leads:MessageLead[];onPatch:(id:number,patch:Partial<MessageLead>)=>void;onProfileChange:(profile:WorkspaceProfile)=>void;initialLeadId?:number|null;initialChannel?:Channel;onOpenContact:(id:number)=>void;onCloseLead:(id:number)=>void}){
+export default function MessagesCenter({workspaceId,profile,leads:liveLeads,onPatch,onProfileChange,initialLeadId,initialChannel,onOpenContact,onCloseLead,visible=true}:{visible?:boolean;workspaceId:string;profile:WorkspaceProfile;leads:MessageLead[];onPatch:(id:number,patch:Partial<MessageLead>)=>void;onProfileChange:(profile:WorkspaceProfile)=>void;initialLeadId?:number|null;initialChannel?:Channel;onOpenContact:(id:number)=>void;onCloseLead:(id:number)=>void}){
+  const leads=useHeldWhileHidden(liveLeads,visible);
   const {t,writingLanguage}=useLanguage();
   const scrollRoot = useScrollActivity();
   const [smsMessages,setSmsMessages]=useState<SmsMessage[]>([]);
@@ -62,7 +64,7 @@ export default function MessagesCenter({workspaceId,profile,leads,onPatch,onProf
   const deliveryTimers=useRef<number[]>([]);
   const mounted=useRef(false);
   const loadingMessages=useRef(false);
-  const leadSnapshot=useRef(leads);
+  const leadSnapshot=useRef(liveLeads);
   const patchLead=useRef(onPatch);
   const deferredSearch=useDeferredValue(contactSearch);
   const allSms=useMemo(()=>mergeConversationMessages(leads.flatMap(lead=>(lead.communications||[]).filter(message=>message.channel==="sms").map(message=>({...message,from:message.from||(message.direction==="inbound"?lead.phone:twilioNumber),to:message.to||(message.direction==="inbound"?twilioNumber:lead.phone)}))),smsMessages.map(message=>({...message,channel:"sms" as const,direction:/inbound/i.test(message.direction)?"inbound" as const:"outbound" as const,provider:"twilio",providerId:message.id,errorCode:message.errorCode??undefined,failureReason:message.failureReason||undefined}))).map(message=>({...message,from:message.from||"",to:message.to||""})),[leads,smsMessages,twilioNumber]);
@@ -105,7 +107,7 @@ export default function MessagesCenter({workspaceId,profile,leads,onPatch,onProf
   const mediaFiles=mediaDraft.key===composerKey?mediaDraft.files:[];
   const mediaBusy=mediaDraft.key===composerKey&&mediaDraft.busy;
 
-  useEffect(()=>{leadSnapshot.current=leads;patchLead.current=onPatch},[leads,onPatch]);
+  useEffect(()=>{leadSnapshot.current=liveLeads;patchLead.current=onPatch},[liveLeads,onPatch]);
   const load=useCallback(async()=>{
     if(loadingMessages.current||!mounted.current)return;
     loadingMessages.current=true;
