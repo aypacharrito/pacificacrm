@@ -1,6 +1,6 @@
 import {auth} from '@clerk/nextjs/server';
 import {createHash, randomBytes} from 'node:crypto';
-import {insuranceBusinessEmail} from '../../../lib/clerk-access';
+import {googleAdsEmail} from '../../../lib/clerk-access';
 import {seal, unseal} from '../../../lib/connected/store';
 import {workspaceRedis} from '../../../lib/workspace-redis';
 import {campaignAccess} from '../../../lib/google-ads';
@@ -53,7 +53,7 @@ export async function POST(request:Request) {
       const problem = issue(plan);
       if (problem) return error(problem);
       if (await websitePhone()!==plan.phone) return error('The website number changed or could not be checked. Refresh status and test again.',409);
-      const access = await campaignAccess(owner, origin, insuranceBusinessEmail, plan.customer);
+      const access = await campaignAccess(owner, origin, googleAdsEmail, plan.customer);
       if (!access) return error('Connect the business login with campaign review enabled. Confirm the customer number.',403);
       const geo = await checkAccount(access,plan);
       const ticket = randomBytes(24).toString('hex');
@@ -75,7 +75,7 @@ export async function POST(request:Request) {
         issue(plan) || input.confirmation!==approvalText(plan) ||
         JSON.stringify(callOperations(plan,name,saved.geo))!==JSON.stringify(operations)) return error('Review changed or expired. Validate again.',409);
     if (await websitePhone()!==plan.phone) return error('The phone number could not be reconfirmed. Validate again.',409);
-    const access = await campaignAccess(owner,origin,insuranceBusinessEmail,plan.customer);
+    const access = await campaignAccess(owner,origin,googleAdsEmail,plan.customer);
     if (!access || saved.consent!==access.consentId) return error('Google access changed. Check the account again.',409);
     const geo = await checkAccount(access,plan);
     if (geo.resourceName!==saved.geo || saved.expires<=Date.now()) return error('Review expired or service area changed.',409);
