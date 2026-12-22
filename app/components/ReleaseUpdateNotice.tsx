@@ -1,25 +1,33 @@
 "use client";
 
 import {useEffect, useLayoutEffect, useRef, useState} from "react";
-import {isNewRelease, releaseVersion} from "../lib/release-version";
+import {isNewRelease} from "../lib/release-version";
 import {desktopNotifications, type DesktopUpdateState} from "../lib/desktop-notifications";
 import {createQuietUpdate} from "../lib/quiet-update";
+import {watchTyping} from "../lib/unsaved-typing";
 
-export default function ReleaseUpdateNotice({busy}: {busy: boolean}) {
+const RELOADED_FOR = "pacifica:reloaded-for";
+
+export default function ReleaseUpdateNotice({busy, release = ""}: {busy: boolean; release?: string}) {
   const [available, setAvailable] = useState(false);
   const [native, setNative] = useState<DesktopUpdateState | null>(null);
   const [checkingWeb, setCheckingWeb] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The release this page was loaded with; a later prop must not hide that the code on screen is older.
+  const [loaded] = useState(release);
   const busyRef = useRef(busy);
   useLayoutEffect(() => {busyRef.current = busy;}, [busy]);
   useEffect(() => {
     let stopped = false, checking = false, lastCheck = 0;
-    const controller = new AbortController(), bridge = desktopNotifications();
+    const controller = new AbortController(), bridge = desktopNotifications(), typing = watchTyping(document);
+    let latest = "";
     const quiet = createQuietUpdate({
-      isBusy: () => busyRef.current,
+      isBusy: () => busyRef.current || typing.pending(),
       schedule: (fn, delay) => window.setTimeout(fn, delay), cancel: id => window.clearTimeout(id),
       apply: async target => {
         if (target === "desktop") return Boolean(await bridge?.installUpdate?.());
+        // One automatic reload per release: if the page still comes back old, leave it to the Update button.
+        try {sessionStorage.setItem(RELOADED_FOR, latest);} catch {}
         window.location.reload(); return true;
       },
       onError: () => {if (!stopped) setFailed(true);},
@@ -43,9 +51,11 @@ export default function ReleaseUpdateNotice({busy}: {busy: boolean}) {
         if (!response.ok) return;
         const data = await response.json();
         if (!stopped) {
-          const changed = isNewRelease(releaseVersion, data.version);
+          const changed = isNewRelease(loaded, data.version);
+          let tried = false; try {tried = sessionStorage.getItem(RELOADED_FOR) === data.version;} catch {}
+          latest = changed ? data.version : "";
           setAvailable(changed);
-          if (changed) quiet.offer("web"); else quiet.withdraw("web");
+          if (changed && !tried) quiet.offer("web"); else quiet.withdraw("web");
         }
       } catch { /* An offline check is not an available update. */ }
       finally {checking = false; if (!stopped) setCheckingWeb(false);}
@@ -54,17 +64,18 @@ export default function ReleaseUpdateNotice({busy}: {busy: boolean}) {
     window.addEventListener("focus", check); document.addEventListener("visibilitychange", check);
     window.addEventListener("keydown", quiet.activity); window.addEventListener("pointerdown", quiet.activity);
     return () => {
-      stopped = true; controller.abort(); quiet.stop(); unsubscribe?.();
+      stopped = true; controller.abort(); quiet.stop(); typing.stop(); unsubscribe?.();
       window.clearTimeout(initial); window.clearInterval(interval);
       window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check);
       window.removeEventListener("keydown", quiet.activity); window.removeEventListener("pointerdown", quiet.activity);
     };
-  }, []);
+  }, [loaded]);
   const working = checkingWeb || ["checking", "downloading", "installing"].includes(native?.phase || "");
   const ready = available || native?.phase === "ready";
   if (!working && !ready && !failed && native?.phase !== "error") return null;
   const label = failed || native?.phase === "error" ? "Update needs attention; see Settings" : ready && busy ? "Update ready; waiting for your work to finish" : ready ? "Updating after a short idle period" : native?.phase === "downloading" ? `Downloading update: ${native.percent}%` : "Updating Pacifica";
-  return <span className={`quiet-update${working || ready ? " is-working" : ""}`} role="status" aria-label={label} title={label} data-quiet-update="true">
+  return <><span className={`quiet-update${working || ready ? " is-working" : ""}`} role="status" aria-label={label} title={label} data-quiet-update="true">
     <img src="/pacifica-mark.png" width="20" height="20" alt="" aria-hidden="true"/>
-  </span>;
+  </span>
+  {available && !busy && <button type="button" className="release-update" title="Load the new version now. Anything typed but not saved is cleared." onClick={() => window.location.reload()}>Update</button>}</>;
 }

@@ -1,5 +1,6 @@
-// Inlined by the production build, so an old tab can compare against the new deployment.
-export const releaseVersion = process.env.NEXT_PUBLIC_PACIFICA_BUILD || "v57";
+/** Whether `next` (what the site runs now) is newer code than the page's own release. Both come from the running
+ * deploy (deployInfo), never from the build, which isn't told its commit. A page that doesn't know its release never
+ * reports an update, so it can't reload in a loop. */
 export function isNewRelease(current: string, next: unknown): next is string {
-  return typeof next === "string" && /^[a-zA-Z0-9._-]{1,100}$/.test(next) && next !== current;
+  return Boolean(current) && typeof next === "string" && /^[a-zA-Z0-9._-]{1,100}$/.test(next) && next !== "local" && next !== current;
 }

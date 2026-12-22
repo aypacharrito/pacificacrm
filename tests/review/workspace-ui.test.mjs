@@ -212,6 +212,11 @@ test('a tool already switched on is in the owner sidebar in its usual place, unl
  h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
  try{assert.equal(h.labels().some(l=>/^Vyra/.test(l)),false)}finally{await h.cleanup()}
 });
+test('a sidebar saved before the switches existed still gets Vyra, whichever id the workspace has',async()=>{
+ const items=['today','dialer','leads','messages','connected-mail','office','quoter','clients','activity','vyra','trading','arbitrage'].map(id=>({id,label:'',hidden:['vyra','trading','arbitrage'].includes(id)}));
+ const h=await setup(false,'insurance',{features:{...allOff,vyra:true},profile:{industry:'insurance',onboardingCompleted:true,sidebarLayout:{items,apps:[]}},galleryAccess:{isPlatformOwner:true,memberId:'another-id'}});
+ try{const labels=[...document.querySelectorAll('.sidebar nav button')].map(b=>b.getAttribute('aria-label')||b.textContent);assert.ok(labels.some(l=>/^Vyra/.test(l)));assert.equal(labels.some(l=>/Trading|Arbitrage/.test(l)),false)}finally{await h.cleanup()}
+});
 test('the small Cove window changes the sidebar itself, with the voice spelling and an undo',async()=>{
  const h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
  const has=()=>h.labels().some(l=>/^Vyra/.test(l));

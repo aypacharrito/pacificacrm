@@ -1,4 +1,4 @@
-import { isHostedRuntime } from "../lib/hosted-runtime";
+import { deployInfo, isHostedRuntime } from "../lib/hosted-runtime";
 import {accessScope} from "../lib/account-access-policy";
 import CRMClient from "../CRMClient";
 import DashboardFixes from "../components/DashboardFixes";
@@ -19,6 +19,7 @@ export default async function DashboardPage(){
       <CRMClient
         key={access.userId+":"+access.accountUserId}
         clerkEnabled
+        release={deployInfo().release}
         isOwner={access.role==="owner"||access.role==="manager"}
         isPlatformOwner={isPacificaPlatformOwnerEmail(access.email)}
         workspaceGallery={canPreviewWorkspaceTypes(access)}
