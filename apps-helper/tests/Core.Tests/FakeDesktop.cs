@@ -50,12 +50,15 @@ internal sealed class FakeDesktop : IDesktop
     };
 
     public IReadOnlyList<WindowInfo> ListWindows() => Windows;
-    public IReadOnlyList<AppInfo> ListApps() => new[] { new AppInfo("start:Notepad", "Notepad", "win32") };
+    public IReadOnlyList<AppInfo> ListApps() => new[] { new AppInfo("start:Notepad", "Notepad", "win32"), new AppInfo("start:Mystery", "Mystery", "win32") };
     public UiNode ReadTree(string windowId, int maxDepth) => Trees.TryGetValue(windowId, out var tree) ? tree : Node("window", "empty");
     public WindowInfo? Launch(string appId, TimeSpan wait) => Windows[0];
     public void Focus(string windowId) { }
-    public void Verify(UiNode node) { if (node.Handle is not null && Gone.Contains(node.Handle)) throw new ToolException("stale_element", "gone", "take a new snapshot"); }
-    public string Click(UiNode node) { Clicks.Add(node.Name); return "invoke"; }
-    public string SetValue(UiNode node, string text) { Values.Add((node.Name, text)); return "value pattern"; }
+    public List<string> Pressed { get; } = new();
+    public Action<string>? OnChange { get; set; }
+    public void PressKey(string windowId, string key) { Pressed.Add(key); OnChange?.Invoke(key); }
+    public void Verify(UiNode node, bool sameName = false) { if (node.Handle is not null && Gone.Contains(node.Handle)) throw new ToolException("stale_element", "gone", "take a new snapshot"); }
+    public string Click(UiNode node) { Clicks.Add(node.Name); OnChange?.Invoke(node.Name); return "invoke"; }
+    public string SetValue(UiNode node, string text) { Values.Add((node.Name, text)); OnChange?.Invoke(node.Name); return "value pattern"; }
     public string ReadText(UiNode node, int maxChars) => node.Value ?? node.Name;
 }

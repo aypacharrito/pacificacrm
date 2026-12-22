@@ -42,6 +42,7 @@ import CoveFiles from "./CoveFiles";
 import CoveStars,{StarProposal,UsedStars,useStars} from "./CoveStars";
 import {dueSlot,matchSkills,toolEnabled,type Star} from "../lib/stars";
 import {browserExtension,runBrowserLoop,wantsBrowser,type Approval,type BrowserExtension} from "../lib/browser-extension";
+import {appWords,desktopApps,lightItems,wantsApp,type DesktopApps} from "../lib/app-control";
 import {BrowserApproval,BrowserExtensionCard} from "./CoveBrowser";
 import {netQuestion,type CoveFileSearch,type CoveSchedule} from "../lib/cove-actions";
 import type {NetItem} from "../lib/cove-net/types";
@@ -133,6 +134,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   const [bedrockFiles,setBedrockFiles]=useState<Array<{name:string;dataUrl:string}>>([]);
   // Pacifica for Chrome: the installed version (null when missing) and an action waiting for David's OK.
   const [extensionVersion,setExtensionVersion]=useState<string|null>(null);
+  const [appStop,setAppStop]=useState<(()=>void)|null>(null);
   const [browserAsk,setBrowserAsk]=useState<{approval:Approval;answer:(allow:boolean|"always")=>void}|null>(null);
   const [browserMissing,setBrowserMissing]=useState(false);
   useEffect(()=>{const check=()=>setExtensionVersion(browserExtension()?.version??null);check();const timer=window.setTimeout(check,1500);return()=>window.clearTimeout(timer)},[visible]);
@@ -351,6 +353,12 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       const state=await bedrock.status().catch(()=>null);
       if(state?.installed){await askBedrock(question,bedrock,state.connected);return}
     }
+    // Another Windows program: Cove works in one app for this request (the "Your apps" tool Star).
+    const apps=desktopApps();
+    if(apps&&!images.length&&!pageContexts.length&&wantsApp(question)&&toolEnabled(stars.stars,"apps")){
+      const state=await apps.status().catch(()=>null);
+      if(state?.available){await askApp(question,apps);return}
+    }
     // Tabs and websites: Cove works in David's Chrome through Pacifica for Chrome (the "Your browser" tool Star).
     const browserSkill=matchSkills(stars.stars,question).some(star=>star.browser);
     if(!images.length&&!pageContexts.length&&(browserSkill||wantsBrowser(question))&&toolEnabled(stars.stars,"browser")){
@@ -388,6 +396,20 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       setHistory(items=>[...items,{role:"user" as const,content:question},{role:"assistant" as const,content:outcome.text}].slice(-6));
     }catch(err){setResult({summary:"Cove couldn’t finish that in your browser.",priorities:[],actions:[],draft:""});setError(err instanceof Error?err.message:"Cove couldn’t finish that in your browser.")}
     finally{setLoading(false);setBrowserAsk(null)}
+  }
+
+  async function askApp(question:string,apps:DesktopApps){
+    setSubmittedPrompt(question);setSubmittedImages([]);setPrompt("");setError("");setRequestId(crypto.randomUUID());
+    setPending(question);setLoading(true);setAppStop(()=>()=>void apps.stop());setResult({summary:appWords.start,priorities:[],actions:[],draft:""});
+    const declined:string[]=[];
+    try{
+      const outcome=await runBrowserLoop({prompt:question,history:history.slice(-6),words:appWords,prepare:lightItems,approve:async()=>false,
+        extension:{version:"",tools:()=>apps.tools(),stop:()=>apps.stop(),call:async(name,args)=>{const result=await apps.call(name,args);const no=(result.structuredContent as {declined?:string}|undefined)?.declined;if(no)declined.push(no);return result}},
+        step:async payload=>{const response=await fetch("/api/ai/browser",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,surface:"apps",stars:stars.local?stars.stars:undefined})});const data=await response.json().catch(()=>({}));return response.ok?data:{error:data.error||"Cove could not finish that in the app."}}});
+      setResult({summary:outcome.text+(declined.length?` Not done (you said no): ${declined.join("; ")}.`:""),priorities:[],actions:[],draft:"",stars:outcome.stars});
+      setHistory(items=>[...items,{role:"user" as const,content:question},{role:"assistant" as const,content:outcome.text}].slice(-6));
+    }catch(err){setResult({summary:"Cove couldn’t finish that in the app.",priorities:[],actions:[],draft:""});setError(err instanceof Error?err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/,""):"Cove couldn’t finish that in the app.")}
+    finally{setLoading(false);setAppStop(null);void apps.stop().catch(()=>undefined)}
   }
 
   async function askBedrock(question:string,bedrock:NonNullable<ReturnType<typeof bedrockDesktop>>,connected:boolean){
@@ -592,6 +614,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       {meeting&&<CoveMeeting key={meeting.key} proposal={meeting.proposal} contacts={leads.filter(lead=>!lead.deletedAt).map(lead=>({id:lead.id,name:lead.name}))} onClose={()=>setMeeting(null)}
         onInvite={(leadId,text)=>{setMeeting(null);setRequestId(crypto.randomUUID());setSubmittedPrompt("Meeting invite");setResult({summary:"Here’s the invite. Edit it and check the recipient, then send.",priorities:[],actions:[],draft:text,channel:"sms"});setDraftChannel("sms");setAudienceMode("custom");setRequestLeadIds([leadId]);setSelectedRecipients([leadId])}}/>}
       {fileSearch&&!loading&&<CoveFiles search={fileSearch}/>}
+      {appStop&&<div className="ai-bedrock-actions"><button type="button" className="secondary" onClick={appStop}>Stop</button></div>}
       {browserAsk&&<BrowserApproval approval={browserAsk.approval} onAnswer={browserAsk.answer}/>}
       {browserMissing&&!loading&&<BrowserExtensionCard version={extensionVersion}/>}
       {bedrockAsk&&<BedrockApproval label={bedrockAsk.label} onAnswer={bedrockAsk.answer}/>}

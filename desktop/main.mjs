@@ -11,6 +11,7 @@ import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-
 import {offerBedrock} from "./bedrock-setup.mjs";
 import {createLocalFiles} from "./local-files.mjs";
 import {createBedrockTools} from "./bedrock-tools.mjs";
+import {createAppControl, createAllowedApps, approvalDialog, locateAppsHelper} from "./app-control.mjs";
 import {createCove} from "./cove.mjs";
 import {createBrowserSignIn, protocol as appProtocol, protocolUrlFrom} from "./browser-sign-in.mjs";
 import {execFile} from "node:child_process";
@@ -70,6 +71,22 @@ const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContent
 // Bedrock's skill tools, reached over MCP on this PC with the owner's Bedrock grant (encrypted with DPAPI).
 const bedrockTools=createBedrockTools({file:path.join(app.getPath("userData"),"bedrock-grant.bin"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 app.on("will-quit",()=>bedrockTools.stop("Pacifica closed."));
+// Cove in one other Windows app at a time (the "Your apps" Star). Approvals are asked here, never by the page.
+const APPS_STOP_KEY="Control+Alt+Backspace";
+const appControl=createAppControl({
+  locate:()=>locateAppsHelper({packaged:app.isPackaged,resourcesPath:process.resourcesPath,dir:__dirname}),
+  allowed:createAllowedApps(path.join(app.getPath("userData"),"cove-apps.json")),
+  ask:async needs=>{
+    showMain();
+    const {response,checkboxChecked}=await dialog.showMessageBox(mainWindow,approvalDialog(needs));
+    return {allow:response===0,always:checkboxChecked===true};
+  },
+  onJob:name=>{
+    try{if(name)globalShortcut.register(APPS_STOP_KEY,()=>appControl.stop());else globalShortcut.unregister(APPS_STOP_KEY)}catch{}
+    if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("pacifica:apps-job",name);
+  },
+});
+app.on("will-quit",()=>appControl.stop("Pacifica closed."));
 const signInVault=createSignInVault({file:path.join(app.getPath("userData"),"carrier-sign-ins.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 // Cove's quote lessons: field mappings, coverage choices and premiums only, encrypted like the sign-ins.
 const quoteLessons=createLessonStore({file:path.join(app.getPath("userData"),"cove-quote-lessons.json"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
@@ -167,6 +184,10 @@ for(const [channel,handler] of Object.entries({
  'pacifica:bedrock-disconnect':()=>bedrockTools.disconnect(),
  'pacifica:bedrock-tools':()=>bedrockTools.list(),
  'pacifica:bedrock-call':(_event,name,args)=>bedrockTools.call(name,args),
+ 'pacifica:apps-status':()=>appControl.status(),
+ 'pacifica:apps-tools':()=>appControl.tools(),
+ 'pacifica:apps-call':(_event,name,args)=>appControl.call(name,args),
+ 'pacifica:apps-stop':()=>appControl.stop(),
  'pacifica:page-open':(_event,url,workspaceId)=>connectedPages.open(url,workspaceId),
  'pacifica:page-bounds':(_event,value)=>connectedPages.bound(value),
  'pacifica:page-action':(_event,name)=>connectedPages.action(name),

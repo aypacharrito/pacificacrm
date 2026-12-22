@@ -29,6 +29,8 @@ public sealed class UiNode
     /// <summary>Short state words: on/off/mixed, expanded/collapsed, selected.</summary>
     public IReadOnlyList<string> State { get; init; } = Array.Empty<string>();
     public List<UiNode> Children { get; init; } = new();
+    /// <summary>What Windows calls this element (its UIA runtime id). The same element keeps it between reads; "" when unknown.</summary>
+    public string Key { get; set; } = "";
     /// <summary>The live element on the Windows side (never serialized).</summary>
     public object? Handle { get; init; }
 
@@ -38,7 +40,11 @@ public sealed class UiNode
 /// <summary>A top-level window as the model sees it.</summary>
 public sealed record WindowInfo(
     string WindowId, string App, string Title, string Process, int ProcessId, bool Focused, bool Minimized,
-    Bounds Bounds, bool Elevated, bool Blocked);
+    Bounds Bounds, bool Elevated, bool Blocked)
+{
+    /// <summary>A dialog, menu or dropdown the app opened beside its main window.</summary>
+    public bool Popup { get; init; }
+}
 
 /// <summary>A program David can launch.</summary>
 public sealed record AppInfo(string AppId, string Name, string Kind);

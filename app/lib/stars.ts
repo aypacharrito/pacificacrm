@@ -10,7 +10,7 @@
 export const starKinds = ['skill', 'tool', 'automation', 'rule'] as const;
 export type StarKind = typeof starKinds[number];
 
-export const starTools = ['browser', 'drafts', 'contacts', 'calendar', 'followups', 'settings', 'pc', 'carriers'] as const;
+export const starTools = ['browser', 'drafts', 'contacts', 'calendar', 'followups', 'settings', 'pc', 'apps', 'carriers'] as const;
 export type StarTool = typeof starTools[number];
 
 export type StarSchedule = {
@@ -57,6 +57,7 @@ export const toolStars: Record<StarTool, {name: string; summary: string}> = {
   followups: {name: 'Follow-ups', summary: 'Cove adds reminders and follow-ups it finds in your requests to the board.'},
   settings: {name: 'Pacifica settings', summary: 'Cove proposes settings and outreach-rule changes for you to confirm.'},
   pc: {name: 'This PC', summary: 'On the Windows app, Cove searches files and uses Bedrock’s tools on your computer, asking first.'},
+  apps: {name: 'Your apps', summary: 'On the Windows app, Cove works in one of your other programs at a time. It asks before using an app and before saving or sending. Ctrl+Alt+Backspace stops it.'},
   carriers: {name: 'Carrier sign-in', summary: 'Cove opens the secure carrier sign-in form. Passwords never go through chat.'},
 };
 

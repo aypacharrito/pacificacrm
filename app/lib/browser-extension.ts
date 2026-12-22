@@ -79,6 +79,9 @@ export function browserResult(result: ToolResult) {
 
 type Step = {done: true; text: string; stars?: Array<{id: string; name: string; kind: string}>} | {done: false; calls: Array<{callId: string; name: string; arguments: string}>; stars?: Array<{id: string; name: string; kind: string}>} | {error: string};
 type Item = {type: 'function_call'; call_id: string; name: string; arguments: string} | {type: 'function_call_output'; call_id: string; output: string};
+export type LoopItem = Item;
+export type LoopWords = {start: string; working: string; stopped: string; steps: Record<string, string>};
+const browserWords: LoopWords = {start: 'Looking at your tabs…', working: 'Working in your browser…', stopped: 'I stopped after many steps in your browser.', steps: stepStatus};
 export type BrowserOutcome = {text: string; did: string[]; declined: string[]; stars: Array<{id: string; name: string; kind: string}>};
 
 /**
@@ -86,16 +89,18 @@ export type BrowserOutcome = {text: string; did: string[]; declined: string[]; s
  * repeat. When the extension says an action needs David's OK, `approve` asks him; a no is reported to the model as
  * "not done". `readOnly` (scheduled automations: nobody is there to approve) declines every action.
  */
-export async function runBrowserLoop({prompt, history = [], extension, step, approve, onStatus = () => undefined, readOnly = false, session = crypto.randomUUID()}: {
+export async function runBrowserLoop({prompt, history = [], extension, step, approve, onStatus = () => undefined, readOnly = false, session = crypto.randomUUID(), words = browserWords, prepare = items => items}: {
   prompt: string; history?: Array<{role: 'user' | 'assistant'; content: string}>; extension: BrowserExtension;
   step: (payload: Record<string, unknown>) => Promise<Step>; approve: (approval: Approval) => Promise<boolean | 'always'>;
   onStatus?: (text: string) => void; readOnly?: boolean; session?: string;
+  /** What David sees while it works, and a chance to shorten what's sent back to the model ("Your apps" uses both). */
+  words?: LoopWords; prepare?: (items: LoopItem[]) => LoopItem[];
 }): Promise<BrowserOutcome> {
   const tools = await extension.tools();
   const items: Item[] = [], outcome: BrowserOutcome = {text: '', did: [], declined: [], stars: []};
   for (let round = 0; round <= BROWSER_MAX_STEPS; round++) {
-    onStatus(round ? 'Working in your browser…' : 'Looking at your tabs…');
-    const reply = await step({prompt, tools, items, history});
+    onStatus(round ? words.working : words.start);
+    const reply = await step({prompt, tools, items: prepare(items), history});
     if ('error' in reply) throw new Error(reply.error);
     if (reply.stars?.length) outcome.stars = reply.stars;
     if (reply.done) { outcome.text = reply.text; return outcome; }
@@ -104,7 +109,7 @@ export async function runBrowserLoop({prompt, history = [], extension, step, app
       let args: Record<string, unknown> = {};
       try { const parsed = JSON.parse(call.arguments || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed; } catch { /* empty args */ }
       delete args._approve;
-      onStatus(stepStatus[call.name] || 'Working in your browser…');
+      onStatus(words.steps[call.name] || words.working);
       let result: ToolResult;
       try {
         result = await extension.call(call.name, args, session);
@@ -132,6 +137,6 @@ export async function runBrowserLoop({prompt, history = [], extension, step, app
       items.push({type: 'function_call_output', call_id: call.callId, output: browserResult(result)});
     }
   }
-  outcome.text = 'I stopped after many steps in your browser. Done so far: ' + (outcome.did.join('; ') || 'nothing') + '.';
+  outcome.text = words.stopped + ' Done so far: ' + (outcome.did.join('; ') || 'nothing') + '.';
   return outcome;
 }

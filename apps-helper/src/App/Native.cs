@@ -82,13 +82,15 @@ internal static partial class Native
     /// Types text as Unicode characters (no Shift, so a lost key-up can't leave capitals on), a few at a time with a
     /// short pause so apps that read input slowly (Windows 11 Notepad) don't drop any. Newlines become Enter.
     /// </summary>
-    public static void TypeText(string text)
+    /// <param name="text">The text.</param>
+    /// <param name="plainEnter">Newlines as Enter. Otherwise Shift+Enter: in chat apps a bare Enter sends the message.</param>
+    public static void TypeText(string text, bool plainEnter)
     {
         var batch = new List<INPUT>();
         void Flush() { if (batch.Count == 0) return; Send(batch.ToArray()); batch.Clear(); Thread.Sleep(12); }
         foreach (var ch in text.Replace("\r\n", "\n").Replace('\r', '\n'))
         {
-            if (ch == '\n') { Flush(); PressKey(0x0D); Thread.Sleep(12); continue; }
+            if (ch == '\n') { Flush(); if (plainEnter) PressKey(0x0D); else PressKey(0x0D, 0x10); Thread.Sleep(12); continue; }
             batch.Add(Key(0, ch, KEYEVENTF_UNICODE));
             batch.Add(Key(0, ch, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
             if (batch.Count >= 8) Flush();
@@ -118,6 +120,27 @@ internal static partial class Native
             if ((GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0) return true;
             if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
             if (GetWindowTextLength(hwnd) == 0) return true;
+            list.Add(hwnd);
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    private static readonly HashSet<string> NotApps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "tooltips_class32", "SysShadow", "IME", "MSCTFIME UI", "Default IME", "WorkerW", "Progman", "Shell_TrayWnd",
+    };
+
+    /// <summary>Dialogs, menus and dropdowns: visible windows an app owns or opens beside its main window.</summary>
+    public static List<IntPtr> PopupWindows(ICollection<IntPtr> top)
+    {
+        var list = new List<IntPtr>();
+        EnumWindows((hwnd, _) =>
+        {
+            if (top.Contains(hwnd) || !IsWindowVisible(hwnd) || NotApps.Contains(ClassName(hwnd))) return true;
+            if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
+            var bounds = WindowBounds(hwnd);
+            if (bounds.Width < 24 || bounds.Height < 16) return true;
             list.Add(hwnd);
             return true;
         }, IntPtr.Zero);
@@ -168,7 +191,7 @@ internal static partial class Native
     {
         var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (process == IntPtr.Zero) return !SelfElevated.Value;
-        try { return TokenIsElevated(process) ?? !SelfElevated.Value; }
+        try { return !SelfElevated.Value && (TokenIsElevated(process) ?? true); }
         finally { CloseHandle(process); }
     }
 

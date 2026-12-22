@@ -106,6 +106,8 @@ function codePage() {
   return [...document.querySelectorAll('input')].filter(shown).some(input => !secrets.has(input) &&
     (/one-time-code/.test(input.autocomplete) || CODE.test(describe(input) + ' ' + (input.labels?.[0]?.textContent || ''))));
 }
+const LOCKED = /\b(?:account|user\s*(?:id|name)?|profile|access)\s+(?:has\s+been|is|was)\s+(?:temporarily\s+|currently\s+)?(?:locked|blocked|suspended|disabled)\b|too\s+many\s+(?:failed\s+|unsuccessful\s+|consecutive\s+)?(?:log\s*-?\s*in|sign\s*-?\s*in|password)?\s*attempts/i;
+const lockedOut = () => LOCKED.test((document.body?.innerText || '').slice(0, 6000));
 function visible(element) {
   if (!element || element.disabled || element.getAttribute('aria-disabled') === 'true') return false;
   const box = element.getBoundingClientRect();
@@ -132,6 +134,7 @@ async function signIn(login) {
     // Let the portal's own scripts finish drawing the form; some clear fields while they start.
     await pause(350);
     let {user, password} = fields();
+    if (lockedOut()) return blocked('locked');
     if (captcha()) return blocked('captcha');
     if (codePage() && !password) return blocked('code');
     const ours = [];
@@ -158,6 +161,7 @@ async function signIn(login) {
 // A home page with only a "Log in" link: open the sign-in page (asked by Pacifica once per tab).
 function openLogin() {
   if (fields().password) return false;
+  if (lockedOut()) { blocked('locked'); return false; }
   const link = [...document.querySelectorAll(BUTTONS)].filter(visible).find(element => OPEN_LOGIN.test(LABEL(element)));
   if (!link) return false;
   ipcRenderer.send('pacifica:carrier-login', {type:'auto', step:'open'});

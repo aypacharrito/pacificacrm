@@ -14,7 +14,7 @@ public static class Safety
         @"sign(?! ?(in|up|out|on)\b)( and submit)?|e-?sign|issue( the)? policy|finali[sz]e|book( now)?|schedule( it)?|" +
         @"apply( now)?|i agree|agree|accept|authori[sz]e|delete|remove|cancel( my| the)? (policy|account|subscription)|" +
         @"transfer|enroll|activate|publish|post|save( as| all)?|overwrite|replace( all)?|print|don'?t save|" +
-        @"close without saving|uninstall|format|empty recycle bin|restore|reset|factory reset|install|" +
+        @"close without saving|uninstall|format|empty recycle bin|restore|reset|factory reset|install|allow|approve|run anyway|" +
         @"enviar|pagar|comprar|firmar|guardar|eliminar|borrar|aceptar|confirmar|imprimir|publicar)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -44,6 +44,10 @@ public static class Safety
     {
         "Credential Dialog Xaml Host", "CredentialDialog", "Windows.UI.Core.CoreWindow#LockApp",
     };
+
+    // A file that runs when it's opened. Opening one starts a program, so it counts as a commit.
+    private static readonly Regex Runs = new(@"\.(exe|msi|msix|bat|cmd|com|ps1|vbs|vbe|js|jse|wsf|hta|scr|reg|lnk|jar)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    public static bool IsProgramFile(string? text) => !string.IsNullOrWhiteSpace(text) && Runs.IsMatch(text.Trim());
 
     public static bool IsCommitText(string? text) => !string.IsNullOrWhiteSpace(text) && Commit.IsMatch(text);
     public static bool IsSensitiveText(string? text) => !string.IsNullOrWhiteSpace(text) && Sensitive.IsMatch(text);

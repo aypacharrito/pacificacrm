@@ -32,6 +32,7 @@
       "bedrock-setup.mjs",
       "local-files.mjs",
       "bedrock-tools.mjs",
+      "app-control.mjs",
       "cove.mjs",
       "cove.html",
       "cove.js",
@@ -55,7 +56,8 @@
     "extraResources": [
       {"from":"local-writing.py","to":"local-writing.py"},
       {"from":"../public/downloads/pacifica-cove.py","to":"pacifica-cove.py"},
-      {"from":"vendor/Get-Bedrock.exe","to":"Get-Bedrock.exe"}
+      {"from":"vendor/Get-Bedrock.exe","to":"Get-Bedrock.exe"},
+      {"from":"vendor/pacifica-apps.exe","to":"pacifica-apps.exe"}
     ],
     "directories": {
       "output": "dist"

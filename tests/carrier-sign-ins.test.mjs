@@ -138,6 +138,37 @@ test('a saved sign-in is pressed once per step; a sign-in form that comes back m
   assert.ok(vault.available());
 });
 
+test('a refused password is never tried again after a restart, until the owner signs in', () => {
+  const file = tempFile();
+  const vault = createSignInVault({file, crypto:fakeCrypto()});
+  vault.set('k', {username:'a', password:'old'});
+  vault.refuse('k');
+  assert.equal(createSignInVault({file, crypto:fakeCrypto()}).refused('k'), true);
+  vault.set('k', {username:'a', password:'new'});
+  assert.equal(createSignInVault({file, crypto:fakeCrypto()}).refused('k'), false);
+
+  const {views, tabs, vault:used} = harness();
+  tabs.select('mercury', 'agency/member-a');
+  const view = views[0];
+  const pressed = () => { tabs.login(from(view), {type:'form', user:true, password:true}); return view.webContents.sent.at(-1)[1].submit; };
+  tabs.login(from(view), {type:'submit', username:'a', password:'one'});
+  assert.equal(pressed(), true);
+  // The carrier says the account is locked: no more tries, and wandering around the site doesn't change that.
+  tabs.login(from(view), {type:'blocked', reason:'locked'});
+  assert.match(tabs.state().notice, /locked/);
+  tabs.login(from(view), {type:'auto', step:'user'});
+  tabs.login(from(view), {type:'page'});
+  assert.equal(pressed(), false);
+  // The owner unlocks it and signs in himself with the same password.
+  tabs.login(from(view), {type:'submit', username:'a', password:'one'});
+  assert.equal(pressed(), false, 'not before he is in');
+  tabs.login(from(view), {type:'submit', username:'a', password:'one'});
+  tabs.login(from(view), {type:'page'});
+  tabs.login(from(view), {type:'form', user:false, password:true});
+  assert.equal(view.webContents.sent.at(-1)[1].submit, true);
+  assert.ok(used.available());
+});
+
 test('a CAPTCHA or verification code is handed back to the owner', () => {
   const {views, tabs} = harness();
   tabs.select('mercury', 'agency/member-a');
@@ -200,6 +231,14 @@ test('the next launch opens remembered carriers before the workspace loads; unus
   first.tabs.bounds('mercury', {visible:true, bounds:{x:0, y:0, width:400, height:300}});
   first.tabs.keepWarm(Date.now() + 60 * 60 * 1000);
   assert.equal(warmed.webContents.reloads, 1, 'a tab the owner used is never reloaded');
+});
+
+test('the carrier page is read for a locked account', () => {
+  const source = fs.readFileSync(new URL('../desktop/carrier-preload.cjs', import.meta.url), 'utf8');
+  const locked = new RegExp(source.match(/^const LOCKED = \/(.+)\/i;$/m)[1], 'i');
+  for (const text of ['Your account has been blocked after multiple consecutive login attempts', 'This account is temporarily locked.', 'Too many failed login attempts', 'User ID has been suspended'])
+    assert.equal(locked.test(text), true, text);
+  for (const text of ['Is your account locked?', 'Sign in to your account', 'Your policy was cancelled', 'Unlock my account']) assert.equal(locked.test(text), false, text);
 });
 
 test('startup repairs old routes, leaves Alta for an explicit click and never reuses a gateway password',()=>{
