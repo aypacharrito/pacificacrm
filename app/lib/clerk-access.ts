@@ -7,9 +7,10 @@ import { getStripe } from "./stripe";
 import {getPlatformFeatures} from "./platform-feature-store";
 import {cachedClerkUser,cachedPaidSubscription} from "./identity-cache";
 
+export const insuranceBusinessEmail="davidscarinsurance@gmail.com";
 export const PACIFICA_ADMIN_EMAILS=new Set([
   "pacificalegalinsurance@gmail.com",
-  "davidscarinsurance@gmail.com",
+  insuranceBusinessEmail,
   ...(process.env.PACIFICA_ADMIN_EMAILS||"").split(",").map(email=>email.trim().toLowerCase()).filter(Boolean),
 ]);
 const primaryOwnerEmail="pacificalegalinsurance@gmail.com";

@@ -5,7 +5,53 @@ import {createRoot} from 'react-dom/client';
 import {scenesFor,messageLimit} from '../../app/lib/vyra-video.ts';
 import FacebookDesk from '../../app/components/FacebookDesk.tsx';
 import Vyra from '../../app/components/InstagramWorkspace.tsx';
+import InboundDesk from '../../app/components/InboundDesk.tsx';
 import {insuranceBanks,variants,readPlan} from '../../app/lib/vyra-batch.ts';
+test('Inbound desk review keeps budget blank, never launches on validation and respects a canceled confirmation',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),saved=globalThis.fetch,oldConfirm=window.confirm;
+ const old=globalThis.IS_REACT_ACT_ENVIRONMENT;
+ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const writes=[];
+ const click=async text=>{const node=[...host.querySelectorAll('button')].find(b=>b.textContent===text);assert.ok(node,text);await act(async()=>node.click());};
+ async function enter(label,value){
+  const el=[...host.querySelectorAll('label')].find(n=>n.textContent.startsWith(label))?.querySelector('input,select');
+  assert.ok(el,label);
+  await act(async()=>{
+   if(el.type==='checkbox'){el.click();return;}
+   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,value);
+   el.dispatchEvent(new window.Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
+  });
+ }
+ globalThis.fetch=async(url,init={})=>{
+  assert.equal(url,'/api/vyra/inbound');
+  if(!init.method)return Response.json({name:'Test Insurance',license:'1234567',phone:'+18005550101',url:'https://example.test',line:{route:'outside'}});
+  const body=JSON.parse(init.body);writes.push(body);
+  if(body.action==='validate')return Response.json({plan:body.plan,name:'Test Ad',ticket:'review',location:'Los Angeles',expires:Date.now()+600000});
+  return Response.json({receipt:{stage:'submitted',name:'Test Ad',id:'12345678'}});
+ };
+ try{
+  await act(async()=>root.render(React.createElement(InboundDesk,{active:true,insurance:true,show:()=>{},open:()=>{},compose:()=>{}})));
+  assert.equal(host.querySelector('input[inputmode=decimal]').value,'');
+  await enter('Google Ads customer ID','1234567890');await enter('Service area','Los Angeles');
+  await click('Mon');await enter('From','09:00');await enter('Until','17:00');await enter('First day','2099-02-02');
+  await enter('Seven-day','87');await enter('Max per click','2');await enter('I tested');await enter('I verified');
+  await click('Validate without launching');
+  assert.deepEqual(writes.map(x=>x.action),['validate']);
+  assert.match(host.textContent,/Google validation passed/);
+  await click('Approve and launch paid campaign');
+  assert.equal(writes.length,1);
+  await enter('Type LAUNCH','LAUNCH 7890 $87.00');
+  window.confirm=()=>false;await click('Approve and launch paid campaign');
+  assert.equal(writes.length,1);
+  window.confirm=()=>true;await click('Approve and launch paid campaign');
+  assert.deepEqual(writes[1],{action:'launch',ticket:'review',confirmation:'LAUNCH 7890 $87.00',confirmPaidLaunch:true});
+  assert.match(host.textContent,/Submitted to Google/);
+ }finally{
+  await act(async()=>root.unmount());
+  globalThis.fetch=saved;window.confirm=oldConfirm;globalThis.IS_REACT_ACT_ENVIRONMENT=old;
+ }
+});
+
 test('unique controlled trials preserve selections and reject unsafe plan sizes',()=>{
  const {rows,counts}=variants(insuranceBanks);
  assert.deepEqual(counts,[10,10,10]);
@@ -42,6 +88,10 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   onState:()=>()=>{},close:async()=>{closes++},bounds:async()=>true
  }};
  globalThis.fetch=async(url,init={})=>{
+  if(url==='/api/vyra/inbound'){
+   assert.equal(init.method??'GET','GET');
+   return Response.json({name:'Test Insurance',license:'1234567',phone:'+18005550101',url:'https://example.test',line:{route:'outside'}});
+  }
   if(url==='/api/google-ads/connect')return Response.json({ready:true,saved:true,email:'ad@example.test',endings:['7890']});
   if(url==='/api/instagram/reels')return Response.json({account:null,ready:false,storage:false,items:[]});
   assert.equal(url,'/api/ai/studio?area=marketing');
@@ -115,6 +165,19 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   assert.equal(opened.at(-1).url,'https://ads.google.com/');
   await click('Back to Vyra');
   assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Google Ads');
+  const inbound=async seq=>act(async()=>root.render(React.createElement(Vyra,{key:'member-1',scope:'member-1',workspaceId:'w',owner:false,insurance:true,brief:'Inbound calls '+seq})));
+  await inbound(1);
+  assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Inbound calls');
+  assert.match(host.textContent,/outside the workspace phone system/);
+  assert.match(host.textContent,/\(800\) 555-0101/);
+  const validate=[...host.querySelectorAll('button')].find(b=>b.textContent==='Validate without launching');
+  assert.ok(validate.disabled);
+  assert.doesNotMatch(host.textContent,/Approve and launch paid campaign/);
+  assert.equal(host.querySelector('input[inputmode=decimal]').value,'');
+  await click('Check Google connection');
+  await inbound(2);
+  assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Inbound calls');
+  assert.ok(validate.disabled);
   await click('Marketing Studio');
   assert.equal(host.querySelector('[aria-label="Marketing copy"]').value,'Keep campaign');
   await click('Reels');assert.equal(editor().value,'Keep this caption');

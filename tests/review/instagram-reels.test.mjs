@@ -16,6 +16,13 @@ test('Cove distinguishes the social sites from publishing and ad requests',()=>{
  for(const ask of ['Post a TikTok','send this clip to TikTok','upload my video to TikTok'])assert.equal(openTabIntent(ask,tabs),'vyra');
  assert.equal(openTabIntent('Open Facebook ads',tabs),'vyra');
  assert.equal(openTabIntent('Open Google Ads',tabs),'vyra');
+ for(const phrase of ['Start inbound ads','Cove, start an inbound campaign for David’s Insurance. Focus on people shopping for auto insurance.','Get inbound calls up and running','Please launch a call ad','Open inbound calls']){
+  assert.equal(openTabIntent(phrase,tabs),'vyra',phrase);
+ }
+ for(const phrase of ['Do not start inbound ads','Start calling my leads','Stop inbound ads','How many inbound calls yesterday?']){
+  assert.equal(openTabIntent(phrase,tabs),null,phrase);
+ }
+ assert.equal(openTabIntent('Start inbound ads',[]),null);
  assert.equal(openTabIntent('Check my Google Ads access',tabs),'vyra');
  assert.equal(openTabIntent('Open Instagram',tabs),'Instagram');
  assert.equal(openTabIntent('Open TikTok',tabs),'TikTok');

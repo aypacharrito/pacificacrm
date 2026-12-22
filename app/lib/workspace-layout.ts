@@ -152,8 +152,15 @@ export function findTab(target:unknown, tabs:SidebarTab[]):string|null {
   return app ? app.id : null;
 }
 
-/** "Open Reports", "go to my Instagram", "show me the calendar tab": opened right away, without asking the AI. */
+export function inboundAdIntent(request:string) {
+  const normalized = words(request).replace(/^(?:hey |ok )?cove /, '');
+  // This command opens a review screen only. Never dispatch to outbound calling.
+  return /^(?:(?:please|can you|could you|let s|i want to|we need to) )*(?:open|start|launch|run|prepare|draft|create|set up|get|show)(?: (?:my|the|an|a|our))? (?:inbound (?:call )?(?:calls?|ads?|campaigns?|advertising)|(?:facebook |google |instagram )?call ads?)(?: (?:for|on|with|using|at|up|going|now|please|in|and|to|focus|make|build|set|target|from|show)\b.*)?$/.test(normalized);
+}
+
+/** Open a named tab directly, without asking the AI. */
 export function openTabIntent(request:string, tabs:SidebarTab[]):string|null {
+  if(inboundAdIntent(request)&&tabs.some(tab=>tab.id==='vyra'))return 'vyra';
   const value = words(request).replace(/^(?:hey |ok )?cove /, '').replace(/ (?:please|for me|now|real quick)$/, '');
   if(/^(?:(?:please|can you|could you) )*(?:post|publish|prepare|create|make|edit|upload|send) (?:a |my |this )?(?:trial (?:reels?|rules?)|tik ?tok(?: (?:video|draft|clip))?|(?:video|clip) (?:to|on) (?:my )?tik ?tok)$/.test(value))return 'vyra';
   if(/^(?:please )?(?:open|connect|show|check) (?:my )?google ads(?: access)?$/.test(value)&&tabs.some(tab=>tab.id==='vyra'))return 'vyra';

@@ -9,12 +9,12 @@ import {workspaceRedis} from './workspace-redis';
 const scope = 'https://www.googleapis.com/auth/adwords';
 const endpoint = 'https://googleads.googleapis.com/v25/customers:listAccessibleCustomers';
 const keyFor = (o: Owner) => 'pacifica:google-ads:v1:{' + createHash('sha256').update(JSON.stringify([o.workspace, o.member])).digest('hex') + '}';
-type Pending = {flow: Flow; email: string; state: string};
-type Access = {credentials: Credentials; email: string};
+type Pending = {flow: Flow; email: string; state: string; campaigns?: boolean};
+type Access = {credentials: Credentials; email: string; consentId?: string};
 const ready = (origin: string) => isConnectedConfigured() && origin === oauthOrigin('google');
 const replace = "if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]) return 1";
 
-export async function startGoogleAds(owner: Owner, origin: string, email: string) {
+export async function startGoogleAds(owner: Owner, origin: string, email: string, campaigns = false) {
   const {sessionId} = await auth();
   if (!sessionId || !ready(origin) || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw Error();
   const key = keyFor(owner) + ':pending';
@@ -22,7 +22,7 @@ export async function startGoogleAds(owner: Owner, origin: string, email: string
   const state = 'ads.' + randomBytes(32).toString('base64url');
   const url = new URL(authorizationUrl(flow, state, email));
   url.searchParams.set('scope', 'openid email ' + scope);
-  if (await workspaceRedis(['SET', key, seal({flow, email: email.toLowerCase(), state}, key), 'EX', 600]) !== 'OK') throw Error();
+  if (await workspaceRedis(['SET', key, seal({flow, email: email.toLowerCase(), state, campaigns}, key), 'EX', 600]) !== 'OK') throw Error();
   return url.href;
 }
 
@@ -54,7 +54,7 @@ export async function googleAdsCallback(url: URL) {
     if (identity.email.toLowerCase() !== email) return adsReturn('wrong-account');
     if (!credentials.scopes.includes(scope)) return adsReturn('declined');
     const save = "if redis.call('GET',KEYS[1])~=ARGV[1] then return 0 end redis.call('SET',KEYS[2],ARGV[2]) redis.call('DEL',KEYS[1]) return 1";
-    const value = seal({email, credentials}, key);
+    const value = seal({email, credentials, ...(saved.campaigns ? {consentId: randomBytes(24).toString('hex')} : {})}, key);
     if (await workspaceRedis(['EVAL', save, 2, pending, key, claim, value]) !== 1) return adsReturn('failed');
     return adsReturn('authorized');
   } catch { return adsReturn('failed'); }
@@ -72,7 +72,7 @@ export async function googleAdsStatus(owner: Owner, origin: string) {
   if (raw === null) return {ready: true, saved: false};
   if (typeof raw !== 'string') throw Error();
   const saved = unseal<Access>(raw, key);
-  const base = {ready: true, saved: true, email: saved.email};
+  const base = {ready: true, saved: true, email: saved.email, ...(saved.consentId ? {campaigns: true} : {})};
   try {
     const credentials = await freshCredentials({provider: 'google', credentials: saved.credentials});
     if (!credentials.access || !credentials.scopes.includes(scope)) return {...base, issue: 'reconnect'};
@@ -81,7 +81,7 @@ export async function googleAdsStatus(owner: Owner, origin: string) {
       current = seal({...saved, credentials}, key);
       if (await workspaceRedis(['EVAL', replace, 1, key, raw, current]) !== 1) return {ready: true, issue: 'unavailable'};
     }
-    // Google's scope is management-capable. Limit this integration to one fixed read.
+    // Account discovery stays read-only, even for campaign-enabled grants.
     const response = await providerFetch(endpoint, {headers: {Authorization: 'Bearer ' + credentials.access}});
     if (await workspaceRedis(['GET', key]) !== current) return {ready: true, issue: 'unavailable'};
     if (response.status === 401) return {...base, issue: 'reconnect'};
@@ -99,4 +99,34 @@ export async function googleAdsStatus(owner: Owner, origin: string) {
   } catch (e) {
     return {...base, issue: e instanceof ConnectedError && e.status === 401 ? 'reconnect' : 'unavailable'};
   }
+}
+
+// Existing list-only grants have no consentId and cannot be upgraded silently.
+export async function campaignAccess(owner: Owner, origin: string, email: string, customer: string) {
+  if (!ready(origin) || owner.workspace !== owner.member || !/^\d{10}$/.test(customer)) return null;
+  const key = keyFor(owner);
+  const raw = await workspaceRedis(['GET', key]);
+  if (typeof raw !== 'string') return null;
+  const access = unseal<Access>(raw, key);
+  if (!access.consentId || access.email !== email) return null;
+  const credentials = await freshCredentials({provider: 'google', credentials: access.credentials});
+  if (!credentials.access || !credentials.scopes.includes(scope)) return null;
+  let current = raw;
+  if (credentials !== access.credentials) {
+    current = seal({...access, credentials}, key);
+    if (await workspaceRedis(['EVAL', replace, 1, key, raw, current]) !== 1) return null;
+  }
+  const headers = {Authorization: 'Bearer ' + credentials.access, 'Content-Type': 'application/json'};
+  const response = await providerFetch(endpoint, {headers});
+  if (!response.ok) return null;
+  const list = (await response.json()).resourceNames;
+  if (!Array.isArray(list) || !list.includes('customers/' + customer)) return null;
+  return {
+    consentId: access.consentId,
+    async post(action: 'search' | 'mutate', body: object) {
+      if (await workspaceRedis(['GET', key]) !== current) throw Error();
+      return providerFetch('https://googleads.googleapis.com/v25/customers/' + customer + '/googleAds:' + action,
+        {method: 'POST', headers, body: JSON.stringify(body)});
+    },
+  };
 }
