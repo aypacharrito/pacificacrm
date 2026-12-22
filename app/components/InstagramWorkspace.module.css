@@ -46,7 +46,7 @@
 .page .segment{width:fit-content;max-width:100%;display:flex;gap:2px;padding:3px;background:var(--a-fill);border-radius:12px;margin:0}
 .page fieldset>.segment{margin-top:16px}
 .page .segment button{margin:0;flex:1 1 auto;background:transparent!important;color:var(--a-label)!important;font-size:13px!important;border-radius:9px!important;min-height:31px;padding:6px 16px!important}
-.page .segment button[aria-pressed=true]{background:var(--a-glass)!important;box-shadow:0 1px 4px #0002!important}
+.page .segment button[aria-pressed=true]{background:var(--a-select)!important;box-shadow:0 1px 4px #0002!important}
 .page video{max-width:100%;max-height:380px;border-radius:var(--a-radius)}
 .page ul{padding-left:18px;color:var(--a-label-2);font-size:13px;line-height:1.65}
 .page [role=status],.frame [role=alert]{color:var(--a-label);font-size:14px}
