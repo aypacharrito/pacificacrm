@@ -191,7 +191,7 @@ internal static partial class Native
     {
         var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (process == IntPtr.Zero) return !SelfElevated.Value;
-        try { return TokenIsElevated(process) ?? !SelfElevated.Value; }
+        try { return !SelfElevated.Value && (TokenIsElevated(process) ?? true); }
         finally { CloseHandle(process); }
     }
 

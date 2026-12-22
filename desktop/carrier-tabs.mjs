@@ -85,6 +85,7 @@ const PENDING_USER_MS = 10 * 60 * 1000;
 export const AUTO_RETRY_MS = 5 * 60 * 1000;
 const BLOCKED = {
   captcha:name => name + ' wants you to confirm you’re not a robot. Finish that and press Sign in.',
+  locked:name => name + ' says your account is locked. Pacifica won’t try to sign in again. Unlock it with ' + name + ', then sign in once yourself.',
   code:name => name + ' sent a verification code. Enter it to finish signing in.',
 };
 export function createCarrierTabs({getWindow, WebContentsView, session, onState, vault = null, preload = undefined, autoSignIn = true, memory = null, lessons = null,
@@ -447,14 +448,16 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     // WebFrameMain wrappers aren't guaranteed to be the same object, so check for the top frame itself.
     if (!frame || frame.parent || !carrierDestination(tab.carrier, frame.url) || !carrierDestination(tab.carrier, wc.getURL())) return;
     const now = Date.now();
+    const refused = () => tab.autoFailed || vault.refused?.(tab.hash) === true;
     const recent = step => now - (tab.auto[step] || 0) < AUTO_RETRY_MS;
     if (payload.type === 'form') {
       const saved = vault.get(tab.hash);
       if (!saved) return;
       const step = payload.password ? 'password' : 'user';
-      const submit = autoSignIn && !tab.autoFailed && !recent(step);
+      const submit = autoSignIn && !refused() && !recent(step);
       if (!submit && step === 'password' && recent('password') && !tab.autoFailed) {
         tab.autoFailed = true;
+        vault.refuse?.(tab.hash);
         tab.notice = 'The saved ' + tab.carrier.name + ' password didn’t work. Sign in once yourself and Pacifica will save the new one.';
         if (current() === tab) publish();
       }
@@ -463,9 +466,11 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     }
     if (payload.type === 'page') {
       // Past the sign-in pages: the next sign-out or time-out may sign in again.
-      if (recent('password') || recent('user')) { tab.autoFailed = false; if (tab.notice.startsWith('Signing in')) { tab.notice = ''; if (current() === tab) publish(); } }
+      // After a refused password, only the owner signing in himself turns automatic sign-in back on.
+      if (tab.ownerTriedAt && now - tab.ownerTriedAt < AUTO_RETRY_MS) { tab.ownerTriedAt = 0; tab.autoFailed = false; vault.refuse?.(tab.hash, false); }
+      if (recent('password') || recent('user')) { if (tab.notice.startsWith('Signing in')) { tab.notice = ''; if (current() === tab) publish(); } }
       // A home page without a sign-in form: press its "Log in" link once, so the portal opens on the sign-in page.
-      if (autoSignIn && !tab.autoFailed && vault.get(tab.hash) && !recent('open')) wc.send('pacifica:carrier-open-login');
+      if (autoSignIn && !refused() && vault.get(tab.hash) && !recent('open')) wc.send('pacifica:carrier-open-login');
       return;
     }
     if (payload.type === 'auto') {
@@ -477,6 +482,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (payload.type === 'blocked') {
       const text = BLOCKED[payload.reason];
       if (!text) return;
+      if (payload.reason === 'locked') { tab.autoFailed = true; tab.ownerTriedAt = 0; vault.refuse?.(tab.hash); }
       tab.notice = text(tab.carrier.name);
       if (current() === tab) publish();
       return;
@@ -491,7 +497,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const username = typed.username || (tab.pendingUser && Date.now() - tab.pendingUser.at < PENDING_USER_MS ? tab.pendingUser.username : '');
     if (!username) return;
     const saved = vault.get(tab.hash);
-    if (saved && saved.username === username && saved.password === typed.password) return;
+    if (saved && saved.username === username && saved.password === typed.password) { if (refused()) tab.ownerTriedAt = now; return; }
     // Saved without asking: signing in once inside Pacifica is the owner's whole step.
     try { vault.set(tab.hash, {username, password:typed.password}); tab.error = ''; tab.autoFailed = false; tab.auto = {}; tab.notice = (saved ? 'Updated' : 'Saved') + ' your ' + tab.carrier.name + ' sign-in on this computer.'; }
     catch (error) { tab.error = error instanceof Error ? error.message : 'Could not save this sign-in.'; }

@@ -19,8 +19,8 @@ export function createSignInVault({file, crypto}) {
     if (data) return data;
     try {
       const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-      data = {logins: value?.logins && typeof value.logins === 'object' ? value.logins : {}};
-    } catch { data = {logins:{}}; }
+      data = {logins: value?.logins && typeof value.logins === 'object' ? value.logins : {}, refused: value?.refused && typeof value.refused === 'object' ? value.refused : {}};
+    } catch { data = {logins:{}, refused:{}}; }
     return data;
   }
   function write() {
@@ -40,8 +40,17 @@ export function createSignInVault({file, crypto}) {
     if (!value?.username || !value.password) throw Error('Enter a username and password first.');
     if (!available()) throw Error('This computer can’t encrypt saved passwords.');
     load().logins[key] = Buffer.from(crypto.encrypt(JSON.stringify(value))).toString('base64');
+    delete data.refused[key];
     write();
   }
-  function remove(key) { if (load().logins[key]) { delete data.logins[key]; write(); } }
-  return {available, get, set, remove};
+  function remove(key) { if (load().logins[key]) { delete data.logins[key]; delete data.refused[key]; write(); } }
+  // The carrier turned this saved password down (or locked the account). Remembered across restarts, so opening
+  // Pacifica again never tries it again; a new password, or the owner signing in himself, clears it.
+  const refused = key => load().refused[key] === true;
+  function refuse(key, value = true) {
+    if (refused(key) === value) return;
+    if (value) load().refused[key] = true; else delete load().refused[key];
+    try { write(); } catch { /* still remembered until Pacifica closes */ }
+  }
+  return {available, get, set, remove, refused, refuse};
 }
