@@ -10,6 +10,23 @@ const paths:Record<string, ReactNode> = {
   check:<path d="m5 12 4 4L19 6"/>,
   more:<g fill="currentColor" stroke="none"><circle cx="4" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="20" cy="12" r="1.7"/></g>,
   plus: <path d="M12 5v14M5 12h14"/>,
+  forward:<path d="m9 4 8 8-8 8"/>,
+  external:<path d="M8 6h10v10M18 6 6 18"/>,
+  arrowRight:<path d="M4 12h16m-7-7 7 7-7 7"/>,
+  arrowDown:<path d="M12 4v16m-7-7 7 7 7-7"/>,
+  refresh:<><path d="M20 11a8 8 0 1 0-1.2 5.2"/><path d="M20 4.5V11h-6.5"/></>,
+  backspace:<><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7Z"/><path d="m11.5 9.5 5 5M16.5 9.5l-5 5"/></>,
+  clip:<path d="m20 11.5-8.2 8.2a5.2 5.2 0 0 1-7.4-7.4l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.5 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/>,
+  smile:<><circle cx="12" cy="12" r="9"/><path d="M8.5 14.2a4.2 4.2 0 0 0 7 0"/><path d="M9 9.5v.1M15 9.5v.1" strokeWidth="2.4"/></>,
+  help:<><path d="M8.2 8.4A3.9 3.9 0 0 1 12 5.2c2.2 0 3.9 1.4 3.9 3.5 0 2.8-3.9 3.1-3.9 6"/><path d="M12 19v.1" strokeWidth="2.6"/></>,
+  image:<><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3.5 3.500L16 13l5 5"/></>,
+  file:<><path d="M6 3h8l5 5v13H6Z"/><path d="M14 3v5h5"/></>,
+  activity:<path d="M2 12h4l3-8 5 16 3-8h5"/>,
+  empty:<circle cx="12" cy="12" r="8"/>,
+  rows:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 12h18"/></>,
+  columns:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></>,
+  sun:<><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.900l1.4 1.400M17.7 17.700l1.4 1.400M2 12h2M20 12h2M4.9 19.100l1.4-1.400M17.7 6.300l1.4-1.4"/></>,
+  moon:<path d="M20 14.500A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.500Z"/>,
   chevron: <path d="m9 5 7 7-7 7"/>,
   edit: <><path d="m4 17-.5 3.5L7 20l12-12-3-3Z"/><path d="m14 7 3 3"/></>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
@@ -34,6 +51,7 @@ const paths:Record<string, ReactNode> = {
   bell:<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
   shield:<><path d="M12 3 4.5 6v5.2c0 4.7 3.1 8 7.5 9.8 4.4-1.8 7.5-5.1 7.5-9.8V6Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></>,
   star:<path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/>,
+  starFill:<path fill="currentColor" d="m12 3.2 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/>,
   window:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><circle cx="6.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="9" cy="6.5" r=".6" fill="currentColor"/></>,
   bolt:<path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12Z"/>,
   spark:<><path d="m12 3 1.4 4.2L18 9l-4.6 1.8L12 15l-1.4-4.2L6 9l4.6-1.8Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></>,
@@ -42,6 +60,7 @@ const paths:Record<string, ReactNode> = {
   camera:<><path d="M4 7h4l1.5-2h5L16 7h4v12H4Z"/><circle cx="12" cy="13" r="3.5"/></>,
 };
 
-export default function Icon({name}: {name:string}) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+/** The one icon set for the app. Use it instead of typed characters such as × or ↗, which change shape with the font. */
+export default function Icon({name, size = 20, inline = false}: {name:string; size?:number; inline?:boolean}) {
+  return <svg aria-hidden="true" className={inline ? "icon-inline" : undefined} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }

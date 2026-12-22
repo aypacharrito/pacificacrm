@@ -1,4 +1,5 @@
 "use client";
+import Icon from './Icon';
 import {useState} from 'react';
 import type {MessageLead} from './MessagesCenter';
 import {pendingReplyReview} from '../lib/reply-interest';
@@ -16,5 +17,5 @@ export default function ReplyInterestPrompt({lead,messages,channel,onPatch}:{lea
    setDismissed(id!);
   }catch(e){setError(e instanceof Error?e.message:'Could not save. Try again.')}finally{setSaving(false)}
  }
- return <aside className="reply-interest-prompt" role="region" aria-label="Review reply"><div><b>Is this person interested?</b><small>Yes pauses AI follow-ups for this contact.</small>{error&&<span role="alert">{error}</span>}</div><button disabled={saving} onClick={()=>void decide(true)}>{saving?'Saving…':'Yes, interested'}</button><button disabled={saving} onClick={()=>void decide(false)}>Not yet</button><button aria-label="Review this reply later" disabled={saving} onClick={()=>setDismissed(id)}>×</button></aside>;
+ return <aside className="reply-interest-prompt" role="region" aria-label="Review reply"><div><b>Is this person interested?</b><small>Yes pauses AI follow-ups for this contact.</small>{error&&<span role="alert">{error}</span>}</div><button disabled={saving} onClick={()=>void decide(true)}>{saving?'Saving…':'Yes, interested'}</button><button disabled={saving} onClick={()=>void decide(false)}>Not yet</button><button aria-label="Review this reply later" disabled={saving} onClick={()=>setDismissed(id)}><Icon name="close" size={18}/></button></aside>;
 }

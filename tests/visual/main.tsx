@@ -37,6 +37,13 @@ import '../../app/workspace-shell.css';
 import '../../app/workspace-content.css';
 import '../../app/apple-finish.css';
 import '../../app/liquid-glass.css';
+import '../../app/detail-polish.css';
+import '../../app/client-cases.css';
+import '../../app/finance.css';
+import '../../app/view-skeleton.css';
+import '../../app/public-site.css';
+import '../../app/pro-finish.css';
+import '../../app/motion.css';
 
 // Review harness only: synthetic records, isolated browser storage, no real API,
 // authentication, calling, messages, AI billing, or production mutations.

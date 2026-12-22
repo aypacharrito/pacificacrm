@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import { useEffect, useRef } from "react";
 import { isCallDigit, isTypingTarget, keypadCharFromKey } from "../lib/call-digits";
 
@@ -101,6 +102,6 @@ export default function DialerKeypad(props: Props) {
     <p id="keypad-feedback" className={`keypad-feedback ${props.feedback.error ? "error" : ""}`} role="status" aria-live="polite">
       {props.feedback.message || (props.connected ? "" : props.dialing ? "Waiting for the call to connect…" : "")}
     </p>
-    {!props.dialing && <div className="phone-actions"><button className="erase" type="button" aria-label="Delete last digit" onClick={() => props.onNumberChange(props.number.slice(0, -1))} disabled={!props.number}>⌫</button><button className="phone-call" type="button" aria-label="Call entered number" title={props.phoneReady ? "Call now" : "Phone setup is required"} onClick={props.onCall} disabled={!props.phoneReady || props.number.replace(/\D/g, "").length < 7}>Call now</button></div>}
+    {!props.dialing && <div className="phone-actions"><button className="erase" type="button" aria-label="Delete last digit" onClick={() => props.onNumberChange(props.number.slice(0, -1))} disabled={!props.number}><Icon name="backspace" size={22}/></button><button className="phone-call" type="button" aria-label="Call entered number" title={props.phoneReady ? "Call now" : "Phone setup is required"} onClick={props.onCall} disabled={!props.phoneReady || props.number.replace(/\D/g, "").length < 7}>Call now</button></div>}
   </aside>;
 }

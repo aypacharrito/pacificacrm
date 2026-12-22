@@ -1,4 +1,5 @@
 "use client";
+import Icon from "./Icon";
 import {useMemo, useRef, useState} from "react";
 import {cityRecordsSource, type PublicBusinessRecord} from "../lib/public-business-records";
 
@@ -75,6 +76,6 @@ export default function PublicBusinessSearch({onResults}: {onResults: (records: 
     </>}
     {insights.map(item=><article key={item.account}><h3>{records.find(record=>record.account===item.account)?.name||item.account}</h3><p>{item.opportunity}</p><p>{item.nextStep}</p><small>Source evidence: {item.evidence}</small></article>)}
     <p role="status" aria-live="polite">{message}</p>
-    <div className="public-records-sources"><a href={cityRecordsSource} target="_blank" rel="noreferrer">LA city source ↗</a><a href="https://web.cslb.ca.gov/onlineservices/dataportal/ContractorList" target="_blank" rel="noreferrer">Contractor downloads ↗</a><a href="https://www.dre.ca.gov/Licensees/ExamineeLicenseeListDataFiles.html" target="_blank" rel="noreferrer">Real estate licensee downloads ↗</a></div>
+    <div className="public-records-sources"><a href={cityRecordsSource} target="_blank" rel="noreferrer">LA city source <Icon name="external" size={14} inline/></a><a href="https://web.cslb.ca.gov/onlineservices/dataportal/ContractorList" target="_blank" rel="noreferrer">Contractor downloads <Icon name="external" size={14} inline/></a><a href="https://www.dre.ca.gov/Licensees/ExamineeLicenseeListDataFiles.html" target="_blank" rel="noreferrer">Real estate licensee downloads <Icon name="external" size={14} inline/></a></div>
   </details>;
 }

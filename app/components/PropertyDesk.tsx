@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icon';
 import {useDeveloperTools} from './DeveloperTools';
 import {useEffect,useState} from 'react';
 import {assignmentFor,businessBuyers,closedNet,court,daily,dayPT,hold,hourPT,issue,matchReason,pdfRoot,stages,totals,types,type Row} from '../lib/property-desk';
@@ -19,7 +20,7 @@ const newHome:Inputs={kind:'deal',name:'',strategy:'Assignment',stage:'Research'
 const newInvestor:Inputs={kind:'buyer',name:'',type:'Any'};
 const noticeLink=(source:string)=>source?.startsWith(pdfRoot)&&/^[a-zA-Z0-9_-]+\.pdf$/i.test(source.slice(pdfRoot.length));
 function Link({href,children}:{href:string,children:React.ReactNode}){
- return <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
+ return <a href={href} target="_blank" rel="noopener noreferrer">{children} <Icon name="external" size={14} inline/></a>;
 }
 function Directory({choose,zip}:{choose:(d:Inputs)=>void;zip?:string}){
  const firms=businessBuyers.filter(b=>!zip||b.zip.test(zip));

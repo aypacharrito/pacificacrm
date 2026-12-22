@@ -40,7 +40,7 @@ test('floating window keeps mute, keypad and end attached to the same call and c
  pip.window.resizeTo=()=>{};pip.window.close=()=>{closed=true};window.documentPictureInPicture={requestWindow:async()=>pip.window};
  const props={active:true,category:'Home',onWindowChange(){},name:'Test',number:'8185550101',connected:true,muted:false,elapsed:'01:00',sentDigits:'',feedback:'',onMute(){muted++},onEnd(){ended++},onDigits(value){digits.push(value)}};
  try{
-  await h.render(React.createElement(FloatingCallWindow,props));await click(button('Float call ↗'));
+  await h.render(React.createElement(FloatingCallWindow,props));await click(button('Float call'));
   await click(button('Mute',pip.window.document));assert.equal(muted,1);
   await click(pip.window.document.querySelector('[aria-label="Toggle keypad"]'));await click(button('5',pip.window.document));await click(button('7',pip.window.document));assert.deepEqual(digits,['5','7']);
   await h.render(React.createElement(FloatingCallWindow,{...props,muted:true,elapsed:'01:01'}));assert.ok(button('Unmute',pip.window.document));assert.equal(pip.window.document.querySelector('[role="status"]').textContent,'Live · 01:01');

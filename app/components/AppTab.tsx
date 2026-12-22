@@ -66,7 +66,7 @@ export default function AppTab({app, workspaceId, visible}:{app:SidebarApp; work
         <button type="button" onClick={() => act('reload')}>Reload</button>
         <span className="app-tab-status">{state.loading ? 'Loading…' : state.title || host}</span>
       </div>}
-      <a className="app-tab-external" href={app.url} target="_blank" rel="noreferrer">Open in browser ↗</a>
+      <a className="app-tab-external" href={app.url} target="_blank" rel="noreferrer">Open in browser <Icon name="external" size={14} inline/></a>
     </header>
     {error && <p className="app-tab-notice" role="status">{error}</p>}
     {native
@@ -75,7 +75,7 @@ export default function AppTab({app, workspaceId, visible}:{app:SidebarApp; work
           <span aria-hidden="true"><Icon name="window"/></span>
           <h2>{app.name} opens inside Pacifica in the desktop app</h2>
           <p>{host} doesn’t allow other websites to show it inside their pages, so in a web browser it opens in its own tab. Sign in there as usual.</p>
-          <a className="primary" href={app.url} target="_blank" rel="noreferrer">Open {app.name} ↗</a>
+          <a className="primary" href={app.url} target="_blank" rel="noreferrer">Open {app.name} <Icon name="external" size={14} inline/></a>
         </div>}
   </section>;
 }

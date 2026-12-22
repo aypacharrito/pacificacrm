@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "./DashboardFixes.module.css";
 
@@ -100,7 +101,7 @@ export default function DashboardFixes({workspaceId}:{workspaceId:string}){
   if(!latestLead)return null;
 
   return <aside className={styles.toast} role="status" aria-live="polite">
-    <div className={styles.icon}>✓</div>
+    <div className={styles.icon}><Icon name="check"/></div>
     <div className={styles.copy}>
       <span>New inbound lead</span>
       <strong>{latestLead.name||"New lead received"}</strong>
@@ -109,7 +110,7 @@ export default function DashboardFixes({workspaceId}:{workspaceId:string}){
     </div>
     <div className={styles.actions}>
       <button type="button" onClick={()=>viewLead(latestLead)}>{latestLead.deletedAt?"Restore contact":"View lead"}</button>
-      <button type="button" className={styles.dismiss} aria-label="Dismiss" onClick={()=>markSeen(latestLead)}>×</button>
+      <button type="button" className={styles.dismiss} aria-label="Dismiss" onClick={()=>markSeen(latestLead)}><Icon name="close" size={18}/></button>
     </div>
   </aside>;
 }

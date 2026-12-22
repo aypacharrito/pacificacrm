@@ -168,7 +168,7 @@ function SampleRecord({lead,office,close,calendar}:{lead:Lead;office:Sample;clos
       className={'contact-drawer legal-drawer '+styles.record} aria-label={'Contact details for '+lead.name}>
       <header><div className="drawer-person"><i>{lead.name.split(' ').map(p=>p[0]).join('')}</i>
         <span><small>Sample {dealer?'customer':'client'} · Read only</small><h2>{lead.name}</h2><small>{lead.phone}</small></span>
-      </div><button type="button" aria-label="Close contact" onClick={close}>×</button></header>
+      </div><button type="button" aria-label="Close contact" onClick={close}><Icon name="close" size={18}/></button></header>
       {dealer?contact:<ClientCaseRecord state={office.state} lead={lead} owner={office.profile.agentName}
         profile={office.profile} sampleBalance={office.balances[lead.id-1]} calendar={calendar}>{contact}</ClientCaseRecord>}
     </aside>

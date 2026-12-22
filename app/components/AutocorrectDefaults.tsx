@@ -1,4 +1,5 @@
 "use client";
+import Icon from './Icon';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './LanguageProvider';
@@ -49,5 +50,5 @@ export default function AutocorrectDefaults(){
      setHasUndo(true);changing.current=true;
      try{replaceValue(active,after,after.length)}finally{changing.current=false}
      active.focus();
-   }}/><button type="button" disabled={busy} onClick={()=>void polish()}>{busy?'Checking…':isDesktopWriter()?'Fix grammar online':'Fix grammar'}</button>{hasUndo&&<button type="button" onClick={undoCorrection}>Undo</button>}<button type="button" aria-label="Hide writing assistance" onClick={()=>setActive(null)}>×</button>{status&&<span role="status" aria-live="polite">{status}</span>}</div>,host):null;
+   }}/><button type="button" disabled={busy} onClick={()=>void polish()}>{busy?'Checking…':isDesktopWriter()?'Fix grammar online':'Fix grammar'}</button>{hasUndo&&<button type="button" onClick={undoCorrection}>Undo</button>}<button type="button" aria-label="Hide writing assistance" onClick={()=>setActive(null)}><Icon name="close" size={18}/></button>{status&&<span role="status" aria-live="polite">{status}</span>}</div>,host):null;
 }

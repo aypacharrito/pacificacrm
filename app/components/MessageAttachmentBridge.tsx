@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import {useEffect,useRef,useState} from "react";
 import ComposerTray from "./ComposerTray";
 import {useLanguage} from "./LanguageProvider";
@@ -135,12 +136,12 @@ export default function MessageAttachmentBridge({channel, attachments, onAdd, on
     <input ref={photoInput} type="file" multiple hidden accept={channel==="sms"?"image/jpeg,image/png,image/gif,image/heic,image/heif":"image/*"}
       onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";if(files.length) void addFiles(files).then(added=>{if(added) closeTray()})}}/>
     <div className="message-attachment-toolbar">
-      <button type="button" disabled={busy||voiceBusy||disabled||!active} onClick={()=>inputRef.current?.click()}>📎 {busy?"Uploading…":"Attach file"}</button>
-      <button type="button" data-emoji-toggle className={emojiOpen?"active":""} aria-expanded={emojiOpen} onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();setEmojiPosition({left:Math.max(12,Math.min(rect.left,window.innerWidth-402)),top:Math.max(12,rect.top-256)});setEmojiOpen(open=>!open)}}>😊 Emoji</button>
+      <button type="button" disabled={busy||voiceBusy||disabled||!active} onClick={()=>inputRef.current?.click()}><Icon name="clip" size={18} inline/> {busy?"Uploading…":"Attach file"}</button>
+      <button type="button" data-emoji-toggle className={emojiOpen?"active":""} aria-expanded={emojiOpen} onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();setEmojiPosition({left:Math.max(12,Math.min(rect.left,window.innerWidth-402)),top:Math.max(12,rect.top-256)});setEmojiOpen(open=>!open)}}><Icon name="smile" size={18} inline/> Emoji</button>
       <VoiceMessageRecorder disabled={busy||disabled} active={active && !tray} onBusyChange={setVoiceBusy} onAttach={file=>addFiles([file],false)}/>
     </div>
     {emojiOpen&&createPortal(<div ref={emojiRef} style={emojiPosition} className="message-emoji-picker" role="group" aria-label="Emoji picker">{emojis.map(emoji=><button key={emoji} type="button" aria-label={`Insert ${emoji}`} onMouseDown={e=>e.preventDefault()} onClick={()=>insertEmoji(emoji)}>{emoji}</button>)}</div>,document.body)}
-    {visible.length>0&&<div className="message-attachment-chips">{visible.map(item=><span className={isMessageAudio(item.type)?'voice-attachment':''} key={item.url}>{isMessageAudio(item.type)?<VoiceMessagePlayer src={item.url} active={active}/>:<><b>{item.type==="image/gif"?"GIF":item.type.startsWith("image/")?"IMG":"FILE"}</b>{item.name}<small>{item.expiresAt <= Date.now() ? "Expired · attach again" : shortSize(item.size)}</small></>}<button type="button" disabled={busy||voiceBusy} aria-label={`Remove ${item.name}`} onClick={()=>onRemove(item.url)}>×</button></span>)}</div>}
+    {visible.length>0&&<div className="message-attachment-chips">{visible.map(item=><span className={isMessageAudio(item.type)?'voice-attachment':''} key={item.url}>{isMessageAudio(item.type)?<VoiceMessagePlayer src={item.url} active={active}/>:<><b>{item.type==="image/gif"?"GIF":item.type.startsWith("image/")?"IMG":"FILE"}</b>{item.name}<small>{item.expiresAt <= Date.now() ? "Expired · attach again" : shortSize(item.size)}</small></>}<button type="button" disabled={busy||voiceBusy} aria-label={`Remove ${item.name}`} onClick={()=>onRemove(item.url)}><Icon name="close" size={18}/></button></span>)}</div>}
     {error&&<p className="message-attachment-error" role="alert">{error}</p>}
   </div>);
 }

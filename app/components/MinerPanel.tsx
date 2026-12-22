@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import {useDeveloperTools} from './DeveloperTools';
 import {useEffect,useMemo,useRef,useState} from "react";
 import {assessCommercial} from "../lib/commercial-qualification";
@@ -88,7 +89,7 @@ export default function MinerPanel({
       <button className="primary" disabled={!callableCount||running} onClick={()=>onStart(mode)}>{running?"Dialing…":`Start dialer · ${callableCount}`}</button>
     </header>
     <section className="miner-engine-card miner-simple">
-      <div className={`miner-signal ${feedBusy?"searching":""}`} aria-hidden="true">⌁</div>
+      <div className={`miner-signal ${feedBusy?"searching":""}`} aria-hidden="true"><Icon name="activity"/></div>
       <h2>Find your next conversation</h2>
       <p>Business prospects. Interest is confirmed when you speak.</p>
       <div className="miner-simple-fields">
@@ -96,7 +97,7 @@ export default function MinerPanel({
         <label className="miner-field"><span>ZIP codes</span><input aria-label="Target ZIP codes" value={zipDraft} onChange={event=>setZipDraft(event.target.value)} placeholder="91405, 91335" disabled={feedBusy}/></label>
         <button className="miner-run-button" disabled={feedBusy||checkingProviders||!currentReady} onClick={()=>void runNow()}>{feedBusy?"Searching…":"Find prospects"}</button>
       </div>
-      <div className="miner-run-status" role="status" aria-live="polite">{(feedMessage||autoFeed.lastRunStatus)!==dismissedStatus&&(feedMessage||autoFeed.lastRunStatus)?<><span>{feedMessage||autoFeed.lastRunStatus}</span>{!feedBusy&&<button aria-label="Dismiss search status" onClick={()=>{setDismissedStatus(feedMessage||autoFeed.lastRunStatus);setFeedMessage("")}}>×</button>}</>:"Up to 50 prospects per search"}</div>
+      <div className="miner-run-status" role="status" aria-live="polite">{(feedMessage||autoFeed.lastRunStatus)!==dismissedStatus&&(feedMessage||autoFeed.lastRunStatus)?<><span>{feedMessage||autoFeed.lastRunStatus}</span>{!feedBusy&&<button aria-label="Dismiss search status" onClick={()=>{setDismissedStatus(feedMessage||autoFeed.lastRunStatus);setFeedMessage("")}}><Icon name="close" size={18}/></button>}</>:"Up to 50 prospects per search"}</div>
       <details className="miner-options"><summary>Search settings</summary>
         <label className="miner-field"><span>Commercial categories (optional)</span><input value={categoryDraft} onChange={event=>setCategoryDraft(event.target.value)} placeholder="contractor, restaurant"/></label>
         <label><input type="checkbox" checked={autoFeed.enabled} onChange={event=>patchAutoFeed({enabled:event.target.checked,batchSize:50,zipCodes:zipDraft.split(",").map(value=>value.trim()).filter(Boolean),commercialCategories:categoryDraft.split(",").map(value=>value.trim()).filter(Boolean),personalAuto:mode==="personal-auto",home:mode==="home",commercial:mode==="commercial"})}/> Search daily in the background</label>
@@ -115,7 +116,7 @@ export default function MinerPanel({
         <span className="miner-actions"><button disabled={!lead.phone} onClick={()=>onCall(lead.id)}>Call</button><button onClick={()=>onOpen(lead.id)}>Open</button></span>
       </div>)}
       {!visible.length&&<div className="miner-empty">
-        <div className="miner-empty-icon">⌁</div>
+        <div className="miner-empty-icon"><Icon name="activity"/></div>
         <b>{!currentReady&&!checkingProviders?(mode==="commercial"?"Commercial source unavailable":"Connect Auto/Home consumer data"):"No prospects in this queue yet"}</b>
         <span>{!currentReady&&!checkingProviders?(mode==="commercial"?"Try again later or connect a licensed business provider.":"Personal Auto/Home need an authorized consumer source that provides callable contact data."):"Enter ZIP codes above and select Find prospects."}</span>
       </div>}

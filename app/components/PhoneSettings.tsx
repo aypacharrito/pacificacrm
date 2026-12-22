@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import {useDeveloperTools} from './DeveloperTools';
 import { useEffect, useRef, useState } from "react";
 import { useDialogFocus } from "../hooks/use-dialog-focus";
@@ -241,8 +242,8 @@ export default function PhoneSettings({ ensureDevice, compact = false, onClose }
   const speakerOptions=choices(outputs,speaker,deviceLabels.speaker,"Browser default output");
   const ringOptions=choices(outputs,ring,deviceLabels.ring,"Browser default output");
   return <section ref={dialogRef} role={compact?"dialog":undefined} aria-modal={compact||undefined} aria-label={compact?"Communication devices":undefined} tabIndex={compact?-1:undefined} className={`phone-config ${compact?"compact":""}`}>
-    <header><div><span>Phone settings</span><b>Communication devices</b></div>{onClose&&<button aria-label="Close phone settings" onClick={onClose}>×</button>}</header>
-    <button className="network-test" onClick={runTest} disabled={testing}><span>⌁</span><div><b>{testing?"Testing…":"Run device & connection test"}</b><small>{message}</small></div><em>{meter}%</em></button>
+    <header><div><span>Phone settings</span><b>Communication devices</b></div>{onClose&&<button aria-label="Close phone settings" onClick={onClose}><Icon name="close" size={18}/></button>}</header>
+    <button className="network-test" onClick={runTest} disabled={testing}><span><Icon name="activity"/></span><div><b>{testing?"Testing…":"Run device & connection test"}</b><small>{message}</small></div><em>{meter}%</em></button>
 
     <section className={`clearvoice-card ${clearVoiceEnabled?"enabled":""}`}>
       <div className="clearvoice-head"><div><span>Audio</span><h3>ClearVoice</h3></div><label className="clearvoice-switch"><input type="checkbox" checked={clearVoiceEnabled} onChange={event=>void updateClearVoice(event.target.checked)}/><i/><b>{clearVoiceEnabled?"ON":"OFF"}</b></label></div>

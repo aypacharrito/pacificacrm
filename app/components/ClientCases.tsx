@@ -226,7 +226,7 @@ function MatterPanel({lead,current:m,cases,choose,state,owner,calendar,es}:{lead
     {!notices.length&&<small>Attach a court notice to record a hearing.</small>}
     {m.hearings.map(h=><div className="case-row" key={h.id}><Icon name="calendar"/><span><b>{hearingLabel(h)}</b><small>{es?'Audiencia sin verificar':'Review required'} · {m.files.find(f=>f.id===h.source)?.name}</small></span><button onClick={()=>calendar('case-hearing:'+h.id,h.at)}>Calendar</button></div>)}
     <div className="case-line"><span><b>EOIR · Manual</b><small>{last?last.result+' · '+short(last.at):es?'EOIR sin consultar':'No check recorded'}</small></span>{!!m.files.length&&<button disabled={busy} onClick={()=>begin('check')}>Log review</button>}</div>
-    <a target="_blank" rel="noreferrer" href="https://acis.eoir.justice.gov/en/">Check EOIR manually ↗</a>
+    <a target="_blank" rel="noreferrer" href="https://acis.eoir.justice.gov/en/">Check EOIR manually <Icon name="external" size={14} inline/></a>
    </div>}
    <div className="case-group">
     <div className="case-line"><b>{es?'Actividad':tax?'Return activity':'Case activity'}</b><button disabled={busy} onClick={()=>begin('note')}>Add note</button></div>
