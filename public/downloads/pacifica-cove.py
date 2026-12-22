@@ -1,4 +1,4 @@
-"""Pacifica's Windows companion. Publishes Archon activity to the owner's private Cove feed."""
+"""Pacifica's Windows companion. Publishes Pacifica activity to the owner's private Cove feed."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -22,7 +22,7 @@ STATES = {"queued", "running", "needs_review", "succeeded", "failed", "cancelled
 
 
 def collect(directory):
-    """Read the two existing Archon stores. Never export job inputs, results, or credentials."""
+    """Read the two existing Pacifica stores. Never export job inputs, results, or credentials."""
     report = {"events": [], "jobs": [], "sources": {"events": False, "jobs": False}}
     try:
         events = json.loads((directory / "phone-activity.json").read_text(encoding="utf-8"))
@@ -32,7 +32,7 @@ def collect(directory):
                     continue
                 kind = str(item.get("kind", "update"))
                 report["events"].append({
-                    "id": str(item["id"]), "title": str(item.get("title") or "Archon update")[:120],
+                    "id": str(item["id"]), "title": str(item.get("title") or "Pacifica update")[:120],
                     "detail": str(item.get("body") or "")[:180],
                     "at": int(float(item["at"]) * 1000),
                     "state": kind if re.fullmatch("[a-z_]{1,24}", kind) else "update",
@@ -211,7 +211,7 @@ def main():
     parser.add_argument("--disconnect", action="store_true")
     args = parser.parse_args()
     if os.name != "nt":
-        parser.error("Use the Windows computer where Archon saves its activity.")
+        parser.error("Use the Windows computer where Pacifica saves its activity.")
     if args.sync:
         sync()
     elif args.disconnect:
@@ -225,7 +225,7 @@ def main():
         window = Tk()
         window.withdraw()
         code = simpledialog.askstring("Connect to Cove",
-            "Paste the code from your private Archon page in Pacifica. This shares recent Archon activity and task statuses and starts at Windows sign-in.",
+            "Paste the code from your private Pacifica page. This shares recent Pacifica activity and task statuses and starts at Windows sign-in.",
             parent=window, show="*")
         if code:
             try:

@@ -82,12 +82,12 @@ export default function PrivateWorkspace({workspaceUrl, initialRun}: {workspaceU
   const tabs = ['Activity', 'Compare with Dot', 'Accounts', 'Research', ...(workspaceUrl ? ['Tools'] : [])];
   return <main className={styles.workspace}>
     <a className={styles.back} href="/dashboard"><Icon name="back" size={16} inline/> Pacifica</a>
-    <header className={styles.header}><h1>Archon</h1><p>Private workspace in Cove</p></header>
+    <header className={styles.header}><h1>Pacifica</h1><p>Private workspace in Cove</p></header>
     <nav aria-label="Private workspace views" className={styles.nav}>{tabs.map(item =>
       <button type="button" key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => {
         setTab(item); setNotice(''); setProblem('');
       }}>{item}</button>)}</nav>
-    {tab === 'Activity' && <section aria-label="Archon activity">
+    {tab === 'Activity' && <section aria-label="Pacifica activity">
       <div className={styles.heading}><div><h2>Recent activity</h2>
         <p role="status">{feedError || feedStatus(feed)}{feed?.receivedAt ? ' · Last received ' + timestamp(feed.receivedAt) : ''}</p></div>
         <button disabled={loading} onClick={() => void refresh()}>{loading ? 'Checking…' : 'Refresh'}</button></div>
@@ -99,7 +99,7 @@ export default function PrivateWorkspace({workspaceUrl, initialRun}: {workspaceU
           {r.detail && <p>{r.detail}</p>}</li>)}</ul> : <p>No entries in this view.</p>}
       </>}
       <details className={styles.settings} open={feed?.paired === false || undefined}><summary>Computer connection</summary>
-        <p>Pair the Windows PC that runs Archon. Cove syncs recent activity and task status while the PC is awake, including after you close Pacifica. Sync resumes at Windows sign-in.</p>
+        <p>Pair the Windows PC that runs the Pacifica companion. Cove syncs recent activity and task status while the PC is awake, including after you close Pacifica. Sync resumes at Windows sign-in.</p>
         {feed && <button disabled={busy || Boolean(code)} onClick={() => void perform(pair)}>{feed.paired ? 'Pair a replacement PC' : 'Connect this PC'}</button>}
         {code && <div className={styles.pairing}><p>Open the Windows companion with Python and paste this one-time code before {new Date(code.expiresAt).toLocaleTimeString()}.</p>
           <a href="/downloads/pacifica-cove.py" download>Download Windows companion</a>
@@ -119,7 +119,7 @@ export default function PrivateWorkspace({workspaceUrl, initialRun}: {workspaceU
           setNote(await run(source));
         })}>Summarize on this PC</button>
         {note && <article><h3>Source note</h3><p>{note.text}</p><blockquote>{note.quote}</blockquote><small>{note.model} · processed on this computer</small></article>}</>
-      : <p>Local research requires Pacifica for Windows with a configured local model. You can read Archon activity here on any signed-in device.</p>}
+      : <p>Local research requires Pacifica for Windows with a configured local model. You can read Pacifica activity here on any signed-in device.</p>}
     </section>}
     {tab === 'Compare with Dot' && <section>
       <h2>Same-account comparison</h2><p>Capture Cove’s results, then give Dot the same question. Each run keeps its account list, time window and results for 30 days.</p>
@@ -139,10 +139,10 @@ export default function PrivateWorkspace({workspaceUrl, initialRun}: {workspaceU
           await privateRequest({action:'dot', id:trial.id, text:dot}); setTrial({...trial,dot:dot.trim()}); setDot(dot.trim()); setNotice('Dot’s answer saved with this run.');
         })}>Save Dot’s answer</button></div>}
     </section>}
-    {tab === 'Tools' && workspaceUrl && <section><h2>Archon tools</h2>
+    {tab === 'Tools' && workspaceUrl && <section><h2>Pacifica tools</h2>
       <label>Open module <select value={selectedModule} onChange={e => setSelectedModule(e.target.value)}>{modules.map(([key,name]) =>
         <option value={key} key={key}>{name}</option>)}</select></label>
-      <iframe title="Private Archon tools" className={styles.frame} src={workspaceUrl + '#' + selectedModule}
+      <iframe title="Private Pacifica tools" className={styles.frame} src={workspaceUrl + '#' + selectedModule}
         sandbox={new URL(workspaceUrl).origin === location.origin ? "allow-scripts allow-forms" : "allow-scripts allow-forms allow-same-origin"} referrerPolicy="no-referrer"/>
       <a href={workspaceUrl + '#' + selectedModule} target="_blank" rel="noreferrer">Open protected tools in a new tab</a>
     </section>}

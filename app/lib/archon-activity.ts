@@ -98,7 +98,7 @@ export async function publishReport(token: string, raw: Record<string, unknown>)
 }
 
 export function archonSummary(feed: ArchonFeed, now = Date.now()) {
-  if (!feed.report) return feed.paired ? 'Your computer is paired. Waiting for its first Archon update.' : 'Connect your computer to see Archon activity.';
+  if (!feed.report) return feed.paired ? 'Your computer is paired. Waiting for its first Pacifica update.' : 'Connect your computer to see Pacifica activity.';
   const freshest = [...feed.report.jobs, ...feed.report.events].sort((a, b) => b.at - a.at)[0];
   const status = now - feed.receivedAt > 420_000 ? 'Updates are delayed.' : 'Updates are arriving.';
   const coverage = [!feed.report.sources.jobs && 'Task history', !feed.report.sources.events && 'Activity history'].filter(Boolean);

@@ -106,11 +106,12 @@ test('Cove opens as an integrated navigation page with follow-ups and a composer
  } finally {await h.cleanup()}
 });
 
-test('the Archon entry is limited to the authorized owner in desktop and phone navigation',async()=>{
+test('the private Pacifica entry is limited to the authorized owner in desktop and phone navigation',async()=>{
  for (const archonOwner of [false,true]) {
   const h=await setup(false,defaultWorkspaceProfile.mode,{archonOwner});
   try {
    assert.equal(document.querySelectorAll('.sidebar nav a[href="/dashboard/archon"]').length,archonOwner?1:0);
+   if(archonOwner)assert.match(document.querySelector('.sidebar nav a[href="/dashboard/archon"]').textContent,/Pacifica/);
    await act(async()=>document.querySelector('button[aria-label="More navigation"]').click());
    assert.equal(document.querySelectorAll('.mobile-menu a[href="/dashboard/archon"]').length,archonOwner?1:0);
   } finally {await h.cleanup()}
