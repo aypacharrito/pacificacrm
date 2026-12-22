@@ -42,6 +42,7 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   onState:()=>()=>{},close:async()=>{closes++},bounds:async()=>true
  }};
  globalThis.fetch=async(url,init={})=>{
+  if(url==='/api/google-ads/connect')return Response.json({ready:true,saved:true,email:'ad@example.test',endings:['7890']});
   if(url==='/api/instagram/reels')return Response.json({account:null,ready:false,storage:false,items:[]});
   assert.equal(url,'/api/ai/studio?area=marketing');
   if(init.method==='POST')writes.push(JSON.parse(init.body));
@@ -106,6 +107,14 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Facebook');
   await click('Ads Manager');
   assert.deepEqual(opened.slice(1).map(o=>o.url),['https://business.facebook.com/','https://adsmanager.facebook.com/']);
+  await click('Google Ads');await click('Check Google Ads access');
+  assert.match(host.textContent,/Account ending in 7890/);
+  assert.match(host.textContent,/permission allows ad management/);
+  assert.equal(host.querySelector('input[name=email]').value,'ad@example.test');
+  await click('Open Google Ads');
+  assert.equal(opened.at(-1).url,'https://ads.google.com/');
+  await click('Back to Vyra');
+  assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Google Ads');
   await click('Marketing Studio');
   assert.equal(host.querySelector('[aria-label="Marketing copy"]').value,'Keep campaign');
   await click('Reels');assert.equal(editor().value,'Keep this caption');

@@ -23,7 +23,7 @@ export async function startFacebook(o:Owner,origin:string){
  return url.href;
 }
 async function read(path:string,token?:string){
- const response=await fetch(graph+path,{headers:token?{Authorization:'Bearer '+token}:{},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
+ const response=await fetch(graph+path,{headers:token?{Authorization:'Bearer '+token}:{},redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw Error();
  const obj=await response.json();
  if(!obj||obj.error)throw Error();

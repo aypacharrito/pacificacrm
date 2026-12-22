@@ -15,6 +15,8 @@ test('Cove distinguishes the social sites from publishing and ad requests',()=>{
  assert.equal(openTabIntent('Post a trial reel for me',tabs),'vyra');
  for(const ask of ['Post a TikTok','send this clip to TikTok','upload my video to TikTok'])assert.equal(openTabIntent(ask,tabs),'vyra');
  assert.equal(openTabIntent('Open Facebook ads',tabs),'vyra');
+ assert.equal(openTabIntent('Open Google Ads',tabs),'vyra');
+ assert.equal(openTabIntent('Check my Google Ads access',tabs),'vyra');
  assert.equal(openTabIntent('Open Instagram',tabs),'Instagram');
  assert.equal(openTabIntent('Open TikTok',tabs),'TikTok');
 });

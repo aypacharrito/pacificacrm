@@ -505,7 +505,11 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         if(canceled)return;
         setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);profileBaseRef.current=localProfile;
         const query=new URLSearchParams(window.location.search);
-        if(query.has("facebook")){
+        if(query.has("googleAds")){
+          setVyraBrief("Google Ads");setView("vyra");
+          const result=query.get("googleAds");
+          setToast(result==="wrong-account"?"The Google login didn’t match. No new access saved.":result==="declined"?"Google Ads permission declined.":result==="failed"?"Google Ads sign-in failed. Please try again.":"Check Google Ads access in Vyra to verify the account.");
+        }else if(query.has("facebook")){
           setVyraBrief("Facebook");setView("vyra");setToast("Check Facebook access in Vyra to verify the Pages and ad accounts returned by Meta.");
         }else if(query.has("tiktok")){setVyraBrief("TikTok");setView("vyra");setToast(query.get("tiktok")==="connected"?"TikTok connected":"TikTok connection was not completed")}else if(query.has("instagram")){setView("vyra");setToast(query.get("instagram")==="connected"?"Instagram connected":"Instagram connection was not completed")}else if(query.has("plugins")||query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")|| (query.has("connect")?"manage":query.has("gmail")&&isOwner?"gmail":query.get("plugins")||""));setSettingsSection("plugins");setView("settings");
@@ -584,14 +588,14 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     const id=findTab(target,sidebar);
     const app=id?sidebar.find(tab=>tab.id===id)?.app:null;
     const social=app||(!id&&openableSite(target));
-    const socialName=social&&["Instagram","TikTok","Facebook","Meta Business Suite"].find(name=>openableSite(name)?.url===social.url);
+    const socialName=social&&["Instagram","TikTok","Facebook","Meta Business Suite","Google Ads"].find(name=>openableSite(name)?.url===social.url);
     if(enabledTools.vyra&&socialName){
       requestVyraSite({name:socialName});
       openView("vyra");return true;
     }
     if(app){setWallpaperOpen(false);setGrowthLeadId(null);setSelectedLead(null);setAppTab(app);setView("app");return true}
     if(id==="settings"){if(isOwner)openView("settings");else if(clerkEnabled)openConnectedSettings();else return false;return true}
-    if(id==="vyra"&&request){requestVyraSite(undefined);setVyraBrief(/\bmarketing studio\b/i.test(request)?"Marketing Studio":/\btik ?tok\b/i.test(request)?"TikTok":/\bfacebook\b/i.test(request)?"Facebook":"")}
+    if(id==="vyra"&&request){requestVyraSite(undefined);setVyraBrief(/\bmarketing studio\b/i.test(request)?"Marketing Studio":/\btik ?tok\b/i.test(request)?"TikTok":/\bfacebook\b/i.test(request)?"Facebook":/\bgoogle ads\b/i.test(request)?"Google Ads":"")}
     if(id){openView(id as View);return true}
     const site=openableSite(target);
     if(!site)return false;

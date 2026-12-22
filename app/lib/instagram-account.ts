@@ -61,7 +61,7 @@ export async function startInstagram(owner:Owner,origin:string){
 }
 
 async function meta(url:string,init:RequestInit={}){
-  const response=await fetch(url,{...init,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+  const response=await fetch(url,{...init,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
   const payload=await response.json();
   // Meta documents both a data envelope and flat examples for these APIs.

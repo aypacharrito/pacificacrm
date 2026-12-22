@@ -1,6 +1,7 @@
 import {auth} from '@clerk/nextjs/server';
 import {cookies} from 'next/headers';
 import {connectedOwner} from '../../../../lib/connected/http';
+import {googleAdsCallback} from '../../../../lib/google-ads';
 import {completeOAuth, oauthOrigin, type Flow} from '../../../../lib/connected/oauth';
 import {enroll, syncAccount} from '../../../../lib/connected/service';
 import {claimOauthState, sameOwner, unseal} from '../../../../lib/connected/store';
@@ -18,6 +19,7 @@ export async function GET(request: Request, {params}: {params: Promise<{provider
     const {provider} = await params;
     if (provider !== 'google' && provider !== 'microsoft') return redirect('invalid');
     const url = new URL(request.url);
+    if (provider === 'google' && url.searchParams.get('state')?.startsWith('ads.')) return googleAdsCallback(url);
     if (url.origin !== oauthOrigin(provider)) return redirect('invalid');
     const owner = await connectedOwner(request);
     const {sessionId} = await auth();

@@ -197,7 +197,7 @@ export async function completeOAuth(flow: Flow, code: string): Promise<{identity
   return {identity, credentials: credentials(result)};
 }
 
-export async function freshCredentials(grant: Grant) {
+export async function freshCredentials(grant: Pick<Grant, 'provider' | 'credentials'>) {
   if (grant.provider === 'icloud' || (grant.credentials.access && (grant.credentials.expires ?? 0) > Date.now())) return grant.credentials;
   return credentials(await tokenRequest(grant.provider, {grant_type: 'refresh_token', refresh_token: grant.credentials.secret}), grant.credentials);
 }
