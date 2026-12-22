@@ -45,7 +45,8 @@ test('native downloading/error state stays inline without an update popup',async
 // Every deploy answered the same fixed version, so open windows never heard about new code (2026-12-22).
 test('the version the site reports is the running deploy, and a page without a release never asks to reload',async()=>{
  const {GET}=await import('../../app/api/version/route.ts');const {isNewRelease}=await import('../../app/lib/release-version.ts');const before=process.env.ONYX_COMMIT_SHA;
- try{process.env.ONYX_COMMIT_SHA='1111111122222222';assert.equal((await GET().json()).version,'11111111');process.env.ONYX_COMMIT_SHA='3333333344444444';assert.equal((await GET().json()).version,'33333333')}
+ const ask=async query=>(await GET(new Request('https://example.test/api/version'+query)).json()).version;
+ try{process.env.ONYX_COMMIT_SHA='1111111122222222';assert.equal(await ask('?release=x'),'11111111');process.env.ONYX_COMMIT_SHA='3333333344444444';assert.equal(await ask('?release=x'),'33333333');assert.equal(await ask(''),'v57','a page without the typing guard is not told to reload')}
  finally{if(before===undefined)delete process.env.ONYX_COMMIT_SHA;else process.env.ONYX_COMMIT_SHA=before}
  assert.equal(isNewRelease('11111111','33333333'),true);assert.equal(isNewRelease('','33333333'),false);assert.equal(isNewRelease('11111111','local'),false);
 });

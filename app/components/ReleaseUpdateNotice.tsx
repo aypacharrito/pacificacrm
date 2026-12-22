@@ -47,7 +47,7 @@ export default function ReleaseUpdateNotice({busy, release = ""}: {busy: boolean
       // also request a native check, using its existing one-minute throttle.
       void bridge?.checkForUpdates?.().then(receive).catch(() => {});
       try {
-        const response = await fetch("/api/version", {cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])});
+        const response = await fetch(`/api/version?release=${encodeURIComponent(loaded)}`, {cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])});
         if (!response.ok) return;
         const data = await response.json();
         if (!stopped) {

@@ -27,7 +27,7 @@ export default function SettingsUpdateCheck({busy, release = ""}: {busy: boolean
     await Promise.all([
       (async () => {
         try {
-          const response = await fetch("/api/version", {cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])});
+          const response = await fetch(`/api/version?release=${encodeURIComponent(loaded)}`, {cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])});
           if (!response.ok) throw Error("Update check failed");
           const data = await response.json();
           if (typeof data.version !== "string" || !/^[a-zA-Z0-9._-]{1,100}$/.test(data.version)) throw Error("Invalid release");
