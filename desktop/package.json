@@ -26,6 +26,7 @@
       "carrier-tabs.mjs",
       "carrier-sign-ins.mjs",
       "quote-lessons.mjs",
+      "quote-planning.mjs",
       "quote-map.mjs",
       "carrier-flows.mjs",
       "carrier-flows.json",

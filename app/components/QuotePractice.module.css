@@ -1,0 +1,24 @@
+.practice{padding:clamp(16px,3vw,28px);margin-bottom:24px;background:var(--a-group,var(--desk-card,#fff));color:var(--desk-text,#17283d);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;border-radius:20px}
+.practice header,.options,.tally{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.practice h2{font-size:23px;letter-spacing:-.035em;margin:0}
+.practice p{font-size:14px;color:var(--desk-muted,#576475);margin:4px 0}
+.practice header button,.practice select{cursor:pointer;min-height:40px;border:0;border-radius:11px;padding:8px 14px;font:inherit;letter-spacing:normal}
+.practice header button{background:#1464d2;color:white;font-weight:600}
+.options{margin:20px 0 12px}
+.options label{display:grid;gap:5px;font-size:13px;font-weight:600;flex:1 1 190px}
+.options select{width:100%;appearance:none;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;font-size:15px}
+.options option,.options optgroup{background:var(--desk-card,#fff);color:var(--desk-text,#17283d)}
+.practice table{width:100%;font-size:14px;text-align:right;border-collapse:collapse;margin:16px 0;font-variant-numeric:tabular-nums}
+.practice th:first-child{text-align:left}
+.practice th,.practice td{padding:10px 6px;line-height:1.4}
+.practice th{font-weight:600}
+.practice thead{color:var(--desk-muted,#576475)}
+.practice tr[data-changed=true]{background:color-mix(in srgb,#3695ef 13%,transparent)}
+.practice [role=status]{padding:14px;background:color-mix(in srgb,#25b596 11%,transparent);border-radius:14px;margin-bottom:12px}
+.tally{margin-top:8px;font-size:14px;justify-content:start}
+.practice summary{cursor:pointer;color:inherit;font-weight:600;font-size:14px}
+.practice tbody tr+tr{border-top:1px solid color-mix(in srgb,currentColor 9%,transparent)}
+.practice select{appearance:auto;min-width:0}
+.options label{min-width:0}
+.gap{font-weight:500;color:var(--desk-muted,#6a5a45)}
+@media(max-width:520px){.practice{font-size:14px;padding:12px}.practice table{font-size:12px;table-layout:fixed}.practice td,.practice th{padding:8px 2px;overflow-wrap:anywhere}.tally{gap:8px}}

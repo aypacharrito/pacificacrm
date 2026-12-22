@@ -294,7 +294,7 @@ test('driver details map and fill, and the license number goes only into a licen
 
 test('in the portal page: the license number fills a license box only, and is never read while watching', async () => {
   const {window, sent, emit} = portal(`<label for="dl">Driver License Number</label><input id="dl"><label for="ssn">SSN</label><input id="ssn">
-    <label for="pw">Password</label><input id="pw" type="password"><label for="dob">Date of Birth</label><input id="dob">`);
+    <label for="pw">Password</label><input id="pw" type="text"><label for="dob">Date of Birth</label><input id="dob">`);
   emit('pacifica:carrier-quote-fill', {fields:[{selector:'#dl', kind:'text', value:'A1234567', key:'licenseNumber'},
     {selector:'#ssn', kind:'text', value:'A1234567', key:'licenseNumber'}, {selector:'#pw', kind:'text', value:'A1234567', key:'licenseNumber'},
     {selector:'#dob', kind:'text', value:'11/30/2004', key:'dateOfBirth'}], advance:null});
@@ -308,4 +308,33 @@ test('in the portal page: the license number fills a license box only, and is ne
   empty.emit('pacifica:carrier-quote-fill', {fields:[], advance:null});
   await wait(1200);
   assert.deepEqual(JSON.parse(JSON.stringify(empty.sent.find(([, v]) => v.type === 'filled')[1].unknown.map(u => u.label))), ['Driver License Number']);
+});
+
+test('no progression after a stale field, a duplicate selector, a relabelled button or a different deductible',async()=>{
+  const {window,sent,emit}=portal('<input aria-label="First name" id="driver"><input class="dupe"><input class="dupe"><select id="col" aria-label="Collision"><option value="">Choose</option><option value="b">$500,000</option></select><button id="n">Next</button>');
+  const doc=window.document;
+  let clicks=0;
+  doc.querySelector('#n').onclick=()=>clicks++;
+  emit('pacifica:carrier-quote-fill',{fields:[
+    {kind:'text',selector:'#driver',label:'Last name',value:'Example'},
+    {kind:'text',selector:'.dupe',value:'Example'},
+    {kind:'select',selector:'#col',key:'collision',value:'$500'},
+  ],advance:{selector:'#n',label:'Next'}});
+  for (let i=0;i<100 && !sent.some(([,v])=>v.type==='filled');i++) await wait(50);
+  assert.equal(sent.find(([,v])=>v.type==='filled')[1].pending,3);
+  assert.ok([...doc.querySelectorAll('input,select')].every(field=>!field.value));
+  doc.querySelectorAll('input,select').forEach(el=>el.remove());
+  emit('pacifica:carrier-quote-fill',{fields:[],advance:{selector:'#n',label:'Next'}});
+  doc.querySelector('#n').textContent='Continue and submit';
+  await wait(650);
+  assert.equal(clicks,0);
+  window.close();
+});
+
+test('a password prompt next to matching worksheet labels blocks all filling', async () => {
+  const {window, emit, sent} = portal('<input type="password"><input id="fn" aria-label="First name"><button>Next</button>');
+  emit('pacifica:carrier-quote-fill',{run:true,fields:[{selector:'#fn',label:'First name',kind:'text',key:'firstName',value:'Example'}]});
+  await wait(700);
+  assert.equal(window.document.querySelector('#fn').value,'');
+  assert.ok(sent.some(([,v]) => v.signIn && !v.advanced));
 });

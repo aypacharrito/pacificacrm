@@ -40,7 +40,7 @@ test('the schema lists every worksheet field and the instructions forbid binding
 test('the result line shows the premium, or where the quote stopped', () => {
   const base = {carrier:'mercury', carrierName:'Mercury', client:'Test Driver'};
   assert.equal(carrierQuoteResultText({...base, ok:true, premiums:[{label:'6-month premium', amount:812.4}], message:''}),
-    'Mercury quoted Test Driver: $812.40 (6-month premium). Review it in the Mercury tab before you share it; nothing was bound or submitted.');
+    'Mercury displayed $812.40 (6-month premium). Verify the driver, vehicle, coverage, term and quote reference in the carrier tab before using this amount.');
   assert.match(carrierQuoteResultText({...base, ok:false, premiums:[], message:'Cove hasn’t learned this page yet.'}),
     /didn’t show a premium for Test Driver yet\. Cove hasn’t learned this page yet\. The quote is open in the Mercury tab/);
 });

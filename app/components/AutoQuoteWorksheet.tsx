@@ -2,6 +2,8 @@
 import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {carrierPortals as builtInCarriers, carriersForLine, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import CarrierLogo from './CarrierLogo';
+import {attachVehicle,linkedDriver,sourceVehicles,stageRequestedVehicle} from '../lib/quote-source';
+import QuotePractice from './QuotePractice';
 import LifeHealthReview from './LifeHealthReview';
 import LifeComparison from './LifeComparison';
 import {coverageChoices,ratingChoices,lifeDefaults,type LifeFields,newWorksheet,worksheetFields,worksheetSummary,type AutoWorksheet,type WorksheetContact,type WorksheetFields,type WorksheetSummary} from '../lib/auto-worksheet';
@@ -24,7 +26,7 @@ const additionalCovers=[
 ] as const;
 type CoverageControl=(typeof covers)[number]|(typeof additionalCovers)[number];
 type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'saved';id:string};
-type Props={contacts:WorksheetContact[];requestedContact?:{id:number;serial:number};
+type Props={contacts:WorksheetContact[];requestedSource?:{id:number;serial:number;vehicle?:string};requestedContact?:{id:number;serial:number};
   /** A quote Cove saved from a conversation (2026-12-18): shown here while Cove runs it in the carrier's tab. */
   requestedQuote?:{worksheet:AutoWorksheet;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
 type ScanFields={name:string;zip:string};
@@ -39,8 +41,12 @@ async function quoteRequest<T,>(url:string,init?:RequestInit):Promise<T>{
   return result as T;
 }
 
-export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQuote,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft,line}:Props){
+export default function AutoQuoteWorksheet({contacts,requestedSource,requestedContact,requestedQuote,onCarrier,carriers:carrierPortals=builtInCarriers,onDraft,line}:Props){
   const isLife=line==='life';
+  const [sourceSearch,setSourceSearch]=useState('');
+  const [sourceId,setSourceId]=useState<number|null>(null);
+  const [handledSource,setHandledSource]=useState<number|null>(null);
+  const [practice,setPractice]=useState(false);
   const readEndpoint=endpoint+'?line='+(isLife?'life':'home-auto');
   const blank=(contact?:WorksheetContact):AutoWorksheet=>{
     const fields=newWorksheet(contact);
@@ -63,6 +69,26 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
   const [vinStatus,setVinStatus]=useState('');
   const vinRequest=useRef<AbortController|null>(null);
   const fields=draft.fields;
+  if(!isLife&&requestedSource&&requestedSource.serial!==handledSource){
+    const matches=contacts.filter(item=>item.id===requestedSource.id);
+    const source=matches.length===1?matches[0]:null;
+    setHandledSource(requestedSource.serial);
+    setSourceId(source?.id??null);
+    setSourceSearch(source?.name||'');
+    if(requestedSource.vehicle){
+      const next=source&&!busy&&!pending&&!quoting&&!requestedContact&&!requestedQuote
+        ?stageRequestedVehicle(source,requestedSource.vehicle,draft):null;
+      if(next){
+        setDraft({...draft,fields:next});
+        setDirty(true);
+        setQuote(null);
+        setQuoteError('');
+        setNotice('Copied the matching vehicle and VIN. Verify the applicant, ownership, overnight address and mileage.');
+      }else{
+        setNotice('No vehicle copied. Check From Clients for a unique match and use a new draft.');
+      }
+    }
+  }
   // Cove fills carrier portals from the quote that is open here.
   useEffect(()=>{onDraft?.(fields);},[fields,onDraft]);
   useEffect(()=>{
@@ -107,7 +133,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
     finally{setQuoting(false);}
   }
   function show(next:AutoWorksheet,changed=false){
-    setDraft({...next,fields:{...newWorksheet(),...next.fields}});setDirty(changed);setPending(null);setSearch('');setScan(null);setNotice('');setError('');setQuote(null);setQuoteError('');setVinStatus('');
+    setDraft({...next,fields:{...newWorksheet(),...next.fields}});setDirty(changed);setPending(null);setSearch('');setSourceSearch('');setSourceId(null);setScan(null);setNotice('');setError('');setQuote(null);setQuoteError('');setVinStatus('');
   }
   async function switchTo(to:Destination){
     if(running.current)return;
@@ -175,6 +201,11 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
   const lifeEdit=(key:keyof LifeFields,value:string)=>edit('life',{...lifeDefaults,...life,[key]:value});
   const lifeSelect=(key:keyof LifeFields,label:string,choices:string[])=><label>{label}<select aria-label={label} value={life?.[key]||''} onChange={e=>lifeEdit(key,e.target.value)}><option value="">Choose an option</option>{choices.map(choice=><option key={choice}>{choice}</option>)}</select></label>;
   const hasQuote=[...covers,...additionalCovers].some(([key])=>Boolean(fields[key]));
+  const sourceMatches=sourceId!==null?contacts.filter(c=>c.id===sourceId):sourceSearch.trim().length>=2?contacts.filter(c=>contactMatches({name:c.name,phone:'',email:''},sourceSearch.trim())).slice(0,8):[];
+  function copyFromClient(next:WorksheetFields,message:string){
+    vinRequest.current?.abort();setVinStatus('');setDraft(previous=>({...previous,fields:next}));
+    setDirty(true);setError('');setQuote(null);setQuoteError('');setNotice(message);
+  }
   const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)).slice(0,8):[];
   return <div className={styles.quoteDesk} data-auto-worksheet>
     <div className={styles.quoteSide}>
@@ -182,6 +213,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
       <h2>{isLife?'Life carrier portals':'Carrier portals'}</h2>
       <div className={styles.carrierTiles}>{shownCarriers.map(c=><button key={c.id} type="button" disabled={busy} onClick={()=>onCarrier(c.id)} title={`Open ${c.name} to price these details`}>
         <CarrierLogo id={c.id} name={c.name}/><b>{c.name}</b><small>{c.service}</small></button>)}</div>
+      {!isLife&&<button type="button" aria-pressed={practice} style={{color:'var(--desk-accent)',padding:'10px'}} onClick={()=>setPractice(open=>!open)}>{practice?'Close practice':'Practice'}</button>}
     </section>
     <aside className={styles.savedList} aria-label="Saved quotes">
       <header><h2>Quotes</h2><button type="button" disabled={busy} onClick={()=>choose({kind:'new'})} aria-label="New quote" title="New quote"><Icon name="plus"/></button></header>
@@ -194,6 +226,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
     </aside>
     </div>
     <div className={styles.quoteMain}>
+    {!isLife&&practice&&<QuotePractice/>}
     {listError&&<p role="status">{listError} <button type="button" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
     {pending&&<div className={styles.unsaved} role="group" aria-label="Unsaved quote changes"><b>Discard the current edits?</b><button type="button" onClick={()=>setPending(null)}>Keep editing</button><button type="button" onClick={()=>void switchTo(pending)}>Discard edits</button></div>}
     {/* The summary only appears once there's a quote to summarize (David: no redundant "Not selected" list). */}
@@ -231,6 +264,23 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
       </div><h3 className={styles.subhead}>Additional coverages</h3>
         <div className={styles.fieldPairs}>{additionalCovers.map(coverageField)}</div>
       </fieldset>
+      <fieldset disabled={busy}><legend>From Clients</legend>
+        <label>Find the record holding the vehicle or driver<input type="search" autoComplete="off" placeholder="Policyholder name" value={sourceSearch} onChange={e=>{setSourceId(null);setSourceSearch(e.target.value);}}/></label>
+        <small>Keep the applicant above. Select their vehicle or a matching driver separately. Verify ownership, garaging, use and mileage.</small>
+        {sourceSearch.trim().length>=2&&!sourceMatches.length&&<p role="status">No matching record in this workspace.</p>}
+        {sourceMatches.map(contact=>{
+          const cars=sourceVehicles(contact),driver=linkedDriver(contact,fields);
+          return <div key={contact.id}><b>{contact.name}</b>
+            <div className={styles.fieldPairs}>
+              {cars.map(car=><button type="button" key={car.number} onClick={()=>copyFromClient(attachVehicle(fields,car),'Only the vehicle was copied. Check ownership, use and mileage for this driver.')}>
+                Use vehicle only · {car.vehicle||'Vehicle '+car.number} · …{car.vin.slice(-4)}</button>)}
+              {driver&&<button type="button" onClick={()=>copyFromClient({...fields,...driver},'Matching driver copied. Verify the license and date of birth before quoting.')}>Use saved license for {fields.name}</button>}
+            </div>
+            {!cars.length&&<small>No complete VIN in the saved vehicle fields.</small>}
+            {!driver&&<small> No unique matching driver with a saved license. Check the applicant’s full name or scan their license below.</small>}
+          </div>;
+        })}
+      </fieldset>
       <fieldset disabled={busy}><legend>Driver</legend><div className={styles.fieldPairs}>
         {choice('maritalStatus','Marital status')}
         <label>Years licensed<input inputMode="numeric" maxLength={2} value={fields.yearsLicensed} onChange={e=>edit('yearsLicensed',e.target.value.replace(/\D/g,''))} placeholder="e.g. 8"/></label>
@@ -252,6 +302,7 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
         <label>Model year<input inputMode="numeric" maxLength={4} value={fields.modelYear} onChange={e=>edit('modelYear',e.target.value.replace(/\D/g,''))} placeholder="e.g. 2021"/></label>
         {choice('bodyType','Body type')}
         <label>Annual miles<input inputMode="numeric" maxLength={6} value={fields.annualMiles} onChange={e=>edit('annualMiles',e.target.value.replace(/\D/g,''))}/></label>
+        <label>One-way commute miles<input inputMode="numeric" maxLength={4} value={fields.commuteMiles??''} onChange={e=>edit('commuteMiles',e.target.value.replace(/\D/g,''))}/></label>
         {choice('vehicleUse','Vehicle use')}
         {choice('ownership','Ownership')}
         <label>Effective date<input type="date" value={fields.effectiveDate} onChange={e=>edit('effectiveDate',e.target.value)}/></label>
@@ -266,7 +317,11 @@ export default function AutoQuoteWorksheet({contacts,requestedContact,requestedQ
     </form>{(hasQuote||quote)&&<aside className={styles.quoteSummary} aria-label={quote?'Quote':'Requested coverage'}>
       <h2>{quote?'Quote':'Quote summary'}</h2><p>{fields.name||'New customer'}{fields.phone&&' · '+fields.phone}</p>
       {quote?<div className={styles.rateResult} data-rate-result>
-        <div className={styles.rateTotal}><small>{quote.rateBook.carrier} · {quote.termMonths}-month premium</small><b>{dollars(quote.total)}</b><small>{dollars(Math.round(quote.total/quote.termMonths*100)/100)} a month · {quote.goodDriver?'Good driver':'Not a good driver'}</small></div>
+        <div className={styles.rateTotal}><small>{quote.rateBook.carrier} · {quote.termMonths}-month practice estimate</small>
+          {quote.lines.some(line=>line.premium===null)
+            ? <><b>Price unavailable</b><small>Check the highlighted limits. This rate book cannot price every selected coverage.</small></>
+            : <><b>{dollars(quote.total)}</b><small>{dollars(Math.round(quote.total/quote.termMonths*100)/100)} a month · {quote.goodDriver?'Good driver':'Not a good driver'}</small></>}
+        </div>
         <dl>{quote.lines.map(line=><div key={line.key}><dt>{line.label} · {line.limit}</dt><dd>{line.premium===null?<span className={styles.rateNote}>{line.note}</span>:dollars(line.premium)}</dd></div>)}
           <div><dt>Policy fee</dt><dd>{dollars(quote.policyFee)}</dd></div></dl>
         {quote.notes.map(note=><p key={note} className={styles.rateNote}>{note}</p>)}

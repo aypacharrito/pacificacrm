@@ -2,7 +2,7 @@
 // Only the box labels and their dropdown options are sent: never the client's name, phone,
 // address or any value. The answer names a Quoter worksheet field (or a listed option),
 // which the desktop app then fills from the client's data and remembers for next time.
-export const QUOTE_FIELD_KEYS = ['firstName','lastName','name','phone','email','zip','effectiveDate','vehicleYear','vehicleMake','vehicleModel','vehicle','vin','annualMiles',
+export const QUOTE_FIELD_KEYS = ['firstName','lastName','name','phone','email','zip','effectiveDate','vehicleYear','vehicleMake','vehicleModel','vehicle','vin','annualMiles','commuteMiles',
   'bodilyInjury','propertyDamage','comprehensive','collision','uninsuredInjury','medicalPayments','towing',
   // Driver and current insurance (2026-12-18). Mapping a label to a key sends no client data; the desktop app fills the value.
   'dateOfBirth','street','city','state','licenseNumber','licenseState','maritalStatus','gender','ownership','vehicleUse',
@@ -34,7 +34,7 @@ export function cleanQuoteFieldRequest(raw:unknown):{carrier:string; boxes:Unkno
 }
 
 export const QUOTE_FIELD_INSTRUCTIONS = `You map boxes on an insurance carrier's agent quoting portal to fields of an agent's quote worksheet.
-Worksheet fields: firstName, lastName, name (full name), phone, email, zip (garaging ZIP), effectiveDate, vehicleYear, vehicleMake, vehicleModel, vehicle (year make model), vin, annualMiles,
+Worksheet fields: firstName, lastName, name (full name), phone, email, zip (garaging ZIP), effectiveDate, vehicleYear, vehicleMake, vehicleModel, vehicle (year make model), vin, annualMiles, commuteMiles (only an explicit one-way commute distance),
 bodilyInjury (limits like $100,000 / $300,000), propertyDamage, comprehensive (deductible), collision (deductible), uninsuredInjury, medicalPayments, towing.
 Driver and current insurance fields: dateOfBirth, street (garaging street address), city, state (two letters), licenseNumber (driver's license number), licenseState,
 maritalStatus (Single/Married), gender (Male/Female), ownership (Owned/Financed/Leased), vehicleUse, priorCarrier (current insurance company), priorBodilyInjury

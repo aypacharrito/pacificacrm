@@ -2,284 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 
-// "Teach Cove" for carrier portals (2026-12-05).
-// While the owner turns on Teach Cove in a carrier tab, the portal's preload reports the
-// fields he fills, the buttons he presses to move on and the premiums the portal shows.
-// Nothing here keeps the client's typed values: each value is matched to a field of the
-// Quoter worksheet the owner opened ("this box got the ZIP"), and only that mapping is
-// saved. Dropdown choices that aren't personal (coverage limits, policy term) are kept as
-// learned defaults. Passwords, SSNs, bank/card numbers, driver's license numbers and any
-// long digit string are dropped in the portal page and again here.
-
-// Same pattern as carrier-preload.cjs (a sandboxed preload can't import this file); a test keeps them equal.
-export const SENSITIVE_LABEL = /pass(?:word|code|phrase)?|pwd|\bpin\b|ssn|social\s*sec|tax\s*id|\btin\b|\bein\b|bank|routing|\baba\b|account\s*(?:number|no|#)|acct|iban|card|\bcc\b|cvv|cvc|\bcsc\b|security\s*code|expir|\bexp\b|driver'?s?\s*lic|licen[cs]e\s*(?:number|no|#)|\bdln?\b|one[\s-]*time|\botp\b|verification\s*code|secret|answer/i;
-// Personal details a dropdown might hold. These are filled only from the client's own data, never as a learned default.
-export const PERSONAL_LABEL = /birth|\bdob\b|\bage\b|gender|\bsex\b|marital|married|occupation|education|employ|credit|income|military|veteran|relationship|name|address|street|city|phone|email|e-mail/i;
-export const SAFE_ADVANCE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed|(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\b/i;
-export const COMMIT = /bind|purchase|buy|\bpay|issue|submit\s*(?:the\s*)?app|application|e-?sign|\bsign\b|signature|finali[sz]e|accept|agree|checkout|order|delete|cancel|remove|log\s*out|sign\s*out|email|send|print/i;
-export const MAX_RUN_PAGES = 25;
-const LIMIT = 400;
-
-const text = (value, max = 120) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
-const digits = value => String(value || '').replace(/\D/g, '');
-
-export function safeAdvance(label) {
-  const value = text(label, 80);
-  return Boolean(value) && SAFE_ADVANCE.test(value) && !COMMIT.test(value);
-}
-
-// A driver's license box (2026-12-18): Mercury and others need the number to quote. Cove fills it only from the
-// quote's own licenseNumber, only into a box whose label is about the license and nothing else private, and it is
-// never recorded while watching (the preload blanks its value). Passwords, SSNs, card and bank boxes stay off-limits.
-const LICENSE_LABEL = /driver'?s?\s*lic(?:en[cs]e)?(?:\s*(?:number|no\.?|#))?|licen[cs]e\s*(?:number|no\.?|#)|\bdln?\b/i;
-export function licenseField(field) {
-  if (!field || typeof field !== 'object') return false;
-  if (/password/i.test(field.type || '') || /^cc-|one-time-code|new-password|current-password/i.test(field.autocomplete || '')) return false;
-  const words = [field.label, field.name, field.autocomplete].filter(Boolean).join(' ');
-  return LICENSE_LABEL.test(words) && !SENSITIVE_LABEL.test(words.replace(new RegExp(LICENSE_LABEL.source, 'gi'), ' '));
-}
-
-export function sensitiveField(field) {
-  if (!field || typeof field !== 'object') return true;
-  if (/password/i.test(field.type || '') || /^cc-|one-time-code|new-password|current-password/i.test(field.autocomplete || '')) return true;
-  return SENSITIVE_LABEL.test([field.label, field.name, field.autocomplete].filter(Boolean).join(' '));
-}
-
-export function sensitiveValue(value, fields = {}) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return false;
-  if (/^\d{3}[\s-]?\d{2}[\s-]?\d{4}$/.test(raw)) return true; // SSN shape
-  if (/^[A-Z]\d{7}$/i.test(raw)) return true; // California driver's license shape
-  const compact = raw.replace(/[\s().-]/g, '');
-  // Card, bank account, routing, policy and license numbers: any long run of digits that isn't the client's phone.
-  if (/^\+?\d{7,}$/.test(compact)) {
-    const phone = digits(fields.phone).slice(-10);
-    return !(phone.length === 10 && compact.replace(/^\+?1?/, '').endsWith(phone) && digits(compact).length <= 11);
-  }
-  return false;
-}
-
-// Every worksheet value in the shapes portals usually ask for. The order matters: the first match wins.
-export function clientValues(fields = {}) {
-  const out = {};
-  const add = (key, ...values) => { const list = values.map(v => text(v, 180)).filter(Boolean); if (list.length) out[key] = list; };
-  const name = text(fields.name, 180);
-  const parts = name.split(' ').filter(Boolean);
-  add('firstName', parts[0] || '');
-  add('lastName', parts.length > 1 ? parts.at(-1) : '');
-  add('name', name);
-  const phone = digits(fields.phone).slice(-10);
-  if (phone.length === 10) add('phone', `(${phone.slice(0,3)}) ${phone.slice(3,6)}-${phone.slice(6)}`, `${phone.slice(0,3)}-${phone.slice(3,6)}-${phone.slice(6)}`, phone);
-  add('email', fields.email);
-  add('zip', fields.zip, text(fields.zip).slice(0, 5));
-  if (/^\d{4}-\d{2}-\d{2}$/.test(fields.effectiveDate || '')) {
-    const [y, m, d] = fields.effectiveDate.split('-');
-    add('effectiveDate', fields.effectiveDate, `${m}/${d}/${y}`);
-  }
-  const vehicle = text(fields.vehicle, 180).split(' ').filter(Boolean);
-  if (/^(?:19|20)\d{2}$/.test(vehicle[0] || '')) {
-    add('vehicleYear', vehicle[0]);
-    add('vehicleMake', vehicle[1] || '');
-    add('vehicleModel', vehicle.slice(2).join(' '));
-  }
-  add('vehicle', fields.vehicle);
-  add('vin', fields.vin);
-  add('annualMiles', fields.annualMiles);
-  // Driver and current insurance (2026-12-18). Dates: 0 = YYYY-MM-DD, 1 = MM/DD/YYYY.
-  for (const key of ['dateOfBirth', 'priorExpiration']) if (/^\d{4}-\d{2}-\d{2}$/.test(fields[key] || '')) {
-    const [y, m, d] = fields[key].split('-');
-    add(key, fields[key], `${m}/${d}/${y}`);
-  }
-  add('street', fields.street);
-  add('city', fields.city);
-  add('state', fields.state);
-  add('licenseNumber', fields.licenseNumber);
-  add('licenseState', fields.licenseState);
-  for (const key of ['maritalStatus', 'gender', 'ownership', 'vehicleUse', 'priorCarrier', 'yearsLicensed', 'yearsInsured']) add(key, fields[key]);
-  if (fields.priorBodilyInjury) add('priorBodilyInjury', fields.priorBodilyInjury);
-  for (const key of COVERAGES) if (fields[key] && fields[key] !== 'Not requested') add(key, fields[key]);
-  return out;
-}
-export const COVERAGES = ['bodilyInjury', 'propertyDamage', 'comprehensive', 'collision', 'uninsuredInjury', 'medicalPayments', 'towing'];
-export const DRIVER_KEYS = ['dateOfBirth','street','city','state','licenseNumber','licenseState','maritalStatus','gender','ownership','vehicleUse',
-  'priorCarrier','priorBodilyInjury','priorExpiration','yearsLicensed','yearsInsured'];
-export const CLIENT_KEYS = ['firstName','lastName','name','phone','email','zip','effectiveDate','vehicleYear','vehicleMake','vehicleModel','vehicle','vin','annualMiles',...COVERAGES,...DRIVER_KEYS];
-
-// "$100,000 / $300,000", "100/300" and "100K/300K" are the same limits.
-export function choiceNumbers(value) {
-  return [...String(value || '').matchAll(/(\d[\d,]*)(?:\.\d+)?\s*(k)?/gi)].map(([, n, k]) => {
-    const number = Number(n.replace(/,/g, ''));
-    return k ? number * 1000 : number;
-  }).filter(Number.isFinite);
-}
-export function sameChoice(a, b) {
-  const x = choiceNumbers(a), y = choiceNumbers(b);
-  if (!x.length || x.length !== y.length) return false;
-  const scale = v => v > 0 && v < 1000 ? v * 1000 : v;
-  return x.every((v, i) => v === y[i] || scale(v) === scale(y[i]));
-}
-
-const normal = value => text(value, 180).toLowerCase();
-export function matchClientValue(value, fields = {}, kind = 'text') {
-  const typed = normal(value);
-  if (!typed) return null;
-  const values = clientValues(fields);
-  for (const key of CLIENT_KEYS) {
-    const list = values[key];
-    if (!list) continue;
-    if (COVERAGES.includes(key) || key === 'priorBodilyInjury') {
-      if (kind !== 'text' && sameChoice(list[0], typed)) return {key, format:0};
-      continue;
-    }
-    let format = list.findIndex(item => normal(item) === typed);
-    if (format < 0 && key === 'phone' && digits(typed).length === 10 && digits(list[0]) === digits(typed)) format = 0;
-    if (format >= 0) return {key, format};
-  }
-  return null;
-}
-// Other ways portals word the same answer in a dropdown or radio ("CA" / "California", "Financed" / "Loan").
-const STATES = 'AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming,DC District of Columbia';
-const STATE_NAMES = Object.fromEntries(STATES.split(',').map(item => [item.slice(0, 2), item.slice(3)]));
-const WORDINGS = {
-  maritalStatus:{single:['S', 'Never Married'], married:['M']},
-  gender:{male:['M'], female:['F']},
-  ownership:{owned:['Own', 'Owned Outright', 'Paid Off'], financed:['Finance', 'Loan', 'Lien'], leased:['Lease']},
-  vehicleUse:{'pleasure / commute':['Commute', 'Commuting', 'Work/School', 'To/From Work', 'Pleasure'], business:['Business Use'], artisan:['Artisan Use']},
-};
-export function otherWordings(key, value) {
-  if (key === 'state' || key === 'licenseState') return STATE_NAMES[text(value).toUpperCase()] ? [STATE_NAMES[text(value).toUpperCase()]] : [];
-  return WORDINGS[key]?.[text(value).toLowerCase()] || [];
-}
-export function clientValue(key, format, fields) {
-  const list = clientValues(fields)[key];
-  return list ? (list[format] ?? list[0]) : '';
-}
-
-const KINDS = new Set(['text', 'select', 'radio', 'checkbox', 'date', 'pick']);
-function cleanStep(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const page = text(raw.page, 200), selector = text(raw.selector, 200), label = text(raw.label, 120);
-  if (!page || !selector) return null;
-  if (raw.kind === 'click') return {kind:'click', page, selector, label};
-  if (!KINDS.has(raw.kind)) return null;
-  return {kind:raw.kind, page, selector, label, name:text(raw.name, 80), type:text(raw.type, 20), autocomplete:text(raw.autocomplete, 40),
-    value:typeof raw.value === 'string' ? raw.value.slice(0, 180) : '', checked:Boolean(raw.checked), sensitive:Boolean(raw.sensitive)};
-}
-
-// Turns what the preload saw into what Cove keeps. Raw typed values never leave this function.
-export function lessonFromSteps({carrier, steps, client, premiums = [], pages = [], at = new Date().toISOString(), source = 'watched'}) {
-  const fields = client || {};
-  const learned = [];
-  const lastFor = new Map();
-  for (const raw of Array.isArray(steps) ? steps.slice(-LIMIT) : []) {
-    const step = cleanStep(raw);
-    if (!step) continue;
-    if (step.kind === 'click') {
-      if (safeAdvance(step.label)) learned.push({kind:'click', page:step.page, selector:step.selector, label:step.label});
-      continue;
-    }
-    let item;
-    if (step.sensitive || sensitiveField(step) || sensitiveValue(step.value, fields)) item = {source:'skip'};
-    else if (step.kind === 'checkbox') item = PERSONAL_LABEL.test(step.label) ? {source:'ask'} : {source:'choice', value:step.checked ? 'checked' : 'unchecked'};
-    else {
-      const match = matchClientValue(step.value, fields, step.kind);
-      if (match) item = {source:'client', ...match};
-      else if ((step.kind === 'select' || step.kind === 'radio' || step.kind === 'pick') && step.value && !PERSONAL_LABEL.test(step.label)) item = {source:'choice', value:text(step.value, 80)};
-      else item = {source:'ask'};
-    }
-    // The last change to a box is the answer; radios in a group share one entry.
-    const id = step.page + '\u0000' + (step.kind === 'radio' && step.name ? 'radio:' + step.name : step.selector);
-    const entry = {kind:step.kind, page:step.page, selector:step.selector, label:step.label, ...item};
-    if (lastFor.has(id)) learned[lastFor.get(id)] = entry;
-    else { lastFor.set(id, learned.length); learned.push(entry); }
-  }
-  const coverages = {};
-  for (const key of COVERAGES) if (typeof fields[key] === 'string' && fields[key]) coverages[key] = fields[key].slice(0, 40);
-  // The order of pages (and websites: eAgent → Apex → Alta) this quote went through. Page keys have no ids or queries.
-  const flow = [];
-  for (const item of Array.isArray(pages) ? pages : []) {
-    const page = text(item?.page, 200);
-    if (page && flow.at(-1)?.page !== page) flow.push({page, hop:text(item?.hop, 40)});
-    if (flow.length >= 60) break;
-  }
-  return {id:randomUUID(), carrier:text(carrier, 40), at, source, steps:learned, coverages, premiums:cleanPremiums(premiums), flow};
-}
-
-const PREMIUM_LABEL = /^(?:total|full term|policy|6[- ]?month|six[- ]?month|12[- ]?month|annual|monthly|down payment|pay in full|estimated|term)?\s*(?:premium|total|payment|price|down payment|installment)?/i;
-export function cleanPremiums(items) {
-  const out = [];
-  for (const item of Array.isArray(items) ? items : []) {
-    const amount = Number(item?.amount);
-    const label = text(item?.label, 40).toLowerCase();
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || !label || !PREMIUM_LABEL.test(label)) continue;
-    if (/[^a-z0-9 \-]/.test(label)) continue; // only plain words reach the store
-    if (!out.some(p => p.label === label && p.amount === amount)) out.push({label, amount:Math.round(amount * 100) / 100});
-    if (out.length >= 12) break;
-  }
-  return out;
-}
-
-// All lessons for one carrier become one recipe: for each page and box, the newest answer wins,
-// except that a client field beats a guess and a dropdown default is the one picked most often.
-export function recipeFor(lessons, carrier, map = null) {
-  const pages = {};
-  const own = (Array.isArray(lessons) ? lessons : []).filter(l => l?.carrier === carrier).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-  for (const lesson of own) for (const step of lesson.steps || []) {
-    const page = pages[step.page] ||= {fields:{}, advance:null};
-    if (step.kind === 'click') { page.advance = {selector:step.selector, label:step.label}; continue; }
-    const previous = page.fields[step.selector];
-    const votes = {...(previous?.votes || {})};
-    if (step.source === 'choice') votes[step.value] = (votes[step.value] || 0) + 1;
-    let next = {...step, votes, seen:(previous?.seen || 0) + 1};
-    if (previous?.source === 'client' && step.source !== 'client' && step.source !== 'skip') next = {...previous, votes, seen:next.seen};
-    if (next.source === 'choice') next.value = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
-    page.fields[step.selector] = next;
-  }
-  // Pages Cove mapped but was never taught on: known, so a fill run asks about their boxes (labels only) and moves on
-  // through the same safe Next button the map saw, instead of stopping with "Cove hasn't seen this page".
-  for (const mapped of Object.values(map?.carrier === carrier ? map.pages || {} : {})) {
-    const page = pages[mapped.page] ||= {fields:{}, advance:null, mapped:true};
-    if (!page.advance) {
-      const advance = Object.values(mapped.actions || {}).find(a => a.kind === 'advance' && safeAdvance(a.label));
-      if (advance) page.advance = {selector:advance.selector, label:advance.label};
-    }
-  }
-  return {carrier, lessons:own.length, pages};
-}
-
-// What to put in each box of one page for one client. "ask" and "skip" boxes stay empty for the owner.
-export function fillPlan(recipe, page, fields) {
-  const learned = recipe?.pages?.[page];
-  if (!learned) return {fields:[], advance:null, known:false};
-  const out = [];
-  for (const step of Object.values(learned.fields)) {
-    let value = '';
-    if (step.source === 'client' || step.source === 'ai') value = clientValue(step.key, step.format, fields);
-    else if (step.source === 'choice') value = step.value;
-    if (!value) continue;
-    if (step.key === 'licenseNumber' ? !licenseField(step) : sensitiveValue(value, fields)) continue;
-    out.push({selector:step.selector, label:step.label, kind:step.kind, value, guess:step.source === 'choice', ...(step.key ? {key:step.key} : {}),
-      ...(step.kind !== 'text' && step.key && otherWordings(step.key, value).length ? {also:otherWordings(step.key, value)} : {})});
-  }
-  const advance = learned.advance && safeAdvance(learned.advance.label) ? learned.advance : null;
-  return {fields:out, advance, known:true};
-}
-
-// OpenAI's answer for boxes Cove hadn't seen. Only worksheet keys and listed options are accepted.
-export function cleanMappings(items, unknown) {
-  const allowed = new Map((Array.isArray(unknown) ? unknown : []).map(u => [u.selector, u]));
-  const out = [];
-  for (const item of Array.isArray(items) ? items : []) {
-    const field = allowed.get(item?.selector);
-    if (!field) continue;
-    // The license box takes only the license number; every other private box takes nothing.
-    if (licenseField(field) ? item.key !== 'licenseNumber' : sensitiveField(field) || item.key === 'licenseNumber') continue;
-    if (CLIENT_KEYS.includes(item.key)) out.push({kind:field.kind, page:field.page, selector:field.selector, label:field.label, source:'ai', key:item.key, format:Number.isInteger(item.format) ? item.format : 0});
-    else if (typeof item.choice === 'string' && field.kind !== 'text' && !PERSONAL_LABEL.test(field.label) &&
-      (field.options || []).includes(item.choice)) out.push({kind:field.kind, page:field.page, selector:field.selector, label:field.label, source:'choice', value:item.choice});
-  }
-  return out;
-}
+import {MAX_RUN_PAGES, LIMIT, text, licenseField, sensitiveField, sensitiveValue, KINDS, cleanStep, lessonFromSteps, cleanPremiums, recipeFor, fillPlan, cleanMappings} from './quote-planning.mjs';
+export * from './quote-planning.mjs';
 
 // Lessons are encrypted as one blob with the operating system's key store, like saved sign-ins.
 export function createLessonStore({file, crypto, max = 300}) {
@@ -371,7 +95,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     if (s.mode === 'auto' && payload.type === 'filled') {
       const filled = Math.max(0, Math.min(200, Number(payload.filled) || 0));
       s.filled += filled;
-      // OpenAI is asked about new boxes only on pages Cove learned from a quote, never on search, billing or document pages.
+      // Cove checks new boxes only on pages Cove learned from a quote, never on search, billing or document pages.
       s.unknown = (Array.isArray(payload.unknown) ? payload.unknown : []).filter(u => s.lessonPages.has(text(u?.page, 200))).slice(0, 25).map(u => ({
         selector:text(u?.selector, 200), page:text(u?.page, 200), label:text(u?.label, 120), kind:KINDS.has(u?.kind) ? u.kind : 'text',
         options:Array.isArray(u?.options) ? u.options.slice(0, 30).map(o => text(o, 80)).filter(Boolean) : []})).filter(u => u.selector && u.label && (licenseField(u) || !sensitiveField(u)));
@@ -388,7 +112,8 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
       // A settled page of a run: its open boxes were already asked about, so they aren't asked again.
       if (s.auto && payload.waiting === false) s.unknown = [];
       if (s.auto) s.stopped = !payload.advanced && payload.waiting === false;
-      if (payload.advanced) { s.started ||= Boolean(payload.started); s.message = 'Filled this page and moved on…'; }
+      if (payload.pending) { s.message = 'Stopped. Check fields that changed or did not match the worksheet.'; s.auto = false; s.stopped = true; s.unknown = []; s.premiums = []; }
+      else if (payload.advanced) { s.started ||= Boolean(payload.started); s.message = 'Filled this page and moved on…'; }
       else if (payload.signIn) s.message = 'Sign in to the portal first; Cove goes on from the next page.';
       else if (payload.agreement) s.message = 'This page asks you to agree to something before it continues. Read it and press the button yourself; Cove goes on from the next page.';
       else if (needed.length) s.message = `This page still needs: ${needed.join(', ')}. Fill ${needed.length === 1 ? 'it' : 'them'} and press Next; Cove goes on from the next page.`;
@@ -487,13 +212,20 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     const steps = cleanMappings(mappings, s.unknown);
     const running = s.mode === 'fill' && s.auto;
     if (!steps.length && !running) return 0;
-    if (steps.length) store.add({id:randomUUID(), carrier:s.carrier, at:new Date().toISOString(), source:'ai', steps, coverages:{}, premiums:[]});
+    // Optional fields deliberately left blank can reappear on every variant.
+    // Reuse their mapping without evicting useful lessons from the bounded store.
+    const pages = steps.length ? recipeFor(store.list(s.carrier), s.carrier).pages : {};
+    const changed = steps.filter(step => {
+      const old = pages[step.page]?.fields[step.selector];
+      return !old || ['source','label','key','format','value','kind'].some(k => old[k] !== step[k]);
+    });
+    if (changed.length) store.add({id:randomUUID(), carrier:s.carrier, at:new Date().toISOString(), source:'ai', steps:changed, coverages:{}, premiums:[]});
     s.unknown = s.unknown.filter(u => !steps.some(x => x.selector === u.selector));
     // Fill this page again with the new answers. In a run the page is settled now: boxes nobody could answer stay
     // empty, and Cove moves on unless the portal marks one of them required. Otherwise it never moves on here.
     s.pages--;
     fillPage(id, page, wc, running);
-    return steps.length;
+    return changed.length;
   }
   function forget(id, carrier) { sessions.delete(id); store.forget(carrier); onChange(id); }
   // Cove on its own (2026-12-13, no buttons): while a client's quote is open in the Quoter, Cove watches the carrier
