@@ -17,6 +17,8 @@ export const emptyWorksheet = {
   dateOfBirth:'', gender:'', licenseNumber:'', licenseState:'', ownership:'',
   priorCarrier:'', priorBodilyInjury:'', priorExpiration:'', yearsInsured:'',
   bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:'', medicalPayments:'', towing:'',
+  // Starting values nobody has confirmed yet, as a comma list of field names (quote-defaults.ts).
+  assumed:'',
 };
 /** Rating choices for the Home & Auto quoter (see rate-books/coast-national-ca.ts). */
 export const ratingChoices = {
@@ -61,6 +63,7 @@ export function worksheetFields(raw:unknown):WorksheetFields {
   if(fields.phone&&!/^(?:1)?\d{10}$/.test(fields.phone.replace(/\D/g,'')))throw new WorksheetError('Enter a 10-digit phone number.');
   if(fields.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email))throw new WorksheetError('Check the email address.');
   if(fields.zip&&!/^\d{5}(?:-\d{4})?$/.test(fields.zip))throw new WorksheetError('Check the ZIP code.');
+  if(fields.assumed&&!/^(?:maritalStatus|yearsLicensed|commuteMiles|annualMiles)(?:,(?:maritalStatus|yearsLicensed|commuteMiles|annualMiles))*$/.test(fields.assumed))throw new WorksheetError('Check the starting values.');
   fields.state=fields.state.toUpperCase();
   if(fields.state&&!/^[A-Z]{2}$/.test(fields.state))throw new WorksheetError('Enter a two-letter state.');
   if(fields.modelYear&&!/^(19|20)\d{2}$/.test(fields.modelYear))throw new WorksheetError('Check the model year.');

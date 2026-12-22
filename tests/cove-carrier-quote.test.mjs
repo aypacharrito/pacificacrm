@@ -30,7 +30,7 @@ test('an unknown carrier, a bad value or a missing detail runs nothing and says 
 });
 
 test('the schema lists every worksheet field and the instructions forbid binding or inventing a premium', () => {
-  assert.deepEqual(CARRIER_QUOTE_SCHEMA.properties.fields.required, Object.keys(emptyWorksheet));
+  assert.deepEqual(CARRIER_QUOTE_SCHEMA.properties.fields.required, Object.keys(emptyWorksheet).filter(key => key !== 'assumed'));
   const text = carrierQuoteInstructions(carriers);
   assert.match(text, /mercury \(Mercury\)/);
   assert.match(text, /never state a premium yourself/);

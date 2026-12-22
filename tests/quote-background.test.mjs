@@ -53,9 +53,16 @@ test('an exact vehicle command updates only the draft and leaves keyboard focus 
     await wait(()=>window.document.body.textContent.includes('No vehicle copied'));
     assert.equal(window.latest.vin,'B'.repeat(17));
     assert.equal(window.latest.name,'Sample Applicant');
-    for(const key of ['licenseNumber','dateOfBirth','yearsLicensed','commuteMiles','annualMiles','points','maritalStatus']){
+    for(const key of ['licenseNumber','dateOfBirth','yearsLicensed','points']){
       assert.equal(window.latest[key],'');
     }
+    // The office's starting values stay marked until someone confirms them.
+    assert.deepEqual([window.latest.maritalStatus,window.latest.commuteMiles,window.latest.annualMiles,window.latest.assumed],
+      ['Single','3','9001','maritalStatus,commuteMiles,annualMiles']);
+    [...window.document.querySelectorAll('button')].find(b=>b.textContent==='Confirmed with client').click();
+    await wait(()=>window.latest.assumed==='');
+    assert.equal(window.latest.annualMiles,'9001');
+    free.focus();
     assert.equal(window.latest.contactId,null);
     assert.equal(window.launched,undefined);
     assert.equal(window.document.activeElement,free);
