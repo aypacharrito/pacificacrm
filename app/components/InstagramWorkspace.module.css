@@ -96,6 +96,10 @@
 .page video.takePreview{display:block;aspect-ratio:9/16;object-fit:cover;width:min(100%,32vh,310px);height:auto;max-height:none;margin:16px auto;background:#101722}
 .page .shotGuide{border-inline-start:3px solid var(--a-blue);padding:4px 16px;margin:22px 0}
 .page .shotGuide strong{font-size:14px;color:var(--a-label)}
+.routeCheck{background:var(--a-fill);padding:16px;border-radius:14px;margin:16px 0 22px}
+.days{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.page .days button{flex:1 1 44px;margin:0;padding:8px 6px!important}
+.page .days [aria-pressed=true]{color:var(--a-on-blue)!important;background:var(--a-blue)!important}
 .page .segment~.grid{margin-top:14px}
 .page .launch{background:var(--a-fill);padding:12px 18px;border-radius:var(--a-radius,12px);margin-bottom:var(--g-gap,16px)}
 .page .launch summary{cursor:pointer;font-weight:600}

@@ -9,7 +9,7 @@ const issues = {
   permission: 'Google declined the account check. Review Ads permissions and project access.',
   unavailable: 'Google Ads could not be checked. Try again shortly.',
 };
-type Status = {ready: boolean; saved?: boolean; email?: string; issue?: keyof typeof issues; endings?: string[]};
+type Status = {ready: boolean; saved?: boolean; email?: string; businessLogin?: string; campaigns?: boolean; issue?: keyof typeof issues; endings?: string[]};
 type Desktop = {pacificaDesktop?: {openInBrowser?: (url: string) => Promise<boolean>}};
 const endpoint = '/api/google-ads/connect';
 
@@ -44,7 +44,7 @@ export default function GoogleAdsDesk({open}: {open: (name: string) => void}) {
   return <div className={css.grid}>
     <section>
       <header><h2>Google Ads</h2><button onClick={() => open('Google Ads')}>Open Google Ads</button></header>
-      <p>Verify which accounts Google shares with this workspace member. No campaigns, billing changes or spending.</p>
+      <p>Checking access lists the accounts Google shares with this workspace member. It cannot start a campaign or change billing.</p>
       <button className={css.primary} disabled={busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check Google Ads access'}</button>
       <div role="status">
         {notice && <p>{notice}</p>}
@@ -57,10 +57,12 @@ export default function GoogleAdsDesk({open}: {open: (name: string) => void}) {
       </div>
       {status?.ready && <>
         {!status.saved && <p>No Google Ads login saved.</p>}
-        <p>Google’s permission allows ad management. Vyra only reads the list of accounts and saves encrypted access. Gmail and Calendar are separate.</p>
+        <p>Google’s permission allows ad management. By default Vyra only lists accounts and saves encrypted access. Gmail and Calendar are separate.</p>
+        {status.campaigns && <p>Campaign review is available in Inbound calls. Each launch requires separate approval.</p>}
         {desktop ? <button onClick={() => void continueInBrowser()}>Continue in browser</button> :
           <form method="post" action={endpoint + '?authorize=1'} target="_blank" rel="noopener">
-            <label>Google Ads email<input required type="email" maxLength={254} name="email" defaultValue={status.email} autoComplete="off"/></label>
+            <label>Google Ads email<input required type="email" maxLength={254} name="email" defaultValue={status.businessLogin || status.email} autoComplete="off"/></label>
+            {status.businessLogin && <label><input type="checkbox" name="campaigns" value="reviewed"/>Allow campaign checks and individually approved paid Search launches for {status.businessLogin}. Signing in alone never starts an ad.</label>}
             <p>Use the same email on Google’s consent screen. Return here and check access after sign-in.</p>
             <button type="submit">{status.saved ? 'Reconnect Google Ads' : 'Connect Google Ads'}</button>
           </form>}
