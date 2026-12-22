@@ -33,7 +33,7 @@ test('calendar provides month, week and agenda navigation, excludes cold follow-
  assert.equal([...document.querySelectorAll('button')].some(x=>x.title.startsWith('Saved follow-up')),false);assert.equal(opened,undefined);
  const week=[...document.querySelectorAll('[aria-label="Calendar view"] button')].find(button=>button.textContent==='Week');await act(async()=>{week.click()});assert.equal(document.querySelectorAll('[aria-label^="Create event on"]').length,7);
  const agenda=[...document.querySelectorAll('[aria-label="Calendar view"] button')].find(button=>button.textContent==='Agenda');await act(async()=>{agenda.click()});assert.doesNotMatch(document.body.textContent,/Saved follow-up/);
- await act(async()=>button('+ Create').click());assert.ok(document.querySelector('[role=dialog]'));const labels=[...document.querySelectorAll('#calendar-editor label')];assert.equal(labels.find(x=>x.textContent.startsWith('Contact')).querySelector('select').value,'0');assert.equal(document.querySelector('#calendar-editor input[type=checkbox]').disabled,true);
+ await act(async()=>button('Create').click());assert.ok(document.querySelector('[role=dialog]'));const labels=[...document.querySelectorAll('#calendar-editor label')];assert.equal(labels.find(x=>x.textContent.startsWith('Contact')).querySelector('select').value,'0');assert.equal(document.querySelector('#calendar-editor input[type=checkbox]').disabled,true);
  await act(async()=>document.querySelector('[aria-label="Close calendar dialog"]').click());assert.equal(document.querySelector('[role=dialog]'),null);
  }finally{await h.close()}
 });

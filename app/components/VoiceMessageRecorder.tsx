@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icon';
 import {useEffect, useRef, useState} from 'react';
 import {encodeVoiceMessage, voiceMessageSeconds} from '../lib/voice-message-encode';
 import VoiceMessagePlayer from './VoiceMessagePlayer';
@@ -83,7 +84,7 @@ function Recorder({disabled, active, onBusyChange, onAttach}: Props) {
       {phase === 'recording' ? `Stop · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : phase === 'encoding' ? 'Preparing audio…' : phase === 'starting' ? 'Opening microphone…' : 'Record voice message'}
     </button>}
     {preview && <><VoiceMessagePlayer src={preview.url} active={active}/><button type="button" disabled={disabled || phase !== 'idle'} onClick={() => void attach()}>{phase === 'attaching' ? 'Attaching…' : 'Attach voice message'}</button></>}
-    {(phase !== 'idle' || preview) && <button type="button" disabled={phase === 'attaching'} aria-label="Discard voice message" onClick={cancel}>×</button>}
+    {(phase !== 'idle' || preview) && <button type="button" disabled={phase === 'attaching'} aria-label="Discard voice message" onClick={cancel}><Icon name="close" size={18}/></button>}
     {phase === 'recording' && <small role="status">Recording · up to 1:30</small>}
     {error && <small role="alert">{error}</small>}
   </div>;

@@ -1,0 +1,127 @@
+/* ---------- Professional finish (Dec 21) ----------
+   Loaded last among the workspace layers. Icons are drawn (components/Icon.tsx), never typed characters. */
+
+/* Icons sit centred in their button at the size they ask for, whatever the button's old font size. */
+.icon-inline { display:inline-block; vertical-align:middle; position:relative; top:-.06em; flex:none; }
+html[data-theme] :is(button,summary)[aria-label]>svg:only-child:not(.icon-inline) { display:block; margin:auto; flex:none; }
+
+/* One heading face and gentle tracking. Some titles used Manrope and some the system face, squeezed by up to 4 %. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(h2,h3,h4) {
+  font-family:var(--font-pacifica)!important; letter-spacing:-.012em!important;
+}
+
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.dialer-metric>*,.thread-contact b) { font-family:var(--font-pacifica)!important; letter-spacing:-.012em!important; }
+
+/* ---------- Top bar and sidebar ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .inbound-availability>i { flex:none; width:7px!important; height:7px!important; border-radius:50%!important; }
+/* The save status shows its whole text; it used to be cut off at 110px. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .workspace-sync { max-width:250px!important; flex:none!important; font-weight:500!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .workspace-sync>i { display:none!important; }
+/* The alert count sits on the bell, inside the bar, not above its edge. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .top-actions .notification>em {
+  top:1px!important; right:0!important; min-width:16px!important; width:auto!important; height:16px!important; padding:0 4px!important; box-sizing:border-box;
+  display:grid!important; place-items:center; border:0!important; box-shadow:none!important; border-radius:8px!important; font-size:10px!important; line-height:1!important; font-weight:600!important; font-style:normal; font-variant-numeric:tabular-nums;
+}
+/* The Contacts count is centred on its row. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .sidebar nav button>em {
+  line-height:22px!important; font-size:12px!important; font-style:normal; font-variant-numeric:tabular-nums;
+}
+
+/* ---------- Today: straight hairlines between the shortcut rows, starting at the text ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>button+button,
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>details.public-business-search {
+  margin-top:0!important; border-top:0!important; box-shadow:none!important; position:relative;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook.daybook .day-tools>:is(button+button,details.public-business-search) {
+  background-image:linear-gradient(var(--a-sep),var(--a-sep))!important; background-repeat:no-repeat!important; background-size:calc(100% - 73px) 1px!important; background-position:59px 0!important;
+}
+
+/* ---------- Contacts: the whole action row shares one centre line ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .module-actions :is(button,label) { min-height:38px!important; }
+
+@media(min-width:900px){
+  html[data-theme] body .app-shell[data-pacifica-workspace] .workspace>.crm-view>.lead-campaign-panel.lead-campaign-panel:not([open]) { top:20px; right:48px; }
+}
+
+/* ---------- Messages ---------- */
+/* Filters size to their words, so the selected pill always has room around it. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout>.message-contacts>header { padding-inline:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .inbox-filters.inbox-filters { gap:0!important; flex-wrap:nowrap!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .inbox-filters.inbox-filters>button { flex:1 0 auto!important; min-width:0!important; padding:0 8px!important; white-space:nowrap; font-size:12px!important; }
+/* Conversation actions are quiet text; blue is kept for what you act on most. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread>header .thread-contact-actions { gap:2px; flex-wrap:nowrap; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread>header .thread-contact-actions button {
+  color:var(--a-label-2)!important; font-size:13px!important; padding:0 10px!important; min-height:32px!important; border-radius:8px!important; white-space:nowrap; flex:none;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread>header .thread-contact-actions button:hover:not(:disabled) { color:var(--a-label,inherit)!important; background:var(--a-fill)!important; }
+/* The picture column is as wide as the picture, so names no longer touch it. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts>button[data-conversation-id] { grid-template-columns:40px minmax(0,1fr)!important; }
+
+/* ---------- Settings: the selected section looks like the selected tab in the main sidebar ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-nav button.active.active { background:color-mix(in srgb,var(--a-label,#8e8e93) 20%,transparent)!important; color:var(--a-label,inherit)!important; border-radius:10px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-nav button.active.active :is(b,span,small) { color:inherit!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .settings-nav>button { border-radius:10px!important; }
+
+/* ---------- Reports: the search icon had no space before it ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .report-filters .report-search { padding-left:12px!important; }
+
+/* ---------- One checkbox everywhere ---------- */
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=checkbox]:not([role=switch]) {
+  appearance:none!important; -webkit-appearance:none!important; display:inline-grid; place-content:center; flex:none;
+  width:18px!important; height:18px!important; min-width:18px!important; min-height:18px!important; margin:0; padding:0!important; box-sizing:border-box;
+  border:1.5px solid rgb(128 128 134 / .75)!important; border-radius:5px!important; background:transparent!important; box-shadow:none!important; cursor:pointer;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=checkbox]:not([role=switch]):is(:checked,:indeterminate) {
+  border-color:var(--a-blue)!important;
+  background:var(--a-blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.8 8.4 2.8 2.8 5.6-6.2'/%3E%3C/svg%3E") center/15px no-repeat!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=checkbox]:not([role=switch]):indeterminate {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E")!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=checkbox]:not([role=switch]):disabled { opacity:.45; cursor:default; }
+
+/* ---------- Add a lead and Call result windows ----------
+   The text boxes had no fill, the labels were spaced capitals and the button was mint green. They now match the
+   contact panel and the calendar's event window: grey boxes, plain labels, the app's blue button. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal { padding:0!important; border-radius:20px!important; width:min(760px,calc(100vw - 24px))!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>:is(header,footer) { background:transparent!important; border:0!important; box-shadow:none!important; margin:0!important; padding:20px 24px!important; align-items:center!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>header :is(.eyebrow,small,span) { display:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.new-lead-modal.new-lead-modal,.post-call-modal.post-call-modal,.contact-drawer.contact-drawer) h2 { font-family:var(--font-pacifica)!important; letter-spacing:-.012em!important; font-weight:650!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.scan-lead-action { margin:0 24px!important; padding:10px 14px 10px 10px!important; border:0!important; border-radius:14px!important; background:var(--a-fill)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.scan-lead-action>button { border:0!important; border-radius:999px!important; background:color-mix(in srgb,var(--a-blue) 18%,transparent)!important; color:var(--a-blue)!important; font-weight:600!important; padding:0 14px!important; min-height:36px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.scan-lead-action>span { color:var(--a-label-2)!important; font-size:12px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields { padding:20px 24px 4px!important; gap:16px!important; background:transparent!important; }
+@media(min-width:761px){
+  html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields { grid-template-columns:repeat(6,minmax(0,1fr))!important; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields>* { grid-column:span 3!important; }
+  html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields>:is(.wide-field,.new-lead-section-label,.scan-review-note) { grid-column:1/-1!important; }
+  /* City, State and ZIP share the row after the street address. */
+  html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields>.wide-field~label:nth-of-type(n+6):nth-of-type(-n+8) { grid-column:span 2!important; }
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields label {
+  display:grid!important; gap:6px!important; text-transform:none!important; letter-spacing:0!important; font-size:13px!important; font-weight:500!important; color:var(--a-label-2)!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields label :is(input,select) {
+  width:100%!important; min-height:40px!important; margin:0!important; padding:0 12px!important; box-sizing:border-box; border:0!important; border-radius:10px!important;
+  background-color:var(--a-fill)!important; color:var(--a-label,inherit)!important; letter-spacing:0!important; font-size:15px!important; font-weight:400!important;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields label :is(input,select):focus { background-color:var(--a-fill-press)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields.new-lead-fields label select { appearance:none!important; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1.5 5 5 1.6 8.5 5M1.5 9 5 12.4 8.5 9' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important; background-repeat:no-repeat!important; background-position:right 12px center!important; background-size:9px 13px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>.new-lead-fields label input::placeholder { color:var(--a-label-3,rgb(128 128 134 / .8))!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-modal.new-lead-modal>footer>small { flex:1 1 200px; color:var(--a-label-2)!important; font-size:12px!important; max-width:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.new-lead-modal.new-lead-modal,.post-call-modal.post-call-modal)>footer button { min-height:38px!important; padding:0 18px!important; border:0!important; border-radius:999px!important; background:var(--a-fill)!important; color:var(--a-label,inherit)!important; font-size:14px!important; font-weight:600!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.new-lead-modal.new-lead-modal,.post-call-modal.post-call-modal)>footer button.primary { background:var(--a-blue)!important; color:var(--a-on-blue)!important; }
+
+/* Calendar's Save button is a pill like every other main button. */
+html[data-theme] body .app-shell[data-pacifica-workspace] #calendar-editor button { border-radius:999px!important; }
+
+/* ---------- Walkthrough card: the same surface as other pop-ups, with its steps on one line ---------- */
+html[data-theme] body .workspace-tour.workspace-tour { border:0!important; border-radius:20px!important; box-shadow:0 16px 48px rgb(0 0 0 / .4)!important; }
+html[data-theme="dark"] body .workspace-tour.workspace-tour { background:#1c1c1e!important; }
+html[data-theme] body .workspace-tour.workspace-tour h2 { font-family:var(--font-pacifica)!important; font-size:20px!important; font-weight:650!important; letter-spacing:-.012em!important; }
+html[data-theme] body .workspace-tour.workspace-tour footer button { border-radius:999px!important; }
+html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav { display:flex!important; flex-wrap:nowrap!important; gap:6px!important; }
+html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav button { flex:1 1 0!important; width:auto!important; min-width:0!important; min-height:16px!important; }
+html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav button { height:12px!important; padding:0!important; }
+/* On a phone the window starts at its title instead of being centred past the top edge. */
+@media(max-width:760px){ html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-backdrop.new-lead-backdrop { place-items:start center!important; } }

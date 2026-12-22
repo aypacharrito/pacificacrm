@@ -1,5 +1,6 @@
 'use client';
 
+import Icon from './Icon';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useLanguage} from './LanguageProvider';
 
@@ -287,7 +288,7 @@ export default function VoiceDictation({disabled, onText, compact = false, onAct
         </svg>}
       <span className={compact && (phase === 'idle' || phase === 'recording') ? 'sr-only' : ''}>{label}</span>
     </button>
-    {phase !== 'idle' && <button type="button" className="voice-cancel" aria-label="Cancel voice input" onClick={cancel}>×</button>}
+    {phase !== 'idle' && <button type="button" className="voice-cancel" aria-label="Cancel voice input" onClick={cancel}><Icon name="close" size={18}/></button>}
     <span className="sr-only" role="status">
       {phase === 'recording' ? 'Listening. Up to one minute. Finish to review your words.' : phase === 'transcribing' ? 'Turning your voice into text.' : ''}
     </span>

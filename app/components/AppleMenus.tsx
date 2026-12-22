@@ -10,6 +10,7 @@
  * would. Touch keeps the device's own picker (the iPhone wheel is already Apple).
  * Add data-native-menu to a select to opt out.
  */
+import Icon from "./Icon";
 import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 
@@ -129,7 +130,7 @@ export default function AppleMenus() {
       : <button key={"o"+index} type="button" role="option" aria-selected={item.value === selected} disabled={item.disabled}
           data-active={index === active || undefined} onPointerEnter={()=>setActive(index)}
           onClick={()=>{ chooseOption(open.select, item.value); setOpen(null); open.select.focus(); }}>
-          <span className="apple-menu-check" aria-hidden="true">{item.value === selected ? "✓" : ""}</span>
+          <span className="apple-menu-check" aria-hidden="true">{item.value === selected ? <Icon name="check" size={16}/> : null}</span>
           <span>{item.label}</span>
         </button>)}
   </div>, document.body);

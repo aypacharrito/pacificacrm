@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import {useRef, useState, type PointerEvent} from "react";
 import {useSheetDismiss} from "../hooks/use-sheet-dismiss";
 import {useDialogFocus} from "../hooks/use-dialog-focus";
@@ -64,7 +65,7 @@ export default function ComposerTray({emojis, onEmoji, onChoose, onAudio, onBusy
         }}><span/></button>}
       <div className="tray-categories" role="group" aria-label={t("Message attachments")}>{categories.map((item, i) =>
         <button type="button" key={item} aria-pressed={category === item} disabled={recording && item !== "Audio"} onClick={() => setCategory(item)}>
-          <span aria-hidden="true">{["▧", "▤", "☺", "♩"][i]}</span>{t(item)}
+          <span aria-hidden="true"><Icon name={["image", "file", "smile", "mic"][i]}/></span>{t(item)}
         </button>)}</div>
       {category && <div className="tray-content" key={category}>
         {category === "Emoji" ? <div className="tray-emoji">{emojis.map(emoji => <button key={emoji} type="button" aria-label={t("Insert") + " " + emoji}

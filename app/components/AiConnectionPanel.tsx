@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import {useEffect,useRef,useState} from "react";
 
 export default function AiConnectionPanel(){
@@ -17,6 +18,6 @@ export default function AiConnectionPanel(){
   return <section className="ai-connection-panel" aria-label="AI setup">
     <div><b>AI connection</b><p role="status">{message}</p></div>
     <div className="ai-connection-actions"><button type="button" disabled={!configured||busy} onClick={()=>void test()}>{busy?"Testing…":"Test AI connection"}</button><small>One small paid API request. No contact details.</small></div>
-    <details><summary>Credits and setup</summary><ol><li>Add credits to the OpenAI API project used by Pacifica. <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noreferrer">Open API billing ↗</a></li><li>Save that project’s key as <code>OPENAI_API_KEY</code> in Cloudflare (your Worker → Settings → Variables and Secrets), then redeploy. Keep the key out of chat and GitHub.</li><li>Run the connection test above. Review usage and spending limits in your OpenAI account.</li></ol><p>AI prepares drafts and suggestions. You choose what to send or apply.</p></details>
+    <details><summary>Credits and setup</summary><ol><li>Add credits to the OpenAI API project used by Pacifica. <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noreferrer">Open API billing <Icon name="external" size={14} inline/></a></li><li>Save that project’s key as <code>OPENAI_API_KEY</code> in Cloudflare (your Worker → Settings → Variables and Secrets), then redeploy. Keep the key out of chat and GitHub.</li><li>Run the connection test above. Review usage and spending limits in your OpenAI account.</li></ol><p>AI prepares drafts and suggestions. You choose what to send or apply.</p></details>
   </section>;
 }

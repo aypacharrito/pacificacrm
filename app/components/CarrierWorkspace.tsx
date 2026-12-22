@@ -214,7 +214,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
             {state?.saved&&<><span className={styles.saved}>Saved login · {state.saved}</span>
               <button type="button" className={styles.quiet} onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}
             <button type="button" className={styles.quiet} onClick={()=>closeTab(active,true)}>Forget sign-in</button>
-            <a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a>
+            <a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser <Icon name="external" size={14} inline/></a>
           </span></div>
         {state?.ask&&<div className={styles.cove} role="alert" aria-label="New website">
           <span>{carrier.name} is sending you to <b>{state.ask.host}</b>. Allow it and Pacifica follows {carrier.name} there from now on.</span>
@@ -223,9 +223,9 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
         {outdated&&<p role="status">Update Pacifica for Windows (Settings → Updates) to open {carrier.name} at its new address here. Until then use Open in browser.</p>}
         {(state?.error||error||state?.loading||state?.notice)&&<p role="status">{state?.error||error||(state?.loading?'Loading carrier portal…':state?.notice)}</p>}
         <div className={styles.viewport} ref={frame}/>
-      </> : <><header><div><h2>{carrier.name}</h2><span>{new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a></header>
+      </> : <><header><div><h2>{carrier.name}</h2><span>{new URL(carrier.url).hostname}</span></div><a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser <Icon name="external" size={14} inline/></a></header>
       <div className={styles.handoff}><Icon name="shield"/><h3>Continue to {carrier.service}</h3><p>Sign in on the carrier’s website and enter any phone code there. The updated Windows app opens this website inside Pacifica.</p>
-        <a className={styles.primary} target="_blank" rel="noopener noreferrer" href={carrier.url}>Open {carrier.name} ↗</a><a href="/desktop">Get the Windows app</a></div></>}
+        <a className={styles.primary} target="_blank" rel="noopener noreferrer" href={carrier.url}>Open {carrier.name} <Icon name="external" size={14} inline/></a><a href="/desktop">Get the Windows app</a></div></>}
     </section>}
   </section>;
 }

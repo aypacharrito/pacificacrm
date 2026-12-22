@@ -350,7 +350,7 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
         return <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); setSelected(''); }}>{label}{count > 0 && <span>{count}</span>}</button>;
       })}</div>
     </header>
-    {brief && <details className="cove-brief"><summary><span className="cove-brief-mark" aria-hidden="true">✦</span><b>{briefFirst}</b>{briefRest.length > 0 && <em>Brief</em>}</summary>
+    {brief && <details className="cove-brief"><summary><span className="cove-brief-mark" aria-hidden="true"><Icon name="spark"/></span><b>{briefFirst}</b>{briefRest.length > 0 && <em>Brief</em>}</summary>
       {briefRest.length > 0 && <p>{briefRest.join('\n')}</p>}</details>}
     {state.error && <p className="cove-empty" role="alert">{state.error} <button type="button" className="cove-quiet" onClick={state.clearError}>OK</button></p>}
     {recent.length > 0 && <p role="status" className="cove-note">
@@ -376,7 +376,7 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
       </div>
       {row.key === selected && active && <Inspector row={active} state={state} handlers={handlers} language={language} onOpenSource={onOpenSource} onAsk={onAsk}/>}</Fragment>;
     })}</div>}
-    {!shown.length && !(tab === 'today' && working.length) && <div className="cove-empty cove-empty-big"><span aria-hidden="true">✦</span><b>{tab === 'today' && view === 'followups' ? 'Nothing needs you' : 'Nothing here'}</b><p>{empty}</p></div>}
+    {!shown.length && !(tab === 'today' && working.length) && <div className="cove-empty cove-empty-big"><span aria-hidden="true"><Icon name="spark"/></span><b>{tab === 'today' && view === 'followups' ? 'Nothing needs you' : 'Nothing here'}</b><p>{empty}</p></div>}
   </section>;
 }
 

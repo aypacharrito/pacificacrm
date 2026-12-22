@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icon';
 import {useDeveloperTools} from './DeveloperTools';
 import {useRef,useState} from 'react';
 import type {AssignmentInputs} from '../lib/assignment';
@@ -54,7 +55,7 @@ export default function PaperDesk(props:Props){
    </div>}
   </header>
   {developerTools&&check&&<div className={s.tests}>
-   {check.rows.map(r=><span key={r.name}><b className={r.ok?s.gain:s.loss}>{r.ok?'✓':'×'}</b> {r.name}</span>)}
+   {check.rows.map(r=><span key={r.name}><b className={r.ok?s.gain:s.loss}>{r.ok?<Icon name="check" size={16} inline/>:<Icon name="close" size={16} inline/>}</b> {r.name}</span>)}
    <span>Test inputs only · feeds and storage excluded</span>
   </div>}
   <div hidden={tab!==tabs.at(-1)}>{props.propertyFirst?<ArbitrageWorkspace {...legacy}/>:<TradingWorkspace {...legacy}/>}</div>

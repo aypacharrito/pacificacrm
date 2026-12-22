@@ -1,5 +1,6 @@
 'use client';
 
+import Icon from '../../components/Icon';
 import {useEffect, useRef, useState} from 'react';
 import ConnectedAccounts from '../../components/connected/ConnectedAccounts';
 import type {Comparison, ComparisonKind} from '../../lib/cove-comparison';
@@ -80,7 +81,7 @@ export default function PrivateWorkspace({workspaceUrl, initialRun}: {workspaceU
     ...(filter !== 'Updates' ? events?.jobs || [] : []).map(r => ({...r, source: 'Task'}))].sort((a,b) => b.at - a.at || a.id.localeCompare(b.id));
   const tabs = ['Activity', 'Compare with Dot', 'Accounts', 'Research', ...(workspaceUrl ? ['Tools'] : [])];
   return <main className={styles.workspace}>
-    <a className={styles.back} href="/dashboard">‹ Pacifica</a>
+    <a className={styles.back} href="/dashboard"><Icon name="back" size={16} inline/> Pacifica</a>
     <header className={styles.header}><h1>Archon</h1><p>Private workspace in Cove</p></header>
     <nav aria-label="Private workspace views" className={styles.nav}>{tabs.map(item =>
       <button type="button" key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => {

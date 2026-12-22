@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icon';
 import {useEffect,useRef,useState} from 'react';
 export default function AiCamera({onCapture,onClose}:{onCapture:(file:File)=>void;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null);
@@ -9,5 +10,5 @@ export default function AiCamera({onCapture,onClose}:{onCapture:(file:File)=>voi
   return()=>{canceled=true;stream.current?.getTracks().forEach(track=>track.stop());stream.current=null};
  },[]);
  function capture(){const source=video.current;if(!source?.videoWidth)return;const canvas=document.createElement('canvas');canvas.width=source.videoWidth;canvas.height=source.videoHeight;canvas.getContext('2d')?.drawImage(source,0,0);canvas.toBlob(blob=>{if(blob){onCapture(new File([blob],'camera-photo.jpg',{type:'image/jpeg'}));onClose()}},'image/jpeg',.9)}
- return <dialog ref={dialog} className="ai-camera-dialog" onCancel={onClose} aria-label="Take a photo"><header><h2>Take a photo</h2><button onClick={onClose} aria-label="Close camera">×</button></header>{error?<p role="alert">{error}</p>:<video ref={video} autoPlay playsInline muted onLoadedData={()=>setReady(true)}/>}<footer><button onClick={onClose}>Cancel</button><button disabled={!ready||Boolean(error)} onClick={capture}>Capture photo</button></footer></dialog>
+ return <dialog ref={dialog} className="ai-camera-dialog" onCancel={onClose} aria-label="Take a photo"><header><h2>Take a photo</h2><button onClick={onClose} aria-label="Close camera"><Icon name="close" size={18}/></button></header>{error?<p role="alert">{error}</p>:<video ref={video} autoPlay playsInline muted onLoadedData={()=>setReady(true)}/>}<footer><button onClick={onClose}>Cancel</button><button disabled={!ready||Boolean(error)} onClick={capture}>Capture photo</button></footer></dialog>
 }

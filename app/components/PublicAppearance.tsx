@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import { useEffect, useState } from "react";
 
 type Appearance = "light" | "dark";
@@ -29,6 +30,6 @@ export function AppearanceButton({theme, toggle, className}: {
 }) {
   const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
   return <button type="button" className={className} onClick={toggle} aria-label={label} title={label}>
-    <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+    <span aria-hidden="true">{theme === "dark" ? <Icon name="sun" size={18}/> : <Icon name="moon" size={18}/>}</span>
   </button>;
 }

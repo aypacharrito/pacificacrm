@@ -1,5 +1,6 @@
 'use client';
 
+import Icon from '../Icon';
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {defaultPreferences, providerNames, type MailAction, type MailDetail, type MailRow, type MailView, type Preferences} from '../../lib/connected/types';
 import {connectedOverview, connectedPost, connectedRequest, connectionChanged, errorText, type AccountOverview} from './client';
@@ -243,7 +244,7 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
           select({...choices,selected,folder:undefined,view:choices.view==='folder'?'inbox':choices.view});
         }}/><span>{account.email}<small>{providerNames[account.provider]}</small></span></label>)}
         {/* Adding or removing an account lives with the account list, like Mail (it replaced the "Manage accounts" link). */}
-        <button type="button" className={styles.addAccount} onClick={onSettings}>+ Add account</button>
+        <button type="button" className={styles.addAccount} onClick={onSettings}><Icon name="plus" size={16} inline/> Add account</button>
       </div>
       {scoped&&scoped.folders.some(folder=>!folder.special)&&<><h2>Folders &amp; labels</h2><nav aria-label="Account folders">{scoped.folders.filter(folder=>!folder.special).map(folder=>
         <button key={folder.id} type="button" aria-pressed={choices.view==='folder'&&choices.folder===folder.id} onClick={()=>{select({...choices,view:'folder',folder:folder.id});setMailboxesOpen(false);}}><MailboxIcon view="folder"/>{folder.path||folder.name}</button>)}</nav></>}
@@ -251,7 +252,7 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
     <form onSubmit={submit} className={styles.search} role="search">
       <div className={styles.searchField}><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
         <input type="search" aria-label="Search mail" placeholder="Search" value={draft.q} onChange={event => setDraft(old => ({...old, q: event.target.value}))}/>
-        {(draft.q||search.q)&&<button type="button" className={styles.searchClear} aria-label="Clear search" onClick={() => {setDraft(emptySearch); setSearch(emptySearch);}}>×</button>}</div>
+        {(draft.q||search.q)&&<button type="button" className={styles.searchClear} aria-label="Clear search" onClick={() => {setDraft(emptySearch); setSearch(emptySearch);}}><Icon name="close" size={18}/></button>}</div>
       <button type="button" className={styles.filterToggle} aria-pressed={filtersOpen} aria-controls="mail-search-filters" onClick={()=>setFiltersOpen(open=>!open)}>Filters</button>
       {filtersOpen&&<div id="mail-search-filters" className={styles.advanced}>
         <label>Sender<input value={draft.from} onChange={event => setDraft(old => ({...old, from: event.target.value}))}/></label>
@@ -293,15 +294,15 @@ export default function ConnectedMail({source, onSettings, cacheScope = '', visi
         {page?.rows.map(row => <button key={rowKey(row)} type="button" aria-pressed={detail ? rowKey(detail) === rowKey(row) : active === row.source}
           onClick={event => {lastOpened.current = event.currentTarget; setActive(row.source);}} className={styles.message} data-unread={row.unread}
           title={row.account + (row.unread ? ' · Unread' : '')}>
-          <b className={styles.sender}>{row.starred && <span className={styles.star} aria-label="Starred">★ </span>}{senderName(row.sender || row.account)}</b>
+          <b className={styles.sender}>{row.starred && <span className={styles.star} role="img" aria-label="Starred"><Icon name="starFill" size={14} inline/> </span>}{senderName(row.sender || row.account)}</b>
           <span className={styles.line}><strong>{row.subject || '(No subject)'}</strong>{row.preview && <span className={styles.snippet}> – {row.preview}</span>}</span>
-          <span className={styles.meta}>{row.hasAttachments && <span aria-label="Has attachment">📎</span>}<time dateTime={new Date(row.at).toISOString()}>{rowDate(row.at)}</time>{row.unread && <span className={styles.srOnly}>Unread</span>}</span>
+          <span className={styles.meta}>{row.hasAttachments && <span role="img" aria-label="Has attachment"><Icon name="clip" size={14} inline/></span>}<time dateTime={new Date(row.at).toISOString()}>{rowDate(row.at)}</time>{row.unread && <span className={styles.srOnly}>Unread</span>}</span>
         </button>)}
         {page?.next && <button className={styles.moreButton} type="button" disabled={loading} onClick={() => void loadMail(page.next)}>{loading ? 'Loading…' : 'Load more'}</button>}
         {listError && <button className={styles.moreButton} type="button" onClick={() => setReload(value => value + 1)}>Retry</button>}
       </div>
       <article className={styles.reader} aria-label="Reading pane" aria-busy={reading}>
-        <button className={styles.back} type="button" onClick={back}>← Back to messages</button>
+        <button className={styles.back} type="button" onClick={back}><Icon name="back" size={16} inline/> Back to messages</button>
         {reading && <p role="status">Opening message…</p>}
         {detailError && <p role="alert" className={styles.error}>{detailError}</p>}
         {detail && <><header className={styles.detailHeader}><p>{detail.account} · {providerNames[detail.provider]}</p>

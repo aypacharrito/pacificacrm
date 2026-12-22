@@ -75,7 +75,7 @@ export default function NoteReminders({leads,onOpen,selectedLeadId,inspectorHost
       </article>)}
       {error&&<p role="status">{error}</p>}
     </section>,inspectorHost)}
-  {!shown.length&&<div className="today-empty"><span aria-hidden="true">✦</span><p>{view==='done'?'Finished tasks will appear here.':view==='dismissed'?'Removed suggestions stay here for reference.':view==='later'?'Nothing set aside for later.':pending?'Checking what still needs your attention.':'No outstanding actions found.'}</p></div>}
+  {!shown.length&&<div className="today-empty"><span aria-hidden="true"><Icon name="spark"/></span><p>{view==='done'?'Finished tasks will appear here.':view==='dismissed'?'Removed suggestions stay here for reference.':view==='later'?'Nothing set aside for later.':pending?'Checking what still needs your attention.':'No outstanding actions found.'}</p></div>}
   {shown.length>60&&<p className="today-notice">{shown.length-60} more actions. Finish or remove a few to see the rest.</p>}
 
  </section>;

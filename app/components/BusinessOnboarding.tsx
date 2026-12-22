@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "./Icon";
 import {FormEvent,useMemo,useState} from "react";
 import type {OutreachTone,WorkspaceIndustry,WorkspaceProfile} from "../lib/workspace-profile";
 import {industryObjectiveHints} from "../lib/business-context";
@@ -119,7 +120,7 @@ export default function BusinessOnboarding({profile,onComplete}:{profile:Workspa
         <label className="wide">Business mailing address<input value={businessAddress} onChange={event=>setBusinessAddress(event.target.value)} placeholder="Used for compliant commercial email footers"/></label>
       </section>
       {error&&<p className="onboarding-error">{error}</p>}
-      <footer><span>Your business type sets the starting tools. Ask Cove to add or hide tabs.</span><button type="submit">Create my CRM →</button></footer>
+      <footer><span>Your business type sets the starting tools. Ask Cove to add or hide tabs.</span><button type="submit">Create my CRM <Icon name="arrowRight" size={16} inline/></button></footer>
     </form>
   </div>;
 }

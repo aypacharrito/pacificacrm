@@ -146,7 +146,7 @@ export default function CoveStars({state, name, extensionVersion = null}: {state
         : state.canEdit ? <StarEditor key={active.id + active.updatedAt} draft={draftOf(active)} state={state} isNew={false} onDone={() => setSelected('')}/>
         : <article className="cove-inspector" aria-label={active.name}><header><span className="cove-kind"><Icon name={starKindIcon[active.kind]}/>{starKindLabel[active.kind]}</span><span>{starMeta(active)}</span></header><h3>{active.name}</h3><p className="cove-answer">{active.instructions}</p></article>)}
     </Fragment>)}</div>}
-    {!shown.length && <div className="cove-empty cove-empty-big"><span aria-hidden="true">★</span><p>No {tab === 'all' ? 'Stars' : starKindPlural[tab as StarKind].toLowerCase()} yet. Add one from the library below or make your own.</p></div>}
+    {!shown.length && <div className="cove-empty cove-empty-big"><span aria-hidden="true"><Icon name="star"/></span><p>No {tab === 'all' ? 'Stars' : starKindPlural[tab as StarKind].toLowerCase()} yet. Add one from the library below or make your own.</p></div>}
     {state.canEdit && library.length > 0 && <>
       <h2 className="star-library-title">From the library</h2>
       <div className="cove-board star-board">{library.map(item => <article key={item.libraryId} className={`cove-card star-card is-library kind-star-${item.kind}`}>

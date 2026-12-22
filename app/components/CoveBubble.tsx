@@ -1,4 +1,5 @@
 'use client';
+import Icon from './Icon';
 import useCovePosition from './useCovePosition';
 import VoiceDictation from './VoiceDictation';
 import type {Conversation} from '../lib/cove-conversation';
@@ -153,8 +154,8 @@ export default function CoveBubble({view,name,scope,synced,activity,onRequest}:P
   onClick={e=>{if(e.detail&&position.moved.current)return;if(open)close();else toggle(true)}}><CoveMark size={44} open={open} activity={busy?'working':recording?'listening':activity}/></button>
  {open&&<form style={position.panel} aria-label={'Ask '+name} onSubmit={e=>{e.preventDefault();void ask()}}>
  <header><strong>{name}</strong>
- <button type="button" aria-label="Conversation and privacy" aria-expanded={menu==='info'} onClick={()=>options(menu==='info'?undefined:'info')}>ⓘ</button>
- <button type="button" onClick={close} aria-label="Close assistant">×</button></header>
+ <button type="button" aria-label="Conversation and privacy" aria-expanded={menu==='info'} onClick={()=>options(menu==='info'?undefined:'info')}><Icon name="more"/></button>
+ <button type="button" onClick={close} aria-label="Close assistant"><Icon name="close" size={18}/></button></header>
  <div className={s.history} ref={history} role="log">
  {menu==='info'?<>
   <small>Voice uses online transcription. Review your words before sending. Questions include the page name and recent chat. Keep private details out. Typed field edits stay on this device.</small>
@@ -174,13 +175,13 @@ export default function CoveBubble({view,name,scope,synced,activity,onRequest}:P
  <textarea autoFocus ref={input} rows={2} readOnly={busy} spellCheck={false} aria-label="Message" placeholder={'Ask '+name} value={text} maxLength={3000}
   onChange={e=>draft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void ask()}}}/>
  <footer>
- {!!fields.length&&!recording&&<button type="button" title="Fill a draft" aria-label="Fill a draft" aria-expanded={menu==='fields'} disabled={busy} onClick={()=>options(menu==='fields'?undefined:'fields')}>+</button>}
+ {!!fields.length&&!recording&&<button type="button" title="Fill a draft" aria-label="Fill a draft" aria-expanded={menu==='fields'} disabled={busy} onClick={()=>options(menu==='fields'?undefined:'fields')}><Icon name="plus"/></button>}
  <VoiceDictation compact onLevel={setCoveLevel} disabled={busy||text.length>=3000} onActiveChange={listen} onText={words=>{
    const next=[text.trimEnd(),words].filter(Boolean).join(' ');
    draft(next.slice(0,3000));if(next.length>3000)say('Message trimmed to 3,000 characters. Review before sending.');
    input.current?.focus();
  }}/>
- <button type="submit" aria-label="Send" disabled={busy||recording||!text.trim()}>↑</button>
+ <button type="submit" aria-label="Send" disabled={busy||recording||!text.trim()}><Icon name="sendUp"/></button>
  </footer>
  </div>
  </form>}

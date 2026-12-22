@@ -1,4 +1,5 @@
 "use client";
+import Icon from "./Icon";
 import {useEffect, useRef, useState, type CSSProperties} from "react";
 import {compactTime, weekLayout, type TimedEntry, type WeekPiece} from "../lib/calendar-presentation";
 import styles from "./OfficeDesk.module.css";
@@ -86,7 +87,7 @@ export default function CalendarMonth({days, month, entries, language, onCreate,
       })}
     </div>
     {more && <div ref={popover} tabIndex={-1} role="dialog" aria-label={`Events on ${more.day.toDateString()}`} className={styles.morePopover} style={{left: more.left, top: more.top, width: more.width}}>
-      <header><span>{more.day.toLocaleDateString(language, {weekday: "short"})}</span><button type="button" className={dateKey(more.day) === today ? styles.today : ""} aria-label={`Show ${more.day.toDateString()}`} onClick={() => {setMore(null); onOpenDay(more.day);}}>{more.day.getDate()}</button><button type="button" className={styles.moreClose} aria-label="Close" onClick={() => setMore(null)}>×</button></header>
+      <header><span>{more.day.toLocaleDateString(language, {weekday: "short"})}</span><button type="button" className={dateKey(more.day) === today ? styles.today : ""} aria-label={`Show ${more.day.toDateString()}`} onClick={() => {setMore(null); onOpenDay(more.day);}}>{more.day.getDate()}</button><button type="button" className={styles.moreClose} aria-label="Close" onClick={() => setMore(null)}><Icon name="close" size={18}/></button></header>
       <div>{moreDay.map(piece => <EventLine key={piece.item.id} item={piece.item} language={language} onSelect={onSelect} bar={piece.spanning}/>)}</div>
     </div>}
   </div>;
