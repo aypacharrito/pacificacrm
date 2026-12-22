@@ -118,5 +118,8 @@ html[data-theme] body .workspace-tour.workspace-tour { border:0!important; borde
 html[data-theme="dark"] body .workspace-tour.workspace-tour { background:#1c1c1e!important; }
 html[data-theme] body .workspace-tour.workspace-tour h2 { font-family:var(--font-pacifica)!important; font-size:20px!important; font-weight:650!important; letter-spacing:-.012em!important; }
 html[data-theme] body .workspace-tour.workspace-tour footer button { border-radius:999px!important; }
-html[data-theme] body .workspace-tour.workspace-tour nav { display:flex!important; flex-wrap:nowrap!important; gap:6px!important; }
-html[data-theme] body .workspace-tour.workspace-tour nav button { flex:1 1 0!important; width:auto!important; min-width:0!important; min-height:16px!important; }
+html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav { display:flex!important; flex-wrap:nowrap!important; gap:6px!important; }
+html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav button { flex:1 1 0!important; width:auto!important; min-width:0!important; min-height:16px!important; }
+html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav button { height:12px!important; padding:0!important; }
+/* On a phone the window starts at its title instead of being centred past the top edge. */
+@media(max-width:760px){ html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-backdrop.new-lead-backdrop { place-items:start center!important; } }
