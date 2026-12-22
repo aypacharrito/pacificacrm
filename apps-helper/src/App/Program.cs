@@ -8,6 +8,7 @@ namespace PacificaApps;
 ///   spike [--launch]          measures how well Windows' accessibility tree covers each open window
 ///   demo                      runs the Notepad demo through the same MCP server the AI clients use
 ///   check                     runs a whole job in Notepad as Pacifica would, on a temporary file, and exits 1 if a step fails (CI)
+///   pilot --exe PATH          works in a separate copy of one approved app on its own Windows desktop (Cove Pilot)
 ///   --version
 /// Options: --client NAME (shown in Activity), --act notepad,calculatorapp (apps this client may act in; add "pacifica"
 /// to let David's own Claude work in the Pacifica window), --host (started by Pacifica, which asks David for each app and
@@ -19,6 +20,7 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        if (args is ["pilot", ..]) return PilotCommand.Run(args);
         var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "serve";
         string Option(string name, string fallback)
         {

@@ -15,7 +15,7 @@ namespace PacificaApps;
 ///    window asks him, and only that id lets that exact call through.
 ///  - Any other client: it acts only in the apps on <see cref="ActApps"/>, and commits are refused.
 /// </summary>
-public sealed class Tools
+public sealed class Tools : IToolHost
 {
     private readonly IDesktop desktop;
     private readonly Activity? activity;
@@ -478,13 +478,13 @@ public sealed class Tools
 
     private static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
 
-    private static JsonObject Ok(JsonObject result) => new()
+    internal static JsonObject Ok(JsonObject result) => new()
     {
         ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = result.ToJsonString(Compact) }),
         ["structuredContent"] = result,
     };
 
-    private static JsonObject Error(string code, string message, string hint)
+    internal static JsonObject Error(string code, string message, string hint)
     {
         var body = new JsonObject { ["code"] = code, ["message"] = message, ["hint"] = hint };
         return new JsonObject
