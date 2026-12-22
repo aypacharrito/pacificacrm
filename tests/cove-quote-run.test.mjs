@@ -122,3 +122,12 @@ test('Cove knows Alta quotes Farmers and Bristol West together', () => {
   assert.equal(carrierNamed('run it in Alta')?.id, 'farmers');
   assert.doesNotMatch(carrierQuoteInstructions([{id:'mercury', name:'Mercury'}]), /Alta/);
 });
+
+test('a run never signs in or presses a button on a sign-in page', async () => {
+  const p = portal('<input id="u" name="username"><input id="p" type="password"><button id="go">Continue</button>');
+  p.run();
+  await wait(1200);
+  assert.deepEqual([p.presses, p.asked()], [[], 0]);
+  assert.match(p.message(), /Sign in to the portal first/);
+  assert.equal(p.coach.status('t', 'c').stopped, true);
+});

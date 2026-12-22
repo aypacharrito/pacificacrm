@@ -179,6 +179,14 @@ test('teach in a Mercury tab, then fill and continue for the next client', () =>
     assert.match(tabs.state().quote.message, /\$987/);
     wc.emit('did-stop-loading');
     assert.equal(wc.sent.length, before + 1);
+    // Cove's next set of limits starts over from the carrier's first page, not on the premium still showing.
+    tabs.quote('mercury', 'fill', {client:ana, auto:true, fresh:true});
+    assert.equal(view.url, 'https://www.mercuryfirst.com/');
+    assert.deepEqual([tabs.state().quote.mode, tabs.state().quote.premiums.length], ['', 0]);
+    tabs.quote('mercury', 'auto', {client:ana});
+    assert.equal(tabs.state().quote.mode, '');
+    wc.emit('did-stop-loading');
+    assert.equal(tabs.state().quote.mode, 'fill');
     state = tabs.quote('mercury', 'forget-lessons');
     assert.equal(state.quote.lessons, 0);
   } finally { rmSync(dir, {recursive:true, force:true}); }

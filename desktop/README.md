@@ -88,6 +88,10 @@ David asked Cove for a Mercury quote; it asked the right questions, then said it
   place are followed. Dropdowns match other wordings too (`otherWordings`: "CA" / "California", "Financed" / "Loan").
 - **Which system quotes whom** (`CARRIER_SYSTEMS`): Alta quotes Farmers and Bristol West together; Mercury uses
   AgentCenter; National General is reached through First Connect.
+- **Several carriers or limits** (2026-12-22): `carrierQuote.more` holds up to 8 more runs of the same person and car
+  (another carrier, other limits). They run one after another; each starts from the carrier's first page (`fill` with
+  `fresh:true`) and its premium comes back to the chat with its limits. A carrier that stops keeps its page for the
+  owner and its other runs are skipped. A run that stopped is reported after 45 seconds instead of 4 minutes.
 - **License number**: filled only from the quote's `licenseNumber`, only into a box whose label is about the license and
   nothing else private (`licenseField` / `licenseBox`); its label may be sent to OpenAI for mapping, never its value, and
   watching still never reads it. Passwords, SSNs, card and bank boxes stay off-limits.

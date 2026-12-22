@@ -484,14 +484,16 @@ ipcRenderer.on('pacifica:carrier-quote-fill', (_event, plan) => {
       const safe = learned && visible(learned) && SAFE_ADVANCE.test(buttonLabel(learned)) && !COMMIT.test(buttonLabel(learned)) ? learned : null;
       // "New quote" only from a page without a quote on it (nothing Cove fills there).
       const next = safe || nextButton(Boolean(plan.start) && !items.length);
+      // A sign-in page belongs to the saved sign-in (or the owner), never to a quote run.
+      const signIn = Boolean(fields().password) || codePage();
       const agreement = Boolean(next) && agreesTo(next);
       // New boxes are worked out first (labels only); the page is then filled again, settled.
-      const waiting = unknown.length > 0 && !plan.settled;
+      const waiting = unknown.length > 0 && !plan.settled && !signIn;
       // Drawn dropdowns (Alta) take a moment to show the answer they were given.
       setTimeout(() => {
         const needed = waiting ? [] : neededBoxes(false);
-        const go = Boolean(next) && !waiting && !agreement && !needed.length;
-        ipcRenderer.send('pacifica:carrier-quote', {type:'filled', filled, unknown, advanced:go, started:go && START.test(buttonLabel(next)), needed, waiting, agreement:agreement && !waiting});
+        const go = Boolean(next) && !signIn && !waiting && !agreement && !needed.length;
+        ipcRenderer.send('pacifica:carrier-quote', {type:'filled', filled, unknown, advanced:go, started:go && START.test(buttonLabel(next)), needed, waiting, signIn, agreement:agreement && !waiting});
         watchPremiums(true);
         if (go) press(next);
       }, items.some(item => item?.kind === 'pick') ? 900 : 0);

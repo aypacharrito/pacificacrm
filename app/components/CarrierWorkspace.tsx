@@ -6,12 +6,13 @@ import Icon from './Icon';
 import {avoidBox} from '../lib/native-view-bounds';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
 import type {AutoWorksheet, WorksheetContact, WorksheetFields} from '../lib/auto-worksheet';
-import {CARRIER_QUOTE_RESULT, type CarrierQuoteResult} from '../lib/cove-carrier-quote';
+import {CARRIER_QUOTE_RESULT, limitsLine, type CarrierQuoteResult} from '../lib/cove-carrier-quote';
 import styles from './CarrierWorkspace.module.css';
 
 type UnknownBox = {selector:string; label:string; kind:string; options:string[]};
 type CoveQuote = {mode:''|'teach'|'fill'|'auto'; auto?:boolean; steps:number; lessons:number; filled:number; unknown:UnknownBox[];
   premiums:{label:string; amount:number}[]; message:string; canTeach:boolean;
+  /** The run can't go on without the owner (desktop 2026-12-22). */ stopped?:boolean;
   /** Map a quote (desktop 2026-12-10): Cove walks an existing quote and records every page, box and button. */
   mapping?:boolean; walking?:boolean; mapped?:{pages:number; fields:number; sites:string[]; runs:number; updated:string; tasks?:Record<string,number>}};
 type TabState = {id:string; host:string; error:string; loading:boolean; back:boolean;
@@ -39,6 +40,8 @@ function desktop() {
 export type CarrierRequest = {id:string; serial:number; leadId?:number; quote?:{worksheet:AutoWorksheet}};
 /** How long Cove waits for the carrier to show a premium before it reports where the quote stopped. */
 const RUN_LIMIT_MS = 4 * 60 * 1000;
+/** A run that stopped for the owner gets a moment to be helped along before Cove reports it. */
+const STOPPED_MS = 45 * 1000;
 type Run = {carrier:string; serial:number; fields:WorksheetFields; started:boolean; done:boolean};
 
 export default function CarrierWorkspace({scope,request,visible,contacts=[],carriers:carrierPortals=builtInCarriers,dark=true,line}:{line?:QuoteLine;dark?:boolean;scope:string;request:CarrierRequest|null;visible:boolean;contacts?:WorksheetContact[];carriers?:CarrierPortal[]}) {
@@ -148,7 +151,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     setRun(current=>{
       if(!current||current.done)return current;
       const name=carrierPortals.find(item=>item.id===current.carrier)?.name||current.carrier;
-      window.dispatchEvent(new CustomEvent<CarrierQuoteResult>(CARRIER_QUOTE_RESULT,{detail:{...result,carrier:current.carrier,carrierName:name,client:current.fields.name}}));
+      window.dispatchEvent(new CustomEvent<CarrierQuoteResult>(CARRIER_QUOTE_RESULT,{detail:{...result,carrier:current.carrier,carrierName:name,client:current.fields.name,limits:limitsLine(current.fields)}}));
       return {...current,done:true};
     });
   },[carrierPortals]);
@@ -159,7 +162,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     const timer=setTimeout(()=>{
       if(!bridge?.quote){report({ok:false,premiums:[],message:'Update Pacifica for Windows to let Cove fill carrier quotes.'});return;}
       setRun(current=>current&&{...current,started:true});
-      void bridge.quote?.(active,'fill',{client:run.fields,auto:true}).then(next=>{if(next)setNativeState(next);})
+      void bridge.quote?.(active,'fill',{client:run.fields,auto:true,fresh:true}).then(next=>{if(next)setNativeState(next);})
         .catch(e=>report({ok:false,premiums:[],message:e instanceof Error?e.message:'Cove could not start the quote.'}));
     },2500);
     return ()=>clearTimeout(timer);
@@ -170,7 +173,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     if(!run?.started||run.done)return;
     // A premium is reported once the portal has shown it for a moment (pages often redraw the total while rating).
     const found=cove?.premiums.length?{ok:true,premiums:cove.premiums,message:cove.message}:null;
-    const timer=setTimeout(()=>report(found||{ok:false,premiums:[],message:latest.current?.message||'The portal didn’t show a premium.'}),found?1500:RUN_LIMIT_MS);
+    const timer=setTimeout(()=>report(found||{ok:false,premiums:[],message:latest.current?.message||'The portal didn’t show a premium.'}),found?1500:cove?.stopped?STOPPED_MS:RUN_LIMIT_MS);
     return ()=>clearTimeout(timer);
   },[run,cove,report]);
   // Boxes Cove hasn't seen: ask OpenAI once per set (labels only), then fill and remember them.

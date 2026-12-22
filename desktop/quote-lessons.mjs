@@ -328,7 +328,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     try { lessons = store.list(carrier).length; } catch { /* locked store */ }
     return {mode:s?.mode || '', auto:s?.mode === 'auto', steps:s?.steps?.length || 0, lessons, filled:s?.filled || 0,
       unknown:(s?.unknown || []).map(({selector, label, kind, options}) => ({selector, label, kind, options})),
-      premiums:s?.premiums || [], message:s?.message || '', canTeach:store.available()};
+      premiums:s?.premiums || [], stopped:Boolean(s?.stopped), message:s?.message || '', canTeach:store.available()};
   }
   function teach(id, carrier, client, wc) {
     if (!store.available()) throw Error('This computer can’t encrypt Cove’s quote lessons, so teaching is off.');
@@ -387,7 +387,9 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
       const needed = (Array.isArray(payload.needed) ? payload.needed : []).slice(0, 8).map(label => text(label, 60)).filter(Boolean);
       // A settled page of a run: its open boxes were already asked about, so they aren't asked again.
       if (s.auto && payload.waiting === false) s.unknown = [];
+      if (s.auto) s.stopped = !payload.advanced && payload.waiting === false;
       if (payload.advanced) { s.started ||= Boolean(payload.started); s.message = 'Filled this page and moved on…'; }
+      else if (payload.signIn) s.message = 'Sign in to the portal first; Cove goes on from the next page.';
       else if (payload.agreement) s.message = 'This page asks you to agree to something before it continues. Read it and press the button yourself; Cove goes on from the next page.';
       else if (needed.length) s.message = `This page still needs: ${needed.join(', ')}. Fill ${needed.length === 1 ? 'it' : 'them'} and press Next; Cove goes on from the next page.`;
       else if (s.unknown.length) s.message = `Filled ${s.filled} boxes. ${s.unknown.length} box${s.unknown.length === 1 ? '' : 'es'} Cove hasn't learned yet.`;
@@ -404,6 +406,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     const needed = (Array.isArray(payload.needed) ? payload.needed : []).slice(0, 8).map(label => text(label, 60)).filter(Boolean);
     s.message = needed.length ? `The portal didn’t accept this page. Check: ${needed.join(', ')}. Then press Next; Cove goes on from the next page.`
       : 'The portal stayed on this page. Check it, then press Next; Cove goes on from the next page.';
+    s.stopped = true;
     onChange(id);
   }
   // Boxes Cove's map has seen that no lesson fills yet: what "Teach Cove" missed.
@@ -434,7 +437,8 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
       return;
     }
     if (!s || s.mode !== 'fill') return;
-    if (++s.pages > MAX_RUN_PAGES) { s.message = 'Stopped after ' + MAX_RUN_PAGES + ' pages. Continue in the portal.'; s.auto = false; onChange(id); return; }
+    if (++s.pages > MAX_RUN_PAGES) { s.message = 'Stopped after ' + MAX_RUN_PAGES + ' pages. Continue in the portal.'; s.auto = false; s.stopped = true; onChange(id); return; }
+    s.stopped = false;
     let map = null;
     try { map = store.map?.(s.carrier) || null; } catch { map = null; }
     const plan = fillPlan(recipeFor(store.list(s.carrier), s.carrier, map), page, s.client);
