@@ -284,6 +284,7 @@ test('plain sidebar requests become sidebar changes without the AI', async () =>
   assert.deepEqual(run('Hey Cove, can you add trading to our sidebar?'), {layoutAction:'show', target:'trading', name:null, url:null, position:null});
   assert.equal(run('put Vyra in the sidebar please').target, 'vyra');
   assert.equal(run('show arbitrage again').layoutAction, 'show');
+  for (const text of ['Hey Cove, add Vira to my sidebar.', 'add Vera to my sidebar', 'turn on Vyra']) assert.equal(run(text)?.target, 'vyra', text);
   assert.deepEqual(run('add Instagram to the sidebar'), {layoutAction:'add-app', target:null, name:'Instagram', url:null, position:null});
   assert.equal(run('add https://agents.example.com/portal to my sidebar').url, 'https://agents.example.com/portal');
   assert.deepEqual(run('hide Miner from the sidebar'), {layoutAction:'hide', target:'miner', name:null, url:null, position:null});

@@ -46,14 +46,17 @@ function plan(text:string,fields:Control[]){
  }
  return edits;
 }
-type Props={view:string;name:string;scope:string;synced:boolean;activity?:AssistantActivity};
+type Props={view:string;name:string;scope:string;synced:boolean;activity?:AssistantActivity;
+ /** Requests Pacifica does itself (sidebar changes, opening a tab). Null sends the question to the page chat. */
+ onRequest?:(request:string)=>{text:string;undo?:()=>void}|null};
 const api='/api/ai/studio?area=page';
-export default function CoveBubble({view,name,scope,synced,activity}:Props){
+export default function CoveBubble({view,name,scope,synced,activity,onRequest}:Props){
  const [open,toggle]=useState(false),[text,write]=useState(''),[message,say]=useState('');
  const [busy,wait]=useState(false),[recording,listen]=useState(false),[offline,warn]=useState(false);
  const [chat,update]=useState<Conversation>({turns:[],generation:''});
  const [edits,preview]=useState<Edit[]>([]),[menu,options]=useState<'info'|'fields'>();
  const [fields,list]=useState<string[]>([]);
+ const [undo,keepUndo]=useState<(()=>void)|null>(null);
  const button=useRef<HTMLButtonElement>(null),input=useRef<HTMLTextAreaElement>(null),history=useRef<HTMLDivElement>(null);
  const position=useCovePosition(scope);
  const last=chat.turns.at(-1)?.id;
@@ -99,7 +102,7 @@ export default function CoveBubble({view,name,scope,synced,activity}:Props){
   if(log)log.scrollTop=menu?0:log.scrollHeight;
  },[last,message,open,menu,busy]);
  function close(){
-  toggle(false);preview([]);options(undefined);say('');listen(false);
+  toggle(false);preview([]);options(undefined);say('');keepUndo(null);listen(false);
   button.current?.focus({preventScroll:true});
  }
  function apply(){
@@ -116,7 +119,7 @@ export default function CoveBubble({view,name,scope,synced,activity}:Props){
  async function ask(clear=false){
   const q=text.trim();
   if((!clear&&!q)||busy||recording)return;
-  preview([]);options(undefined);say('');
+  preview([]);options(undefined);say('');keepUndo(null);
   const page=Array.from(document.querySelectorAll<HTMLElement>('[data-cove-page-label]')).find(visible)?.dataset.covePageLabel||view;
   if(!clear&&/^(?:(?:please|can you)\s+)*(?:fill|set|change|enter|update)\b/i.test(q)){
    const fields=controls(),changes=plan(q.replace(/^.*?\b(?:fill|set|change|enter|update)\b\s*/i,''),fields);
@@ -128,6 +131,8 @@ export default function CoveBubble({view,name,scope,synced,activity}:Props){
   if(!clear&&/\b(where|find|show|open)\b/i.test(q)&&/\b(houses|prospects|calculator|investments)\b/i.test(q)){
    write('');return say('Open Arbitrage → Houses & prospects. Choose Calculate assignment on a home to compare the buyer total with your seller contract and costs.');
   }
+  const done=clear?null:onRequest?.(q);
+  if(done){write('');keepUndo(()=>done.undo??null);return say(done.text)}
   wait(true);
   try{
    if(!clear&&receipt.current?.question!==q)receipt.current={id:crypto.randomUUID(),question:q};
@@ -141,7 +146,7 @@ export default function CoveBubble({view,name,scope,synced,activity}:Props){
   }catch{say(clear?'Couldn’t clear the conversation.':'Couldn’t get a reply. Your draft is here to retry.')}
   finally{wait(false)}
  }
- function draft(value:string){write(value);preview([]);say('')}
+ function draft(value:string){write(value);preview([]);say('');keepUndo(null)}
  return <div className={s.corner} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){if(menu)options(undefined);else close()}}}>
  <button className={s.icon} style={position.icon} type="button" ref={button} aria-expanded={open} aria-label={'Ask '+name+' on this page'}
   title={'Open '+name+' · Drag or use arrow keys to move'} {...position.events}
@@ -161,6 +166,7 @@ export default function CoveBubble({view,name,scope,synced,activity}:Props){
  {offline&&<small>Conversation sync paused. Retrying…</small>}
  {busy&&<small>Working…</small>}
  {message&&<div>{message}</div>}
+ {undo&&<button type="button" onClick={()=>{undo();keepUndo(null);say('Put back.')}}>Undo</button>}
  {edits.map(e=><div key={e.label}>{e.label} → <b>{e.value}</b></div>)}
  {edits.length>0&&<button type="button" onClick={apply}>Apply fields</button>}
  </div>
