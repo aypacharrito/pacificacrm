@@ -186,6 +186,45 @@ test('the owner switches hide Trading, Arbitrage and Vyra from the sidebar',asyn
   assert.equal(labels.some(l=>/Vyra/.test(l)),false,'Vyra is hidden when switched off');
  }finally{await h.cleanup()}
 });
+// Vyra, Trading and Arbitrage start out of the sidebar; switching one on used to leave it there.
+const ownerSidebar=async(features,profile={})=>{const h=await setup(false,'insurance',{features,profile:{industry:'insurance',onboardingCompleted:true,...profile},galleryAccess:{isPlatformOwner:true,memberId:'test-workspace'}});
+ return {...h,labels:()=>[...document.querySelectorAll('.sidebar nav button')].map(b=>b.getAttribute('aria-label')||b.textContent)}};
+const allOff={miner:false,industryTools:false,trading:false,arbitrage:false,vyra:false,finance:false};
+test('every owner switch adds its tab to the sidebar at once and takes it away again',async()=>{
+ const h=await ownerSidebar(allOff,{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
+ const originalFetch=globalThis.fetch;let saved=allOff;
+ globalThis.fetch=async(url,options)=>{if(url!=='/api/admin/features')return originalFetch(url,options);if(options?.method==='POST')saved=JSON.parse(options.body).features;return Response.json({features:saved})};
+ try{
+  await act(async()=>document.querySelector('.sidebar [aria-label="Owner settings"]').click());
+  await act(async()=>[...document.querySelectorAll('.settings-nav button')].find(b=>/Accounts & trials/.test(b.textContent)).click());
+  await waitForText(/Optional tools/);
+  for(const [name,tab] of [['Miner',/^Miner/],['Industry Tools',/^Industry Tools/],['Trading',/^AI Trading/],['Arbitrage',/^AI Arbitrage/],['Vyra',/^Vyra/],['Finance',/^Finance/]]){
+   const flip=()=>act(async()=>document.querySelector(`[aria-label="Enable ${name}"]`).click());
+   assert.equal(h.labels().some(l=>tab.test(l)),false,name+' starts off');
+   await flip();assert.equal(h.labels().some(l=>tab.test(l)),true,name+' shows when switched on');
+   await flip();assert.equal(h.labels().some(l=>tab.test(l)),false,name+' leaves when switched off');
+  }
+ }finally{globalThis.fetch=originalFetch;await h.cleanup()}
+});
+test('a tool already switched on is in the owner sidebar in its usual place, unless it was hidden on purpose',async()=>{
+ let h=await ownerSidebar({...allOff,vyra:true});
+ try{const labels=h.labels();assert.ok(labels.some(l=>/^Vyra/.test(l)));assert.match(labels[0],/^Today/)}finally{await h.cleanup()}
+ h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
+ try{assert.equal(h.labels().some(l=>/^Vyra/.test(l)),false)}finally{await h.cleanup()}
+});
+test('the small Cove window changes the sidebar itself, with the voice spelling and an undo',async()=>{
+ const h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
+ const has=()=>h.labels().some(l=>/^Vyra/.test(l));
+ const ask=async words=>{const box=document.querySelector('textarea[aria-label="Message"]');await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(box,words);box.dispatchEvent(new window.Event('input',{bubbles:true}))});await act(async()=>document.querySelector('button[aria-label="Send"]').click())};
+ try{
+  await act(async()=>document.querySelector('button[aria-label="Ask Cove on this page"]').click());
+  await ask('Hey Cove, add Vira to my sidebar.');assert.equal(has(),true);assert.match(document.body.textContent,/Done: Show Vyra/);
+  await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Undo').click());assert.equal(has(),false);
+  await ask('turn on Vyra');assert.equal(has(),true);
+  await ask('add trading to my sidebar');assert.match(document.body.textContent,/AI Trading is switched off/);
+  assert.equal(h.requests.some(r=>String(r.url).startsWith('/api/ai/studio')&&r.options?.method==='POST'),false);
+ }finally{await h.cleanup()}
+});
 test('video navigation merges quote preparation into Industry Tools and billing into Settings',async()=>{
  const h=await setup(false,'insurance',{features:{miner:false,industryTools:true}});
  try{

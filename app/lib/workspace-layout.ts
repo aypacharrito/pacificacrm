@@ -249,6 +249,23 @@ export function planLayoutChange(rawLayout:unknown, change:LayoutChange,industry
   throw Error('Choose a sidebar change.');
 }
 
+/**
+ * Give these tabs a visible place in the sidebar, for the owner's tool switches: Vyra, Trading and Arbitrage stay out
+ * of a sidebar until someone asks for them, and switching one on is asking. A tab hidden on purpose stays hidden unless
+ * `evenIfHidden` (the switch was just turned on). Returns null when nothing changes.
+ */
+export function showTabs(rawLayout:unknown, ids:string[], industry?:string, evenIfHidden=false):SidebarLayout|null {
+  const layout = cleanSidebarLayout(rawLayout);
+  const entry = (id:string) => layout.items.find(item => item.id === id);
+  const all = sidebarTabs(layout, undefined, industry, true);
+  const show = new Set(all.filter(tab => tab.hidden && ids.includes(tab.id) && (evenIfHidden || entry(tab.id)?.visibility !== 'hide')).map(tab => tab.id));
+  if (!show.size) return null;
+  // List every tab, so the ones shown keep their usual place instead of jumping to the top.
+  const items:SidebarEntry[] = all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden && !show.has(tab.id),
+    ...(show.has(tab.id) ? {visibility:'show' as const} : entry(tab.id)?.visibility ? {visibility:entry(tab.id)!.visibility} : {})}));
+  return {items:[...items, ...layout.items.filter(item => !all.some(tab => tab.id === item.id))], apps:layout.apps};
+}
+
 /** What Cove sees: the sidebar as it is, with ids. */
 export function sidebarContext(rawLayout:unknown, available?:(id:string)=>boolean,industry?:string) {
   return sidebarTabs(rawLayout, available,industry).map((tab, index) => ({id:tab.id, name:tab.label, ...(tab.label !== tab.defaultLabel ? {usualName:tab.defaultLabel} : {}), position:index + 1,
@@ -300,7 +317,9 @@ export function sidebarRequest(request:string, rawLayout:unknown,industry?:strin
   if (!value || value.split(' ').length > 14 || / and | then | y /.test(value)) return null;
   const tabs = sidebarTabs(rawLayout,undefined,industry);
   const typed = /\bhttps:\/\/\S+/i.exec(request)?.[0]?.replace(/[.,!?)]+$/, '') || null;
-  const target = (raw:string) => raw.replace(/^(?:a |an |the |my |our |mi |el |la )/, '').replace(/ (?:tab|page|section|app|website|site|account|pestana|pagina)s?$/, '').replace(/ (?:back|again|de nuevo)$/, '').trim();
+  const target = (raw:string) => raw.replace(/^(?:a |an |the |my |our |mi |el |la )/, '').replace(/ (?:tab|page|section|app|website|site|account|pestana|pagina)s?$/, '').replace(/ (?:back|again|de nuevo)$/, '').trim()
+    // How voice typing hears “Vyra”. Only here, next to a sidebar word: elsewhere “Vera” is a person.
+    .replace(/^(?:vera|veera|viera|virah|vyrah|vaira|byra|bira)$/, 'vyra');
   if (new RegExp(`^(?:reset|restore|put back|undo changes to|go back to the usual|restablece) ${OWNER}?${SIDEBAR_WORD}(?: to (?:normal|default|the default|pacifica s usual tabs))?$`).test(value))
     return {layoutAction:'reset', target:null, name:null, url:null, position:null};
   let match = new RegExp(`^(?:add|put|bring back|bring|show|unhide|restore|include|pin|agrega|anade|pon|muestra) (.+?) (?:back )?(?:to|in|on|into|onto|en|a) ${OWNER}?${SIDEBAR_WORD}(?: again| de nuevo)?$`).exec(value)
@@ -314,6 +333,13 @@ export function sidebarRequest(request:string, rawLayout:unknown,industry?:strin
     const known = knownApp(name);
     if (known) return {layoutAction:'add-app', target:null, name:known.name, url:null, position:null};
     return null;
+  }
+  // “Turn on Vyra”: enough on its own when that is a Pacifica tab missing from the sidebar.
+  match = /^(?:turn on|enable|activate|activa) (.+?)$/.exec(value);
+  if (match) {
+    const id = findTab(target(match[1]), tabs);
+    const tab = tabs.find(item => item.id === id);
+    return tab?.hidden && !tab.app ? {layoutAction:'show', target:tab.id, name:null, url:null, position:null} : null;
   }
   match = new RegExp(`^(?:hide|remove|take|drop|delete|get rid of|oculta|quita|elimina) (.+?)(?: off| out)? (?:from|off|of|out of|de|del) ${OWNER}?${SIDEBAR_WORD}$`).exec(value)
     || /^(?:hide|oculta) (.+?)(?: tab)?$/.exec(value);
