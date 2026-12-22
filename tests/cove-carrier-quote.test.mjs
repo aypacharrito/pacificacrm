@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CARRIER_QUOTE_SCHEMA, carrierQuoteInstructions, carrierQuoteResultText, cleanCarrierQuote, missingForQuote} from '../app/lib/cove-carrier-quote.ts';
+import {CARRIER_QUOTE_SCHEMA, carrierQuoteInstructions, carrierQuoteResultText, cleanCarrierQuote, limitsLine, remainingRuns, missingForQuote} from '../app/lib/cove-carrier-quote.ts';
 import {emptyWorksheet} from '../app/lib/auto-worksheet.ts';
 
 const carriers = [{id:'mercury', name:'Mercury'}, {id:'progressive', name:'Progressive'}];
@@ -43,4 +43,25 @@ test('the result line shows the premium, or where the quote stopped', () => {
     'Mercury quoted Test Driver: $812.40 (6-month premium). Review it in the Mercury tab before you share it; nothing was bound or submitted.');
   assert.match(carrierQuoteResultText({...base, ok:false, premiums:[], message:'Cove hasn’t learned this page yet.'}),
     /didn’t show a premium for Test Driver yet\. Cove hasn’t learned this page yet\. The quote is open in the Mercury tab/);
+});
+
+test('several carriers and limits: each run keeps the person and car and changes only its limits', () => {
+  const {quote, error} = cleanCarrierQuote({carrier:'mercury', fields:complete, more:[
+    {carrier:'', bodilyInjury:'$30,000 / $60,000', propertyDamage:'$15,000', comprehensive:'', collision:'', uninsuredInjury:''},
+    {carrier:'progressive', bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:''},
+    {carrier:'mercury', bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:''},
+    {carrier:'geico', bodilyInjury:'', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:''},
+    {carrier:'mercury', bodilyInjury:'$1', propertyDamage:'', comprehensive:'', collision:'', uninsuredInjury:''}]}, carriers);
+  assert.deepEqual(quote.more.map(run => [run.carrier, run.fields.bodilyInjury, run.fields.propertyDamage, run.fields.vehicle]), [
+    ['mercury', '$30,000 / $60,000', '$15,000', complete.vehicle], ['progressive', complete.bodilyInjury, '$50,000', complete.vehicle]]);
+  assert.match(error, /^2 of the other quotes/);
+  assert.equal(limitsLine(quote.more[0].fields), 'BI 30,000/60,000 · PD 15,000 · Comp 500 · Coll 500 · UM 100,000/300,000');
+  // A carrier that stopped keeps its page: only the other carriers go on.
+  assert.deepEqual(remainingRuns(quote.more, {carrier:'mercury', ok:false}).map(run => run.carrier), ['progressive']);
+  assert.equal(remainingRuns(quote.more, {carrier:'mercury', ok:true}).length, 2);
+});
+
+test('“every carrier” counts Alta once and leaves out life and collector cars', () => {
+  const text = carrierQuoteInstructions(['mercury','national-general','farmers','bristol-west','hagerty','ethos'].map(id => ({id, name:id})));
+  assert.match(text, /for auto means mercury, national-general, farmers\./);
 });

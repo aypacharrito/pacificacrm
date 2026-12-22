@@ -2,7 +2,7 @@
 "use client";
 import {serviceNotice, useDeveloperTools} from './DeveloperTools';
 import type {AutoWorksheet,WorksheetFields} from '../lib/auto-worksheet';
-import {CARRIER_QUOTE_RESULT,carrierQuoteResultText,type CarrierQuoteResult} from '../lib/cove-carrier-quote';
+import {CARRIER_QUOTE_RESULT,carrierQuoteResultText,remainingRuns,type CarrierQuoteResult} from '../lib/cove-carrier-quote';
 import {useLanguage} from "./LanguageProvider";
 import {quoteLinkIntent} from "../lib/quote-link-intent";
 import {folderScanIntent} from "../lib/folder-ai";
@@ -440,16 +440,21 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
 
   // Cove's carrier quote (2026-12-18): save the answers as a Quoter quote, then the carrier's tab fills and continues.
   // The premium (or where it stopped) comes back here from CarrierWorkspace.
-  async function startCarrierQuote(quote:{carrier:string;fields:WorksheetFields}){
+  // more: the same person and car at other carriers or limits, one after another (2026-12-22).
+  const quoteRuns=useRef<Array<{carrier:string;fields:WorksheetFields}>>([]);
+  async function startCarrierQuote(quote:{carrier:string;fields:WorksheetFields;more?:Array<{carrier:string;fields:WorksheetFields}>}){
     if(!onQuoter)return;
+    if(quote.more)quoteRuns.current=quote.more;
     const id=crypto.randomUUID();
     try{
       const response=await fetch('/api/crm/quote-worksheet',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,revision:0,fields:quote.fields})});
       const saved=await response.json().catch(()=>({})) as AutoWorksheet&{error?:string};
       if(!response.ok||!saved?.id)throw Error(saved?.error||'The quote could not be saved.');
       onQuoter(quote.carrier,{worksheet:saved});
-    }catch(e){setError(e instanceof Error?e.message:'The quote could not be saved.');}
+    }catch(e){quoteRuns.current=[];setError(e instanceof Error?e.message:'The quote could not be saved.');}
   }
+  const nextQuote=useRef(startCarrierQuote);
+  useEffect(()=>{nextQuote.current=startCarrierQuote;});
   useEffect(()=>{
     const done=(event:Event)=>{
       const detail=(event as CustomEvent<CarrierQuoteResult>).detail;if(!detail)return;
@@ -457,6 +462,9 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       setResult(current=>current?{...current,summary:`${current.summary}\n\n${text}`.trim()}:current);
       setHistory(items=>[...items,{role:'assistant' as const,content:text}].slice(-6));
       setNotice(text);lastNotice.current=text;
+      const [next,...rest]=remainingRuns(quoteRuns.current,detail);
+      quoteRuns.current=rest;
+      if(next)void nextQuote.current(next);
     };
     window.addEventListener(CARRIER_QUOTE_RESULT,done);
     return ()=>window.removeEventListener(CARRIER_QUOTE_RESULT,done);

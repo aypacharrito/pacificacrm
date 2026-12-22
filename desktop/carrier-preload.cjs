@@ -309,6 +309,21 @@ function sameChoice(a, b) {
   return x.length > 0 && x.length === y.length && x.every((v, i) => v === y[i] || scale(v) === scale(y[i]));
 }
 const same = (a, b) => clip(a, 180).toLowerCase() === clip(b, 180).toLowerCase();
+// The option for an answer: its exact words, the same numbers (100/300), another wording ("CA" / "California"), then
+// the one option that contains the word ("S - Single"), never a negated one ("Not married").
+function choose(options, item, words) {
+  const answers = [item.value, ...(Array.isArray(item.also) ? item.also : [])].map(value => clip(value, 180)).filter(Boolean);
+  for (const test of [same, sameChoice]) for (const answer of answers) {
+    const hit = options.find(option => words(option).some(word => test(word, answer)));
+    if (hit) return hit;
+  }
+  for (const answer of answers.filter(value => value.length >= 3 && !/\d/.test(value))) {
+    const word = new RegExp('(?:^|[^a-z])' + answer.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^a-z])');
+    const hits = options.filter(option => words(option).some(value => word.test(value.toLowerCase()) && !/\b(?:not|non|never|no|un)\b/i.test(value)));
+    if (hits.length === 1) return hits[0];
+  }
+  return null;
+}
 function setValue(el, value) {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
@@ -325,7 +340,7 @@ function pickOne(item) {
   setTimeout(() => {
     const list = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
     const root = (list && document.getElementById(list.split(/\s+/)[0])) || document;
-    const option = [...root.querySelectorAll('[role=option]')].filter(shown).find(o => same(o.textContent, item.value) || sameChoice(o.textContent, item.value));
+    const option = choose([...root.querySelectorAll('[role=option]')].filter(shown), item, o => [o.textContent || '']);
     if (option) option.click();
   }, 300);
   return true;
@@ -337,7 +352,7 @@ function fillOne(item) {
   if (item.key === 'licenseNumber' ? !licenseBox(el) : privateBox(el)) return false;
   if (item.kind === 'select' && el instanceof HTMLSelectElement) {
     if (el.selectedIndex > 0 && el.value) return false; // owner already chose
-    const option = [...el.options].find(o => same(o.textContent, item.value) || same(o.value, item.value)) || [...el.options].find(o => sameChoice(o.textContent, item.value));
+    const option = choose([...el.options].filter(o => o.value), item, o => [o.textContent || '', o.value]);
     if (!option) return false;
     setValue(el, option.value);
     return true;
@@ -345,7 +360,7 @@ function fillOne(item) {
   if (item.kind === 'radio') {
     const group = el.name ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')] : [el];
     if (group.some(r => r.checked)) return false;
-    const pick = group.find(r => same(labelOf(r), item.value) || same(r.value, item.value) || sameChoice(labelOf(r), item.value));
+    const pick = choose(group, item, r => [labelOf(r), r.value]);
     if (!pick) return false;
     pick.click();
     return true;
@@ -373,10 +388,72 @@ function unknownBoxes(known) {
     if (!label) continue;
     const options = kind === 'select' ? [...el.options].map(o => clip(o.textContent, 80)).filter(Boolean).slice(0, 30)
       : kind === 'radio' ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')].map(r => labelOf(r)).slice(0, 30) : [];
-    out.push({selector, label, kind, options, name:el.name});
+    const required = Boolean(el.required || el.getAttribute('aria-required') === 'true' || /\*\s*$/.test(label));
+    out.push({selector, label, kind, options, required, name:el.name});
     if (out.length >= 25) break;
   }
-  return out.map(item => ({selector:item.selector, label:item.label, kind:item.kind, options:item.options}));
+  return out.map(item => ({selector:item.selector, label:item.label, kind:item.kind, options:item.options, required:item.required}));
+}
+// ---- A quote run the owner asked Cove for (2026-12-22) ----
+// Until now a page Cove had never seen was filled and then left there: only a learned button was ever pressed.
+// In a run Cove uses the page's own Next / Continue / Get quote button (same SAFE_ADVANCE and COMMIT rules), and
+// "New quote" once, to leave the portal's home page. It stops for the owner when the portal marks an empty box as
+// required, and when the page says that pressing the button agrees to or certifies something.
+const START = /^\s*(?:(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\b/i;
+const AGREEMENT = /\bby\s+(?:click|press|select|continu|proceed|submit)[^.]{0,160}\b(?:agree|certif|attest|acknowledge|authori[sz]e|consent|confirm)/i;
+const buttonLabel = el => clip(el.textContent || el.getAttribute('value') || el.getAttribute('aria-label'), 80);
+function nextButton(canStart) {
+  const buttons = [...document.querySelectorAll('button,input[type=submit],input[type=button],a,[role=button]')].filter(visible)
+    .filter(el => SAFE_ADVANCE.test(buttonLabel(el)) && !COMMIT.test(buttonLabel(el)));
+  const forward = buttons.filter(el => !START.test(buttonLabel(el)));
+  // Portals put the page's own button last; the same words in a top menu come first.
+  if (forward.length) return forward.at(-1);
+  return canStart ? buttons[0] || null : null;
+}
+// Only the words around the button count: a site-wide "by using this site you agree" footer isn't about this page.
+function agreesTo(button) {
+  let near = '';
+  for (let box = button.parentElement, up = 0; box && box !== document.body && up < 4; box = box.parentElement, up++) {
+    const words = clip(box.innerText ?? box.textContent, 1600);
+    if (words.length > 1500) break;
+    near = words;
+  }
+  return AGREEMENT.test(near);
+}
+// Labels of the boxes the portal wants before it goes on. Never what is typed in them.
+function neededBoxes(onlyInvalid) {
+  const out = [];
+  for (const el of document.querySelectorAll('input,select,textarea,[role=combobox]')) {
+    if (!shown(el) || /^(?:hidden|submit|button|image|reset)$/i.test(el.type || '')) continue;
+    const invalid = el.getAttribute('aria-invalid') === 'true';
+    const label = el.type === 'radio' ? groupLabel(el) : labelOf(el);
+    const must = el.required || el.getAttribute('aria-required') === 'true' || /\*\s*$/.test(label);
+    const group = el.type === 'radio' && el.name ? [...document.querySelectorAll('input[type=radio][name="' + CSS.escape(el.name) + '"]')] : null;
+    const empty = group ? !group.some(r => r.checked) : el.type === 'checkbox' ? !el.checked :
+      'value' in el && typeof el.value === 'string' ? !el.value.trim() : !clip(el.textContent, 5) || /^(?:select|choose|--|please)/i.test(clip(el.textContent, 40));
+    if (!(invalid || (!onlyInvalid && must && empty)) || !label || out.includes(label)) continue;
+    out.push(label);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+const outline = () => location.href + '|' + [...document.querySelectorAll('input,select,textarea,[role=combobox],h1,h2')].filter(shown)
+  .map(el => /^H/.test(el.tagName) ? clip(el.textContent, 60) : selectorOf(el)).join('|');
+function press(button) {
+  const before = outline();
+  setTimeout(() => {
+    button.click();
+    // Still this document after a while: the portal drew the next step in place, or refused this one.
+    let looks = 0;
+    const look = () => {
+      const invalid = neededBoxes(true);
+      if (invalid.length) ipcRenderer.send('pacifica:carrier-quote', {type:'pressed', outcome:'refused', needed:invalid});
+      else if (outline() !== before) ipcRenderer.send('pacifica:carrier-quote', {type:'pressed', outcome:'moved'});
+      else if (++looks < 8) setTimeout(look, 1500);
+      else ipcRenderer.send('pacifica:carrier-quote', {type:'pressed', outcome:'refused', needed:neededBoxes(false)});
+    };
+    setTimeout(look, 1500);
+  }, 400);
 }
 // A box of the plan that already has an answer on the page.
 function answered(item) {
@@ -402,6 +479,26 @@ ipcRenderer.on('pacifica:carrier-quote-fill', (_event, plan) => {
     }
     const known = new Set(items.map(item => item.selector));
     const unknown = unknownBoxes(known);
+    if (plan?.run) {
+      const learned = plan.advance ? find(plan.advance.selector) : null;
+      const safe = learned && visible(learned) && SAFE_ADVANCE.test(buttonLabel(learned)) && !COMMIT.test(buttonLabel(learned)) ? learned : null;
+      // "New quote" only from a page without a quote on it (nothing Cove fills there).
+      const next = safe || nextButton(Boolean(plan.start) && !items.length);
+      // A sign-in page belongs to the saved sign-in (or the owner), never to a quote run.
+      const signIn = Boolean(fields().password) || codePage();
+      const agreement = Boolean(next) && agreesTo(next);
+      // New boxes are worked out first (labels only); the page is then filled again, settled.
+      const waiting = unknown.length > 0 && !plan.settled && !signIn;
+      // Drawn dropdowns (Alta) take a moment to show the answer they were given.
+      setTimeout(() => {
+        const needed = waiting ? [] : neededBoxes(false);
+        const go = Boolean(next) && !signIn && !waiting && !agreement && !needed.length;
+        ipcRenderer.send('pacifica:carrier-quote', {type:'filled', filled, unknown, advanced:go, started:go && START.test(buttonLabel(next)), needed, waiting, signIn, agreement:agreement && !waiting});
+        watchPremiums(true);
+        if (go) press(next);
+      }, items.some(item => item?.kind === 'pick') ? 900 : 0);
+      return;
+    }
     let advanced = false;
     const button = plan?.advance ? find(plan.advance.selector) : null;
     const label = button ? clip(button.textContent || button.getAttribute('value') || button.getAttribute('aria-label'), 80) : '';

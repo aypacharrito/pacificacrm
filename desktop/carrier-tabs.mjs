@@ -220,6 +220,13 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const onPage = () => {
       const place = onFlow(tab, wc.getURL());
       if (!place.allowed) return;
+      if (coach && tab.run) {
+        const client = tab.run;
+        tab.run = null;
+        if (coach.mode(id)) coach.end(id);
+        coach.fill(id, tab.carrier.id, client, true, wc, pageKey(wc.getURL()));
+        return;
+      }
       if (coach && tab.client?.name && !coach.mode(id)) coach.auto(id, tab.carrier.id, tab.client, wc, pageKey(wc.getURL()), place.name);
       else coach?.navigated(id, pageKey(wc.getURL()), wc, place.name);
       mapper?.navigated(id);
@@ -546,11 +553,21 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     // The Quoter tells each carrier tab which client's quote is open (or none). Cove takes it from there.
     if (name === 'auto') {
       tab.client = client?.name ? {...client} : null;
+      if (tab.run) return state(); // a run is about to start in this tab
       coach.auto(id, tab.carrier.id, tab.client, page ? wc : null, page, place.name);
       return state();
     }
     tab.error = '';
     if (name === 'teach') { if (mapper.active(id)) throw Error('Stop mapping before teaching.'); coach.teach(id, tab.carrier.id, client, wc); coach.navigated(id, page, wc, place.name); }
+    // A run from Cove's chat starts from the carrier's own first page, so a second set of limits never lands in the
+    // quote (or the premium) that is still on screen. It begins once that page has loaded (see onPage).
+    else if (name === 'fill' && value?.fresh && value?.auto) {
+      if (mapper.active(id)) throw Error('Stop mapping before Cove fills a quote.');
+      if (!client?.name) throw Error('Open the client’s quote in the Quote tab first.');
+      coach.end(id);
+      tab.run = {...client};
+      go(tab, tab.carrier.url);
+    }
     else if (name === 'fill') { if (mapper.active(id)) throw Error('Stop mapping before Cove fills a quote.'); coach.fill(id, tab.carrier.id, client, Boolean(value?.auto), wc, page); }
     // Map a quote: open an existing quote in the portal, then Cove records every page, box and button of it.
     else if (name === 'map') {
@@ -586,6 +603,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const page = pageKey(frame.url);
     if (payload.type === 'step' && payload.step && typeof payload.step === 'object') coach.observe(id, {type:'step', step:{...payload.step, page}});
     else if (payload.type === 'filled') coach.observe(id, {...payload, unknown:Array.isArray(payload.unknown) ? payload.unknown.map(u => ({...u, page})) : []});
+    else if (payload.type === 'pressed') coach.pressed(id, payload, page, frame === wc.mainFrame || !frame.parent ? wc : frame);
     else coach.observe(id, payload);
   }
   return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn, quote, observe};

@@ -17,7 +17,7 @@ export const SENSITIVE_LABEL = /pass(?:word|code|phrase)?|pwd|\bpin\b|ssn|social
 export const PERSONAL_LABEL = /birth|\bdob\b|\bage\b|gender|\bsex\b|marital|married|occupation|education|employ|credit|income|military|veteran|relationship|name|address|street|city|phone|email|e-mail/i;
 export const SAFE_ADVANCE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed|(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\b/i;
 export const COMMIT = /bind|purchase|buy|\bpay|issue|submit\s*(?:the\s*)?app|application|e-?sign|\bsign\b|signature|finali[sz]e|accept|agree|checkout|order|delete|cancel|remove|log\s*out|sign\s*out|email|send|print/i;
-export const MAX_RUN_PAGES = 15;
+export const MAX_RUN_PAGES = 25;
 const LIMIT = 400;
 
 const text = (value, max = 120) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
@@ -137,6 +137,19 @@ export function matchClientValue(value, fields = {}, kind = 'text') {
   }
   return null;
 }
+// Other ways portals word the same answer in a dropdown or radio ("CA" / "California", "Financed" / "Loan").
+const STATES = 'AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming,DC District of Columbia';
+const STATE_NAMES = Object.fromEntries(STATES.split(',').map(item => [item.slice(0, 2), item.slice(3)]));
+const WORDINGS = {
+  maritalStatus:{single:['S', 'Never Married'], married:['M']},
+  gender:{male:['M'], female:['F']},
+  ownership:{owned:['Own', 'Owned Outright', 'Paid Off'], financed:['Finance', 'Loan', 'Lien'], leased:['Lease']},
+  vehicleUse:{'pleasure / commute':['Commute', 'Commuting', 'Work/School', 'To/From Work', 'Pleasure'], business:['Business Use'], artisan:['Artisan Use']},
+};
+export function otherWordings(key, value) {
+  if (key === 'state' || key === 'licenseState') return STATE_NAMES[text(value).toUpperCase()] ? [STATE_NAMES[text(value).toUpperCase()]] : [];
+  return WORDINGS[key]?.[text(value).toLowerCase()] || [];
+}
 export function clientValue(key, format, fields) {
   const list = clientValues(fields)[key];
   return list ? (list[format] ?? list[0]) : '';
@@ -245,7 +258,8 @@ export function fillPlan(recipe, page, fields) {
     else if (step.source === 'choice') value = step.value;
     if (!value) continue;
     if (step.key === 'licenseNumber' ? !licenseField(step) : sensitiveValue(value, fields)) continue;
-    out.push({selector:step.selector, label:step.label, kind:step.kind, value, guess:step.source === 'choice', ...(step.key ? {key:step.key} : {})});
+    out.push({selector:step.selector, label:step.label, kind:step.kind, value, guess:step.source === 'choice', ...(step.key ? {key:step.key} : {}),
+      ...(step.kind !== 'text' && step.key && otherWordings(step.key, value).length ? {also:otherWordings(step.key, value)} : {})});
   }
   const advance = learned.advance && safeAdvance(learned.advance.label) ? learned.advance : null;
   return {fields:out, advance, known:true};
@@ -314,7 +328,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     try { lessons = store.list(carrier).length; } catch { /* locked store */ }
     return {mode:s?.mode || '', auto:s?.mode === 'auto', steps:s?.steps?.length || 0, lessons, filled:s?.filled || 0,
       unknown:(s?.unknown || []).map(({selector, label, kind, options}) => ({selector, label, kind, options})),
-      premiums:s?.premiums || [], message:s?.message || '', canTeach:store.available()};
+      premiums:s?.premiums || [], stopped:Boolean(s?.stopped), message:s?.message || '', canTeach:store.available()};
   }
   function teach(id, carrier, client, wc) {
     if (!store.available()) throw Error('This computer can’t encrypt Cove’s quote lessons, so teaching is off.');
@@ -370,11 +384,30 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
       s.unknown = (Array.isArray(payload.unknown) ? payload.unknown : []).slice(0, 25).map(u => ({
         selector:text(u?.selector, 200), page:text(u?.page, 200), label:text(u?.label, 120), kind:KINDS.has(u?.kind) ? u.kind : 'text',
         options:Array.isArray(u?.options) ? u.options.slice(0, 30).map(o => text(o, 80)).filter(Boolean) : []})).filter(u => u.selector && u.label && (licenseField(u) || !sensitiveField(u)));
-      if (payload.advanced) { s.message = 'Filled this page and moved on…'; }
+      const needed = (Array.isArray(payload.needed) ? payload.needed : []).slice(0, 8).map(label => text(label, 60)).filter(Boolean);
+      // A settled page of a run: its open boxes were already asked about, so they aren't asked again.
+      if (s.auto && payload.waiting === false) s.unknown = [];
+      if (s.auto) s.stopped = !payload.advanced && payload.waiting === false;
+      if (payload.advanced) { s.started ||= Boolean(payload.started); s.message = 'Filled this page and moved on…'; }
+      else if (payload.signIn) s.message = 'Sign in to the portal first; Cove goes on from the next page.';
+      else if (payload.agreement) s.message = 'This page asks you to agree to something before it continues. Read it and press the button yourself; Cove goes on from the next page.';
+      else if (needed.length) s.message = `This page still needs: ${needed.join(', ')}. Fill ${needed.length === 1 ? 'it' : 'them'} and press Next; Cove goes on from the next page.`;
       else if (s.unknown.length) s.message = `Filled ${s.filled} boxes. ${s.unknown.length} box${s.unknown.length === 1 ? '' : 'es'} Cove hasn't learned yet.`;
       else s.message = `Filled ${s.filled} boxes. Check them, then continue in the portal.`;
       onChange(id);
     }
+  }
+  // After a run pressed Next without a new page loading: the portal either drew its next step in place ("moved",
+  // common in one-page portals) or refused the page ("refused", with the labels of the boxes it wants).
+  function pressed(id, payload, page, wc) {
+    const s = get(id);
+    if (s?.mode !== 'fill' || !s.auto || s.premiums.length) return;
+    if (payload.outcome === 'moved') { fillPage(id, page, wc); return; }
+    const needed = (Array.isArray(payload.needed) ? payload.needed : []).slice(0, 8).map(label => text(label, 60)).filter(Boolean);
+    s.message = needed.length ? `The portal didn’t accept this page. Check: ${needed.join(', ')}. Then press Next; Cove goes on from the next page.`
+      : 'The portal stayed on this page. Check it, then press Next; Cove goes on from the next page.';
+    s.stopped = true;
+    onChange(id);
   }
   // Boxes Cove's map has seen that no lesson fills yet: what "Teach Cove" missed.
   function missedNote(carrier) {
@@ -389,7 +422,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     }
     return boxes ? ` Cove’s map has ${boxes} more box${boxes === 1 ? '' : 'es'} on ${pages.size} page${pages.size === 1 ? '' : 's'}; it will ask about them when it fills.` : ' Every box on Cove’s map is covered.';
   }
-  function fillPage(id, page, wc) {
+  function fillPage(id, page, wc, settled = false) {
     const s = get(id);
     if (s?.mode === 'auto') {
       let map = null;
@@ -404,12 +437,15 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
       return;
     }
     if (!s || s.mode !== 'fill') return;
-    if (++s.pages > MAX_RUN_PAGES) { s.message = 'Stopped after ' + MAX_RUN_PAGES + ' pages. Continue in the portal.'; s.auto = false; onChange(id); return; }
+    if (++s.pages > MAX_RUN_PAGES) { s.message = 'Stopped after ' + MAX_RUN_PAGES + ' pages. Continue in the portal.'; s.auto = false; s.stopped = true; onChange(id); return; }
+    s.stopped = false;
     let map = null;
     try { map = store.map?.(s.carrier) || null; } catch { map = null; }
     const plan = fillPlan(recipeFor(store.list(s.carrier), s.carrier, map), page, s.client);
-    if (!plan.known) s.message = s.filled ? 'Cove hasn’t seen this page yet. Fill it, or teach Cove on it.' : 'Cove hasn’t learned this page yet. Teach Cove on a quote first.';
-    send(wc, 'pacifica:carrier-quote-fill', {fields:plan.fields, advance:s.auto ? plan.advance : null});
+    if (!plan.known) s.message = s.auto ? 'This page is new to Cove. Working out its boxes…' : s.filled ? 'Cove hasn’t seen this page yet. Fill it, or teach Cove on it.' : 'Cove hasn’t learned this page yet. Teach Cove on a quote first.';
+    // run: a quote the owner asked for. The page may use its own Next button even where none was learned; "New quote"
+    // may be pressed once, to get from the portal's home page into the quote.
+    send(wc, 'pacifica:carrier-quote-fill', {fields:plan.fields, advance:s.auto ? plan.advance : null, ...(s.auto ? {run:true, start:!s.started, settled} : {})});
     onChange(id);
   }
   function fill(id, carrier, client, auto, wc, page) {
@@ -449,11 +485,14 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     const s = get(id);
     if (!s || (s.mode !== 'fill' && s.mode !== 'auto')) throw Error('Start a fill first.');
     const steps = cleanMappings(mappings, s.unknown);
-    if (!steps.length) return 0;
-    store.add({id:randomUUID(), carrier:s.carrier, at:new Date().toISOString(), source:'ai', steps, coverages:{}, premiums:[]});
+    const running = s.mode === 'fill' && s.auto;
+    if (!steps.length && !running) return 0;
+    if (steps.length) store.add({id:randomUUID(), carrier:s.carrier, at:new Date().toISOString(), source:'ai', steps, coverages:{}, premiums:[]});
     s.unknown = s.unknown.filter(u => !steps.some(x => x.selector === u.selector));
-    const auto = s.auto; s.auto = false; s.pages--; // fill this page again without moving on
-    fillPage(id, page, wc); s.auto = auto;
+    // Fill this page again with the new answers. In a run the page is settled now: boxes nobody could answer stay
+    // empty, and Cove moves on unless the portal marks one of them required. Otherwise it never moves on here.
+    s.pages--;
+    fillPage(id, page, wc, running);
     return steps.length;
   }
   function forget(id, carrier) { sessions.delete(id); store.forget(carrier); onChange(id); }
@@ -485,7 +524,7 @@ export function createQuoteCoach({store, send, onChange = () => {}, frames = () 
     if (target && page) navigated(id, page, target, hop);
     onChange(id);
   }
-  return {teach, stop, observe, fill, navigated, learn, forget, status, auto, save, end, mode:id => get(id)?.mode || '', clientFor:id => get(id)?.client || null};
+  return {teach, stop, observe, pressed, fill, navigated, learn, forget, status, auto, save, end, mode:id => get(id)?.mode || '', clientFor:id => get(id)?.client || null};
 }
 
 // Mercury and the others get the same pages in the same order, so a path with ids in it is the same page.
