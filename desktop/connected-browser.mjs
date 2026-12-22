@@ -15,11 +15,38 @@ export function pageBounds(value,size){
 // storage are never read. This script is fixed; the renderer cannot supply code.
 export const visiblePageText=`(()=>{const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);const parts=[];let total=0,node;while((node=walker.nextNode())&&total<24000){const el=node.parentElement;if(!el||el.closest('script,style,noscript,input,textarea,select,[contenteditable], [aria-hidden="true"]'))continue;const style=getComputedStyle(el);if(style.visibility==='hidden'||style.display==='none'||!el.getClientRects().length)continue;const text=node.textContent.trim();if(text){parts.push(text);total+=text.length}}return {title:document.title.slice(0,180),text:parts.join('\\n').slice(0,24000),url:location.href}})()`;
 export function createConnectedBrowser({getWindow,WebContentsView,session,shell,appOrigin,onState}){
- let view=null,workspace='',error='',requestedUrl='',activeSession=null;
+ let view=null,host=null,workspace='',error='',requestedUrl='',activeSession=null;
  const state=()=>({url:view?.webContents.getURL()||requestedUrl,title:view?.webContents.getTitle()||'',loading:view?.webContents.isLoading()||false,error,canGoBack:view?.webContents.navigationHistory.canGoBack()||false,canGoForward:view?.webContents.navigationHistory.canGoForward()||false});
  const publish=()=>onState(state());
- function close(){if(view){const window=getWindow();if(window&&!window.isDestroyed())window.contentView.removeChildView(view);if(!view.webContents.isDestroyed())view.webContents.close();view=null}workspace='';error='';requestedUrl='';publish()}
- function bound(value){if(!view)return false;const box=pageBounds(value?.bounds,getWindow()?.getContentSize()||[0,0]);view.setVisible(Boolean(value?.visible&&box&&box.width>20&&box.height>20));if(box)view.setBounds(box);return true}
+ // A hidden WebContentsView can still replace the dashboard in Windows accessibility.
+ // Keep the live page and its session, but attach it only while its viewport is visible.
+ function detach(){
+  if(!host)return;
+  if(!host.isDestroyed())host.contentView.removeChildView(view);
+  host=null;
+ }
+ function close(){
+  if(view){detach();if(!view.webContents.isDestroyed())view.webContents.close();view=null}
+  workspace='';error='';requestedUrl='';publish();
+ }
+ function bound(value){
+  if(!view||view.webContents.isDestroyed())return false;
+  const window=getWindow();
+  const box=window&&!window.isDestroyed()?pageBounds(value?.bounds,window.getContentSize()):null;
+  if(!value?.visible||!box||box.width<=20||box.height<=20){
+   view.setVisible(false);
+   detach();
+   return true;
+  }
+  if(host!==window){
+   detach();
+   window.contentView.addChildView(view);
+   host=window;
+  }
+  view.setBounds(box);
+  view.setVisible(true);
+  return true;
+ }
  async function open(value,id){
   const url=pageUrl(value,appOrigin);if(!url)throw Error('Use a public HTTPS website address.');
   if(typeof id!=='string'||!id.trim()||id.length>200)throw Error('Workspace required.');
@@ -28,7 +55,7 @@ export function createConnectedBrowser({getWindow,WebContentsView,session,shell,
    activeSession.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
    activeSession.setPermissionCheckHandler(()=>false);
    view=new WebContentsView({webPreferences:{session:activeSession,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,webviewTag:false,spellcheck:true}});
-   window.contentView.addChildView(view);view.setVisible(false);view.setBackgroundColor('#ffffff');
+   view.setVisible(false);view.setBackgroundColor('#ffffff');
    const contents=view.webContents;
    contents.setWindowOpenHandler(()=>{error='This site opened another window. Use Open in browser to continue there.';publish();return {action:'deny'}});
    const guard=(event,target)=>{if(!pageUrl(target,appOrigin)){event.preventDefault();error='This destination cannot open in the page panel.';publish()}};
