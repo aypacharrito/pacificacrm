@@ -42,6 +42,16 @@ public class SafetyTests
 
 public class SnapshotTests
 {
+    [Theory]
+    [InlineData("edit")]
+    [InlineData("123")]
+    public void FilteringOutALabelNeverShowsItsField(string filter)
+    {
+        var root = new FakeDesktop().Trees["0x20"];
+        var text = Snapshot.Build("0x20", "Acme Rater", root, filter: filter).Text;
+        Assert.DoesNotContain("123-45-6789", text);
+    }
+
     private readonly FakeDesktop desktop = new();
 
     [Fact]

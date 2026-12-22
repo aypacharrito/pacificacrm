@@ -216,21 +216,29 @@ public sealed class Snapshot
         WrapperRoles.Contains(node.Role) && node.Name.Length == 0 && !IsInteractive(node) && node.Children.Count > 0;
 
     /// <summary>Keeps elements whose name, id or value contains the filter, with their parents for context.</summary>
-    private static UiNode? Filter(UiNode node, string filter)
+    private static UiNode? Filter(UiNode node, string filter, bool guarded = false)
     {
-        var children = node.Children.Select(child => Filter(child, filter)).Where(child => child is not null).Cast<UiNode>().ToList();
+        var children = new List<UiNode>();
+        var label = "";
+        foreach (var child in node.Children)
+        {
+            // The label before a field says it's sensitive. Filtering the label out must not unmask the field.
+            var found = Filter(child, filter, Safety.IsSensitiveText(label) && TextFields.Contains(child.Role));
+            if (found is not null) children.Add(found);
+            label = child.Role.Equals("text", StringComparison.OrdinalIgnoreCase) ? child.Name : "";
+        }
         var matches = Contains(node.Name, filter) || Contains(node.AutomationId, filter) ||
-                      (!node.IsPassword && Contains(node.Value, filter)) || Contains(node.Role, filter);
+                      (!guarded && !node.IsPassword && Contains(node.Value, filter)) || Contains(node.Role, filter);
         if (!matches && children.Count == 0) return null;
-        return Copy(node, matches ? node.Children : children);
+        return Copy(node, matches ? node.Children : children, guarded);
     }
 
     private static bool Contains(string? text, string filter) => text?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true;
 
-    private static UiNode Copy(UiNode node, List<UiNode> children) => new()
+    private static UiNode Copy(UiNode node, List<UiNode> children, bool guarded = false) => new()
     {
         Role = node.Role, Name = node.Name, AutomationId = node.AutomationId, ClassName = node.ClassName, Value = node.Value,
-        ValueReadOnly = node.ValueReadOnly, IsPassword = node.IsPassword, Enabled = node.Enabled, Offscreen = node.Offscreen,
+        ValueReadOnly = node.ValueReadOnly, IsPassword = guarded || node.IsPassword, Enabled = node.Enabled, Offscreen = node.Offscreen,
         Focused = node.Focused, Bounds = node.Bounds, Patterns = node.Patterns, State = node.State, Children = children,
         Key = node.Key, Handle = node.Handle,
     };
