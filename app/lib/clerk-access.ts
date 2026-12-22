@@ -14,6 +14,8 @@ export const PACIFICA_ADMIN_EMAILS=new Set([
   ...(process.env.PACIFICA_ADMIN_EMAILS||"").split(",").map(email=>email.trim().toLowerCase()).filter(Boolean),
 ]);
 const primaryOwnerEmail="pacificalegalinsurance@gmail.com";
+// The Google login that owns the advertising account. Workspace identity does not depend on it.
+export const googleAdsEmail=primaryOwnerEmail;
 export const PACIFICA_PLATFORM_OWNER_EMAILS=new Set([
   primaryOwnerEmail,
   ...(process.env.PACIFICA_PLATFORM_OWNER_EMAILS||"").split(",").map(email=>email.trim().toLowerCase()).filter(Boolean),

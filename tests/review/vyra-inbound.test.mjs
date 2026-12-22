@@ -4,7 +4,7 @@ import {GET,POST} from '../../app/api/vyra/inbound/route.ts';
 import {POST as authorize} from '../../app/api/google-ads/connect/route.ts';
 import {googleAdsCallback} from '../../app/lib/google-ads.ts';
 import {approvalText, descriptions, finishDate, headlines, issue} from '../../app/lib/inbound-ad.ts';
-import {insuranceBusinessEmail} from '../../app/lib/clerk-access.ts';
+import {googleAdsEmail, insuranceBusinessEmail} from '../../app/lib/clerk-access.ts';
 import {summarizeCalls} from '../../app/lib/vyra-line.ts';
 
 const origin='https://example.test', customer='1234567890';
@@ -50,7 +50,7 @@ test('First campaign requires fresh opt-in, validation and separate exact approv
   assert.equal(init.redirect,'manual');
   if(url==='https://davidsinsurance.org/contact')return new Response('<a href="tel:+18005550101">Call</a><script>other</script>',{headers:{'content-type':'text/html'}});
   if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fixture-private',refresh_token:'fixture-refresh',expires_in:3600,scope:'https://www.googleapis.com/auth/adwords'});
-  if(url==='https://openidconnect.googleapis.com/v1/userinfo')return Response.json({email:insuranceBusinessEmail,email_verified:true,sub:'id'});
+  if(url==='https://openidconnect.googleapis.com/v1/userinfo')return Response.json({email:googleAdsEmail,email_verified:true,sub:'id'});
   if(url.endsWith('/customers:listAccessibleCustomers'))return Response.json({resourceNames:['customers/'+customer]});
   assert.equal(new Headers(init.headers).get('Authorization'),'Bearer fixture-private');
   const body=JSON.parse(init.body);
@@ -64,7 +64,7 @@ test('First campaign requires fresh opt-in, validation and separate exact approv
   if(uncertain)throw Error('lost response');
   return Response.json({mutateOperationResponses:body.mutateOperations.map(x=>x.campaignOperation?{campaignResult:{resourceName:'customers/'+customer+'/campaigns/90210'}}:{})});
  });
- const start=async(campaigns,email=insuranceBusinessEmail)=>{
+ const start=async(campaigns,email=googleAdsEmail)=>{
   const res=await authorize(new Request(origin+'/api/google-ads/connect?authorize=1',{method:'POST',headers:{origin},
     body:new URLSearchParams({email,...(campaigns?{campaigns:'reviewed'}:{})})}));
   const location=res.headers.get('location');
@@ -84,6 +84,7 @@ test('First campaign requires fresh opt-in, validation and separate exact approv
  assert.match(await start(false),/authorized/);
  assert.equal((await check()).status,403);
  assert.match(await start(true,'other@example.test'),/wrong-account/);
+ assert.match(await start(true,insuranceBusinessEmail),/wrong-account/);
  assert.match(await start(true),/authorized/);
  assert.equal((await post({action:'validate',plan:{...plan,phone:'+18005550102'}})).status,409);
  wrongCurrency=true;assert.equal((await check()).status,503);wrongCurrency=false;

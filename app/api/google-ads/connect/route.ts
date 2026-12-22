@@ -1,6 +1,6 @@
 import {instagramOwner as socialOwner} from '../../../lib/instagram-account';
 import {agencyOwner} from '../../../lib/vyra-agency';
-import {insuranceBusinessEmail} from '../../../lib/clerk-access';
+import {googleAdsEmail} from '../../../lib/clerk-access';
 import {adsReturn, forgetGoogleAds, googleAdsStatus, startGoogleAds} from '../../../lib/google-ads';
 
 export const runtime = 'nodejs';
@@ -20,7 +20,7 @@ async function handle(request: Request) {
       const email = data.get('email');
       if (typeof email !== 'string') return adsReturn('failed');
       const campaigns = data.get('campaigns') === 'reviewed';
-      if (campaigns && (!(await agencyOwner()) || email.trim().toLowerCase() !== insuranceBusinessEmail)) return adsReturn('wrong-account');
+      if (campaigns && (!(await agencyOwner()) || email.trim().toLowerCase() !== googleAdsEmail)) return adsReturn('wrong-account');
       const location = await startGoogleAds(owner, url.origin, email.trim(), campaigns);
       return new Response(null, {status: 303, headers: {...headers, location}});
     }
@@ -29,7 +29,7 @@ async function handle(request: Request) {
       return Response.json({saved: false}, {headers});
     }
     const status = await googleAdsStatus(owner, url.origin);
-    return Response.json(await agencyOwner() ? {...status, businessLogin: insuranceBusinessEmail} : status, {headers});
+    return Response.json(await agencyOwner() ? {...status, businessLogin: googleAdsEmail} : status, {headers});
   } catch {
     return start ? adsReturn('failed') : new Response(null, {status: 503, headers});
   }
