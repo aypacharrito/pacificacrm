@@ -6,15 +6,17 @@ export function pageUrl(value,appOrigin=''){
  }catch{return null}
 }
 export function pageCitation(value){const url=new URL(value);url.search='';url.hash='';return url.href}
-export function pageBounds(value,size){
- const {x,y,width,height}=value||{};if(![x,y,width,height].every(Number.isFinite))return null;
+export function pageBounds(value,size,zoom=1){
+ if(!value||![value.x,value.y,value.width,value.height,zoom].every(Number.isFinite)||zoom<=0)return null;
+ // The page reports CSS pixels. Electron places child views in window coordinates.
+ const x=value.x*zoom,y=value.y*zoom,width=value.width*zoom,height=value.height*zoom;
  const left=Math.max(0,Math.min(size[0],Math.round(x))),top=Math.max(68,Math.min(size[1],Math.round(y)));
  return {x:left,y:top,width:Math.max(0,Math.min(Math.round(width),size[0]-left)),height:Math.max(0,Math.min(Math.round(height),size[1]-top))};
 }
 // Only visible page text is shared. Credentials, inputs, scripts, cookies and
 // storage are never read. This script is fixed; the renderer cannot supply code.
 export const visiblePageText=`(()=>{const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);const parts=[];let total=0,node;while((node=walker.nextNode())&&total<24000){const el=node.parentElement;if(!el||el.closest('script,style,noscript,input,textarea,select,[contenteditable], [aria-hidden="true"]'))continue;const style=getComputedStyle(el);if(style.visibility==='hidden'||style.display==='none'||!el.getClientRects().length)continue;const text=node.textContent.trim();if(text){parts.push(text);total+=text.length}}return {title:document.title.slice(0,180),text:parts.join('\\n').slice(0,24000),url:location.href}})()`;
-export function createConnectedBrowser({getWindow,WebContentsView,session,shell,appOrigin,onState}){
+export function createConnectedBrowser({getWindow,WebContentsView,session,shell,appOrigin,onState,onReturn}){
  let view=null,host=null,workspace='',error='',requestedUrl='',activeSession=null;
  const state=()=>({url:view?.webContents.getURL()||requestedUrl,title:view?.webContents.getTitle()||'',loading:view?.webContents.isLoading()||false,error,canGoBack:view?.webContents.navigationHistory.canGoBack()||false,canGoForward:view?.webContents.navigationHistory.canGoForward()||false});
  const publish=()=>onState(state());
@@ -32,7 +34,7 @@ export function createConnectedBrowser({getWindow,WebContentsView,session,shell,
  function bound(value){
   if(!view||view.webContents.isDestroyed())return false;
   const window=getWindow();
-  const box=window&&!window.isDestroyed()?pageBounds(value?.bounds,window.getContentSize()):null;
+  const box=window&&!window.isDestroyed()?pageBounds(value?.bounds,window.getContentSize(),window.webContents?.getZoomFactor()):null;
   if(!value?.visible||!box||box.width<=20||box.height<=20){
    view.setVisible(false);
    detach();
@@ -57,6 +59,9 @@ export function createConnectedBrowser({getWindow,WebContentsView,session,shell,
    view=new WebContentsView({webPreferences:{session:activeSession,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,webviewTag:false,spellcheck:true}});
    view.setVisible(false);view.setBackgroundColor('#ffffff');
    const contents=view.webContents;
+   contents.on('before-input-event',(_event,input)=>{
+    if(host&&view?.webContents===contents&&input.type==='keyDown'&&input.key==='Escape'&&!input.isAutoRepeat)onReturn?.();
+   });
    contents.setWindowOpenHandler(()=>{error='This site opened another window. Use Open in browser to continue there.';publish();return {action:'deny'}});
    const guard=(event,target)=>{if(!pageUrl(target,appOrigin)){event.preventDefault();error='This destination cannot open in the page panel.';publish()}};
    contents.on('will-navigate',guard);contents.on('will-redirect',guard);

@@ -23,6 +23,7 @@
       "updater.mjs",
       "local-writing.mjs",
       "connected-browser.mjs",
+      "social-sign-in.mjs",
       "carrier-tabs.mjs",
       "carrier-sign-ins.mjs",
       "quote-lessons.mjs",

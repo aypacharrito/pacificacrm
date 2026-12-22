@@ -49,7 +49,13 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   await type(editor(),'Keep this caption');
   await click('Open Instagram');
   assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Instagram');
-  await click('Reels');await click('Instagram');
+  assert.equal(host.querySelector('[aria-label="Back"]').disabled,true);
+  await click('Back to Vyra');
+  assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Reels');
+  assert.equal(editor().value,'Keep this caption');
+  await click('Instagram');
+  await act(async()=>document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape'})));
+  assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Reels');
   assert.deepEqual(opened,[{url:'https://www.instagram.com/',scope:'member-1'}]);
   assert.equal(closes,0);
   await click('Marketing Studio');
@@ -74,7 +80,9 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   assert.match(host.textContent,/\$10.00 per qualified call/);
   await click('Save results');
   assert.equal(writes.length,1);assert.equal(writes[0].data.kind,'facebook');
-  await click('Business Suite');await click('Facebook');await click('Ads Manager');
+  await click('Business Suite');await click('Back to Vyra');
+  assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Facebook');
+  await click('Ads Manager');
   assert.deepEqual(opened.slice(1).map(o=>o.url),['https://business.facebook.com/','https://adsmanager.facebook.com/']);
   await click('Marketing Studio');
   assert.equal(host.querySelector('[aria-label="Marketing copy"]').value,'Keep campaign');

@@ -29,12 +29,23 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     }
   },
   connectedBrowser:{
+    onReturn:callback=>{
+      if(typeof callback!=='function')return ()=>{};
+      const handler=()=>callback();
+      ipcRenderer.on('pacifica:page-return',handler);
+      return ()=>ipcRenderer.removeListener('pacifica:page-return',handler);
+    },
     open:(url,workspaceId)=>ipcRenderer.invoke('pacifica:page-open',url,workspaceId),
     bounds:value=>ipcRenderer.invoke('pacifica:page-bounds',value),
     action:name=>ipcRenderer.invoke('pacifica:page-action',name),
     capture:()=>ipcRenderer.invoke('pacifica:page-capture'),
     close:()=>ipcRenderer.invoke('pacifica:page-close'),
     onState:callback=>{if(typeof callback!=='function')return ()=>{};const handler=(_event,state)=>callback(state);ipcRenderer.on('pacifica:page-state',handler);return ()=>ipcRenderer.removeListener('pacifica:page-state',handler)},
+  },
+  socialSignIn:{
+    start:provider=>ipcRenderer.invoke('pacifica:social-start',provider),
+    bounds:value=>ipcRenderer.invoke('pacifica:social-bounds',value),
+    cancel:()=>ipcRenderer.invoke('pacifica:social-cancel'),
   },
   localFiles:{find:input=>ipcRenderer.invoke("pacifica:files-find",input),open:id=>ipcRenderer.invoke("pacifica:files-open",id,false),reveal:id=>ipcRenderer.invoke("pacifica:files-open",id,true)},
   // Bedrock skill tools on this PC. The token goes to the main process once and is never readable from the page.

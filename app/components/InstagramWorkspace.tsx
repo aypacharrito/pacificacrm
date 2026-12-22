@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {downloadClip} from '../lib/vyra-video';
 import AppTab from './AppTab';
+import SocialConnect from './SocialConnect';
 import VideoComposer from './VideoComposer';
 import FacebookDesk from './FacebookDesk';
 import {openableSite,type SidebarApp} from '../lib/workspace-layout';
@@ -25,6 +26,7 @@ function entry(brief:string){
 export default function InstagramWorkspace({brief,scope,owner,privateStudio,workspaceId,requestedSite,active=true,insurance=false,onOpenSite}:{requestedSite?:{name:string},workspaceId?:string,active?:boolean,insurance?:boolean,onOpenSite?:(name:string)=>void,privateStudio?:string,scope:string,owner:boolean,brief:string}){
  const [tab,setTab]=useState(()=>entry(brief));
  const [site,setSite]=useState<SidebarApp|null>(null);
+ const [returnTab,rememberTab]=useState(()=>entry(brief));
  const [visited,visit]=useState(()=>new Set([entry(brief)]));
  const [script,setScript]=useState<{copy:string,recordings?:boolean}>();
  const [ad,setAd]=useState<{file:File,copy:string}>();
@@ -32,6 +34,7 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
  const [lastSite,rememberSite]=useState<typeof requestedSite>();
  const panel=useRef<HTMLDivElement>(null);
  function show(name:string){
+  if((tabs.includes(name)&&name!=='Instagram')||name==='Experiments')rememberTab(name);
   if(!visited.has(name))visit(new Set([...visited,name]));
   setTab(name);
   if(panel.current)panel.current.scrollTop=0;
@@ -42,7 +45,7 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
   remember(brief);rememberSite(requestedSite);
   if(target){
    setSite(target);setTab(target.name==='Instagram'?target.name:target.name+' site');
-  }else{setTab(dest);visit(new Set([...visited,dest]))}
+  }else{setTab(dest);rememberTab(dest);visit(new Set([...visited,dest]))}
  }
  function open(name:string){
   if(!workspaceId&&onOpenSite){onOpenSite(name);return}
@@ -113,18 +116,18 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
    {tab==='Reels'&&<button onClick={()=>void run(()=>request())} disabled={busy}>Refresh</button>}
   </header>
   {site&&active&&workspaceId&&<div className={css.browser} style={{display:browsing?undefined:'none'}}>
-    <AppTab key={site.url} app={site} workspaceId={scope} visible={!!browsing}/>
+    <AppTab key={site.url} app={site} workspaceId={scope} visible={!!browsing} onReturn={()=>show(returnTab)}/>
   </div>}
   {tab==='Reels'&&<section className={css.account}>
    {account?<><strong>@{account.username}</strong> · connected until {new Date(account.expires).toLocaleDateString()} <button disabled={busy} onClick={()=>void run(async()=>{
     const res=await fetch('/api/instagram/connect',{method:'POST'});if(!res.ok)throw Error('Could not disconnect.');
     set(undefined);update();await request();
-   })}>Disconnect</button></>:<><div><strong>Instagram account</strong><p>{data?.ready===false?'Publishing from here needs Pacifica’s Instagram app set up first. You can edit clips now, and post from Instagram itself.':'Connect a professional account to publish. You can edit locally first.'}</p></div>{data?.ready&&<a href="/api/instagram/connect">Connect Instagram</a>}</>}
+   })}>Disconnect</button></>:<><div><strong>Instagram account</strong><p>{data?.ready===false?'Publishing from here needs Pacifica’s Instagram app set up first. You can edit clips now, and post from Instagram itself.':'Connect a professional account to publish. You can edit locally first.'}</p></div>{data?.ready&&active&&<SocialConnect provider="Instagram" onRefresh={()=>void run(()=>request())}/>}</>}
    <button onClick={()=>open('Instagram')}>Open Instagram</button>
    {data&&!data.storage&&<p>Private video storage is unavailable. You can still edit locally.</p>}
    <div role="status">{busy?'Working…':message}</div>
   </section>}
-  {visited.has('TikTok')&&<div hidden={tab!=='TikTok'}><TikTokWorkspace clip={dirty?undefined:file} caption={caption} onEdit={()=>show('Reels')} onOpenSite={open}/></div>}
+  {visited.has('TikTok')&&<div hidden={tab!=='TikTok'}><TikTokWorkspace active={active&&tab==='TikTok'} clip={dirty?undefined:file} caption={caption} onEdit={()=>show('Reels')} onOpenSite={open}/></div>}
   {visited.has('Facebook')&&<div hidden={tab!=='Facebook'}><FacebookDesk active={active&&tab==='Facebook'} ad={ad} clearAd={()=>setAd(undefined)} insurance={insurance} clip={dirty?undefined:file} caption={caption} onVideo={compose} open={open}/></div>}
   {visited.has('Create video')&&<div hidden={tab!=='Create video'}><VideoComposer active={active&&tab==='Create video'} script={script} onAttach={attach} onFacebook={attachAd} onWrite={()=>show('Marketing Studio')}/></div>}
   {visited.has('Marketing Studio')&&<div hidden={tab!=='Marketing Studio'}><MemberStudio area="marketing" privateStudio={owner?privateStudio:undefined} brief={entry(brief)==='Marketing Studio'&&brief!=='Marketing Studio'?brief:''} onVideo={compose} onDraft={value=>{identity.current='';write(value);show('Reels')}}/></div>}
