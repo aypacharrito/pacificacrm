@@ -2,11 +2,12 @@
 
 import {useEffect, useRef, useState} from "react";
 import {desktopNotifications, type DesktopUpdateState} from "../lib/desktop-notifications";
-import {isNewRelease, releaseVersion} from "../lib/release-version";
+import {isNewRelease} from "../lib/release-version";
 
-export default function SettingsUpdateCheck({busy}: {busy: boolean}) {
+export default function SettingsUpdateCheck({busy, release = ""}: {busy: boolean; release?: string}) {
   const [web, setWeb] = useState<"idle" | "current" | "ready" | "error">("idle");
   const [native, setNative] = useState<DesktopUpdateState | null>(null);
+  const [loaded] = useState(release);
   const [checking, setChecking] = useState(false);
   const [download, setDownload] = useState("");
   const alive = useRef(true), request = useRef<AbortController | null>(null);
@@ -26,11 +27,11 @@ export default function SettingsUpdateCheck({busy}: {busy: boolean}) {
     await Promise.all([
       (async () => {
         try {
-          const response = await fetch("/api/version", {cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])});
+          const response = await fetch(`/api/version?release=${encodeURIComponent(loaded)}`, {cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])});
           if (!response.ok) throw Error("Update check failed");
           const data = await response.json();
           if (typeof data.version !== "string" || !/^[a-zA-Z0-9._-]{1,100}$/.test(data.version)) throw Error("Invalid release");
-          if (alive.current) setWeb(isNewRelease(releaseVersion, data.version) ? "ready" : "current");
+          if (alive.current) setWeb(isNewRelease(loaded, data.version) ? "ready" : "current");
         } catch {if (alive.current) setWeb("error");}
       })(),
       (async () => {

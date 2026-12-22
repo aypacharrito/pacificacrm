@@ -3,7 +3,7 @@ import React,{act,useState} from 'react';import {createRoot} from 'react-dom/cli
 import {DialerLayout,DialerLayoutMenu,DialerPanel} from '../../app/components/DialerLayout.tsx';
 import {avoidPanelOverlap,cleanDialerLayout,constrainPanel,defaultDialerRects,overlaps,snapPanel,resolveDialerRects,recoverOverflowingLayout} from '../../app/lib/dialer-layout.ts';
 import ReleaseUpdateNotice from '../../app/components/ReleaseUpdateNotice.tsx';
-import {releaseVersion} from '../../app/lib/release-version.ts';
+const releaseVersion='abc12345';
 function Fixture({protectedIds=[],theme='dark'}){const [keypad,setKeypad]=useState(true);return React.createElement(DialerLayout,{workspaceId:'w1',theme,keypadOpen:keypad,onKeypadChange:setKeypad,protectedIds,detailsAvailable:true},React.createElement(DialerLayoutMenu),React.createElement('div',{className:'dialer-canvas'},...['contact','keypad','calls','details'].map(id=>React.createElement(DialerPanel,{key:id,id},React.createElement('p',null,id)))))}
 async function setup(){const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test',pretendToBeVisual:true});Object.assign(globalThis,{window:dom.window,document:dom.window.document,localStorage:dom.window.localStorage,IS_REACT_ACT_ENVIRONMENT:true,requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window)});dom.window.HTMLElement.prototype.setPointerCapture=()=>{};dom.window.HTMLElement.prototype.hasPointerCapture=()=>false;const root=createRoot(document.getElementById('root'));return {dom,root,close:async()=>{await act(async()=>root.unmount());dom.window.close()}}}
 const contextMenu=async id=>act(async()=>document.querySelector(`[data-dialer-widget="${id}"]`).dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,clientX:100,clientY:100})));
@@ -94,11 +94,11 @@ test('panel background drags without a grab icon, while controls retain their no
 });
 test('web update notice stays quiet on errors/current version, appears for a real update, and blocks refresh while busy',async()=>{
  const h=await setup();const fetchBefore=globalThis.fetch;let value=releaseVersion;globalThis.fetch=async()=>Response.json({version:value});
- try{await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{busy:true})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.equal(document.querySelector('.release-update'),null);
- value='next-release';await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{key:'new-tab',busy:true})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.match(document.querySelector('.quiet-update').getAttribute('aria-label'),/waiting for your work/);assert.equal(document.querySelector('.release-update'),null);
- await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{key:'new-tab',busy:false})));assert.match(document.querySelector('.quiet-update').getAttribute('aria-label'),/idle period/);
- value=releaseVersion;await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{key:'updated-tab',busy:false})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.equal(document.querySelector('.release-update'),null);
- globalThis.fetch=async()=>{throw Error('offline')};await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{key:'offline',busy:false})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.equal(document.querySelector('.release-update'),null);
+ try{await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{release:releaseVersion,busy:true})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.equal(document.querySelector('.release-update'),null);
+ value='next-release';await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{release:releaseVersion,key:'new-tab',busy:true})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.match(document.querySelector('.quiet-update').getAttribute('aria-label'),/waiting for your work/);assert.equal(document.querySelector('.release-update'),null);
+ await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{release:releaseVersion,key:'new-tab',busy:false})));assert.match(document.querySelector('.quiet-update').getAttribute('aria-label'),/idle period/);
+ value=releaseVersion;await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{release:releaseVersion,key:'updated-tab',busy:false})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.equal(document.querySelector('.release-update'),null);
+ globalThis.fetch=async()=>{throw Error('offline')};await act(async()=>h.root.render(React.createElement(ReleaseUpdateNotice,{release:releaseVersion,key:'offline',busy:false})));await act(async()=>window.dispatchEvent(new window.Event('focus')));assert.equal(document.querySelector('.release-update'),null);
  }finally{globalThis.fetch=fetchBefore;await h.close()}
 });
 

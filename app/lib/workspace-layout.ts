@@ -33,7 +33,8 @@ const otherPlaces = [{id:'settings', aliases:['settings', 'preferences', 'plugin
 
 export type SidebarApp = {id:string; name:string; url:string};
 export type SidebarEntry = {id:string; label:string; hidden:boolean; visibility?:'show'|'hide'};
-export type SidebarLayout = {items:SidebarEntry[]; apps:SidebarApp[]};
+/** `switched`: the owner's tool switches this sidebar has already followed (see followSwitches). */
+export type SidebarLayout = {items:SidebarEntry[]; apps:SidebarApp[]; switched?:string[]};
 export const defaultSidebarLayout:SidebarLayout = {items:[], apps:[]};
 export const SIDEBAR_APPS_MAX = 20;
 
@@ -94,7 +95,8 @@ export function cleanSidebarLayout(raw:unknown):SidebarLayout {
     if ((!builtInIds.has(id) && !appIds.has(id)) || items.some(entry => entry.id === id)) continue;
     items.push({id, label:text(item.label, 40), hidden:item.hidden === true,...(item.visibility==="show"||item.visibility==="hide"?{visibility:item.visibility}:{})});
   }
-  return {items, apps};
+  const switched = Array.isArray(value.switched) ? builtInTabs.map(tab => tab.id as string).filter(id => value.switched!.includes(id)) : [];
+  return {items, apps, ...(switched.length ? {switched} : {})};
 }
 
 export type SidebarTab = {id:string; label:string; defaultLabel:string; icon:string; hidden:boolean; app:SidebarApp|null};
@@ -175,8 +177,13 @@ export function openableSite(target:unknown):SidebarApp|null {
 export type LayoutAction = 'add-app'|'remove-app'|'rename'|'hide'|'show'|'move'|'reset';
 export type LayoutChange = {layoutAction:LayoutAction|null; target:string|null; name:string|null; url:string|null; position:number|null};
 
+type LayoutPlan = {layout:SidebarLayout; summary:string; warning:string};
 /** Check one sidebar change and return the new layout and a plain-English line. Throws a message for the owner. */
-export function planLayoutChange(rawLayout:unknown, change:LayoutChange,industry?:string):{layout:SidebarLayout; summary:string; warning:string} {
+export function planLayoutChange(rawLayout:unknown, change:LayoutChange,industry?:string):LayoutPlan {
+  const plan = planChange(rawLayout, change, industry), {switched} = cleanSidebarLayout(rawLayout);
+  return switched ? {...plan, layout:{...plan.layout, switched}} : plan;
+}
+function planChange(rawLayout:unknown, change:LayoutChange,industry?:string):LayoutPlan {
   const layout = cleanSidebarLayout(rawLayout);
   const all = sidebarTabs(layout,undefined,industry);
   const entries = ():SidebarEntry[] => [...all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden, visibility:layout.items.find(item=>item.id===tab.id)?.visibility})),...layout.items.filter(entry=>!all.some(tab=>tab.id===entry.id))];
@@ -250,20 +257,23 @@ export function planLayoutChange(rawLayout:unknown, change:LayoutChange,industry
 }
 
 /**
- * Give these tabs a visible place in the sidebar, for the owner's tool switches: Vyra, Trading and Arbitrage stay out
- * of a sidebar until someone asks for them, and switching one on is asking. A tab hidden on purpose stays hidden unless
- * `evenIfHidden` (the switch was just turned on). Returns null when nothing changes.
+ * Keep the owner's sidebar in step with their tool switches. Switching a tool on shows its tab, even one that was
+ * hidden earlier; hiding it through Cove afterwards sticks until the switch is turned on again. `switched` remembers
+ * which switches the sidebar has already followed. Returns null when nothing changes.
  */
-export function showTabs(rawLayout:unknown, ids:string[], industry?:string, evenIfHidden=false):SidebarLayout|null {
+export function followSwitches(rawLayout:unknown, on:string[], industry?:string):SidebarLayout|null {
   const layout = cleanSidebarLayout(rawLayout);
   const entry = (id:string) => layout.items.find(item => item.id === id);
+  const followed = layout.switched ?? [];
   const all = sidebarTabs(layout, undefined, industry, true);
-  const show = new Set(all.filter(tab => tab.hidden && ids.includes(tab.id) && (evenIfHidden || entry(tab.id)?.visibility !== 'hide')).map(tab => tab.id));
-  if (!show.size) return null;
+  const show = new Set(all.filter(tab => tab.hidden && on.includes(tab.id) && (!followed.includes(tab.id) || entry(tab.id)?.visibility !== 'hide')).map(tab => tab.id));
+  if (!show.size && on.length === followed.length && on.every(id => followed.includes(id))) return null;
+  const next = {...layout, switched:[...on]};
+  if (!show.size) return next;
   // List every tab, so the ones shown keep their usual place instead of jumping to the top.
   const items:SidebarEntry[] = all.map(tab => ({id:tab.id, label:tab.label === tab.defaultLabel ? '' : tab.label, hidden:tab.hidden && !show.has(tab.id),
     ...(show.has(tab.id) ? {visibility:'show' as const} : entry(tab.id)?.visibility ? {visibility:entry(tab.id)!.visibility} : {})}));
-  return {items:[...items, ...layout.items.filter(item => !all.some(tab => tab.id === item.id))], apps:layout.apps};
+  return {...next, items:[...items, ...layout.items.filter(item => !all.some(tab => tab.id === item.id))]};
 }
 
 /** What Cove sees: the sidebar as it is, with ids. */

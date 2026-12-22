@@ -41,3 +41,26 @@ test('native downloading/error state stays inline without an update popup',async
    assert.equal(document.querySelector('[role=dialog]'),null);assert.equal(f.installs(),0);
  }finally{await f.close()}
 });
+
+// Every deploy answered the same fixed version, so open windows never heard about new code (2026-12-22).
+test('the version the site reports is the running deploy, and a page without a release never asks to reload',async()=>{
+ const {GET}=await import('../../app/api/version/route.ts');const {isNewRelease}=await import('../../app/lib/release-version.ts');const before=process.env.ONYX_COMMIT_SHA;
+ const ask=async query=>(await GET(new Request('https://example.test/api/version'+query)).json()).version;
+ try{process.env.ONYX_COMMIT_SHA='1111111122222222';assert.equal(await ask('?release=x'),'11111111');process.env.ONYX_COMMIT_SHA='3333333344444444';assert.equal(await ask('?release=x'),'33333333');assert.equal(await ask(''),'v57','a page without the typing guard is not told to reload')}
+ finally{if(before===undefined)delete process.env.ONYX_COMMIT_SHA;else process.env.ONYX_COMMIT_SHA=before}
+ assert.equal(isNewRelease('11111111','33333333'),true);assert.equal(isNewRelease('','33333333'),false);assert.equal(isNewRelease('11111111','local'),false);
+});
+test('a web update waits for half-typed text, then reloads once',async()=>{
+ const f=await fixture(),fetchBefore=globalThis.fetch,previous=globalThis.sessionStorage;
+ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:window.sessionStorage});
+ try{
+  window.pacificaDesktop=undefined;globalThis.fetch=async()=>Response.json({version:'new00000'});
+  const show=key=>act(async()=>f.root.render(React.createElement(ReleaseUpdateNotice,{key,busy:false,release:'old00000'})));
+  const focus=()=>act(async()=>{window.dispatchEvent(new window.Event('focus'));await new Promise(resolve=>setTimeout(resolve,20))});
+  await show('a');await focus();assert.ok(document.querySelector('.release-update'));
+  const box=document.createElement('textarea');document.body.append(box);box.value='Half a quote';box.dispatchEvent(new window.Event('input',{bubbles:true}));
+  await f.fire();assert.equal(sessionStorage.getItem('pacifica:reloaded-for'),null,'typing holds the reload');
+  box.value='';await f.fire();assert.equal(sessionStorage.getItem('pacifica:reloaded-for'),'new00000');
+  await show('b');await focus();assert.ok(document.querySelector('.release-update'));await assert.rejects(f.fire(),'no second automatic reload');
+ }finally{globalThis.fetch=fetchBefore;Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:previous});await f.close()}
+});
