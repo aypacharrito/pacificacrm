@@ -5,6 +5,7 @@ import {isNewRelease} from "../lib/release-version";
 import {desktopNotifications, type DesktopUpdateState} from "../lib/desktop-notifications";
 import {createQuietUpdate} from "../lib/quiet-update";
 import {watchTyping} from "../lib/unsaved-typing";
+import {mediaPending} from "../lib/unsaved-media";
 
 const RELOADED_FOR = "pacifica:reloaded-for";
 
@@ -22,7 +23,7 @@ export default function ReleaseUpdateNotice({busy, release = ""}: {busy: boolean
     const controller = new AbortController(), bridge = desktopNotifications(), typing = watchTyping(document);
     let latest = "";
     const quiet = createQuietUpdate({
-      isBusy: () => busyRef.current || typing.pending(),
+      isBusy: () => busyRef.current || typing.pending() || mediaPending(),
       schedule: (fn, delay) => window.setTimeout(fn, delay), cancel: id => window.clearTimeout(id),
       apply: async target => {
         if (target === "desktop") return Boolean(await bridge?.installUpdate?.());
@@ -77,5 +78,5 @@ export default function ReleaseUpdateNotice({busy, release = ""}: {busy: boolean
   return <><span className={`quiet-update${working || ready ? " is-working" : ""}`} role="status" aria-label={label} title={label} data-quiet-update="true">
     <img src="/pacifica-mark.png" width="20" height="20" alt="" aria-hidden="true"/>
   </span>
-  {available && !busy && <button type="button" className="release-update" title="Load the new version now. Anything typed but not saved is cleared." onClick={() => window.location.reload()}>Update</button>}</>;
+  {available && !busy && <button type="button" className="release-update" title="Load the new version now. Anything not saved, including open videos, is cleared." onClick={() => window.location.reload()}>Update</button>}</>;
 }

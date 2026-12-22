@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {downloadClip} from '../lib/vyra-video';
+import {useUnsavedMedia} from '../lib/unsaved-media';
 import AppTab from './AppTab';
 import SocialConnect from './SocialConnect';
 import VideoComposer from './VideoComposer';
@@ -75,6 +76,7 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio,work
  },[edited]);
  const account=data?.account;
  const file=edited||source;
+ useUnsavedMedia(busy||!!file||!!ad);
  const lock=useRef(false);
  const draftIds=useRef(new WeakMap<File,{account:string,id:string}>());
  const [selected,pick]=useState<string[]>([]);

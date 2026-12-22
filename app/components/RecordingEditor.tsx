@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {downloadClip,scenesFor} from '../lib/vyra-video';
 import {exportTakes,inspectTake,maxTakes,plan,runTime,selected,toSeconds,type Take,type Titles} from '../lib/vyra-takes';
+import {useUnsavedMedia} from '../lib/unsaved-media';
 import css from './InstagramWorkspace.module.css';
 
 export function LocalPreview({file,active,focus=50,label}:{file:File,active:boolean,focus?:number,label:string}){
@@ -22,6 +23,7 @@ export default function RecordingEditor({active,copy,onAttach,onFacebook}:Props)
  const [output,keep]=useState<File>(),[review,showReview]=useState(false),[busy,working]=useState(false),[notice,say]=useState('');
  const [progress,report]=useState<number|null>(null);
  const job=useRef<AbortController|null>(null);
+ useUnsavedMedia(busy||takes.length>0);
  const {duration,ready,shots}=plan(takes);
  const chosen=takes.find(t=>t.id===current)||takes[0];
  const completed=review&&output;

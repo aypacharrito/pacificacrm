@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import React,{act} from 'react';import {createRoot} from 'react-dom/client';import {JSDOM} from 'jsdom';
 import ReleaseUpdateNotice from '../../app/components/ReleaseUpdateNotice.tsx';
+import TikTokWorkspace from '../../app/components/TikTokWorkspace.tsx';
 
 async function fixture(){
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test',pretendToBeVisual:true});
@@ -63,4 +64,21 @@ test('a web update waits for half-typed text, then reloads once',async()=>{
   box.value='';await f.fire();assert.equal(sessionStorage.getItem('pacifica:reloaded-for'),'new00000');
   await show('b');await focus();assert.ok(document.querySelector('.release-update'));await assert.rejects(f.fire(),'no second automatic reload');
  }finally{globalThis.fetch=fetchBefore;Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:previous});await f.close()}
+});
+
+// Vyra keeps recordings and exported ads in the window only, and watching one back is idle time (2026-12-22).
+test('an update waits while Vyra holds a video, and installs once it is gone',async()=>{
+ const f=await fixture(),fetchBefore=globalThis.fetch;
+ const host=document.createElement('div');document.body.append(host);const vyra=createRoot(host);
+ try{
+  globalThis.fetch=async()=>Response.json({ready:true,account:{id:'1',name:'Agency'},items:[],videos:[]});
+  await act(async()=>f.root.render(React.createElement(ReleaseUpdateNotice,{busy:false})));
+  await act(async()=>vyra.render(React.createElement(TikTokWorkspace,{caption:'',onEdit(){}})));
+  const input=host.querySelector('input[type=file]');assert.ok(input);
+  Object.defineProperty(input,'files',{configurable:true,value:[new window.File(['clip'],'ad.mp4',{type:'video/mp4'})]});
+  await act(async()=>input.dispatchEvent(new window.Event('change',{bubbles:true})));
+  await f.fire();assert.equal(f.installs(),0,'a chosen video holds the update');
+  await act(async()=>vyra.unmount());
+  await f.fire();assert.equal(f.installs(),1);
+ }finally{globalThis.fetch=fetchBefore;await f.close()}
 });
