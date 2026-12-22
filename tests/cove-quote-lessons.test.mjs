@@ -164,11 +164,11 @@ test('teach in a Mercury tab, then fill and continue for the next client', () =>
     assert.deepEqual(plan.advance, {selector:'#next', label:'Next'});
     tabs.observe({sender:wc, senderFrame:top}, {type:'filled', filled:7, advanced:false, unknown:[{selector:'#year', label:'Vehicle Year', kind:'text', options:[]}, {selector:'#pw', label:'Password', kind:'text'}]});
     assert.deepEqual(tabs.state().quote.unknown.map(u => u.selector), ['#year']);
-    // OpenAI's answer is remembered and the page is filled again without moving on.
+    // OpenAI's answer is remembered, the page is filled again and, in a run the owner asked for, Cove moves on (2026-12-22).
     tabs.quote('mercury', 'learn', {mappings:[{selector:'#year', key:'vehicleYear', format:0}]});
     const refill = wc.sent.at(-1)[1];
     assert.equal(refill.fields.find(f => f.selector === '#year').value, '2021');
-    assert.equal(refill.advance, null);
+    assert.deepEqual([refill.run, refill.settled, refill.advance], [true, true, {selector:'#next', label:'Next'}]);
     // The next page loads: Cove keeps going on its own.
     view.url = 'https://agents.mercuryinsurance.com/quote/vehicle';
     const before = wc.sent.length;

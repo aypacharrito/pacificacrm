@@ -177,12 +177,14 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   useEffect(()=>{
     const boxes=cove?.mode==='fill'||cove?.mode==='auto'?cove.unknown:[];
     const key=active+':'+boxes.map(b=>b.selector).join('|');
-    if(!boxes.length||!bridge?.quote||asked.current===key)return;
+    if(!boxes.length){asked.current='';return;}
+    if(!bridge?.quote||asked.current===key)return;
     asked.current=key;
     void fetch('/api/ai/quote-fields',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({carrier:active,fields:boxes})})
       .then(r=>r.json()).then((result:{answers?:unknown[]})=>{
-        if(Array.isArray(result.answers)&&result.answers.length)return bridge.quote?.(active,'learn',{client:draft.current,mappings:result.answers}).then(next=>{if(next)setNativeState(next);});
-      }).catch(()=>{});
+        // A run waits for this answer before it presses Next, so an empty answer is passed on too.
+        if(Array.isArray(result.answers)&&(result.answers.length||cove?.mode==='fill'))return bridge.quote?.(active,'learn',{client:draft.current,mappings:result.answers}).then(next=>{if(next)setNativeState(next);});
+      }).catch(()=>{if(cove?.mode==='fill')void bridge.quote?.(active,'learn',{client:draft.current,mappings:[]}).then(next=>{if(next)setNativeState(next);}).catch(()=>{});});
   },[cove,active,bridge]);
   // Only what the owner should look at: boxes Cove just filled, or the premium the portal shows.
   const coveNote=cove?.mode==='auto'||cove?.mode==='fill' ? (cove.premiums.length ? `${carrier?.name} shows $${cove.premiums[0].amount.toLocaleString()} · ${cove.premiums[0].label}` : cove.message) : '';

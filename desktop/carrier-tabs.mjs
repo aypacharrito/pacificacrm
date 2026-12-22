@@ -586,6 +586,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     const page = pageKey(frame.url);
     if (payload.type === 'step' && payload.step && typeof payload.step === 'object') coach.observe(id, {type:'step', step:{...payload.step, page}});
     else if (payload.type === 'filled') coach.observe(id, {...payload, unknown:Array.isArray(payload.unknown) ? payload.unknown.map(u => ({...u, page})) : []});
+    else if (payload.type === 'pressed') coach.pressed(id, payload, page, frame === wc.mainFrame || !frame.parent ? wc : frame);
     else coach.observe(id, payload);
   }
   return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn, quote, observe};

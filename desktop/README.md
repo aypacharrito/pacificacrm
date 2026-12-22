@@ -80,6 +80,14 @@ David asked Cove for a Mercury quote; it asked the right questions, then said it
   ownership, current carrier, current limits, expiration, years insured). Pacifica opens the carrier's tab, and once the page
   has loaded runs `quote(id,'fill',{client, auto:true})`: fill and continue, pressing only `SAFE_ADVANCE` buttons, up to
   `MAX_RUN_PAGES`. The premium the portal shows (or where it stopped, after 4 minutes) goes back to Cove's chat.
+- **Pages Cove has never seen** (2026-12-22): a run first asks OpenAI which box wants which field (labels only), fills the
+  page again (`settled`), then presses the page's own Next / Continue / Get quote (`nextButton`, same `SAFE_ADVANCE` and
+  `COMMIT` rules), or "New quote" once from a portal's home page. Optional boxes nobody could answer stay empty. It
+  stops and says why when an empty box is marked required, when the words around the button agree to or certify
+  something (`agreesTo`), or when the portal refuses the page (`pressed`). One-page portals that draw the next step in
+  place are followed. Dropdowns match other wordings too (`otherWordings`: "CA" / "California", "Financed" / "Loan").
+- **Which system quotes whom** (`CARRIER_SYSTEMS`): Alta quotes Farmers and Bristol West together; Mercury uses
+  AgentCenter; National General is reached through First Connect.
 - **License number**: filled only from the quote's `licenseNumber`, only into a box whose label is about the license and
   nothing else private (`licenseField` / `licenseBox`); its label may be sent to OpenAI for mapping, never its value, and
   watching still never reads it. Passwords, SSNs, card and bank boxes stay off-limits.
