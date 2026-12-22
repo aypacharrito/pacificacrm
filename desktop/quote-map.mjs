@@ -17,7 +17,7 @@ export const SITE_LIMITS = {pages:150, clicks:400};
 export function pageSnapshot(limits) {
   const SENSITIVE = /pass(?:word|code|phrase)?|pwd|\bpin\b|ssn|social\s*sec|tax\s*id|\btin\b|\bein\b|bank|routing|\baba\b|account\s*(?:number|no|#)|acct|iban|card|\bcc\b|cvv|cvc|\bcsc\b|security\s*code|expir|\bexp\b|driver'?s?\s*lic|licen[cs]e\s*(?:number|no|#)|\bdln?\b|one[\s-]*time|\botp\b|verification\s*code|secret|answer/i;
   const PERSONAL = /birth|\bdob\b|\bage\b|gender|\bsex\b|marital|married|occupation|education|employ|credit|income|military|veteran|relationship|name|address|street|city|phone|email|e-mail/i;
-  const SAFE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed|(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\b/i;
+  const SAFE = /^\s*(?:next|continue|save\s*(?:and|&)\s*continue|save\s*(?:and|&)\s*next|get\s*(?:a\s*|my\s*)?(?:quote|rates?|price)|rate|re-?rate|calculate|view\s*(?:quote|rates?)|proceed|(?:start|begin)\s*(?:a\s*)?(?:new\s*)?quote|new\s*quote|quote\s*now)\s*$/i;
   const COMMIT_WORDS = /bind|purchase|buy|\bpay|issue|submit\s*(?:the\s*)?app|application|e-?sign|\bsign\b|signature|finali[sz]e|accept|agree|checkout|order|delete|cancel|remove|log\s*out|sign\s*out|email|send|print/i;
   const AWAY = /^(?:home|dashboard|search|inbox|help|support|contact\s*us|my\s*profile|profile|settings|preferences|messages|reports?|training|news|resources|faq|log\s*in|sign\s*in)$/i;
   const NAV_BOX = /step|wizard|progress|breadcrumb|side-?nav|sidebar|left-?nav|tabs?\b|tab-?list|tab-?bar|stepper|navigation|menu|top-?nav|nav-?bar|header|toolbar/i;

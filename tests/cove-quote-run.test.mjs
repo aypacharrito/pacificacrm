@@ -10,6 +10,10 @@ import {carrierNamed, carrierPortals} from '../app/lib/carrier-portals.ts';
 
 const source = readFileSync(new URL('../desktop/carrier-preload.cjs', import.meta.url), 'utf8');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function waitForProgress(check) {
+  const deadline=Date.now()+10000;
+  while (!check() && Date.now()<deadline) await wait(50);
+}
 const ana = {name:'Ana Ruiz', state:'CA', zip:'90012', maritalStatus:'Single', ownership:'Financed', vehicle:'2019 Toyota Camry'};
 const page = 'portal.example.com/quote';
 
@@ -44,7 +48,7 @@ test('a page Cove has never seen is worked out, filled and moved on from', async
     <label for="mid">Middle Name</label><input id="mid"><button id="next">Next</button><button id="bind">Bind Policy</button>`,
   {answers:() => [{selector:'#z', key:'zip', format:0}, {selector:'#st', key:'state', format:0}, {selector:'#ms', key:'maritalStatus', format:0}]});
   p.run();
-  await wait(2200);
+  await waitForProgress(()=>p.presses.length);
   assert.deepEqual([p.doc.getElementById('z').value, p.doc.getElementById('st').value, p.doc.getElementById('ms').value], ['90012', '05', '2']);
   assert.deepEqual(p.presses, ['next']); // the optional middle name doesn't hold it up, and Next is pressed once
   assert.equal(p.asked(), 1);
@@ -79,7 +83,7 @@ test('Cove never presses a button that agrees to something, and never bind', asy
 test('New quote is pressed from a home page only, and once', async () => {
   const p = portal('<label for="s">Search policies</label><input id="s"><a id="help">Help</a><button id="new">New Quote</button>');
   p.run();
-  await wait(1700);
+  await waitForProgress(()=>p.presses.length);
   assert.deepEqual(p.presses, ['new']);
   p.coach.pressed('t', {outcome:'moved'}, page, {});
   await wait(1700);
@@ -98,12 +102,12 @@ test('one-page portals: Cove goes on when the next step is drawn in place, and n
     p.doc.querySelector('h2').textContent = 'Vehicle';
   });
   p.run();
-  await wait(4200);
+  await waitForProgress(()=>p.presses.length===2);
   assert.deepEqual(p.presses, ['next', 'next']);
   const refused = portal('<label for="y">Year licensed</label><input id="y" value="x"><button id="next">Next</button>');
   refused.doc.getElementById('next').addEventListener('click', () => refused.doc.getElementById('y').setAttribute('aria-invalid', 'true'));
   refused.run();
-  await wait(2700);
+  await waitForProgress(()=>refused.message().includes('Check:'));
   assert.deepEqual(refused.presses, ['next']);
   assert.match(refused.message(), /didn’t accept this page\. Check: Year licensed/);
 });
@@ -131,4 +135,17 @@ test('a run never signs in or presses a button on a sign-in page', async () => {
   assert.deepEqual([p.presses, p.asked()], [[], 0]);
   assert.match(p.message(), /Sign in to the portal first/);
   assert.equal(p.coach.status('t', 'c').stopped, true);
+});
+
+test('duplicate Next buttons, unnamed required fields and a stopped run never click', async () => {
+  const a = portal('<button id="a">Next</button><button id="b">Next</button>');
+  const b = portal('<input required><button id="go">Continue</button>');
+  const c = portal('<button id="go">Continue</button>');
+  const d = portal('<button id="go">Continue</button>');
+  for (const p of [a,b,c,d]) p.run();
+  await wait(300);
+  c.coach.stop('t',{});
+  d.doc.getElementById('go').textContent='Bind';
+  await wait(700);
+  for(const p of [a,b,c,d]) assert.deepEqual(p.presses,[]);
 });

@@ -536,3 +536,33 @@ test('Cove maps each page the owner opens by itself, quietly, and only reads it'
     assert.equal(ran.length, 1);
   } finally { rmSync(dir, {recursive:true, force:true}); }
 });
+
+test('stop cancels a queued portal run and switching tabs drops the prior driver',()=>{
+  const dir=temp();
+  try{
+    const store=createLessonStore({file:path.join(dir,'lessons.json'),crypto:fakeCrypto()});
+    const {tabs,views}=fakeTabs({lessons:store});
+    tabs.select('mercury','agency/member');
+    const view=views[0], wc=view.webContents;
+    view.url='https://agents.mercuryinsurance.com/quote/driver';
+    const throttling=[];
+    wc.getBackgroundThrottling=()=>true;
+    wc.setBackgroundThrottling=value=>throttling.push(value);
+    tabs.quote('mercury','fill',{client:ana,auto:true,fresh:true});
+    assert.deepEqual(throttling,[false]);
+    tabs.quote('mercury','stop');
+    assert.deepEqual(throttling,[false,true]);
+    wc.sent.length=0;
+    wc.emit('did-stop-loading');
+    assert.equal(tabs.state().quote.mode,'');
+    assert.ok(!wc.sent.some(([channel])=>channel==='pacifica:carrier-quote-fill'));
+    tabs.quote('mercury','fill',{client:ana,auto:true});
+    tabs.select('farmers','agency/member');
+    assert.throws(()=>tabs.quote('mercury','fill',{client:ana,auto:true}),/Select this carrier/);
+    wc.sent.length=0;
+    wc.emit('did-stop-loading');
+    assert.equal(wc.sent.length,0);
+    tabs.select('mercury','agency/member');
+    assert.equal(tabs.state().quote.mode,'');
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

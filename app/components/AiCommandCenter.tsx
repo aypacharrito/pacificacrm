@@ -3,6 +3,8 @@
 import Icon from "./Icon";
 import {serviceNotice, useDeveloperTools} from './DeveloperTools';
 import type {AutoWorksheet,WorksheetFields} from '../lib/auto-worksheet';
+import {clientNavigation,vehicleSourceRequest,requestedVehicle} from '../lib/client-navigation';
+import {isQuotePractice,practiceAnswer,routeNote} from '../lib/quote-practice';
 import {CARRIER_QUOTE_RESULT,carrierQuoteResultText,remainingRuns,type CarrierQuoteResult} from '../lib/cove-carrier-quote';
 import {useLanguage} from "./LanguageProvider";
 import {quoteLinkIntent} from "../lib/quote-link-intent";
@@ -121,7 +123,7 @@ export function coveReplyText(result:{summary:string;code?:string;priorities?:Ar
   return lines.filter(Boolean).join("\n\n");
 }
 
-export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="",onSettings,remote=null,onRemoteReply,clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,onOpenTab,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{remote?:CoveRemoteAsk|null;onRemoteReply?:(reply:CoveRemoteReply)=>void;assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string,quote?:{worksheet:AutoWorksheet})=>void;onOpenTab?:(target:string,request?:string)=>boolean;onNavigate?:(view:"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void;carriers?:CarrierPortal[];carrierScope?:string;onSettings?:(patch:Partial<WorkspaceProfile>)=>void}){
+export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="",onSettings,remote=null,onRemoteReply,clerkEnabled=false,leads,recentCalls,onApply,onCreateLead,onOpen,onCall,workspaceId,profile,onActivity,onQuoteRequests,onQuoter,onNavigate,onOpenTab,callBusy=false,onAutopilot,onScanFolder,children,visible=false,onSource,soundOwner="",assistantName}:{remote?:CoveRemoteAsk|null;onRemoteReply?:(reply:CoveRemoteReply)=>void;assistantName?:string;soundOwner?:string;onSource?:(href:string)=>void;clerkEnabled?:boolean;callBusy?:boolean;onAutopilot?:()=>void;onScanFolder?:(goal?:string)=>void;children?:ReactNode;onQuoteRequests?:()=>void;onQuoter?:(id:string,quote?:{worksheet:AutoWorksheet},sourceId?:number,sourceVehicle?:string)=>void;onOpenTab?:(target:string,request?:string)=>boolean;onNavigate?:(view:"clients"|"messages"|"office"|"settings"|"today")=>void;visible?:boolean;onActivity:(state:AssistantActivity)=>void;workspaceId:string;activeLine:"life"|"home-auto";profile:WorkspaceProfile;leads:Lead[];recentCalls:RecentCall[];onApply:(action:AiAction)=>void;onCreateLead:(lead:AiCreateLead)=>void;onOpen:(leadId:number)=>void;onCall:(leadId:number)=>void;carriers?:CarrierPortal[];carrierScope?:string;onSettings?:(patch:Partial<WorkspaceProfile>)=>void}){
   const developerTools = useDeveloperTools();
   const {t,writingLanguage}=useLanguage();
   const assistantTitle=assistantName||defaultAssistantName;
@@ -291,6 +293,31 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   async function run(nextPrompt=prompt){
     const typed=nextPrompt.trim();const question=typed||images.length||pageContexts.length?typed||"Read the attached files and page context and summarize their contents. Do not create a contact unless I ask.":"";if(!question||loading||sending||dictating)return;
     setQuoteLink("");setToolsOpen(false);stopPlayback();
+    // These commands stay in the selected Pacifica workspace, including requests from the desktop Cove panel.
+    const source=!images.length&&!pageContexts.length?vehicleSourceRequest(typed,leads):null;
+    if(source){
+      const ok=source.kind==='open'&&Boolean(onQuoter);
+      const vehicle=requestedVehicle(typed);
+      const summary=source.kind==='review'?source.message:ok?(vehicle?'Check the vehicle in the Quoter. Only one exact match can fill an empty vehicle section on a new draft.':'Choose the vehicle in From Clients. The applicant stays separate.'):'Open the Home & Auto Quoter in your workspace first.';
+      setPrompt('');setSubmittedImages([]);setSubmittedPrompt('Find a saved vehicle');
+      setError('');setResult({summary,priorities:[],actions:[],draft:''});setRequestId(crypto.randomUUID());
+      if(source.kind==='open')onQuoter?.('quoter',undefined,source.id,vehicle);
+      return;
+    }
+    const navigation = !images.length && !pageContexts.length ? clientNavigation(typed,leads) : null;
+    const practice = isQuotePractice(typed);
+    const routes = /^(?:show |list |what (?:is|are) )?(?:my )?(?:auto quote routes|quote routes|alta carriers|carriers (?:on|in) alta)[?.!]?$/i.test(typed);
+    if(practice || routes || navigation){
+      const summary=practice?practiceAnswer():routes?routeNote:navigation?.kind==='review'?navigation.message:
+        navigation?.kind==='open'?'Opened the matching record in Clients.':'Opened Clients.';
+      setPrompt('');setSubmittedImages([]);setSubmittedPrompt(practice?'Quote practice':routes?'Quote routes':'Find a client');
+      setError('');setResult({summary,priorities:[],actions:[],draft:''});setRequestId(crypto.randomUUID());
+      if(!practice && !routes && navigation && navigation.kind!=='review'){
+        onNavigate?.('clients');
+        if(navigation.kind==='open')onOpen(navigation.id);
+      }
+      return;
+    }
     // A password typed into Cove never leaves this computer: open the secure sign-in form instead of sending it.
     // "Perfect, send" while an email draft is open sends that exact draft (Send on the card does the same).
     if(result?.emailDraft&&emailDone!==requestId&&!images.length&&sendWords.test(typed)){setPrompt("");setEmailSend(count=>count+1);return}
@@ -489,8 +516,10 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       quoteRuns.current=rest;
       if(next)void nextQuote.current(next);
     };
+    const stop=()=>{quoteRuns.current=[];};
+    window.addEventListener('pacifica:carrier-quote-stop',stop);
     window.addEventListener(CARRIER_QUOTE_RESULT,done);
-    return ()=>window.removeEventListener(CARRIER_QUOTE_RESULT,done);
+    return ()=>{window.removeEventListener('pacifica:carrier-quote-stop',stop);window.removeEventListener(CARRIER_QUOTE_RESULT,done);};
   },[]);
   function reset(keepNotice=false){setBrowserAsk(null);setBrowserMissing(false);setBedrockAsk(null);setBedrockConnect(null);setBedrockFiles([]);stopPlayback();setSignInFor(null);setMeeting(null);setFileSearch(null);if(!keepNotice){setNotice("");lastNotice.current=""}setQuoteLink("");setSubmittedPrompt("");setSubmittedImages([]);setResult(null);setPrompt("");setError("");setImages([]);setCreated(false);setHistory([]);setSelectedRecipients([]);setAudienceMode("custom");setRequestLeadIds([]);setPageContexts([])}
   const seenResult=useRef<AiResult|null>(null);

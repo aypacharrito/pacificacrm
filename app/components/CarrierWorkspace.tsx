@@ -6,7 +6,9 @@ import Icon from './Icon';
 import {avoidBox} from '../lib/native-view-bounds';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
 import type {AutoWorksheet, WorksheetContact, WorksheetFields} from '../lib/auto-worksheet';
-import {CARRIER_QUOTE_RESULT, limitsLine, type CarrierQuoteResult} from '../lib/cove-carrier-quote';
+import {worksheetFields} from '../lib/auto-worksheet';
+import {localQuoteMappings} from '../lib/quote-field-lookup';
+import {CARRIER_QUOTE_RESULT, limitsLine, missingForQuote, type CarrierQuoteResult} from '../lib/cove-carrier-quote';
 import styles from './CarrierWorkspace.module.css';
 
 type UnknownBox = {selector:string; label:string; kind:string; options:string[]};
@@ -19,7 +21,7 @@ type TabState = {id:string; host:string; error:string; loading:boolean; back:boo
   /** Which website of the carrier's flow is showing ("Apex", "Alta"). */ hop?:string;
   /** The carrier is sending the tab to a website that isn't on its flow yet. */ ask?:{host:string; site:string; name:string}|null;
   saved?:string; canSave?:boolean; notice?:string; quote?:CoveQuote|null};
-type QuoteAction = 'auto'|'learn'|'fill';
+type QuoteAction = 'auto'|'learn'|'fill'|'stop';
 type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login'|'allow-site'|'deny-site';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
@@ -38,7 +40,7 @@ function desktop() {
     (window as Window & {pacificaDesktop?:{carrierTabs?:Bridge}}).pacificaDesktop?.carrierTabs;
 }
 /** quote: Cove saved this quote from a conversation and wants it run in the carrier's tab (2026-12-18). */
-export type CarrierRequest = {id:string; serial:number; leadId?:number; quote?:{worksheet:AutoWorksheet}};
+export type CarrierRequest = {id:string; serial:number; leadId?:number; sourceId?:number; sourceVehicle?:string; quote?:{worksheet:AutoWorksheet}};
 /** How long Cove waits for the carrier to show a premium before it reports where the quote stopped. */
 const RUN_LIMIT_MS = 4 * 60 * 1000;
 /** A run that stopped for the owner gets a moment to be helped along before Cove reports it. */
@@ -146,17 +148,37 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     const timer=setTimeout(()=>{void bridge.quote?.(selectedId,'auto',{client:draft.current}).then(next=>{if(next)setNativeState(next);}).catch(()=>{/* older Windows app: no background Cove */});},400);
     return ()=>clearTimeout(timer);
   },[bridge,active,selectedId,draftKey]);
+  useEffect(()=>()=>{
+    if(selectedId)void bridge?.quote?.(selectedId,'stop').catch(()=>{});
+  },[bridge,selectedId]);
   const cove=state?.quote;
   // Cove's quote run: once the carrier's page has loaded, fill and continue (safe Next/Continue/Get quote only, see
   // quote-lessons.mjs), then tell Cove's chat what the portal showed or where it stopped.
+  const reported=useRef<Run|null>(null);
   const report=useCallback((result:Omit<CarrierQuoteResult,'carrier'|'carrierName'|'client'>)=>{
-    setRun(current=>{
-      if(!current||current.done)return current;
-      const name=carrierPortals.find(item=>item.id===current.carrier)?.name||current.carrier;
-      window.dispatchEvent(new CustomEvent<CarrierQuoteResult>(CARRIER_QUOTE_RESULT,{detail:{...result,carrier:current.carrier,carrierName:name,client:current.fields.name,limits:limitsLine(current.fields)}}));
-      return {...current,done:true};
-    });
-  },[carrierPortals]);
+    if(!run||run.done||reported.current===run)return;
+    reported.current=run;
+    const name=carrierPortals.find(item=>item.id===run.carrier)?.name||run.carrier;
+    setRun({...run,done:true});
+    const detail={...result,carrier:run.carrier,carrierName:name,client:run.fields.name,limits:limitsLine(run.fields)};
+    setError(result.ok?'Review the displayed premium and limits on the carrier page.':result.message);
+    window.dispatchEvent(new CustomEvent<CarrierQuoteResult>(CARRIER_QUOTE_RESULT,{detail}));
+  },[carrierPortals,run]);
+  function stopRun(){
+    if(!run||run.done)return;
+    reported.current=run;
+    setRun({...run,done:true});
+    void bridge?.quote?.(nativeCarrierId(run.carrier,bridge?.directNatGen),'stop').then(setNativeState).catch(()=>setError('Check that the carrier stopped.'));
+    window.dispatchEvent(new CustomEvent('pacifica:carrier-quote-stop'));
+  }
+  function runWorksheet(){
+    if(!draft.current||!active)return;
+    const missing=missingForQuote(draft.current);
+    if(missing.length){setError('Complete the worksheet first. Missing '+missing.join(', ')+'.');return;}
+    setError('');
+    try {setRun({carrier:active,serial:Date.now(),fields:worksheetFields(draft.current),started:false,done:false});}
+    catch(e){setError(e instanceof Error?e.message:'Check the worksheet before trying again.');}
+  }
   const ready=Boolean(run&&!run.started&&!run.done&&active===run.carrier&&state&&!state.loading&&!state.error&&state.host);
   useEffect(()=>{
     if(!ready||!run)return;
@@ -172,24 +194,32 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   const latest=useRef(cove);
   useEffect(()=>{latest.current=cove;},[cove]);
   useEffect(()=>{
-    if(!run?.started||run.done)return;
+    if(!run||run.done)return;
+    if(run.carrier!==active){
+      void bridge?.quote?.(nativeCarrierId(run.carrier,bridge?.directNatGen),'stop').catch(()=>{});
+      window.dispatchEvent(new CustomEvent('pacifica:carrier-quote-stop'));
+      const timer=setTimeout(()=>setRun(prev=>prev===run?null:prev),0);
+      return ()=>clearTimeout(timer);
+    }
+    if(!run.started)return;
     // A premium is reported once the portal has shown it for a moment (pages often redraw the total while rating).
-    const found=cove?.premiums.length?{ok:true,premiums:cove.premiums,message:cove.message}:null;
-    const timer=setTimeout(()=>report(found||{ok:false,premiums:[],message:latest.current?.message||'The portal didn’t show a premium.'}),found?1500:cove?.stopped?STOPPED_MS:RUN_LIMIT_MS);
+    const found=cove?.mode==='fill'&&cove.premiums.length?{ok:true,premiums:cove.premiums,message:cove.message}:null;
+    const timer=setTimeout(()=>{void bridge?.quote?.(selectedId,'stop').catch(()=>{});report(found||{ok:false,premiums:[],message:latest.current?.message||'The portal didn’t show a premium.'});},found?1500:cove?.stopped?STOPPED_MS:RUN_LIMIT_MS);
     return ()=>clearTimeout(timer);
-  },[run,cove,report]);
-  // Boxes Cove hasn't seen: ask OpenAI once per set (labels only), then fill and remember them.
+  },[run,cove,report,active,selectedId,bridge]);
+  // Resolve recognized labels locally. Ambiguous or unknown boxes stay open.
   useEffect(()=>{
     const boxes=cove?.mode==='fill'||cove?.mode==='auto'?cove.unknown:[];
-    const key=active+':'+boxes.map(b=>b.selector).join('|');
+    const key=active+':'+JSON.stringify(boxes.map(b=>[b.selector,b.label,b.kind]));
     if(!boxes.length){asked.current='';return;}
     if(!bridge?.quote||asked.current===key)return;
     asked.current=key;
-    void fetch('/api/ai/quote-fields',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({carrier:active,fields:boxes})})
-      .then(r=>r.json()).then((result:{answers?:unknown[]})=>{
-        // A run waits for this answer before it presses Next, so an empty answer is passed on too.
-        if(Array.isArray(result.answers)&&(result.answers.length||cove?.mode==='fill'))return bridge.quote?.(selectedId,'learn',{client:draft.current,mappings:result.answers}).then(next=>{if(next)setNativeState(next);});
-      }).catch(()=>{if(cove?.mode==='fill')void bridge.quote?.(selectedId,'learn',{client:draft.current,mappings:[]}).then(next=>{if(next)setNativeState(next);}).catch(()=>{});});
+    const mappings=localQuoteMappings(boxes);
+    if(!mappings.length&&cove?.mode!=='fill')return;
+    let cancelled=false;
+    void bridge.quote(selectedId,'learn',{mappings}).then(next=>{if(next&&!cancelled)setNativeState(next);})
+      .catch(()=>{if(!cancelled)setError('The page changed. Check the open carrier before continuing.');});
+    return ()=>{cancelled=true;};
   },[cove,active,selectedId,bridge]);
   // Only what the owner should look at: boxes Cove just filled, or the premium the portal shows.
   const coveNote=cove?.mode==='auto'||cove?.mode==='fill' ? (cove.premiums.length ? `${carrier?.name} shows $${cove.premiums[0].amount.toLocaleString()} · ${cove.premiums[0].label}` : cove.message) : '';
@@ -201,7 +231,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
         <button type="button" aria-label={'Close '+carrierPortals.find(item=>item.id===id)?.name+' tab'} onClick={()=>closeTab(id)}><Icon name="close"/></button></span>)}
     </nav>}
     {seen.life&&<div hidden={Boolean(active)||line!=='life'}><AutoQuoteWorksheet line="life" carriers={carrierPortals} contacts={contacts} requestedContact={line==='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} onCarrier={open} onDraft={line==='life'?onDraft:undefined}/></div>}
-    {seen.auto&&<div hidden={Boolean(active)||line==='life'}><AutoQuoteWorksheet line={line===undefined?undefined:'home-auto'} carriers={carrierPortals} contacts={contacts} requestedContact={line!=='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} requestedQuote={line!=='life'&&request?.quote?{worksheet:request.quote.worksheet,serial:request.serial}:undefined} onCarrier={open} onDraft={line!=='life'?onDraft:undefined}/></div>}
+    {seen.auto&&<div hidden={Boolean(active)||line==='life'}><AutoQuoteWorksheet line={line===undefined?undefined:'home-auto'} carriers={carrierPortals} contacts={contacts} requestedContact={line!=='life'&&request?.id==='quoter'&&request.leadId!=null?{id:request.leadId,serial:request.serial}:undefined} requestedSource={line!=='life'&&request?.id==='quoter'&&request.sourceId!=null?{id:request.sourceId,serial:request.serial,vehicle:request.sourceVehicle}:undefined} requestedQuote={line!=='life'&&request?.quote?{worksheet:request.quote.worksheet,serial:request.serial}:undefined} onCarrier={open} onDraft={line!=='life'?onDraft:undefined}/></div>}
     {carrier&&<section className={styles.portal} aria-label={carrier.name+' portal'}>
       {bridge ? <>
         {/* One slim bar (Dec 14): the carrier's site starts right under it and takes the rest of the window. */}
@@ -209,6 +239,8 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
           <button type="button" disabled={!state?.back} onClick={()=>void bridge.action(selectedId,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
           <button type="button" onClick={()=>void bridge.action(selectedId,'reload').catch(()=>setError('Reload is unavailable.'))}>Reload</button>
           <span className={styles.where}><h2>{carrier.name}{state?.hop&&state.hop!==carrier.name?<small> · {state.hop}</small>:null}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></span>
+          {bridge.quote&&line!=='life'&&(run&&!run.done?<button type="button" onClick={stopRun}>Stop quote</button>:
+            <button type="button" disabled={!state?.host||state.loading} onClick={runWorksheet}>Run worksheet</button>)}
           {coveNote&&<span className={styles.coveNote} role="status">{coveNote}</span>}
           <span className={styles.signIn}>
             {state?.saved&&<><span className={styles.saved}>Saved login · {state.saved}</span>

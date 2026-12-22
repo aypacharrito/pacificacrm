@@ -146,6 +146,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!tab) return;
     tabs.delete(id);
     clearTimeout(tab.mapTimer);
+    releaseRun(tab);
     coach?.end(id);
     mapper?.end(id);
     if (active === id) active = '';
@@ -158,6 +159,35 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     member = '';
     publish();
   }
+  // Only a requested carrier run may keep Pacifica's timers running while minimized.
+  // Electron shares this policy across this app window. Always restore its original value.
+  function releaseRun(tab) {
+    clearTimeout(tab.runTimer);
+    const wc = tab.view.webContents;
+    if (typeof tab.throttled === 'boolean' && !wc.isDestroyed()) wc.setBackgroundThrottling?.(tab.throttled);
+    tab.throttled = undefined;
+  }
+  function beginRun(id,tab) {
+    const wc = tab.view.webContents;
+    tab.throttled = wc.getBackgroundThrottling?.();
+    if (tab.throttled === true) wc.setBackgroundThrottling?.(false);
+    tab.runTimer = setTimeout(() => {
+      if (tabs.get(id) !== tab) return;
+      stopWorksheet(id,tab);
+      tab.notice = 'Quote paused after four minutes. Review this page before starting again.';
+      publish();
+    },240000);
+    tab.runTimer.unref?.();
+  }
+  function stopWorksheet(id,tab) {
+    releaseRun(tab);
+    tab.run = null;
+    tab.client = null;
+    if (!coach) return;
+    const wc = tab.view.webContents;
+    if (coach.mode(id) === 'auto') coach.save(id);
+    if (coach.mode(id)) tab.notice = coach.stop(id,wc);
+  }
   function select(id, scope, portal) {
     const carrier = resolveCarrier(id, portal);
     if (!carrier || typeof scope !== 'string' || !scope || scope.length > 400) throw Error('Select a carrier in your workspace.');
@@ -168,6 +198,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (tabs.get(id) && tabs.get(id).carrier.url !== carrier.url) remove(id);
     const hash = signInKey(scope, carrier);
     if (forgetting.has(hash)) throw Error('Finishing sign-out. Try again shortly.');
+    if (id !== active && current()) stopWorksheet(active,current());
     current()?.view.setVisible(false);
     active = id;
     if (!tabs.has(id)) open(id, carrier, hash, win);
@@ -229,6 +260,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     for (const event of ['did-start-loading','did-stop-loading','did-navigate','did-navigate-in-page']) wc.on(event, notify);
     // Each new page of the carrier's flow: Cove learns, fills what it knows and maps the page on its own.
     const onPage = () => {
+      if (active !== id) return;
       const place = onFlow(tab, wc.getURL());
       if (!place.allowed) return;
       if (coach && tab.run) {
@@ -247,7 +279,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     wc.on('did-navigate-in-page', (_event, _url, main) => { if (main !== false) onPage(); });
     // An iframe of the quote finished loading (its own page of boxes).
     wc.on('did-frame-finish-load', (_event, isMain, processId, routingId) => {
-      if (isMain || !coach) return;
+      if (isMain || !coach || active !== id || coach.mode(id) === 'fill') return;
       const frame = (wc.mainFrame?.framesInSubtree || []).find(item => item.processId === processId && item.routingId === routingId);
       if (!frame || !onFlow(tab, frame.url).allowed || !onFlow(tab, wc.getURL()).allowed) return;
       coach.navigated(id, pageKey(frame.url), frame, onFlow(tab, frame.url).name);
@@ -575,6 +607,8 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
   function quote(id, name, value) {
     const tab = tabs.get(id);
     if (!tab || !coach) throw Error('Open a carrier tab in the Pacifica app first.');
+    if (name === 'stop') { stopWorksheet(id, tab); publish(); return state(); }
+    if (active !== id) throw Error('Select this carrier before starting a quote.');
     const wc = tab.view.webContents;
     const place = onFlow(tab, wc.getURL());
     const page = place.allowed ? pageKey(wc.getURL()) : '';
@@ -594,8 +628,9 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     else if (name === 'fill' && value?.fresh && value?.auto) {
       if (mapper.active(id)) throw Error('Stop mapping before Cove fills a quote.');
       if (!client?.name) throw Error('Open the client’s quote in the Quote tab first.');
-      coach.end(id);
+      stopWorksheet(id,tab);
       tab.run = {...client};
+      beginRun(id,tab);
       go(tab, tab.carrier.url);
     }
     else if (name === 'fill') { if (mapper.active(id)) throw Error('Stop mapping before Cove fills a quote.'); coach.fill(id, tab.carrier.id, client, Boolean(value?.auto), wc, page); }
@@ -606,7 +641,6 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     }
     else if (name === 'map-stop') tab.notice = mapper.stop(id) || tab.notice;
     else if (name === 'export-map') tab.notice = exportMap(tab);
-    else if (name === 'stop') tab.notice = coach.stop(id, wc);
     else if (name === 'learn') coach.learn(id, value?.mappings, wc, page);
     else if (name === 'forget-lessons') { coach.forget(id, tab.carrier.id); tab.notice = 'Cove forgot what it learned in ' + tab.carrier.name + '.'; }
     else throw Error('Unknown Cove action.');
@@ -628,6 +662,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!entry || !coach || !payload || typeof payload !== 'object') return;
     const [id, tab] = entry;
     const wc = tab.view.webContents, frame = event.senderFrame;
+    if (active !== id || (coach.mode(id) === 'fill' && frame?.parent)) return;
     // Any frame on the carrier's flow (an Alta iframe inside Apex too); its own address names the page.
     if (!frame || !frame.url || !onFlow(tab, frame.url).allowed || !onFlow(tab, wc.getURL()).allowed) return;
     const page = pageKey(frame.url);
@@ -635,6 +670,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     else if (payload.type === 'filled') coach.observe(id, {...payload, unknown:Array.isArray(payload.unknown) ? payload.unknown.map(u => ({...u, page})) : []});
     else if (payload.type === 'pressed') coach.pressed(id, payload, page, frame === wc.mainFrame || !frame.parent ? wc : frame);
     else coach.observe(id, payload);
+    if (tab.throttled !== undefined && coach.status(id,tab.carrier.id).premiums.length) releaseRun(tab);
   }
   return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn, quote, observe};
 }

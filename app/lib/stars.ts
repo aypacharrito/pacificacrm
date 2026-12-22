@@ -76,6 +76,9 @@ type LibraryStar = Pick<Star, 'kind' | 'name' | 'summary' | 'instructions' | 'tr
 const weekdays = [1, 2, 3, 4, 5];
 
 export const starLibrary: LibraryStar[] = [
+  {libraryId:'auto-quote-practice', kind:'skill', name:'Auto quote practice', trigger:'practice quotes, test quoting, quote routes, alta carriers',
+    summary:'Check one coverage change at a time on a fictional BMW. Run locally in Home & Auto.',
+    instructions:'Use local Practice. Alta groups Farmers and Bristol West with separate program evidence. Mercury uses AgentCenter and National General opens directly at natgenagency.com. Never submit test values to a carrier. A price alone cannot verify a quote. Open a named client only on one exact workspace match. Keep client identifiers out of practice.'},
   // Browser Stars: they work in David's Chrome tabs through Pacifica for Chrome.
   {libraryId: 'read-this-page', kind: 'skill', browser: true, name: 'Read this page', trigger: 'read this page, read my tab, what does this page say, summarize this page, read the page',
     summary: 'Reads the tab you’re on and pulls out names, dates, prices and what you need to do.',
