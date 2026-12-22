@@ -58,6 +58,6 @@ export function ArchonLink() {
   const {feed, error} = useArchonFeed();
   const latest = feed?.report && [...feed.report.events, ...feed.report.jobs].sort((a,b) => b.at - a.at)[0];
   return <a href="/dashboard/archon" className="cove-private-link">
-    <span>Private Archon</span><small>{error ? 'Activity unavailable' : [feedStatus(feed), latest?.title].filter(Boolean).join(' · ')}</small>
+    <span>Private Pacifica</span><small>{error ? 'Activity unavailable' : [feedStatus(feed), latest?.title].filter(Boolean).join(' · ')}</small>
   </a>;
 }

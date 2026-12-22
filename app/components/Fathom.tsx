@@ -3,7 +3,7 @@ import {feedStatus, useArchonFeed} from '../dashboard/archon/ActivityFeed';
 
 import css from './InstagramWorkspace.module.css';
 
-/* Fathom works on the owner's PC through Archon. Live Sets, audio and source text never come to the site;
+/* Fathom works on the owner's PC through the Pacifica companion. Live Sets, audio and source text never come to the site;
  * this page only shows the progress rows the Windows companion reports. */
 const steps = [
   ['Read the sources', 'Cove 1 reads every mixing book, transcript and manual on your PC, chunk by chunk, and keeps a quoted note as proof.'],
@@ -18,7 +18,7 @@ export default function Fathom() {
   return <div className={css.frame}>
     <section>
       <h2>Fathom</h2>
-      <p>Mixing and mastering for Ableton Live, run on your PC through Archon. Ask Cove to start or check a step.</p>
+      <p>Mixing and mastering for Ableton Live, run on your PC through the Pacifica companion. Ask Cove to start or check a step.</p>
       <ol>{steps.map(([title, detail]) => <li key={title}><strong>{title}</strong>. {detail}</li>)}</ol>
     </section>
     <section aria-live="polite">

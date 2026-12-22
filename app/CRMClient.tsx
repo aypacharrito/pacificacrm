@@ -1398,7 +1398,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const sidebar=useMemo(()=>sidebarTabs(workspaceProfile.sidebarLayout,id=>dealerTabs.includes(id)?dealerAccess:id==="fathom"?archonOwner:platformToolOn(id,enabledTools,isPlatformOwner),workspaceProfile.industry,financeAdmin),[financeAdmin,dealerAccess,workspaceProfile.industry,workspaceProfile.sidebarLayout,isPlatformOwner,enabledTools,archonOwner]);
   const shownTabs=sidebar.filter(tab=>!tab.hidden);
   const nav:[View|string,string,string][]=shownTabs.map(tab=>[tab.id,tab.label,tab.icon]);
-  const archonLink = archonOwner ? {id:"archon",label:"Archon",icon:<Icon name="spark"/>,href:"/dashboard/archon"} : null;
+  const archonLink = archonOwner ? {id:"archon",label:"Pacifica",icon:<Icon name="spark"/>,href:"/dashboard/archon"} : null;
   const mobileItems = [...nav,["cove",visibleAssistantName,"spark"] as [View,string,string],...(isOwner||clerkEnabled?[["settings","Settings","gear"] as [View,string,string]]:[])]
     .map(([id,label,icon])=>({id,label:t(label),icon:id==="cove"?<CoveMark size={20} open={assistantOpen}/>:<Icon name={icon}/> }));
   const clientOffice=view==="finance"||workspaceProfile.industry==="automotive"||workspaceProfile.industry==="legal"||workspaceProfile.industry==="tax";

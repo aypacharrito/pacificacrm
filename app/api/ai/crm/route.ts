@@ -95,7 +95,7 @@ export async function POST(request:Request){
         return Response.json({summary:archonSummary(feed) + updated, sources:[], priorities:[], actions:[], draft:"", createLead:null},
           {headers:{"Cache-Control":"no-store"}});
       } catch {
-        return Response.json({error:"Archon activity is temporarily unavailable."},{status:503,headers:{"Cache-Control":"no-store"}});
+        return Response.json({error:"Pacifica activity is temporarily unavailable."},{status:503,headers:{"Cache-Control":"no-store"}});
       }
     }
     const intent=!images.length&&!documents.length&&!body.pageContexts?.length?connectedIntent(prompt):undefined;
