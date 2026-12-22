@@ -51,7 +51,10 @@ test('local mapping skips duplicate labels and never uses a private field as ano
   assert.deepEqual(plan.fields.map(f=>f.value),['TEST123','11/11/1990','$500','$250']);
   assert.doesNotMatch(JSON.stringify(steps),/TEST123|1990/);
   const source=readFileSync(new URL('../app/components/CarrierWorkspace.tsx',import.meta.url),'utf8');
-  assert.doesNotMatch(source,/api\/ai\/quote-fields/);
+  // Labels nobody recognizes go to the field mapper as labels only, never with the client's details.
+  const request=source.slice(source.indexOf("fetch('/api/ai/quote-fields'")).split('\n')[0];
+  assert.match(request,/body:JSON\.stringify\(\{carrier:active,fields:rest\}\)/);
+  assert.doesNotMatch(request,/draft|client|run\b/);
 });
 
 import {vehicleSourceRequest} from '../app/lib/client-navigation.ts';
@@ -61,4 +64,6 @@ test('a local vehicle command opens only a unique active source without includin
   assert.equal(vehicleSourceRequest('quote my BMW under Example Policyholder',[lead,{...lead,id:100}]).kind,'review');
   assert.equal(vehicleSourceRequest('use the car from Example Policyholder',[{...lead,deletedAt:'2026-01-01'}]).kind,'review');
   assert.equal(vehicleSourceRequest('open client Example Policyholder',[lead]),null);
+  assert.equal(vehicleSourceRequest('show auto leads from Facebook',[lead]),null);
+  assert.equal(vehicleSourceRequest('use the BMW from Clients / Nobody Here',[lead]).kind,'review');
 });

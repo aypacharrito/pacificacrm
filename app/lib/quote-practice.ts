@@ -52,9 +52,17 @@ export function practiceMatrix() {
   return practicePrograms.flatMap(p=>scenarios.map((_,index)=>practicePlan(p.id,index)));
 }
 
+// Only a bare practice command stays local. Anything that names a person, a car or another task ("email Ana about the
+// training and her quote", "run a test quote for Ana Ruiz") goes to Cove as usual.
+const PRACTICE_WORDS = new Set(('a an all and auto car carrier carriers check checks coverage comparisons cove do for hey in let lets limits local me my new of on open ' +
+  'our please process run running several show some start the with bristol west mercury farmers alta natgen national general bmw home ' +
+  'un una de cotización cotizar prueba práctica').split(' '));
+const QUOTE_WORD = /^(?:quot(?:e|es|ing|er)|rate|rating|rater|cotizar|cotización)$/;
+const PRACTICE_WORD = /^(?:practi[cs](?:e|ing)|rehears\w*|synthetic|test(?:ing)?|simulat(?:e|ion)|sandbox|train(?:ing)?|mock|dummy|fake|prueba|práctica)$/;
 export function isQuotePractice(prompt:string) {
-  return /\b(quot(?:e|es|ing|er)|rate|rat(?:ing|er)|farmers|bristol west|mercury|alta|natgen|national general|cotizar|cotización)\b/i.test(prompt) &&
-    /\b(practi[cs]e|rehears\w*|synthetic|test(?:ing)?|simulate|simulation|sandbox|training|train|mock|dummy|invent|fake|make up|made up|prueba|práctica)\b/i.test(prompt);
+  const words = prompt.toLowerCase().replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu) || [];
+  return words.some(word=>QUOTE_WORD.test(word)) && words.some(word=>PRACTICE_WORD.test(word)) &&
+    words.every(word=>QUOTE_WORD.test(word) || PRACTICE_WORD.test(word) || PRACTICE_WORDS.has(word));
 }
 
 export function practiceAnswer() {

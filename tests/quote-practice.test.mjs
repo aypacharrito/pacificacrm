@@ -25,7 +25,8 @@ test('local Star resolves practice without issuing an appointment or a quote',()
   const star=fromLibrary('auto-quote-practice');
   assert.equal(matchSkills([star],'practice quotes').length,1);
   for (const p of ['Test a quote','Practice quotes','Start training the quoting process','run a mock Mercury quote','test auto quoting']) assert.ok(isQuotePractice(p),p);
-  assert.equal(isQuotePractice('get a quote for Mercury'),false);
+  for (const p of ['get a quote for Mercury','Email Ana about the training and her quote','Run a test Mercury quote for Ana Ruiz',
+    'What rate did we test last week for Ana?','Use my license to test a quote with Mercury']) assert.equal(isQuotePractice(p),false,p);
 });
 
 test('navigate by exact active client and refuse unrelated and ambiguous matches',()=>{
@@ -39,6 +40,8 @@ test('navigate by exact active client and refuse unrelated and ambiguous matches
   assert.equal(clientNavigation('Open Example García and change the policy',list),null);
   assert.equal(clientNavigation('Go to Clients and click on Example Garcia',[...list,{...a,id:5}]).kind,'review');
   assert.equal(clientNavigation('Open client Example García',[]).kind,'review');
+  for (const text of ['Show me clients who renew in May','find clients with a BMW','show client birthdays','show my clients in Los Angeles'])
+    assert.equal(clientNavigation(text,list),null,text);
 });
 
 test('ambiguous and old incorrect coverage mappings cannot silently fill a new quote',()=>{

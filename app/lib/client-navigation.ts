@@ -4,6 +4,9 @@ type Candidate = {id:number; name:string; phone?:string; clientStatus?:'active'|
 const normalized = (text:string)=>text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
   .replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
+// "client Ana Ruiz", "Clients and open Ana Ruiz", "Clients / Ana Ruiz" or "Ana Ruiz under Clients".
+const NAMED_CLIENT = /^(?:(?:my|the)\s+)?(?:[Cc]lient|[Cc]liente)\s+\p{Lu}|^(?:(?:my|the)\s+)?[Cc]lient(?:e?s)\s*(?:[,:/]|and\s+(?:open|go to|find|click on)\b)|\s(?:in|under|from)\s+(?:my\s+)?[Cc]lients?$/u;
+
 // Local, workspace-bound navigation. A policyholder is never assumed to be the proposed driver.
 export function clientNavigation(text:string, leads:Candidate[]){
   const action = text.trim().replace(/[.!?]+$/,'').match(/^(?:hey\s+)?(?:cove[,\s]+)?(?:please\s+)?(?:open|show(?: me)?|go to|find|look up|pull up|abre|busca|ve a)\s+(.+)$/i);
@@ -16,7 +19,8 @@ export function clientNavigation(text:string, leads:Candidate[]){
   const matches=leads.filter(l=>isActiveClient({...l,phone:l.phone||''}) && normalized(l.name)===name);
   if(matches.length===1) return {kind:'open',id:matches[0].id} as const;
   if(matches.length>1) return {kind:'review',message:'More than one client matches. Select the correct record in Clients.'} as const;
-  if(/\b(?:clients?|clientes?)\b/i.test(action[1])) return {kind:'review',message:'No exact active client match. Check the spelling or search Contacts.'} as const;
+  // "Show me clients who renew in May" is a question for Cove; only a request for one named record stops here.
+  if(NAMED_CLIENT.test(action[1])) return {kind:'review',message:'No exact active client match. Check the spelling or search Contacts.'} as const;
   return null;
 }
 
@@ -32,5 +36,9 @@ export function vehicleSourceRequest(text:string,leads:Candidate[]){
   const match=text.trim().replace(/[.!?]+$/,'').match(/^(?:cove[,\s]+)?(?:please\s+)?(?:use|find|show|quote|open|pull up)\s+(?:(?:my|the|a)\s+)?(?:[\p{L}\d -]{1,32})\s+(?:from|under|on)\s+(?:clients?\s*[/→:,-]?\s+)?(.+)$/iu);
   if(!match || (!requestedVehicle(text)&&!/\b(?:bmw|vehicle|auto|car|truck|suv|van)\b/i.test(text)))return null;
   const name=match[1].replace(/[’']s\s+(?:policy|record|profile)$/i,'');
-  return clientNavigation('open client '+name,leads);
+  const found=clientNavigation('open '+name,leads);
+  if(found)return found;
+  // "Show auto leads from Facebook" isn't about a saved record: leave it to Cove.
+  if(!/^(?:cove[,\s]+)?(?:please\s+)?use\s/i.test(text.trim())&&!/\bclients?\b/i.test(text))return null;
+  return {kind:'review',message:'No exact active client match. Check the spelling or search Contacts.'} as const;
 }

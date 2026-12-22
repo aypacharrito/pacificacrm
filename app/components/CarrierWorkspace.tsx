@@ -207,19 +207,26 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     const timer=setTimeout(()=>{void bridge?.quote?.(selectedId,'stop').catch(()=>{});report(found||{ok:false,premiums:[],message:latest.current?.message||'The portal didn’t show a premium.'});},found?1500:cove?.stopped?STOPPED_MS:RUN_LIMIT_MS);
     return ()=>clearTimeout(timer);
   },[run,cove,report,active,selectedId,bridge]);
-  // Resolve recognized labels locally. Ambiguous or unknown boxes stay open.
+  // Boxes Cove hasn't seen: labels it recognizes are matched here. During a quote run the rest go to the field mapper
+  // once per set (box labels and options only, never the client's details).
   useEffect(()=>{
     const boxes=cove?.mode==='fill'||cove?.mode==='auto'?cove.unknown:[];
     const key=active+':'+JSON.stringify(boxes.map(b=>[b.selector,b.label,b.kind]));
     if(!boxes.length){asked.current='';return;}
     if(!bridge?.quote||asked.current===key)return;
     asked.current=key;
-    const mappings=localQuoteMappings(boxes);
-    if(!mappings.length&&cove?.mode!=='fill')return;
-    let cancelled=false;
-    void bridge.quote(selectedId,'learn',{mappings}).then(next=>{if(next&&!cancelled)setNativeState(next);})
-      .catch(()=>{if(!cancelled)setError('The page changed. Check the open carrier before continuing.');});
-    return ()=>{cancelled=true;};
+    const filling=cove?.mode==='fill';
+    const known=localQuoteMappings(boxes);
+    const rest=boxes.filter(box=>!known.some(item=>item.selector===box.selector));
+    if(!known.length&&!filling)return;
+    // The tab's state updates while the answer is on its way; only a different set of boxes makes it stale.
+    const current=()=>asked.current===key;
+    const lookup=filling&&rest.length?fetch('/api/ai/quote-fields',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({carrier:active,fields:rest})})
+      .then(r=>r.json()).then((result:{answers?:unknown[]})=>Array.isArray(result.answers)?result.answers:[]).catch(()=>[]):Promise.resolve([] as unknown[]);
+    // A run waits for this answer before it presses Next, so an empty answer is passed on too.
+    void lookup.then(found=>!current()?null:bridge.quote!(selectedId,'learn',{mappings:[...known,...found]}))
+      .then(next=>{if(next)setNativeState(next);})
+      .catch(()=>{if(current())setError('The page changed. Check the open carrier before continuing.');});
   },[cove,active,selectedId,bridge]);
   // Only what the owner should look at: boxes Cove just filled, or the premium the portal shows.
   const coveNote=cove?.mode==='auto'||cove?.mode==='fill' ? (cove.premiums.length ? `${carrier?.name} shows $${cove.premiums[0].amount.toLocaleString()} · ${cove.premiums[0].label}` : cove.message) : '';
