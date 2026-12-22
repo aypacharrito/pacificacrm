@@ -4,6 +4,7 @@ import {insuranceBanks,readPlan,variants,type Banks,type Cut} from '../lib/vyra-
 import {exportTakes,inspectTake,type Take} from '../lib/vyra-takes';
 import {downloadClip,makeVideo} from '../lib/vyra-video';
 import {LocalPreview} from './RecordingEditor';
+import {useUnsavedMedia} from '../lib/unsaved-media';
 import css from './InstagramWorkspace.module.css';
 
 type Preview={id:string,file:File,caption:string};
@@ -23,6 +24,7 @@ export default function TrialBatch({insurance,active,onAttach,onFacebook,usernam
  const pages=Math.ceil(rows.length/pageSize),offset=page*pageSize;
  const preview=clips[index];
  const busy=!!progress;
+ useUnsavedMedia(busy||!!take||clips.length>0);
  useEffect(()=>()=>task.current?.abort(),[active]);
  function clear(){
   if(clips.length&&!window.confirm('Clear the rendered previews? Download any clips you want to keep first.'))return false;

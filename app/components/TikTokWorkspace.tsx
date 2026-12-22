@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {TIKTOK_MAX_BYTES,tiktokPieces,type TikTokDraft,type TikTokVideo} from '../lib/tiktok';
+import {useUnsavedMedia} from '../lib/unsaved-media';
 import css from './InstagramWorkspace.module.css';
 import SocialConnect from './SocialConnect';
 
@@ -14,6 +15,7 @@ export default function TikTokWorkspace({clip,caption,onEdit,onOpenSite,active=t
  const [busy,working]=useState(false),[message,say]=useState(''),[progress,step]=useState<number>();
  const [picked,pick]=useState<File>(),[accepted,consent]=useState<File>();
  const lock=useRef(false),file=picked||clip,account=data?.account,rights=!!file&&accepted===file;
+ useUnsavedMedia(busy||!!picked);
  async function request(url=route,init?:RequestInit){
   const response=await fetch(url,{cache:'no-store',...init}),value=await response.json();
   if(!response.ok){if(response.status===403)set(undefined);throw Error(value.error||'Could not open TikTok.')}

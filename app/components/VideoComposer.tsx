@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {downloadClip,makeVideo,messageLimit,paintScene,scenesFor} from '../lib/vyra-video';
 import RecordingEditor from './RecordingEditor';
+import {useUnsavedMedia} from '../lib/unsaved-media';
 import css from './InstagramWorkspace.module.css';
 
 export default function VideoComposer({active,script,onAttach,onFacebook,onWrite}:{active:boolean,script?:{copy:string,recordings?:boolean},onFacebook:(file:File,caption:string)=>void,onAttach:(file:File,caption:string)=>void,onWrite:()=>void}){
@@ -12,6 +13,7 @@ export default function VideoComposer({active,script,onAttach,onFacebook,onWrite
  const [file,keep]=useState<File>(),[progress,report]=useState<number|null>(null),[notice,say]=useState('');
  const canvas=useRef<HTMLCanvasElement>(null),job=useRef<AbortController|null>(null);
  const busy=progress!==null;
+ useUnsavedMedia(busy||!!file);
  if(script!==source){
   load(script);mode(Boolean(script?.recordings));
   if(!script?.recordings&&script?.copy){edit(scenesFor(script.copy));select(0);keep(undefined);say('')}
