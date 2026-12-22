@@ -39,6 +39,7 @@ export async function disconnectInstagram(owner:Owner){
   if(typeof n!=='number')throw Error();
 }
 
+export const instagramReady=()=>!!(process.env.PACIFICA_INSTAGRAM_APP_ID?.trim()&&process.env.PACIFICA_INSTAGRAM_APP_SECRET?.trim()&&isConnectedConfigured());
 function config(origin:string){
   const app=process.env.PACIFICA_INSTAGRAM_APP_ID?.trim(),secret=process.env.PACIFICA_INSTAGRAM_APP_SECRET?.trim();
   if(!app||!secret||!isConnectedConfigured()||!origin.startsWith('https://'))throw Error();

@@ -13,7 +13,9 @@ test('Cove opens the three studios while keeping the Instagram site separate',()
   assert.ok(tabs.find(t=>t.id===id).hidden);
  }
  assert.equal(openTabIntent('Post a trial reel for me',tabs),'vyra');
+ for(const ask of ['Post a TikTok','send this clip to TikTok','upload my video to TikTok'])assert.equal(openTabIntent(ask,tabs),'vyra');
  assert.equal(openTabIntent('Open Instagram',tabs),'Instagram');
+ assert.equal(openTabIntent('Open TikTok',tabs),'TikTok');
 });
 test('member and account isolation, signed upload, approval, cancellation and uncertain publish',async()=>{
  process.env.PACIFICA_CONNECTED_ENCRYPTION_KEY='a'.repeat(64);
@@ -21,7 +23,7 @@ test('member and account isolation, signed upload, approval, cancellation and un
  const db=new Map(),exports={},origin='https://example.test';
  const services={
   'node:crypto':crypto,
-  '../../../lib/instagram-account':{instagramOwner:async()=>({workspace:'shared',member}),instagramAccount:async()=>({id:account,token:'secret',expires:Date.now()+60000})},
+  '../../../lib/instagram-account':{instagramOwner:async()=>({workspace:'shared',member}),instagramReady:()=>true,instagramAccount:async()=>({id:account,token:'secret',expires:Date.now()+60000})},
   '../../../lib/instagram-stage':{stageUpload:k=>'signed/'+k,stageRead:()=> 'signed-video',stagingReady:()=>true,verifyStage:async()=>true},
   '../../../lib/connected/store':{seal,unseal},
   '../../../lib/workspace-redis':{workspaceRedis:async([op,key,,k,old,next])=>{

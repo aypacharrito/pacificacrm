@@ -3,13 +3,14 @@ import {useEffect,useRef,useState} from 'react';
 import MemberStudio from './MemberStudio';
 import ArchonExperiments from './ArchonExperiments';
 import InstagramEditor from './InstagramEditor';
+import TikTokWorkspace from './TikTokWorkspace';
 import type {Reel} from '../lib/instagram';
 import css from './InstagramWorkspace.module.css';
 
-type State={account:{username:string,id:string,expires:number}|null,items:Reel[],storage:boolean,upload?:string};
+type State={ready?:boolean,account:{username:string,id:string,expires:number}|null,items:Reel[],storage:boolean,upload?:string};
 const hash=async(file:File)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
-export default function InstagramWorkspace({brief,scope,owner,privateStudio}:{privateStudio?:string,scope:string,owner:boolean,brief:string}){
- const [tab,show]=useState(/\bmarketing studio\b/i.test(brief)?'Marketing Studio':'Reels');
+export default function InstagramWorkspace({brief,scope,owner,privateStudio,onOpenSite}:{onOpenSite?:(name:string)=>void,privateStudio?:string,scope:string,owner:boolean,brief:string}){
+ const [tab,show]=useState(/\bmarketing studio\b/i.test(brief)?'Marketing Studio':/\btik ?tok\b/i.test(brief)?'TikTok':'Reels');
  const [data,set]=useState<State>(),[busy,working]=useState(false),[message,say]=useState('');
  const [source,select]=useState<File>(),[edited,render]=useState<File>(),[caption,write]=useState('');
  const [rights,consent]=useState(false),identity=useRef('');
@@ -55,17 +56,19 @@ export default function InstagramWorkspace({brief,scope,owner,privateStudio}:{pr
  }
  return <div className={css.page}>
   <header>
-   <nav className={css.segment}>{['Reels','Marketing Studio',...(owner?['Experiments']:[])].map(name=><button key={name} aria-pressed={name===tab} onClick={()=>show(name)}>{name}</button>)}</nav>
-   <button onClick={()=>void run(()=>request())} disabled={busy}>Refresh</button>
+   <nav className={css.segment}>{['Reels','TikTok','Marketing Studio',...(owner?['Experiments']:[])].map(name=><button key={name} aria-pressed={name===tab} onClick={()=>show(name)}>{name}</button>)}</nav>
+   {tab!=='TikTok'&&<button onClick={()=>void run(()=>request())} disabled={busy}>Refresh</button>}
   </header>
-  <section className={css.account}>
+  {tab!=='TikTok'&&<section className={css.account}>
    {account?<><strong>@{account.username}</strong> · connected until {new Date(account.expires).toLocaleDateString()} <button disabled={busy} onClick={()=>void run(async()=>{
     const res=await fetch('/api/instagram/connect',{method:'POST'});if(!res.ok)throw Error('Could not disconnect.');
     set(undefined);update();await request();
-   })}>Disconnect</button></>:<><div><strong>Instagram account</strong><p>Connect a professional account to publish. You can edit locally first.</p></div><a href="/api/instagram/connect">Connect Instagram</a></>}
+   })}>Disconnect</button></>:<><div><strong>Instagram account</strong><p>{data?.ready===false?'Publishing from here needs Pacifica’s Instagram app set up first. You can edit clips now, and post from Instagram itself.':'Connect a professional account to publish. You can edit locally first.'}</p></div>{data?.ready!==false&&<a href="/api/instagram/connect">Connect Instagram</a>}</>}
+   {onOpenSite&&<button onClick={()=>onOpenSite('Instagram')}>Open Instagram</button>}
    {data&&!data.storage&&<p>Private video storage is unavailable. You can still edit locally.</p>}
    <div role="status">{busy?'Working…':message}</div>
-  </section>
+  </section>}
+  {tab==='TikTok'&&<TikTokWorkspace clip={dirty?undefined:file} caption={caption} onEdit={()=>show('Reels')} onOpenSite={onOpenSite}/>}
   {tab==='Marketing Studio'&&<MemberStudio area="marketing" privateStudio={owner?privateStudio:undefined} brief={brief==="Marketing Studio"?"":brief} onDraft={value=>{identity.current='';write(value);show('Reels')}}/>}
   {owner&&tab==='Experiments'&&<ArchonExperiments scope={scope}/>}
   <div style={{display:tab==='Reels'?undefined:'none'}} className={css.grid}>
