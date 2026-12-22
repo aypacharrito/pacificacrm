@@ -41,7 +41,7 @@
 .viewSwitch button:focus-visible { outline:2px solid #0a84ff; outline-offset:1px; }
 
 /* Round 4 polish: the month grid sits on one glass card; events are rounded, tinted chips with an accent edge. */
-.calendar .board{background:light-dark(rgb(255 255 255 / .62),rgb(40 40 44 / .52));-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-radius:22px;box-shadow:inset 0 1px 0 rgb(255 255 255 / .08),0 10px 30px rgb(0 0 0 / .18)}
+.calendar .board{background:var(--a-group);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-radius:22px;box-shadow:0 10px 30px rgb(0 0 0 / .12)}
 .calendar .day{transition:background-color .2s ease}
 .calendar .day:hover{background:light-dark(rgb(0 0 0 / .03),rgb(255 255 255 / .035))}
 .calendar .event{border-radius:7px;box-shadow:inset 3px 0 0 currentColor;padding-left:9px}

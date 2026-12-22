@@ -69,10 +69,9 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .report-fil
 html[data-theme] body .app-shell[data-pacifica-workspace] input[type=checkbox]:not([role=switch]) {
   appearance:none!important; -webkit-appearance:none!important; display:inline-grid; place-content:center; flex:none;
   width:18px!important; height:18px!important; min-width:18px!important; min-height:18px!important; margin:0; padding:0!important; box-sizing:border-box;
-  border:1.5px solid rgb(128 128 134 / .75)!important; border-radius:5px!important; background:transparent!important; box-shadow:none!important; cursor:pointer;
+  border:0!important; border-radius:5px!important; background:rgb(128 128 134 / .55)!important; box-shadow:none!important; cursor:pointer;
 }
 html[data-theme] body .app-shell[data-pacifica-workspace] input[type=checkbox]:not([role=switch]):is(:checked,:indeterminate) {
-  border-color:var(--a-blue)!important;
   background:var(--a-blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.8 8.4 2.8 2.8 5.6-6.2'/%3E%3C/svg%3E") center/15px no-repeat!important;
 }
 html[data-theme] body .app-shell[data-pacifica-workspace] input[type=checkbox]:not([role=switch]):indeterminate {
@@ -125,3 +124,80 @@ html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav button {
 html[data-theme] body .workspace-tour.workspace-tour.workspace-tour nav button { height:12px!important; padding:0!important; }
 /* On a phone the window starts at its title instead of being centred past the top edge. */
 @media(max-width:760px){ html[data-theme] body .app-shell[data-pacifica-workspace] .new-lead-backdrop.new-lead-backdrop { place-items:start center!important; } }
+
+/* ---------- No lines around things, no bubbles behind icons (David, 2026-12-22) ----------
+   Surfaces separate by see-through glass and soft shadow only. The older layers draw their hairlines from these
+   variables, so clearing them here clears every card, sheet, bar and the sidebar. Keyboard focus rings stay. */
+html[data-theme] { --g-sheet-edge:transparent; }
+html[data-theme] body .app-shell[data-pacifica-workspace] {
+  --g-edge:transparent; --g-edge-top:transparent; --a-glass-edge:transparent; --glass-rim:transparent; --glass-line:transparent;
+}
+html[data-theme="dark"] body .app-shell[data-pacifica-workspace] {
+  --a-group:rgb(255 255 255 / .085); --a-group-hover:rgb(255 255 255 / .125); --desk-card:rgb(255 255 255 / .085); --a-sep:rgb(255 255 255 / .06);
+}
+html[data-theme="light"] body .app-shell[data-pacifica-workspace] { --a-sep:rgb(60 60 67 / .08); }
+html[data-theme] body .app-shell[data-pacifica-workspace]>.sidebar { box-shadow:var(--a-glass-shadow)!important; }
+/* Pictures of people and carriers: plain discs, no rim. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.message-contacts>button>i,.client-person>i),
+html[data-theme] body .app-shell[data-pacifica-workspace] .followup-board.followup-board .followup-initial { box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .carrier-logo { border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .sidebar .agent.agent>span { border:0!important; }
+/* Column titles need no rule under them. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.table-head,.client-table-head,.call-log-head) { box-shadow:none!important; }
+/* Icons stand on their own. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tools button>span:has(>svg:only-child),
+html[data-theme] body .app-shell[data-pacifica-workspace] .cove-empty>span,
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace [aria-label="New quote"]:not(#_),
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .reply-interest-prompt button[aria-label]:not(#_),
+html[data-theme] body .app-shell[data-pacifica-workspace] .ai-attach-button:not(#_):not(#_) { background:transparent!important; box-shadow:none!important; }
+/* Cove's tabs match the segmented controls used on every other page. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .cove-tabs { background:var(--a-fill)!important; box-shadow:none!important; border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .cove-tabs button { box-shadow:none!important; border:0!important; }
+/* The Messages panels drew their own top highlight. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout>:is(.message-contacts,.message-thread):not(#_) { box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-nav .settings-nav-update { border-top:0; padding-top:0; }
+/* Pop-up menus, windows and calendar events float on blur and shadow, not on a drawn edge. */
+html[data-theme] body .apple-menu { box-shadow:0 12px 40px rgb(0 0 0 / .4),0 2px 6px rgb(0 0 0 / .2); }
+html[data-theme="light"] body .apple-menu { box-shadow:0 12px 40px rgb(0 0 0 / .16),0 2px 6px rgb(0 0 0 / .08); }
+html[data-theme] body :is(.new-lead-modal,[role=dialog][class*="_dialog_"]):not(#_) { border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .topbar .workspace-tour-help:not(#_) { background:transparent!important; box-shadow:none!important; }
+/* Settings: filled groups instead of boxes; the chosen option is a brighter fill. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .clearvoice-card { border:0!important; background:var(--a-fill)!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .clearvoice-live-monitor { border:0!important; padding-inline:0!important; background:transparent!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .clearvoice-modes>button { border:0!important; box-shadow:none!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .clearvoice-modes>button.active { background:var(--a-blue)!important; color:var(--a-on-blue)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .clearvoice-modes>button.active * { color:inherit!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .clearvoice-switch i { border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .network-test>span:first-child { background:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .pricing-grid article.featured { box-shadow:none!important; background:var(--a-group-hover)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .pricing-grid article>span { color:var(--a-label-2)!important; }
+/* Sliders: one filled bar, no outline. The knob's shadow paints the filled part. */
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=range]:not(#_) {
+  appearance:none; -webkit-appearance:none; height:18px!important; min-height:18px!important; padding:0!important; border:0!important; border-radius:9px!important;
+  overflow:hidden; background:var(--a-fill)!important; box-shadow:none!important; cursor:pointer;
+}
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=range]:not(#_)::-webkit-slider-runnable-track { height:18px; background:transparent; }
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=range]:not(#_)::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; margin:0; border:0; border-radius:50%; background:#fff; box-shadow:0 0 3px rgb(0 0 0 / .3),-1009px 0 0 1000px var(--a-blue); }
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=range]:not(#_)::-moz-range-thumb { width:18px; height:18px; border:0; background:#fff; }
+html[data-theme] body .app-shell[data-pacifica-workspace] input[type=range]:not(#_)::-moz-range-progress { height:18px; background:var(--a-blue); }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .pricing-grid article>em { border:0!important; border-radius:999px!important; padding:4px 10px!important; background:var(--a-blue)!important; color:var(--a-on-blue)!important; }
+/* The chosen accent colour carries a white dot instead of a ring. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button,.accent-custom) i:not(#_) { position:relative; box-shadow:none; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button[aria-pressed=true],.accent-custom[data-pressed=true]) i::after { content:""; position:absolute; inset:0; margin:auto; width:10px; height:10px; border-radius:50%; background:#fff; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .accent-picker :is(button:focus-visible,.accent-custom:focus-within) i:not(#_) { box-shadow:0 0 0 2px var(--desk-bg,#000),0 0 0 4px var(--a-blue); }
+/* Sections separate by space and headings, not by rules across the page. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .cove-side:not(#_):not(#_),
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace form>fieldset:not(#_),
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_) :is(header,footer,.record-actions,.record-section,.quick-follow-up,.timeline,.delete-contact) { border-block:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-layout-popover:not(#_) { border:0!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_) [aria-label="Close contact"],
+html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tool-details:not(#_)>summary>span:first-child { background:transparent!important; box-shadow:none!important; }
+/* The contact window is one sheet: its sticky title uses the sheet colour, not a lighter band. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_)>header { background:var(--g-sheet)!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_) .record-actions { background:transparent!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page .workspace-scale-setting input[type=range]:not(#_) { margin-block:6px 10px!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.settings-page .settings-section:not(#_) .volume-row>i { background:var(--a-fill)!important; }
+/* Contacts fits a laptop window without sliding sideways. */
+@media(min-width:761px){ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .smart-table.crm-table :is(.table-head,.table-row) { min-width:1000px!important; } }
+/* Windows high contrast removes fills, so edges come back there. */
+@media (forced-colors:active) { html[data-theme] body .app-shell[data-pacifica-workspace] :is(input[type=checkbox],input[type=range]):not(#_):not(#_) { border:1px solid CanvasText!important; } }
