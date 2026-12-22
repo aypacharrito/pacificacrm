@@ -11,7 +11,10 @@ test('R2 upload is scoped to one object and exact bytes, verification checks the
   Object.assign(process.env,env);
   assert.ok(stagingReady());
   const key='member/random.mp4',sha=createHash('sha256').update('clip').digest('hex');
+  // Pin the exact query format used in the successful R2 upload with a fixed, synthetic key.
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-21T12:00:00Z')});
   const upload=new URL(stageUpload(key,sha));
+  assert.equal(upload.searchParams.get('X-Amz-Signature'),'d02b97fd636e5e2e4661e1ff2ac2611301220bad84c487f4c1daf908814d46dc');
   assert.equal(upload.pathname,'/private-fixture/member/random.mp4');
   assert.equal(upload.searchParams.get('X-Amz-SignedHeaders'),'content-type;host;x-amz-content-sha256');
   assert.equal(upload.searchParams.get('X-Amz-Expires'),'600');

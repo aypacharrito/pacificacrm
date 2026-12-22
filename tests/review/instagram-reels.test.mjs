@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import ts from 'typescript';
 import {seal,unseal} from '../../app/lib/connected/store.ts';
 import {openTabIntent,sidebarTabs,defaultSidebarLayout} from '../../app/lib/workspace-layout.ts';
-test('Cove opens the three studios while keeping the Instagram site separate',()=>{
+test('Cove distinguishes the social sites from publishing and ad requests',()=>{
  const tabs=sidebarTabs(defaultSidebarLayout);
  for(const [title,id] of [['AI Trading','trading'],['Arbitrage','arbitrage'],['Vyra','vyra'],['Marketing Studio','vyra']]){
   assert.equal(openTabIntent('Open '+title,tabs),id);
@@ -14,6 +14,7 @@ test('Cove opens the three studios while keeping the Instagram site separate',()
  }
  assert.equal(openTabIntent('Post a trial reel for me',tabs),'vyra');
  for(const ask of ['Post a TikTok','send this clip to TikTok','upload my video to TikTok'])assert.equal(openTabIntent(ask,tabs),'vyra');
+ assert.equal(openTabIntent('Open Facebook ads',tabs),'vyra');
  assert.equal(openTabIntent('Open Instagram',tabs),'Instagram');
  assert.equal(openTabIntent('Open TikTok',tabs),'TikTok');
 });

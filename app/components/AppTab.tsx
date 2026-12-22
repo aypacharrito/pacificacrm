@@ -49,8 +49,8 @@ export default function AppTab({app, workspaceId, visible}:{app:SidebarApp; work
     };
     const resize = new ResizeObserver(sync); resize.observe(viewport.current);
     const modal = new MutationObserver(sync); modal.observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['hidden', 'open', 'aria-modal']});
-    window.addEventListener('resize', sync); document.addEventListener('visibilitychange', sync); sync();
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); modal.disconnect(); window.removeEventListener('resize', sync); document.removeEventListener('visibilitychange', sync);
+    window.addEventListener('resize', sync); document.addEventListener('scroll', sync, true); document.addEventListener('visibilitychange', sync); sync();
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); modal.disconnect(); window.removeEventListener('resize', sync); document.removeEventListener('scroll', sync, true); document.removeEventListener('visibilitychange', sync);
       void native.bounds({bounds:{x:0, y:0, width:0, height:0}, visible:false}).catch(() => {}); };
   }, [native, visible]);
 

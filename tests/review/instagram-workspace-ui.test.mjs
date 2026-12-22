@@ -17,7 +17,7 @@ test('member sees no private tools, transfers a campaign into a Reel without cha
   const editor=host.querySelector('[aria-label="Marketing copy"]');
   await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(editor,'Original copy');editor.dispatchEvent(new window.Event('input',{bubbles:true}))});
   await click('Use as Reel caption');
-  assert.equal(host.querySelector('textarea').value,'Original copy');
+  assert.equal(host.querySelector('[aria-label="Reel caption"]').value,'Original copy');
   for(const area of ['trading','arbitrage']){
    await act(async()=>root.render(React.createElement(MemberStudio,{key:area,area,brief:'test'})));
    assert.match(host.textContent,area==='trading'?/Paper trade/:/Local opportunity/);

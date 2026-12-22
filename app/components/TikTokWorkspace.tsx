@@ -11,8 +11,8 @@ const number=(value:number|null)=>value===null?'–':value.toLocaleString();
 export default function TikTokWorkspace({clip,caption,onEdit,onOpenSite}:{clip?:File,caption:string,onEdit:()=>void,onOpenSite?:(name:string)=>void}){
  const [data,set]=useState<State>(),[videos,list]=useState<TikTokVideo[]>();
  const [busy,working]=useState(false),[message,say]=useState(''),[progress,step]=useState<number>();
- const [picked,pick]=useState<File>(),[rights,consent]=useState(false);
- const lock=useRef(false),file=picked||clip,account=data?.account;
+ const [picked,pick]=useState<File>(),[accepted,consent]=useState<File>();
+ const lock=useRef(false),file=picked||clip,account=data?.account,rights=!!file&&accepted===file;
  async function request(url=route,init?:RequestInit){
   const response=await fetch(url,{cache:'no-store',...init}),value=await response.json();
   if(!response.ok){if(response.status===403)set(undefined);throw Error(value.error||'Could not open TikTok.')}
@@ -40,7 +40,7 @@ export default function TikTokWorkspace({clip,caption,onEdit,onOpenSite}:{clip?:
    set(await request(route+'?id='+id+'&from='+from,{method:'PUT',headers:{'content-type':'video/mp4'},body:file.slice(from,end)}));
    from=end;step(Math.round(from/file.size*100));
   }
-  pick(undefined);consent(false);
+  pick(undefined);consent(undefined);
   say('Sent. TikTok will notify you when the draft is ready. Open that notification to add your caption and post.');
  }
  return <>
@@ -58,10 +58,10 @@ export default function TikTokWorkspace({clip,caption,onEdit,onOpenSite}:{clip?:
    <section><h2>Send to TikTok</h2>
    <fieldset disabled={busy}>
     {clip&&!picked&&<p>Using the clip from Reels · {clip.name}</p>}
-    <label>{clip?'Use a different video':'Video'}<input type="file" accept="video/mp4" onChange={e=>{pick(e.target.files?.[0]);consent(false)}}/></label>
+    <label>{clip?'Use a different video':'Video'}<input type="file" accept="video/mp4" onChange={e=>{pick(e.target.files?.[0]);consent(undefined)}}/></label>
     <button onClick={onEdit}>Edit a clip</button>
     {caption&&<><p>{caption}</p><button onClick={()=>void run(async()=>{await navigator.clipboard.writeText(caption);say('Caption copied. Paste it in TikTok.')})}>Copy caption</button></>}
-    <label><input type="checkbox" checked={rights} onChange={e=>consent(e.target.checked)}/> I have rights to this video and audio.</label>
+    <label><input type="checkbox" checked={rights} onChange={e=>consent(e.target.checked?file:undefined)}/> I have rights to this video and audio.</label>
     <button className={css.primary} disabled={!file||!rights||!account} onClick={()=>void run(send)}>{account?'Send to '+account.name+'’s drafts':'Send to TikTok drafts'}</button>
     <p>Nothing goes public from here. You add the caption, choose who can see it, and post in the TikTok app.</p>
    </fieldset></section>

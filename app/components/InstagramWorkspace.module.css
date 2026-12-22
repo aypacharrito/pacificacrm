@@ -67,3 +67,14 @@
 }
 :global(html[data-theme] body .app-shell[data-pacifica-workspace]) .page :is(input:not([type=checkbox]),textarea,select):focus{background-color:var(--a-select)!important}
 .page :is(input,textarea)::placeholder{color:var(--a-label-2)!important;font-weight:400!important}
+
+.page .segment{flex-wrap:wrap}
+.page[data-browsing=true]{display:flex;flex-direction:column;overflow:hidden}
+.page[data-browsing=true]>header{flex:none}
+.browser{flex:1;min-height:0;overflow:hidden}
+.page .browser header{margin:0;flex:none}
+.page .browser a{background:var(--a-fill)!important;color:var(--a-blue)!important}
+.page .portrait{display:block;margin:12px auto 16px;width:min(100%,32vh,310px);height:auto;border-radius:18px}
+.page .portrait+.segment{margin-inline:auto}
+.page [hidden]{display:none!important}
+@container(max-width:600px){.page .segment button{white-space:nowrap}.page .browser header{gap:4px}.page .browser header h1{display:none}}
