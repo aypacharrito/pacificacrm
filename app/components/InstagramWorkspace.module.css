@@ -74,6 +74,17 @@
 .browser{flex:1;min-height:0;overflow:hidden}
 .page .browser header{margin:0;flex:none}
 .page .browser a{background:var(--a-fill)!important;color:var(--a-blue)!important}
+.page :global(button.vyra-return){display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--a-blue)!important;white-space:nowrap;margin:0}
+.page .signIn{width:min(1120px,96vw);height:calc(100dvh - 100px);max-height:none;margin:76px auto 0;border:0;border-radius:var(--g-radius,22px);padding:0;background:var(--ps-bg);color:var(--a-label);box-shadow:0 20px 80px #0004}
+.page .signIn[open]{display:flex;flex-direction:column}
+.page .signIn::backdrop{background:#0007}
+.page .signIn header{display:flex;justify-content:flex-start;flex-shrink:0;gap:16px;padding:12px 16px}
+.page .signIn>div{flex:1;min-height:0;margin:0 12px 12px}
+.page .browser :global(.app-tab-tools){flex-wrap:wrap;min-width:min(100%,190px)}
+.page .browser :global(.app-tab-tools) button{margin:0;padding:6px 10px!important}
+.page .browser :global(.app-tab-status){flex:1}
+.page .browser :global(.app-tab-viewport){min-height:0}
+@container(max-width:720px){.page .browser :global(.app-tab-status){display:none}.page .browser :global(.app-tab-tools){flex:0 1 auto;min-width:0}.page .browser :global(.app-tab-external){margin:0}}
 .page .portrait{display:block;margin:12px auto 16px;width:min(100%,32vh,310px);height:auto;border-radius:18px}
 .page .portrait+.segment{margin-inline:auto}
 .page [hidden]{display:none!important}

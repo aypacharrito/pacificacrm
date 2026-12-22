@@ -2,13 +2,14 @@
 import {useEffect,useRef,useState} from 'react';
 import {TIKTOK_MAX_BYTES,tiktokPieces,type TikTokDraft,type TikTokVideo} from '../lib/tiktok';
 import css from './InstagramWorkspace.module.css';
+import SocialConnect from './SocialConnect';
 
 type State={ready:boolean,account:{id:string,name:string}|null,items:TikTokDraft[]};
 const route='/api/tiktok/videos';
 const number=(value:number|null)=>value===null?'–':value.toLocaleString();
 
 /** Sends a clip to the member's own TikTok drafts, where they add the caption, sound and audience and post it. */
-export default function TikTokWorkspace({clip,caption,onEdit,onOpenSite}:{clip?:File,caption:string,onEdit:()=>void,onOpenSite?:(name:string)=>void}){
+export default function TikTokWorkspace({clip,caption,onEdit,onOpenSite,active=true}:{clip?:File,caption:string,onEdit:()=>void,onOpenSite?:(name:string)=>void,active?:boolean}){
  const [data,set]=useState<State>(),[videos,list]=useState<TikTokVideo[]>();
  const [busy,working]=useState(false),[message,say]=useState(''),[progress,step]=useState<number>();
  const [picked,pick]=useState<File>(),[accepted,consent]=useState<File>();
@@ -49,7 +50,7 @@ export default function TikTokWorkspace({clip,caption,onEdit,onOpenSite}:{clip?:
      await request('/api/tiktok/connect',{method:'POST'});list(undefined);await load();
     })}>Disconnect</button></>
     :<><div><strong>TikTok account</strong><p>{data?.ready===false?'Sending drafts from here needs Pacifica’s TikTok app set up first. You can edit clips now, and post from TikTok itself.':'Connect TikTok to send clips to your drafts and see how your videos are doing.'}</p></div>
-     {data?.ready&&<a href="/api/tiktok/connect">Connect TikTok</a>}</>}
+     {data?.ready&&active&&<SocialConnect provider="TikTok" onRefresh={()=>void run(load)}/>}</>}
    {onOpenSite&&<button onClick={()=>onOpenSite('TikTok')}>Open TikTok</button>}
    <button disabled={busy} onClick={()=>void run(load)}>Refresh</button>
    <div role="status">{progress!==undefined?`Uploading ${progress}%`:busy?'Working…':message}</div>

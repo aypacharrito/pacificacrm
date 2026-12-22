@@ -2,6 +2,7 @@ import { app, BrowserWindow, WebContentsView, ipcMain, session, shell, screen, n
 import electronUpdater from "electron-updater";
 import {createCarrierTabs} from "./carrier-tabs.mjs";
 import {createConnectedBrowser} from "./connected-browser.mjs";
+import {createSocialSignIn, socialRedirect} from "./social-sign-in.mjs";
 import {createSignInVault} from "./carrier-sign-ins.mjs";
 import {createLessonStore} from "./quote-lessons.mjs";
 import {createFlowStore} from "./carrier-flows.mjs";
@@ -67,7 +68,10 @@ function showMain(){
   mainWindow.show();mainWindow.focus();
 }
 const browserSignIn=createBrowserSignIn({appOrigin,shell,getWindow:()=>mainWindow,showMain:()=>showMain(),waitPage:path.join(__dirname,"signin.html")});
-const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
+const socialSignIn=createSocialSignIn({getWindow:()=>mainWindow,WebContentsView,appOrigin});
+const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContentsView,session,shell,appOrigin,
+ onReturn:()=>mainWindow?.webContents.send('pacifica:page-return'),
+ onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('pacifica:page-state',state)}});
 // Bedrock's skill tools, reached over MCP on this PC with the owner's Bedrock grant (encrypted with DPAPI).
 const bedrockTools=createBedrockTools({file:path.join(app.getPath("userData"),"bedrock-grant.bin"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 app.on("will-quit",()=>bedrockTools.stop("Pacifica closed."));
@@ -193,6 +197,9 @@ for(const [channel,handler] of Object.entries({
  'pacifica:page-action':(_event,name)=>connectedPages.action(name),
  'pacifica:page-capture':()=>connectedPages.capture(),
  'pacifica:page-close':()=>connectedPages.close(),
+ 'pacifica:social-start':(_event,provider)=>socialSignIn.start(provider),
+ 'pacifica:social-bounds':(_event,value)=>socialSignIn.bounds(value),
+ 'pacifica:social-cancel':()=>socialSignIn.cancel(),
 }))ipcMain.handle(channel,(event,...args)=>{if(!trustedPageControl(event))throw Error('Open your signed-in workspace first.');return handler(event,...args)});
 
 function host(url){
@@ -323,13 +330,19 @@ function createWindow(){
     if(isTrustedNavigation(url))return {action:"allow"};
     if(/^https?:\/\//i.test(url))void shell.openExternal(url);return {action:"deny"};
   });
-  mainWindow.webContents.on("did-start-navigation",details=>{if(details?.isMainFrame&&!details.isSameDocument)cove?.mainNavigated()});
+  mainWindow.webContents.on("did-start-navigation",details=>{
+    if(details?.isMainFrame&&!details.isSameDocument){socialSignIn.cancel();cove?.mainNavigated()}
+  });
   mainWindow.on("close",event=>{
     if(quitting||!cove?.keepRunning())return;
     // Keep the CRM signed in behind Cove instead of quitting.
     event.preventDefault();mainWindow.hide();cove.firstHide();
   });
-  mainWindow.webContents.on("will-redirect",(event,url)=>{if(event.isMainFrame!==false&&browserSignIn.intercept(url))event.preventDefault()});
+  mainWindow.webContents.on("will-redirect",(event,url)=>{
+    if(event.isMainFrame!==false&&(socialRedirect(event.url||url)||browserSignIn.intercept(url)))event.preventDefault();
+  });
+  mainWindow.webContents.on("render-process-gone",socialSignIn.cancel);
+  mainWindow.once("closed",socialSignIn.cancel);
   mainWindow.webContents.on("did-navigate",(_event,url)=>{browserSignIn.loaded(url);if(!isAppUrl(url)||!new URL(url).pathname.startsWith("/dashboard")){localWritingJob?.abort();messageQueue=[];seenMessages.clear();messageWindow?.hide();carrierTabs.reset();connectedPages.close()}});
   mainWindow.webContents.on("will-navigate",(event,url)=>{if(browserSignIn.intercept(url)){event.preventDefault();return}if(showingOffline&&url==="https://pacificacrm.com/dashboard?desktop=1"){event.preventDefault();showingOffline=false;void Promise.resolve(mainWindow.loadURL(appUrl)).catch(showOffline);return}if(!isTrustedNavigation(url)){event.preventDefault();if(/^https?:\/\//i.test(url))void shell.openExternal(url)}});
   mainWindow.webContents.on("render-process-gone",(_event,details)=>{carrierTabs.reset();if(details.reason!=="clean-exit")recoverMainRenderer(`renderer process gone: ${details.reason}`)});

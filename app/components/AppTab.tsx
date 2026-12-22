@@ -15,14 +15,15 @@ type PageBridge = {
   action:(name:string)=>Promise<PageState>;
   close:()=>Promise<unknown>;
   onState:(listener:(state:PageState)=>void)=>()=>void;
+  onReturn?:(listener:()=>void)=>()=>void;
 };
 const empty:PageState = {url:'', title:'', loading:true, error:'', canGoBack:false, canGoForward:false};
 function pageBridge() { return typeof window === 'undefined' ? undefined : (window as unknown as {pacificaDesktop?:{connectedBrowser?:PageBridge}}).pacificaDesktop?.connectedBrowser; }
 const OBSCURED = '.drawer-backdrop,.incoming-call-backdrop,.new-lead-backdrop,.post-call-modal,[role="dialog"][aria-modal="true"],dialog[open]';
 
-export default function AppTab({app, workspaceId, visible}:{app:SidebarApp; workspaceId:string; visible:boolean}) {
+export default function AppTab({app, workspaceId, visible, onReturn}:{app:SidebarApp; workspaceId:string; visible:boolean; onReturn?:()=>void}) {
   const [native] = useState(pageBridge);
-  const viewport = useRef<HTMLDivElement>(null);
+  const viewport = usePageViewport(native, visible);
   const [state, setState] = useState<PageState>(empty);
   const [notice, setNotice] = useState('');
   const host = new URL(app.url).hostname.replace(/^www\./, '');
@@ -36,6 +37,46 @@ export default function AppTab({app, workspaceId, visible}:{app:SidebarApp; work
   }, [native, app.url, workspaceId]);
 
   useEffect(() => {
+    if (!visible || !onReturn) return;
+    const escape = (event:KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector(OBSCURED)) onReturn();
+    };
+    const off = native?.onReturn?.(onReturn);
+    document.addEventListener('keydown', escape);
+    return () => { off?.(); document.removeEventListener('keydown', escape); };
+  }, [native, visible, onReturn]);
+
+  const act = (name:string) => { if (native) void native.action(name).then(setState).catch(() => {}); };
+  const error = notice || state.error;
+
+  return <section className="page-view app-tab-view" aria-label={app.name}>
+    <header className="module-bar app-tab-bar">
+      {onReturn ? <button type="button" className="vyra-return" onClick={onReturn}><Icon name="back" size={16} inline/>Back to Vyra</button>
+        : <h1><Icon name="window"/>{app.name}</h1>}
+      {native && <div className="app-tab-tools">
+        <button type="button" aria-label="Back" title="Back" disabled={!state.canGoBack} onClick={() => act('back')}><Icon name="back"/></button>
+        <button type="button" aria-label="Forward" title="Forward" disabled={!state.canGoForward} onClick={() => act('forward')}><Icon name="chevron"/></button>
+        <button type="button" onClick={() => act('reload')}>Reload</button>
+        <span className="app-tab-status">{state.loading ? 'Loading…' : state.title || host}</span>
+      </div>}
+      {native && <a className="app-tab-external" href={app.url} target="_blank" rel="noreferrer">Open in browser <Icon name="external" size={14} inline/></a>}
+    </header>
+    {error && <p className="app-tab-notice" role="status">{error}</p>}
+    {native
+      ? <div className="app-tab-viewport" ref={viewport}/>
+      : <div className="app-tab-web">
+          <span aria-hidden="true"><Icon name="window"/></span>
+          <h2>{app.name} opens in a new tab</h2>
+          <a className="primary" href={app.url} target="_blank" rel="noreferrer">Open {app.name} <Icon name="external" size={14} inline/></a>
+        </div>}
+  </section>;
+}
+
+export type PageViewport = Pick<PageBridge,'bounds'>;
+
+export function usePageViewport(native:PageViewport|undefined, visible:boolean) {
+  const viewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
     if (!native || !viewport.current) return;
     let frame = 0;
     const sync = () => {
@@ -43,7 +84,8 @@ export default function AppTab({app, workspaceId, visible}:{app:SidebarApp; work
       frame = requestAnimationFrame(() => {
         const box = viewport.current?.getBoundingClientRect();
         if (!box) return;
-        const show = visible && document.visibilityState === 'visible' && !document.querySelector(OBSCURED) && box.width > 20 && box.height > 20;
+        const obscured = [...document.querySelectorAll(OBSCURED)].some(layer => !layer.contains(viewport.current));
+        const show = visible && document.visibilityState === 'visible' && !obscured && box.width > 20 && box.height > 20;
         void native.bounds({bounds:{x:box.x, y:box.y, width:box.width, height:box.height}, visible:show}).catch(() => {});
       });
     };
@@ -53,29 +95,5 @@ export default function AppTab({app, workspaceId, visible}:{app:SidebarApp; work
     return () => { cancelAnimationFrame(frame); resize.disconnect(); modal.disconnect(); window.removeEventListener('resize', sync); document.removeEventListener('scroll', sync, true); document.removeEventListener('visibilitychange', sync);
       void native.bounds({bounds:{x:0, y:0, width:0, height:0}, visible:false}).catch(() => {}); };
   }, [native, visible]);
-
-  const act = (name:string) => { if (native) void native.action(name).then(setState).catch(() => {}); };
-  const error = notice || state.error;
-
-  return <section className="page-view app-tab-view" aria-label={app.name}>
-    <header className="module-bar app-tab-bar">
-      <h1><Icon name="window"/>{app.name}</h1>
-      {native && <div className="app-tab-tools">
-        <button type="button" aria-label="Back" title="Back" disabled={!state.canGoBack} onClick={() => act('back')}><Icon name="back"/></button>
-        <button type="button" aria-label="Forward" title="Forward" disabled={!state.canGoForward} onClick={() => act('forward')}><Icon name="chevron"/></button>
-        <button type="button" onClick={() => act('reload')}>Reload</button>
-        <span className="app-tab-status">{state.loading ? 'Loading…' : state.title || host}</span>
-      </div>}
-      <a className="app-tab-external" href={app.url} target="_blank" rel="noreferrer">Open in browser <Icon name="external" size={14} inline/></a>
-    </header>
-    {error && <p className="app-tab-notice" role="status">{error}</p>}
-    {native
-      ? <div className="app-tab-viewport" ref={viewport}/>
-      : <div className="app-tab-web">
-          <span aria-hidden="true"><Icon name="window"/></span>
-          <h2>{app.name} opens inside Pacifica in the desktop app</h2>
-          <p>{host} doesn’t allow other websites to show it inside their pages, so in a web browser it opens in its own tab. Sign in there as usual.</p>
-          <a className="primary" href={app.url} target="_blank" rel="noreferrer">Open {app.name} <Icon name="external" size={14} inline/></a>
-        </div>}
-  </section>;
+  return viewport;
 }
