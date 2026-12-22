@@ -11,7 +11,7 @@ export const coverageChoices = {
 
 export const emptyWorksheet = {
   name:'', phone:'', email:'', street:'', city:'', state:'', zip:'', effectiveDate:'', vehicle:'', vin:'', annualMiles:'',
-  modelYear:'', bodyType:'', liabilitySymbol:'', physicalDamageSymbol:'', vehicleUse:'', term:'',
+  modelYear:'', bodyType:'', liabilitySymbol:'', physicalDamageSymbol:'', vehicleUse:'', commuteMiles:'', term:'',
   maritalStatus:'', yearsLicensed:'', points:'',
   // Driver and current insurance (2026-12-18): what a carrier portal asks before it shows a premium.
   dateOfBirth:'', gender:'', licenseNumber:'', licenseState:'', ownership:'',
@@ -83,6 +83,7 @@ export function worksheetFields(raw:unknown):WorksheetFields {
   fields.vin=fields.vin.toUpperCase();
   if(fields.vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(fields.vin))throw new WorksheetError('Enter a 17-character VIN or leave it blank and describe the vehicle.');
   if(fields.annualMiles&&!/^\d{1,6}$/.test(fields.annualMiles))throw new WorksheetError('Enter annual mileage as a whole number.');
+  if(fields.commuteMiles&&!/^\d{1,4}$/.test(fields.commuteMiles))throw new WorksheetError('Enter one-way commute miles as a whole number.');
   if(fields.effectiveDate){
     const date=new Date(fields.effectiveDate+'T00:00:00Z');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(fields.effectiveDate)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==fields.effectiveDate)throw new WorksheetError('Check the effective date.');

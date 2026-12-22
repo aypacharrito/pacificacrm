@@ -22,6 +22,7 @@ import {cleanContactPatch,contactEditRequest,coveChangeInstructions,coveChangesS
 import {workspaceCarriers} from '../../../lib/carrier-portals';
 import {cleanCommunications} from '../../../lib/communications';
 import {CARRIER_QUOTE_SCHEMA,carrierQuoteInstructions,cleanCarrierQuote} from '../../../lib/cove-carrier-quote';
+import {isQuotePractice,practiceAnswer} from '../../../lib/quote-practice';
 import {cleanFileSearch,cleanSchedule,netQuestion,fileSearchSchema,scheduleInstructions,scheduleSchema} from '../../../lib/cove-actions';
 import {assistantInstructions,cleanFollowUps,followUpContext,followUpsSchema,type ProposedFollowUp} from '../../../lib/cove-tasks';
 import {cleanProposedStar,cleanStars,enforceTools,newStarInstructions,newStarSchema,starsForRequest,type Star} from '../../../lib/stars';
@@ -77,6 +78,10 @@ export async function POST(request:Request){
     const raw=await request.text();if(new TextEncoder().encode(raw).length>4_200_000)return Response.json({error:"Keep the total request under 4 MB."},{status:413});
     const body=JSON.parse(raw) as {prompt?:string;includeNotes?:boolean;leads?:Array<Record<string,unknown>>;recentCalls?:Array<Record<string,unknown>>;images?:unknown;documents?:Array<{name:string;dataUrl:string}>;history?:Array<{role:string;content:string}>;draftReview?:unknown;language?:unknown;pageContexts?:Array<{title:string;url:string;text:string}>;carrierTabs?:unknown};
     const prompt=String(body.prompt||"").trim().slice(0,1600);
+    if(isQuotePractice(String(body.prompt||""))){
+      return Response.json({summary:practiceAnswer(),sources:[],priorities:[],actions:[],draft:"",carrierQuote:null,carrierLogin:null},
+        {headers:{"Cache-Control":"no-store"}});
+    }
     const images=(Array.isArray(body.images)?body.images:[]).map(value=>String(value||"")).filter(Boolean);
     const documents=Array.isArray(body.documents)?body.documents:[];
     if(documents.length+images.length>4)return Response.json({error:"Attach up to four files."},{status:400});

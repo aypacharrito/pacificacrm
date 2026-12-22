@@ -7,7 +7,15 @@ export function leadVehicles(lead:VehicleLead):LeadVehicle[]{
     if(!grouped.has(number))grouped.set(number,{number,vin:'',year:'',makeModel:'',use:'',annualMiles:''});
     return grouped.get(number)!;
   };
+  const captions=new Map<number,string>();
   for(const [key,value] of Object.entries(fields)){
+    // A declaration stores "Vehicle N" beside "Vehicle N VIN". Keep the same
+    // index, even if several cars have one make or the fields arrive out of order.
+    const declaration=key.match(/^vehicle\s+([1-9]\d{0,2})$/i);
+    if(declaration && Number(declaration[1])<=100){
+      captions.set(Number(declaration[1]),String(value).trim());
+      continue;
+    }
     const match=key.match(/(?:^|[.])vehicles?\s*[.\[_ -]?(\d+)[\] ._-]+(.+)$/i);
     if(!match)continue;
     const zeroBased=/vehicles[.\[]/i.test(key);
@@ -21,6 +29,16 @@ export function leadVehicles(lead:VehicleLead):LeadVehicle[]{
     else if(field==='make'||field==='model')v.makeModel=[v.makeModel,String(value).trim()].filter(Boolean).join(' ');
     else if(field==='use'||field==='primaryuse')v.use=String(value).trim();
     else if(field==='annualmiles'||field==='annualmileage')v.annualMiles=String(value).trim();
+  }
+  // Explicit model fields take priority even if the caption arrived first.
+  for(const [number,value] of captions){
+    const caption=value.match(/^((?:19|20)\d{2})\s+(.+)$/);
+    if(!caption)continue;
+    const row=ensure(number);
+    if(row.year&&row.year!==caption[1])continue;
+    if(row.makeModel&&row.makeModel.toLowerCase()!==caption[2].toLowerCase())continue;
+    row.year=caption[1];
+    row.makeModel=caption[2].trim();
   }
   const count=Number(Object.entries(fields).find(([key])=>key.toLowerCase().replace(/[^a-z]/g,'')==='vehiclecount')?.[1]||0);
   for(let n=1;n<=Math.min(100,count);n++)ensure(n);
