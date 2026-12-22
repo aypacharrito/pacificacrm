@@ -206,11 +206,16 @@ test('every owner switch adds its tab to the sidebar at once and takes it away a
   }
  }finally{globalThis.fetch=originalFetch;await h.cleanup()}
 });
-test('a tool already switched on is in the owner sidebar in its usual place, unless it was hidden on purpose',async()=>{
+test('a tool already switched on is in the owner sidebar in its usual place, and hiding it afterwards sticks',async()=>{
  let h=await ownerSidebar({...allOff,vyra:true});
  try{const labels=h.labels();assert.ok(labels.some(l=>/^Vyra/.test(l)));assert.match(labels[0],/^Today/)}finally{await h.cleanup()}
- h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
+ h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[],switched:['vyra']}});
  try{assert.equal(h.labels().some(l=>/^Vyra/.test(l)),false)}finally{await h.cleanup()}
+});
+// David's sidebar: Vyra hidden through Cove long before the switch was turned on (2026-12-22).
+test('a switch that is on wins over a tab hidden before it',async()=>{
+ const h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
+ try{assert.equal(h.labels().some(l=>/^Vyra/.test(l)),true)}finally{await h.cleanup()}
 });
 test('a sidebar saved before the switches existed still gets Vyra, whichever id the workspace has',async()=>{
  const items=['today','dialer','leads','messages','connected-mail','office','quoter','clients','activity','vyra','trading','arbitrage'].map(id=>({id,label:'',hidden:['vyra','trading','arbitrage'].includes(id)}));
@@ -218,7 +223,7 @@ test('a sidebar saved before the switches existed still gets Vyra, whichever id 
  try{const labels=[...document.querySelectorAll('.sidebar nav button')].map(b=>b.getAttribute('aria-label')||b.textContent);assert.ok(labels.some(l=>/^Vyra/.test(l)));assert.equal(labels.some(l=>/Trading|Arbitrage/.test(l)),false)}finally{await h.cleanup()}
 });
 test('the small Cove window changes the sidebar itself, with the voice spelling and an undo',async()=>{
- const h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[]}});
+ const h=await ownerSidebar({...allOff,vyra:true},{sidebarLayout:{items:[{id:'vyra',label:'',hidden:true,visibility:'hide'}],apps:[],switched:['vyra']}});
  const has=()=>h.labels().some(l=>/^Vyra/.test(l));
  const ask=async words=>{const box=document.querySelector('textarea[aria-label="Message"]');await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(box,words);box.dispatchEvent(new window.Event('input',{bubbles:true}))});await act(async()=>document.querySelector('button[aria-label="Send"]').click())};
  try{
@@ -226,6 +231,7 @@ test('the small Cove window changes the sidebar itself, with the voice spelling 
   await ask('Hey Cove, add Vira to my sidebar.');assert.equal(has(),true);assert.match(document.body.textContent,/Done: Show Vyra/);
   await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Undo').click());assert.equal(has(),false);
   await ask('turn on Vyra');assert.equal(has(),true);
+  await ask('hide Vyra');assert.equal(has(),false,'hiding through Cove sticks while the switch is on');
   await ask('add trading to my sidebar');assert.match(document.body.textContent,/AI Trading is switched off/);
   assert.equal(h.requests.some(r=>String(r.url).startsWith('/api/ai/studio')&&r.options?.method==='POST'),false);
  }finally{await h.cleanup()}

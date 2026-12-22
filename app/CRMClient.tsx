@@ -15,7 +15,7 @@ import {DialerLayout,DialerLayoutMenu,DialerPanel,DialerQueueLabel} from "./comp
 import ReleaseUpdateNotice from "./components/ReleaseUpdateNotice";
 import WorkspaceChromeMetrics from "./components/WorkspaceChromeMetrics";
 import MobileNavigation from "./components/MobileNavigation";
-import {dealerTabs,findTab,openableSite,openTabIntent,planLayoutChange,showTabs,sidebarRequest,sidebarTabs,type SidebarApp} from "./lib/workspace-layout";
+import {dealerTabs,findTab,openableSite,openTabIntent,planLayoutChange,followSwitches,sidebarRequest,sidebarTabs,type SidebarApp} from "./lib/workspace-layout";
 import SettingsHeading from "./components/SettingsHeading";
 import SettingsUpdateCheck from "./components/SettingsUpdateCheck";
 import GmailTriagePanel from "./components/GmailTriagePanel";
@@ -1383,14 +1383,9 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   // The sidebar is arranged by Cove (order, names, hidden tabs, added websites); see lib/workspace-layout.ts.
   const financeAdmin=isPlatformOwner&&memberId===workspaceId;
   const dealerAccess=workspaceProfile.industry==="automotive"&&isOwner&&!financeAdmin;
+  // A tool the platform owner switches on belongs in their own sidebar, without asking Cove for it as well.
   const ownsTools=isPlatformOwner&&isOwner;
-  // A tool the platform owner has switched on belongs in their own sidebar, without asking Cove for it as well.
-  useEffect(()=>{if(!workspaceHydrated||!ownsTools)return;setWorkspaceProfile(profile=>{const sidebarLayout=showTabs(profile.sidebarLayout,switchedOnTabs(enabledTools),profile.industry);return sidebarLayout?{...profile,sidebarLayout}:profile})},[workspaceHydrated,ownsTools,enabledTools,workspaceProfile.sidebarLayout]);
-  function changeTools(next:PlatformFeatures){
-    const before=switchedOnTabs(enabledTools),turnedOn=switchedOnTabs(next).filter(id=>!before.includes(id));
-    setEnabledTools(next);
-    if(ownsTools&&turnedOn.length)setWorkspaceProfile(profile=>{const sidebarLayout=showTabs(profile.sidebarLayout,turnedOn,profile.industry,true);return sidebarLayout?{...profile,sidebarLayout}:profile});
-  }
+  useEffect(()=>{if(!workspaceHydrated||!ownsTools)return;setWorkspaceProfile(profile=>{const sidebarLayout=followSwitches(profile.sidebarLayout,switchedOnTabs(enabledTools),profile.industry);return sidebarLayout?{...profile,sidebarLayout}:profile})},[workspaceHydrated,ownsTools,enabledTools,workspaceProfile.sidebarLayout]);
   const sidebar=useMemo(()=>sidebarTabs(workspaceProfile.sidebarLayout,id=>dealerTabs.includes(id)?dealerAccess:id==="fathom"?archonOwner:platformToolOn(id,enabledTools,isPlatformOwner),workspaceProfile.industry,financeAdmin),[financeAdmin,dealerAccess,workspaceProfile.industry,workspaceProfile.sidebarLayout,isPlatformOwner,enabledTools,archonOwner]);
   const shownTabs=sidebar.filter(tab=>!tab.hidden);
   const nav:[View|string,string,string][]=shownTabs.map(tab=>[tab.id,tab.label,tab.icon]);
@@ -1728,7 +1723,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
           </nav>
           <div className="settings-content">
             {settingsSection==="appearance"&&<section className="settings-section appearance-only"><WorkspaceAppearanceSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/><DialerBackgroundSettings profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
-            {isPlatformOwner&&settingsSection==="accounts"&&<section className="settings-section"><AccountAccessPanel onFeaturesChange={changeTools}/></section>}
+            {isPlatformOwner&&settingsSection==="accounts"&&<section className="settings-section"><AccountAccessPanel onFeaturesChange={setEnabledTools}/></section>}
             {settingsSection==="workspace"&&<section className="settings-section"><WorkspaceProfileSettings profile={workspaceProfile} onChange={setWorkspaceProfile} onPreview={canPreview?setPreview:undefined}/></section>}
             {settingsSection==="team"&&<section className="settings-section"><TeamManagement profile={workspaceProfile} onChange={setWorkspaceProfile}/></section>}
             {settingsSection==="phone"&&<section className="settings-section"><div className="phone-setup-layout"><PhoneSettings ensureDevice={ensureDevice}/><div className="phone-setup-side"><PhoneWorkspaceSetup phoneNumber={callerId} areaCodeHint={workspaceProfile.callbackNumber.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"").slice(0,3)} onAssigned={refreshPhoneStatus}/></div></div>{isPlatformOwner&&<PhoneNumberCenter onAssignmentChange={refreshPhoneStatus}/>}</section>}
