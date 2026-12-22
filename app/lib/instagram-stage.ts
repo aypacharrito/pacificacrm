@@ -26,7 +26,9 @@ function sign(method:'PUT'|'HEAD'|'GET',key:string,ttl:number,hash?:string){
   const names=hash?'content-type;host;x-amz-content-sha256':'host';
   const query='X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential='+encodeURIComponent(cfg.access+'/'+scope)+
     '&X-Amz-Date='+now+'&X-Amz-Expires='+ttl+'&X-Amz-SignedHeaders='+encodeURIComponent(names);
-  const canonical=[method,path,query,headers,names,hash||'UNSIGNED-PAYLOAD'].join('\n');
+  // R2 query authentication uses the presigned payload marker. The content digest
+  // remains a required signed header and verifyStage reads and checks the bytes.
+  const canonical=[method,path,query,headers,names,'UNSIGNED-PAYLOAD'].join('\n');
   const signingKey=hmac(hmac(hmac(hmac('AWS4'+cfg.secret,day),'auto'),'s3'),'aws4_request');
   const signature=hmac(signingKey,['AWS4-HMAC-SHA256',now,scope,sha(canonical)].join('\n')).toString('hex');
   return 'https://'+cfg.host+path+'?'+query+'&X-Amz-Signature='+signature;

@@ -23,7 +23,15 @@ Vyra → TikTok sends a clip to the member's own TikTok drafts and lists their r
 
 Access tokens last a day and renew automatically for up to a year. Disconnect deletes Pacifica's copy and asks TikTok to revoke it. Redis namespaces: pacifica:tiktok:v1 and pacifica:tiktok:drafts:v1. Tests: tests/review/tiktok-account.test.mjs.
 
-Open Instagram and Open TikTok show the real sites inside the desktop app, where each person signs in once. Those need no developer app.
+## Vyra video and social sites
+
+Instagram, TikTok, Facebook, Meta Business Suite and Ads Manager open on the desktop inside Vyra. The native viewer holds one live site. Switching from that site to a tool and back keeps the viewer mounted. A different site replaces it. Switching CRM sections closes the native view, keeps the editor in memory and restores the selected site on return. Sessions are isolated by workspace and member. Browser users receive an explicit external link. Signing in to the site does not grant publishing API access.
+
+Create video turns three scenes into a 12-second local MP4 using canvas, synthesized sound and browser H.264/AAC recording. Use in Reels attaches it for editing, separate approval and TikTok draft handoff. Download MP4 saves the reviewed clip for manual upload in Business Suite. Marketing Studio uses Pacifica's server-side OpenAI configuration only on a draft request. No customer records are attached. Save copy before a full reload or OAuth redirect. Download local files before leaving the session.
+
+Facebook holds ad variations and optional cumulative call totals in the member's encrypted marketing history. Its results are manual snapshots, never automatically summed. Meta handles final Page, audience, budget and publishing choices. No API campaign creation, ad spend, or automatic message sending. The insurance prompts appear only for insurance workspaces. Confirm identity, license, staffing, carrier permissions and phone routing before running a campaign.
+
+Run tests/review/vyra-ui.test.mjs with the CRM loader. Use the same environment as the existing Instagram browser test to run tests/vyra-browser.test.mjs. Set VYRA_REVIEW_PATH only to retain the synthetic review file locally.
 
 ## Trading and Arbitrage
 

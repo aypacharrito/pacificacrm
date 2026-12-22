@@ -575,12 +575,21 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [appTab,setAppTab]=useState<SidebarApp|null>(null);
   /** Opens a sidebar tab, Settings, Cove, a website in the sidebar, or (for Cove) any known site or https address. */
   const [vyraBrief,setVyraBrief]=useState("");
+  const [vyraSite,requestVyraSite]=useState<{name:string}>();
+  const [vyraVisited,visitVyra]=useState(false);
+  if(view==="vyra"&&!vyraVisited)visitVyra(true);
   function openTab(target:string,request=""):boolean{
     const id=findTab(target,sidebar);
     const app=id?sidebar.find(tab=>tab.id===id)?.app:null;
+    const social=app||(!id&&openableSite(target));
+    const socialName=social&&["Instagram","TikTok","Facebook","Meta Business Suite"].find(name=>openableSite(name)?.url===social.url);
+    if(enabledTools.vyra&&socialName){
+      requestVyraSite({name:socialName});
+      openView("vyra");return true;
+    }
     if(app){setWallpaperOpen(false);setGrowthLeadId(null);setSelectedLead(null);setAppTab(app);setView("app");return true}
     if(id==="settings"){if(isOwner)openView("settings");else if(clerkEnabled)openConnectedSettings();else return false;return true}
-    if(id==="vyra")setVyraBrief(/\bmarketing studio\b/i.test(request)?"Marketing Studio":/\btik ?tok\b/i.test(request)?"TikTok":"");
+    if(id==="vyra"&&request){requestVyraSite(undefined);setVyraBrief(/\bmarketing studio\b/i.test(request)?"Marketing Studio":/\btik ?tok\b/i.test(request)?"TikTok":/\bfacebook\b/i.test(request)?"Facebook":"")}
     if(id){openView(id as View);return true}
     const site=openableSite(target);
     if(!site)return false;
@@ -1696,7 +1705,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
 
       {view==="fathom"&&archonOwner&&<div className="page-view"><Fathom/></div>}
-      {view==="vyra"&&enabledTools.vyra&&<div className="page-view"><Vyra scope={JSON.stringify([workspaceId,memberId])} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief} onOpenSite={openTab}/></div>}
+      {(view==="vyra"||vyraVisited)&&enabledTools.vyra&&<div className="page-view" style={{display:view==="vyra"?undefined:"none"}}><Vyra key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} requestedSite={vyraSite} workspaceId={workspaceId} active={view==="vyra"&&!assistantOpen} insurance={workspaceProfile.industry==="insurance"} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief}/></div>}
       {(view==="trading"&&enabledTools.trading||view==="arbitrage"&&enabledTools.arbitrage)&&<div className="page-view"><MemberStudio key={view} area={view} brief="" privateStudio={archonOwner?privateStudio:undefined}/></div>}
       {!isOwner&&view==="settings"&&<div className="page-view settings-page"><section className="settings-section"><h1>Settings</h1><PluginDirectory key={JSON.stringify([workspaceId,memberId,connectedCallback])} callback={connectedCallback}/></section></div>}
       {isOwner&&view==="settings"&&<div className="page-view settings-page">

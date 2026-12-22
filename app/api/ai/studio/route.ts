@@ -11,7 +11,7 @@ const instructions={
  properties:'Rank only the provided numbered California homes for further contract assignment research. Give up to three short lines with home number, evidence and a specific fact to verify next. Prefer current listings with plausible budget coverage over restricted sales. Court dates can be objection dates. No inference of permission, profit, availability, seller motivation, valuation or buyer interest. Do not advise calls, marketing or offers. No invented homes, promises or actions.',
  trading:'Review a hypothetical paper exercise. Explain assumptions, missing costs and limitations. No recommendations, live prices, predictions, trade signals or brokerage actions.',
  arbitrage:'Review a proposed service or product offer. Check costs, assumptions, counterparty verification, permissions and downside. No outreach, purchase, payment or promised profit.',
- marketing:'Write original campaign drafts for review. Label unsupported claims. Avoid fabricated claims, guarantees, testimonials or customer details. Never claim to publish.'
+ marketing:'Write original campaign drafts for review. Label unsupported claims. Avoid fabricated claims, guarantees, testimonials or customer details. Never claim to publish. For quote help, name the independent agency only when supplied. Never impersonate a carrier or its service desk. Separate service questions from requests for quotes. No carrier branding, savings promises, unverified numbers or personal data. Suggest one change per test and count qualified calls separately from views.'
 };
 type Row={id:string,data:Record<string,string>,at:number};
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
@@ -52,7 +52,7 @@ async function handle(req:Request){
       await workspaceRedis(['EVAL',"if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0",1,lock,op.id]);
      }
     }
-    const cache=key+':review:'+hash(JSON.stringify([op.prompt,model,'v1']));
+    const cache=key+':review:'+hash(JSON.stringify([op.prompt,model,area==='marketing'?'v2':'v1']));
     const previous=await workspaceRedis(['GET',cache]);
     if(typeof previous==='string'&&previous!=='pending')return json(unseal(previous,cache));
     if(await workspaceRedis(['SET',cache,'pending','NX','EX',120])!=='OK')return json({error:'Review already in progress. Try again shortly.'},409);
@@ -81,7 +81,7 @@ async function handle(req:Request){
     if(await workspaceRedis(['EVAL',cas,1,key,raw||'',seal(records,key)])!==1)return json({error:'Another edit arrived. Retry to reconcile.'},409);
    }
   }
-  return json({records});
+  return json({records,...(area==='marketing'?{writingConfigured:aiConfigured()}: {})});
  }catch(e){return fail(e)}
 }
 export const GET=handle,POST=handle;
