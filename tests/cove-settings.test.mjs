@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {cleanContactPatch, contactEditRequest, credentialIntent, planCoveChanges} from '../app/lib/cove-settings.ts';
-import {cleanCarrierOverrides, quoterIntent, workspaceCarriers} from '../app/lib/carrier-portals.ts';
+import {carrierNamed,cleanCarrierOverrides,nativeCarrierId,quoterIntent,workspaceCarriers} from '../app/lib/carrier-portals.ts';
 import {cleanWorkspaceProfile, defaultWorkspaceProfile} from '../app/lib/workspace-profile.ts';
 import {createCarrierTabs, resolveCarrier, signInKey} from '../desktop/carrier-tabs.mjs';
 import {createSignInVault} from '../desktop/carrier-sign-ins.mjs';
@@ -19,13 +19,13 @@ test('Cove changes the National General address in the Quoter and can put it bac
   const start = profile();
   const usual = planCoveChanges(start, [change({kind:'carrier', carrierAction:'set-url', carrierId:'national-general', url:'https://www.natgenagency.com/agent/login'})]);
   assert.deepEqual(usual.errors, []);
-  assert.match(usual.ready[0].summary, /National General website: portal\.firstconnectinsurance\.com → www\.natgenagency\.com\/agent\/login/);
+  assert.match(usual.ready[0].summary, /National General website: natgenagency\.com → www\.natgenagency\.com\/agent\/login/);
   assert.equal(usual.ready[0].warning, '');
   const saved = cleanWorkspaceProfile({...start, ...usual.patch});
   const natgen = workspaceCarriers(saved.carrierPortals).find(item => item.id === 'national-general');
   assert.equal(natgen.url, 'https://www.natgenagency.com/agent/login');
   assert.equal(natgen.changed, true);
-  assert.deepEqual(natgen.domains, ['firstconnectinsurance.com', 'natgenagency.com', 'nationalgeneral.com']);
+  assert.deepEqual(natgen.domains, ['natgenagency.com', 'nationalgeneral.com']);
 
   // An address on another website is allowed, with a warning, and only that site is added for this carrier.
   const outside = planCoveChanges(start, [change({kind:'carrier', carrierAction:'set-url', carrierName:'NatGen', url:'agents.example-portal.com/ng'})]);
@@ -133,9 +133,9 @@ test('desktop: a new address reopens the tab, and saved passwords stay with the 
   const {views, tabs, file} = harness();
   const scope = JSON.stringify(['ws', 'member']);
   tabs.select('national-general', scope);
-  assert.equal(views[0].url, 'https://portal.firstconnectinsurance.com/signin');
+  assert.equal(views[0].url, 'https://natgenagency.com/');
   // The secure form in Cove saves straight into the encrypted vault.
-  const saved = tabs.saveSignIn('national-general', scope, {url:'https://portal.firstconnectinsurance.com/signin', name:'National General'}, {username:'dcarranza', password:'S3cret!pw'});
+  const saved = tabs.saveSignIn('national-general', scope, {url:'https://natgenagency.com/', name:'National General'}, {username:'dcarranza', password:'S3cret!pw'});
   assert.equal(saved.saved, 'dcarranza');
   assert.equal(fs.readFileSync(file, 'utf8').includes('S3cret'), false);
   // Same carrier, another of its usual websites: same saved sign-in, tab reopened at the new address.
@@ -152,7 +152,7 @@ test('desktop: a new address reopens the tab, and saved passwords stay with the 
   view.webContents.sent.length = 0;
   tabs.login({sender:view.webContents, senderFrame:{parent:null, url:view.url}}, {type:'form', user:true, password:true});
   assert.deepEqual(view.webContents.sent, []);
-  assert.equal(tabs.removeSignIn('national-general', scope, {url:'https://portal.firstconnectinsurance.com/signin'}).saved, '');
+  assert.equal(tabs.removeSignIn('national-general', scope, {url:'https://natgenagency.com/'}).saved, '');
 });
 
 test('desktop: carriers the owner added open only with a valid address', () => {
@@ -306,4 +306,26 @@ test('plain sidebar requests become sidebar changes without the AI', async () =>
   const fathom = planCoveChanges(profile(), [change({kind:'sidebar', ...run('add Fathom to my sidebar')})]);
   assert.deepEqual(fathom.errors, []);
   assert.ok(sidebarTabs(fathom.patch.sidebarLayout).some(tab => tab.id === 'fathom' && !tab.hidden));
+});
+
+test('direct NatGen routing, older Windows clients and office-specific settings',()=>{
+  const nat='national-general', legacy='https://portal.firstconnectinsurance.com/signin';
+  const base=workspaceCarriers().find(c=>c.id===nat);
+  assert.equal(base.url,'https://natgenagency.com/');
+  assert.equal(credentialIntent('my First Connect login',workspaceCarriers()).carrierId||'', '');
+  assert.equal(credentialIntent('my Bristol West login',workspaceCarriers()).carrierId,'farmers');
+  assert.equal(carrierNamed('National General insurance').id,nat);
+  const manual=workspaceCarriers([{id:nat,name:'National General',url:'https://agency.example.org/ng',custom:false},
+    {id:'hagerty',name:'Hagerty',url:'https://www.hagertyagent.com/',custom:false},
+    {id:'bristol-west',name:'Bristol West',url:'https://www.bwproducers.com/',custom:false}]);
+  assert.equal(manual.find(c=>c.id===nat).url,'https://agency.example.org/ng');
+  assert.ok(manual.some(c=>c.id==='hagerty')&&manual.some(c=>c.id==='bristol-west'));
+  assert.equal(resolveCarrier(nat,{url:legacy}).url,base.url);
+  assert.equal(resolveCarrier(nat,{url:legacy,configured:true}).url,legacy);
+  assert.match(planCoveChanges(profile(),[change({kind:'carrier',carrierAction:'set-url',carrierId:nat,url:legacy})]).errors[0],/opens directly/);
+  assert.equal(nativeCarrierId('mercury'), 'mercury');
+  assert.equal(nativeCarrierId(nat,true),nat);
+  const older=resolveCarrier(nativeCarrierId(nat),base);
+  assert.equal(older.url,base.url);
+  assert.equal(signInKey('office',older),signInKey('office',resolveCarrier(nat)));
 });

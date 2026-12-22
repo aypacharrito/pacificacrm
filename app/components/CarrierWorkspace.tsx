@@ -1,7 +1,7 @@
 'use client';
 
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {carrierPortals as builtInCarriers, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
+import {nativeCarrierId,carrierPortals as builtInCarriers, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import Icon from './Icon';
 import {avoidBox} from '../lib/native-view-bounds';
 import AutoQuoteWorksheet from './AutoQuoteWorksheet';
@@ -23,7 +23,8 @@ type QuoteAction = 'auto'|'learn'|'fill';
 type TabAction = 'back'|'reload'|'forget'|'close'|'remove-login'|'allow-site'|'deny-site';
 type Box = {x:number; y:number; width:number; height:number};
 type Bridge = {
-  select:(id:string, member:string, portal?:{url:string; name:string})=>Promise<TabState>;
+  directNatGen?:boolean;
+  select:(id:string, member:string, portal?:{url:string; name:string; configured?:boolean})=>Promise<TabState>;
   signIn?:unknown;
   warm?:(items:{id:string; portal:{url:string; name:string}}[], member:string)=>Promise<string[]>;
   bounds:(id:string, value:{visible:boolean; bounds?:Box; dark?:boolean})=>Promise<void>;
@@ -51,6 +52,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   const bridge = desktop();
   const [tabs,setTabs] = useState<string[]>([]);
   const [active,setActive] = useState('');
+  const selectedId=nativeCarrierId(active,bridge?.directNatGen);
   const [previousLine,setPreviousLine]=useState(line);
   if(previousLine!==line){setPreviousLine(line);setActive('');}
   const [nativeState,setNativeState] = useState<TabState|null>(null);
@@ -83,7 +85,7 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
   useEffect(()=>{
     // Runs while the Quoter is mounted but hidden too (the workspace mounts it in the background at launch).
     if(!bridge?.warm||!scope)return;
-    void bridge.warm(carrierPortals.map(item=>({id:item.id,portal:{url:item.url,name:item.name}})),scope).catch(()=>{});
+    void bridge.warm(carrierPortals.filter(item=>!item.manualOpen).map(item=>({id:nativeCarrierId(item.id,bridge.directNatGen),portal:{url:item.url,name:item.name,configured:item.changed}})),scope).catch(()=>{});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[bridge,scope,warmKey]);
   useEffect(()=>{
@@ -104,11 +106,11 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
         const cove=document.querySelector<HTMLElement>('#pacifica-assistant[data-floating="true"]:not([hidden])');
         const coveBox=cove?.getBoundingClientRect();
         const shown=box ? avoidBox({x:box.x,y:top,width:box.width,height:Math.max(0,bottom-top)},coveBox&&coveBox.width?{x:coveBox.x-8,y:coveBox.y-8,width:coveBox.width+16,height:coveBox.height+16}:null) : undefined;
-        void bridge.bounds(active,{visible:Boolean(shown&&!overlapped&&!document.hidden&&shown.width>20&&shown.height>20),bounds:shown,dark}).catch(()=>{});
+        void bridge.bounds(selectedId,{visible:Boolean(shown&&!overlapped&&!document.hidden&&shown.width>20&&shown.height>20),bounds:shown,dark}).catch(()=>{});
       });
     };
     // Older Windows apps ignore the address and open the built-in one (see the notice below).
-    void bridge.select(active,scope,{url:carrier.url,name:carrier.name}).then(state=>{if(!cancelled){ready=true;setNativeState(state);sync();}})
+    void bridge.select(selectedId,scope,{url:carrier.url,name:carrier.name,configured:carrier.changed}).then(state=>{if(!cancelled){ready=true;setNativeState(state);sync();}})
       .catch(()=>{if(!cancelled)setError('The carrier tab could not open. Continue in your browser.');});
     const size=new ResizeObserver(sync);
     if(frame.current)size.observe(frame.current);
@@ -121,29 +123,29 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     document.addEventListener('visibilitychange',sync);
     return ()=>{cancelled=true;cancelAnimationFrame(timer);size.disconnect();overlays.disconnect();
       window.removeEventListener('resize',sync);window.removeEventListener('scroll',sync,true);document.removeEventListener('visibilitychange',sync);
-      void bridge.bounds(active,{visible:false}).catch(()=>{});};
-  },[active,bridge,scope,visible,carrier,dark]);
+      void bridge.bounds(selectedId,{visible:false}).catch(()=>{});};
+  },[active,selectedId,bridge,scope,visible,carrier,dark]);
   const outdated=Boolean(bridge&&!bridge.signIn&&(carrier?.changed||carrier?.custom));
   const owned=useRef(tabs);
   useEffect(()=>{owned.current=tabs;},[tabs]);
-  useEffect(()=>()=>{for(const id of owned.current)void bridge?.action(id,'close').catch(()=>{});},[bridge]);
+  useEffect(()=>()=>{for(const id of owned.current)void bridge?.action(nativeCarrierId(id,bridge.directNatGen),'close').catch(()=>{});},[bridge]);
   function closeTab(id:string,forget=false) {
     const next=tabs.filter(value=>value!==id);
     setTabs(next);
     if(active===id)setActive(next.at(-1)||'');
-    void bridge?.action(id,forget?'forget':'close').catch(()=>setError('Could not finish closing the carrier session.'));
+    void bridge?.action(nativeCarrierId(id,bridge.directNatGen),forget?'forget':'close').catch(()=>setError('Could not finish closing the carrier session.'));
   }
-  const state=nativeState?.id===active ? nativeState : null;
+  const state=nativeState?.id===selectedId ? nativeState : null;
   function loginAction(name:TabAction) {
-    void bridge?.action(active,name).then(setNativeState).catch(()=>setError('Could not update the saved sign-in.'));
+    void bridge?.action(selectedId,name).then(setNativeState).catch(()=>setError('Could not update the saved sign-in.'));
   }
   // No Cove buttons (2026-12-13): the carrier tab is told which client's quote is open and Cove learns, fills the boxes
   // it knows and maps each page by itself. The details go to the desktop app's memory only (see quote-lessons.mjs).
   useEffect(()=>{
     if(!bridge?.quote||!active)return;
-    const timer=setTimeout(()=>{void bridge.quote?.(active,'auto',{client:draft.current}).then(next=>{if(next)setNativeState(next);}).catch(()=>{/* older Windows app: no background Cove */});},400);
+    const timer=setTimeout(()=>{void bridge.quote?.(selectedId,'auto',{client:draft.current}).then(next=>{if(next)setNativeState(next);}).catch(()=>{/* older Windows app: no background Cove */});},400);
     return ()=>clearTimeout(timer);
-  },[bridge,active,draftKey]);
+  },[bridge,active,selectedId,draftKey]);
   const cove=state?.quote;
   // Cove's quote run: once the carrier's page has loaded, fill and continue (safe Next/Continue/Get quote only, see
   // quote-lessons.mjs), then tell Cove's chat what the portal showed or where it stopped.
@@ -162,11 +164,11 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     const timer=setTimeout(()=>{
       if(!bridge?.quote){report({ok:false,premiums:[],message:'Update Pacifica for Windows to let Cove fill carrier quotes.'});return;}
       setRun(current=>current&&{...current,started:true});
-      void bridge.quote?.(active,'fill',{client:run.fields,auto:true,fresh:true}).then(next=>{if(next)setNativeState(next);})
+      void bridge.quote?.(selectedId,'fill',{client:run.fields,auto:true,fresh:true}).then(next=>{if(next)setNativeState(next);})
         .catch(e=>report({ok:false,premiums:[],message:e instanceof Error?e.message:'Cove could not start the quote.'}));
     },2500);
     return ()=>clearTimeout(timer);
-  },[ready,run,bridge,active,report]);
+  },[ready,run,bridge,selectedId,report]);
   const latest=useRef(cove);
   useEffect(()=>{latest.current=cove;},[cove]);
   useEffect(()=>{
@@ -186,9 +188,9 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     void fetch('/api/ai/quote-fields',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({carrier:active,fields:boxes})})
       .then(r=>r.json()).then((result:{answers?:unknown[]})=>{
         // A run waits for this answer before it presses Next, so an empty answer is passed on too.
-        if(Array.isArray(result.answers)&&(result.answers.length||cove?.mode==='fill'))return bridge.quote?.(active,'learn',{client:draft.current,mappings:result.answers}).then(next=>{if(next)setNativeState(next);});
-      }).catch(()=>{if(cove?.mode==='fill')void bridge.quote?.(active,'learn',{client:draft.current,mappings:[]}).then(next=>{if(next)setNativeState(next);}).catch(()=>{});});
-  },[cove,active,bridge]);
+        if(Array.isArray(result.answers)&&(result.answers.length||cove?.mode==='fill'))return bridge.quote?.(selectedId,'learn',{client:draft.current,mappings:result.answers}).then(next=>{if(next)setNativeState(next);});
+      }).catch(()=>{if(cove?.mode==='fill')void bridge.quote?.(selectedId,'learn',{client:draft.current,mappings:[]}).then(next=>{if(next)setNativeState(next);}).catch(()=>{});});
+  },[cove,active,selectedId,bridge]);
   // Only what the owner should look at: boxes Cove just filled, or the premium the portal shows.
   const coveNote=cove?.mode==='auto'||cove?.mode==='fill' ? (cove.premiums.length ? `${carrier?.name} shows $${cove.premiums[0].amount.toLocaleString()} · ${cove.premiums[0].label}` : cove.message) : '';
   return <section className={styles.workspace} aria-label="Quoter" data-portal={bridge&&carrier?'open':undefined}>
@@ -204,12 +206,12 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
       {bridge ? <>
         {/* One slim bar (Dec 14): the carrier's site starts right under it and takes the rest of the window. */}
         <div className={styles.tools}>
-          <button type="button" disabled={!state?.back} onClick={()=>void bridge.action(active,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
-          <button type="button" onClick={()=>void bridge.action(active,'reload').catch(()=>setError('Reload is unavailable.'))}>Reload</button>
+          <button type="button" disabled={!state?.back} onClick={()=>void bridge.action(selectedId,'back').catch(()=>setError('Back is unavailable.'))}>Back</button>
+          <button type="button" onClick={()=>void bridge.action(selectedId,'reload').catch(()=>setError('Reload is unavailable.'))}>Reload</button>
           <span className={styles.where}><h2>{carrier.name}{state?.hop&&state.hop!==carrier.name?<small> · {state.hop}</small>:null}</h2><span>{state?.host||new URL(carrier.url).hostname}</span></span>
           {coveNote&&<span className={styles.coveNote} role="status">{coveNote}</span>}
           <span className={styles.signIn}>
-            {state?.saved&&<><span className={styles.saved}>Signed in as {state.saved}</span>
+            {state?.saved&&<><span className={styles.saved}>Saved login · {state.saved}</span>
               <button type="button" className={styles.quiet} onClick={()=>loginAction('remove-login')}>Remove saved password</button></>}
             <button type="button" className={styles.quiet} onClick={()=>closeTab(active,true)}>Forget sign-in</button>
             <a href={carrier.url} target="_blank" rel="noopener noreferrer">Open in browser ↗</a>

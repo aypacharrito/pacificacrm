@@ -1,6 +1,6 @@
 import {COVE_INSTRUCTIONS_MAX, type WorkspaceProfile, type CommunicationTemplate, type AutomationSequence} from './workspace-profile';
 import {planLayoutChange,sidebarContext,type LayoutAction} from './workspace-layout';
-import {carrierNamed, carrierPortals, cleanCarrierOverrides, cleanPortalUrl, customCarrierId, onDomains, siteOf, workspaceCarriers, type CarrierPortal} from './carrier-portals';
+import {carrierNamed, carrierPortals, isObsoleteNatGen, cleanCarrierOverrides, cleanPortalUrl, customCarrierId, onDomains, siteOf, workspaceCarriers, type CarrierPortal} from './carrier-portals';
 
 /* Cove's settings tools. Cove only *proposes* these changes; the owner presses Save in Cove before anything
  * changes, and the change is made through the normal workspace save. Secrets are never part of a change:
@@ -117,6 +117,7 @@ export function planCoveChange(profile:WorkspaceProfile, change:CoveChange, now 
       }
       const carrier = find();
       if (!carrier) throw Error('Choose a carrier that is in your Quoter.');
+      if (isObsoleteNatGen(carrier.id,url)) throw Error('National General opens directly at natgenagency.com. Add First Connect separately if you need it.');
       const base = carrierPortals.find(item => item.id === carrier.id);
       const rest = overrides.filter(item => item.id !== carrier.id);
       const next = base && url === base.url ? rest : [...rest, {id:carrier.id, name:carrier.name, url, custom:Boolean(carrier.custom)}];
@@ -128,11 +129,12 @@ export function planCoveChange(profile:WorkspaceProfile, change:CoveChange, now 
     if (!carrier) throw Error('Choose a carrier that is in your Quoter.');
     if (change.carrierAction === 'reset') {
       if (carrier.custom) throw Error(`${carrier.name} was added by you; remove it or give it a new address instead.`);
+      if (!carrierPortals.some(item=>item.id===carrier.id)) return {patch:{carrierPortals:overrides.filter(item=>item.id!==carrier.id)},summary:'Restore the default Quoter list for '+carrier.name,warning:''};
       if (!carrier.changed) throw Error(`${carrier.name} already uses Pacifica’s default address.`);
       return {patch:{carrierPortals:overrides.filter(item => item.id !== carrier.id)}, summary:`${carrier.name} website back to ${new URL(carrierPortals.find(item => item.id === carrier.id)!.url).hostname}`, warning:''};
     }
     if (change.carrierAction === 'remove') {
-      if (!carrier.custom) throw Error(`${carrier.name} is built in. Its address can be changed or reset, not removed.`);
+      if (!carrier.custom && carrierPortals.some(item=>item.id===carrier.id)) throw Error(`${carrier.name} is built in. Its address can be changed or reset, not removed.`);
       return {patch:{carrierPortals:overrides.filter(item => item.id !== carrier.id)}, summary:`Remove ${carrier.name} from the Quoter`, warning:'Its saved sign-in stays on this computer until you remove it.'};
     }
     throw Error('Choose a carrier change.');
