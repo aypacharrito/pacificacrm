@@ -90,3 +90,10 @@
 .page .launch summary{cursor:pointer;font-weight:600}
 .page .launch ol{padding-inline-start:20px;margin:10px 0;color:var(--a-label-2)}
 .page .launch li+li{margin-top:6px}
+.batchPager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.page .batchPager label{display:flex;align-items:center;gap:6px}
+.page .batchRow{background:var(--a-fill);padding:12px 14px;border-radius:var(--a-radius,12px);cursor:pointer}
+.page .batchRow:has(input:checked){background:var(--a-select);box-shadow:inset 3px 0 var(--a-blue)}
+.batchRow small{display:block;margin:3px 0 0!important}
+.batchReview .take{padding:14px;border-radius:var(--a-radius,12px);background:var(--a-fill)}
+.batchReview nav{display:flex;flex-wrap:wrap;gap:4px}

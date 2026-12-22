@@ -5,6 +5,19 @@ import {createRoot} from 'react-dom/client';
 import {scenesFor,messageLimit} from '../../app/lib/vyra-video.ts';
 import FacebookDesk from '../../app/components/FacebookDesk.tsx';
 import Vyra from '../../app/components/InstagramWorkspace.tsx';
+import {insuranceBanks,variants,readPlan} from '../../app/lib/vyra-batch.ts';
+test('unique controlled trials preserve selections and reject unsafe plan sizes',()=>{
+ const {rows,counts}=variants(insuranceBanks);
+ assert.deepEqual(counts,[10,10,10]);
+ assert.equal(new Set(rows.map(r=>r.lines.join('\n'))).size,1000);
+ assert.equal(new Set(rows.map(r=>r.id)).size,1000);
+ assert.equal(new Set(rows.slice(0,10).map(r=>r.lines.slice(1).join('\n'))).size,1);
+ assert.equal(variants(['A?\na!\n  A  ','B','C']).rows.length,1);
+ assert.match(variants([insuranceBanks[0]+'\nNew hook',...insuranceBanks.slice(1)]).issue,/1,000/);
+ const data={format:'vyra-trials-v1',banks:insuranceBanks,selected:['unknown',rows[12].id,rows[12].id],identity:'Demo'};
+ assert.deepEqual(readPlan(JSON.stringify(data)).selected,[rows[12].id]);
+ assert.throws(()=>readPlan(JSON.stringify({...data,banks:['x'.repeat(57),'B','C']})));
+});
 
 test('three ad lines stay intact even with multiple sentences in a scene',()=>{
  const lines=['Stuck on a question in an auto quote?','Tell us which part is unclear. Keep personal details out of comments.','Call our independent agency for help with your quote.'];
@@ -47,6 +60,15 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
  try{
   await mount('member-1',true);
   await type(editor(),'Keep this caption');
+  await click('Make trial variations');
+  assert.match(host.textContent,/1,000 variations/);
+  const choice=host.querySelector('input[type=checkbox]:not([disabled])');
+  await act(async()=>choice.click());
+  assert.match(host.textContent,/Render selected \(1\)/);
+  await click('Next');
+  assert.match(host.textContent,/H1-D2-C1/);
+  await click('Reels');
+  assert.equal(writes.length,0);
   await click('Open Instagram');
   assert.equal(host.querySelector('nav [aria-pressed=true]').textContent,'Instagram');
   await click('Reels');await click('Instagram');
@@ -87,6 +109,38 @@ test('Vyra keeps the desktop site, draft and editor together and never sends an 
   window.HTMLCanvasElement.prototype.getContext=savedCanvas;
   globalThis.fetch=old;delete window.pacificaDesktop;Object.assign(globalThis,globals);
  }
+});
+
+test('batch publication requires approval, available quota and a confirmed result for every item',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const original=globalThis.fetch,confirm=window.confirm;
+ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ let allow=false,total=1,posted=0;
+ const rows=['a','b','c'].map(id=>({id,account:'12',state:'ready',caption:'Test '+id,hash:id.repeat(64),size:100,created:0}));
+ window.confirm=message=>{assert.match(message,/Test a/);assert.match(message,/Test c/);return allow};
+ globalThis.fetch=async(url,init={})=>{
+  const state={items:rows,storage:true,account:{id:'12',username:'sample',expires:Date.now()+50000}};
+  if(url.endsWith('?quota=1'))return Response.json({...state,quota:{used:0,total}});
+  if(init.method==='POST'){
+   const body=JSON.parse(init.body);
+   assert.equal(body.action,'publish');assert.equal(body.approval,rows[posted].hash);
+   posted++;
+   if(posted===2)throw Error('Unconfirmed');
+   rows[0].state='published';
+  }
+  return Response.json(state);
+ };
+ try{
+  await act(async()=>root.render(React.createElement(Vyra,{scope:'member',owner:false,brief:''})));
+  await act(async()=>new Promise(resolve=>setTimeout(resolve,20)));
+  const checks=[...host.querySelectorAll('input[type=checkbox]')].filter(c=>c.parentElement.textContent.includes('Include this'));
+  assert.equal(checks.length,3);
+  for(const c of checks)await act(async()=>c.click());
+  const submit=()=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.startsWith('Review and publish selected')).click());
+  await submit();assert.equal(posted,0);
+  allow=true;await submit();assert.equal(posted,0);assert.match(host.textContent,/remaining API quota/);
+  total=10;await submit();assert.equal(posted,2);assert.match(host.textContent,/1 confirmed. Group stopped/);
+ }finally{await act(async()=>root.unmount());globalThis.fetch=original;window.confirm=confirm}
 });
 
 test('Facebook reviews a temporary MP4 without uploading it or changing saved text',async()=>{
