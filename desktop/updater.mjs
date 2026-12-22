@@ -5,6 +5,9 @@ export function createDesktopUpdater({updater,supported,onState,isBusy,current='
  let state={phase:supported?'idle':'unavailable',version:'',percent:0,message:'',current,checkedAt:0},lastCheck=0;
  const publish=patch=>{state={...state,...patch};onState(state)};
  if(supported){
+  // A Windows launcher can exit while Pacifica stays in the tray. Writing to its
+  // closed console can raise EPIPE asynchronously. Keep reporting through events.
+  updater.logger=null;
   updater.autoDownload=true;updater.autoInstallOnAppQuit=true;updater.allowPrerelease=false;
   updater.on('checking-for-update',()=>publish({phase:'checking',message:''}));
   updater.on('update-available',info=>publish({phase:'downloading',version:info.version,percent:0,checkedAt:Date.now()}));
