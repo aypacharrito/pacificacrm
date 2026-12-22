@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createSignInVault, cleanLogin} from '../desktop/carrier-sign-ins.mjs';
+import {createHash} from 'node:crypto';
 import {createCarrierTabs} from '../desktop/carrier-tabs.mjs';
 
 // Reversible stand-in for safeStorage, so the test can prove nothing is stored in plain text.
@@ -194,14 +195,14 @@ test('carriers with a saved sign-in open hidden in the background, only for the 
   void tabs.action('mercury', 'close');
   void tabs.action('farmers', 'close');
   const before = views.length;
-  assert.deepEqual(tabs.warm([{id:'mercury'}, {id:'farmers'}, {id:'hagerty'}, {id:'nope'}, null], 'agency/member-a'), ['mercury', 'farmers']);
-  assert.equal(views.length, before + 2);
+  assert.deepEqual(tabs.warm([{id:'mercury'}, {id:'farmers'}, {id:'hagerty'}, {id:'nope'}, null], 'agency/member-a'), ['mercury']);
+  assert.equal(views.length, before + 1);
   assert.equal(tabs.state().id, '', 'warming never switches the shown tab');
   assert.deepEqual(tabs.warm([{id:'mercury'}], 'agency/member-b'), [], 'never another member');
   assert.deepEqual(tabs.warm('x', 'agency/member-a'), []);
   // Selecting a warmed carrier reuses its page.
   tabs.select('mercury', 'agency/member-a');
-  assert.equal(views.length, before + 2);
+  assert.equal(views.length, before + 1);
   assert.ok(vault);
 });
 
@@ -213,7 +214,7 @@ test('the next launch opens remembered carriers before the workspace loads; unus
   first.tabs.login(from(first.views[0]), {type:'submit', username:'a', password:'one'});
   first.tabs.warm([{id:'mercury', portal:{url:'https://www.mercuryfirst.com/', name:'Mercury'}}, {id:'farmers'}], 'agency/member-a');
   assert.equal(stored.scope, 'agency/member-a');
-  assert.deepEqual(stored.items.map(item => item.id), ['mercury', 'farmers']);
+  assert.deepEqual(stored.items.map(item => item.id), ['mercury']);
   assert.equal(JSON.stringify(stored).includes('one'), false, 'no sign-ins in the remembered list');
   // Another computer (empty vault) opens nothing; this one opens Mercury, the carrier with a saved sign-in.
   assert.deepEqual(harness({memory}).tabs.warmSaved(), []);
@@ -238,4 +239,31 @@ test('the carrier page is read for a locked account', () => {
   for (const text of ['Your account has been blocked after multiple consecutive login attempts', 'This account is temporarily locked.', 'Too many failed login attempts', 'User ID has been suspended'])
     assert.equal(locked.test(text), true, text);
   for (const text of ['Is your account locked?', 'Sign in to your account', 'Your policy was cancelled', 'Unlock my account']) assert.equal(locked.test(text), false, text);
+});
+
+test('startup repairs old routes, leaves Alta for an explicit click and never reuses a gateway password',()=>{
+  const scope='agency/member-a', nat='national-general';
+  let stored={scope,items:[{id:nat,portal:{url:'https://portal.firstconnectinsurance.com/signin'}},
+    {id:'bristol-west'},{id:'farmers'},{id:'hagerty'},{id:'mercury'}]};
+  const {views,tabs,vault}=harness({memory:{load:()=>stored,save:x=>{stored=x;}}});
+  const oldKey=id=>createHash('sha256').update(JSON.stringify([scope,id])).digest('hex');
+  for(const id of stored.items.map(i=>i.id))vault.set(oldKey(id),{username:'old',password:'fixture'});
+  assert.deepEqual(tabs.warmSaved(),['mercury']);
+  assert.deepEqual(stored.items.map(i=>i.id),[nat,'mercury']);
+  assert.equal(stored.items[0].portal.url,'https://natgenagency.com/');
+  assert.equal(views[0].url,'https://www.mercuryfirst.com/');
+  tabs.select(nat,scope);
+  assert.equal(views[1].url,'https://natgenagency.com/');
+  views[1].webContents.sent.length=0;
+  tabs.login(from(views[1]),{type:'form',user:true,password:false});
+  assert.deepEqual(views[1].webContents.sent,[]);
+  tabs.login(from(views[1]),{type:'submit',username:'agent',password:'direct-fixture'});
+  assert.equal(tabs.savedSignIn(nat,scope).saved,'agent');
+  assert.equal(vault.get(oldKey(nat)).username,'old');
+  assert.deepEqual(tabs.warmSaved(),[nat,'mercury']);
+  views[1].url='https://portal.firstconnectinsurance.com/signin';
+  views[1].webContents.sent.length=0;
+  tabs.login(from(views[1]),{type:'form',user:true,password:true});
+  assert.deepEqual(views[1].webContents.sent,[]);
+  assert.equal(tabs.state().id,nat);
 });

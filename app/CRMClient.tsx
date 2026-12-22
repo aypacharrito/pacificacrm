@@ -505,7 +505,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         if(canceled)return;
         setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);profileBaseRef.current=localProfile;
         const query=new URLSearchParams(window.location.search);
-        if(query.has("instagram")){setView("vyra");setToast(query.get("instagram")==="connected"?"Instagram connected":"Instagram connection was not completed")}else if(query.has("plugins")||query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
+        if(query.has("tiktok")){setVyraBrief("TikTok");setView("vyra");setToast(query.get("tiktok")==="connected"?"TikTok connected":"TikTok connection was not completed")}else if(query.has("instagram")){setView("vyra");setToast(query.get("instagram")==="connected"?"Instagram connected":"Instagram connection was not completed")}else if(query.has("plugins")||query.has("connections")||query.has("connect")||query.has("gmail")&&isOwner){
           setConnectedCallback(query.get("connections")|| (query.has("connect")?"manage":query.has("gmail")&&isOwner?"gmail":query.get("plugins")||""));setSettingsSection("plugins");setView("settings");
         }else if(query.has("finance")&&isOwner&&(isPlatformOwner&&memberId===workspaceId||localProfile.industry==="automotive")){
           setView(isPlatformOwner&&memberId===workspaceId?"finance":"credit");
@@ -580,7 +580,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
     const app=id?sidebar.find(tab=>tab.id===id)?.app:null;
     if(app){setWallpaperOpen(false);setGrowthLeadId(null);setSelectedLead(null);setAppTab(app);setView("app");return true}
     if(id==="settings"){if(isOwner)openView("settings");else if(clerkEnabled)openConnectedSettings();else return false;return true}
-    if(id==="vyra")setVyraBrief(/\bmarketing studio\b/i.test(request)?"Marketing Studio":"");
+    if(id==="vyra")setVyraBrief(/\bmarketing studio\b/i.test(request)?"Marketing Studio":/\btik ?tok\b/i.test(request)?"TikTok":"");
     if(id){openView(id as View);return true}
     const site=openableSite(target);
     if(!site)return false;
@@ -1678,7 +1678,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
 
       {view==="fathom"&&archonOwner&&<div className="page-view"><Fathom/></div>}
-      {view==="vyra"&&enabledTools.vyra&&<div className="page-view"><Vyra scope={JSON.stringify([workspaceId,memberId])} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief}/></div>}
+      {view==="vyra"&&enabledTools.vyra&&<div className="page-view"><Vyra scope={JSON.stringify([workspaceId,memberId])} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief} onOpenSite={openTab}/></div>}
       {(view==="trading"&&enabledTools.trading||view==="arbitrage"&&enabledTools.arbitrage)&&<div className="page-view"><MemberStudio key={view} area={view} brief="" privateStudio={archonOwner?privateStudio:undefined}/></div>}
       {!isOwner&&view==="settings"&&<div className="page-view settings-page"><section className="settings-section"><h1>Settings</h1><PluginDirectory key={JSON.stringify([workspaceId,memberId,connectedCallback])} callback={connectedCallback}/></section></div>}
       {isOwner&&view==="settings"&&<div className="page-view settings-page">

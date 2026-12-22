@@ -1,9 +1,13 @@
 import directory from '../../desktop/carrier-portals.json';
 
-export const carrierPortals = directory;
+// Owners can keep an explicitly configured producer portal without adding it to every office.
+export const carrierPortals = directory.filter(item=>!item.optional);
+export const isObsoleteNatGen = (id:string,url:string) =>
+  id==='national-general' && onDomains(['firstconnectinsurance.com'],url);
 type BuiltInPortal = (typeof carrierPortals)[number];
 export type CarrierPortal = {id:string; name:string; service:string; url:string; domains:string[]; aliases:string[];
   /** Added by the owner (not one of Pacifica's built-in carriers). */ custom?:boolean;
+  manualOpen?:boolean;
   /** The owner changed this carrier's website address. */ changed?:boolean};
 
 /** Which side of the top switch a built-in carrier belongs to. Carriers the owner adds show on both. */
@@ -23,7 +27,7 @@ export function carriersForLine<T extends Pick<CarrierPortal,'id'|'custom'>>(car
 export type CarrierOverride = {id:string; name:string; url:string; custom:boolean};
 
 const MAX_CUSTOM = 30;
-const builtIn = (id:string):BuiltInPortal|undefined => carrierPortals.find(item => item.id === id);
+const builtIn = (id:string):BuiltInPortal|undefined => directory.find(item => item.id === id);
 
 /** A carrier website address Pacifica will open: https, a real host name, no sign-in details or port in it. */
 export function cleanPortalUrl(value:unknown):string {
@@ -75,7 +79,7 @@ export function cleanCarrierOverrides(value:unknown):CarrierOverride[] {
 /** The carriers this workspace sees in the Quoter: built-ins (with any new address) followed by the ones the owner added. */
 export function workspaceCarriers(overrides:CarrierOverride[] = []):CarrierPortal[] {
   const saved = cleanCarrierOverrides(overrides);
-  const list:CarrierPortal[] = carrierPortals.map(carrier => {
+  const list:CarrierPortal[] = directory.filter(c=>!c.optional || saved.some(item=>item.id===c.id)).map(carrier => {
     const change = saved.find(item => item.id === carrier.id);
     if (!change || change.url === carrier.url) return {...carrier, domains:[...carrier.domains], aliases:[...carrier.aliases]};
     const host = new URL(change.url).hostname;
@@ -109,4 +113,10 @@ export function carrierNamed(text:string, carriers:CarrierPortal[] = carrierPort
     if (words && lower.includes(' ' + words + ' ') && words.length > length) { best = carrier; length = words.length; }
   }
   return best;
+}
+
+// Older Windows builds share a vault entry for NatGen and its former gateway. Use those
+// builds' existing custom-site isolation until the native direct-login key is available.
+export function nativeCarrierId(id:string,direct?:boolean) {
+  return id==='national-general'&&!direct?'custom-pacifica-natgen-direct':id;
 }

@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {instagramOwner,instagramAccount} from '../../../lib/instagram-account';
+import {instagramOwner,instagramAccount,instagramReady} from '../../../lib/instagram-account';
 import {stageUpload,stageRead,stagingReady,verifyStage} from '../../../lib/instagram-stage';
 import {workspaceRedis} from '../../../lib/workspace-redis';
 import {seal,unseal} from '../../../lib/connected/store';
@@ -21,7 +21,7 @@ async function handle(request:Request){
   let raw=await workspaceRedis(['GET',key]);
   if(raw!==null&&typeof raw!=='string')throw Error();
   const rows=raw?unseal<Reel[]>(raw,key):[];
-  const view=()=>({account:account?{id:account.id,username:account.username,expires:account.expires}:null,storage:stagingReady(),items:account?rows.filter(r=>r.account===account.id):[]});
+  const view=()=>({ready:instagramReady(),account:account?{id:account.id,username:account.username,expires:account.expires}:null,storage:stagingReady(),items:account?rows.filter(r=>r.account===account.id):[]});
   if(request.method==='GET')return respond(view());
   const text=await request.text();
   if(text.length>20000)return respond({error:'Shorten the request.'},413);

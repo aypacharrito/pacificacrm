@@ -13,6 +13,18 @@ Ask Cove to open Vyra, prepare a Trial Reel, open Marketing Studio, open AI Trad
 5. Prepare a Trial Reel only for authorized media. This uploads the file and creates a manual-graduation trial container. Check processing. Publish requires an explicit click and confirmation for the account, caption and video fingerprint. Only do this for an approved post. No ordinary Reel fallback. Verify uncertain attempts in Instagram before creating a new draft. Cancel before publishing. Refresh Insights on demand. Missing observations are unavailable. No scheduled unattended posting. Native Instagram handles manual graduation.
 6. Marketing Studio saves campaign briefs and copy. Draft with Cove invokes the existing hosted provider. Use as Reel caption transfers the text without posting. Existing protected marketing tools are available to the configured owner when the Archon URL is configured. The owner's experiment history remains private.
 
+## TikTok in Vyra
+
+Vyra → TikTok sends a clip to the member's own TikTok drafts and lists their recent public videos with views, likes, comments and shares. The member adds the caption, picks the audience and posts in the TikTok app. Pacifica does not ask for direct posting: TikTok makes posts from unaudited apps private, and its content sharing guidelines refuse tools built only for the developer's own accounts.
+
+1. In TikTok for Developers create an app with Login Kit and Content Posting API. Request user.info.basic, video.upload and video.list. Register https://pacificacrm.com/api/tiktok/callback as a web redirect. A sandbox takes up to 10 accounts you own. Confirm there that drafts arrive before submitting for review.
+2. Save PACIFICA_TIKTOK_CLIENT_KEY and PACIFICA_TIKTOK_CLIENT_SECRET as secrets on the Worker. The connected encryption key and Redis are reused. Until both are present the page says setup is needed and hides Connect.
+3. The browser sends the MP4 in 10 MB pieces through Pacifica to TikTok's upload host. Nothing is stored, so R2 staging is not needed. TikTok allows 5 unposted drafts per 24 hours.
+
+Access tokens last a day and renew automatically for up to a year. Disconnect deletes Pacifica's copy and asks TikTok to revoke it. Redis namespaces: pacifica:tiktok:v1 and pacifica:tiktok:drafts:v1. Tests: tests/review/tiktok-account.test.mjs.
+
+Open Instagram and Open TikTok show the real sites inside the desktop app, where each person signs in once. Those need no developer app.
+
 ## Trading and Arbitrage
 
 Trading supports paper simulations, user-entered prices and fees, and a saved journal. No brokerage or live market-data connection. Arbitrage supports service leads, supplier evidence, cost and margin checks and saved snapshots. No outreach, orders or payments. Cove's optional reviews receive the submitted brief, without tools. Identical prompts in one member and area reuse a sealed result for up to 24 hours. Verify assumptions independently. Keep confidential customer details outside these briefs.

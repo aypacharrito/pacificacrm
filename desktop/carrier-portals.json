@@ -18,35 +18,43 @@
   {
     "id": "national-general",
     "name": "National General",
-    "service": "First Connect",
-    "url": "https://portal.firstconnectinsurance.com/signin",
+    "service": "NatGen Agency",
+    "url": "https://natgenagency.com/",
     "domains": [
-      "firstconnectinsurance.com",
       "natgenagency.com",
       "nationalgeneral.com"
     ],
     "aliases": [
       "national general",
       "natgen",
-      "first connect"
+      "nat gen",
+      "national general insurance",
+      "natgen agency"
     ]
   },
   {
     "id": "farmers",
-    "name": "Farmers",
-    "service": "Agency Dashboard",
+    "name": "Alta",
+    "service": "Farmers + Bristol West",
     "url": "https://eagent.farmersinsurance.com/",
     "domains": [
       "farmersinsurance.com",
       "farmers.com"
     ],
     "aliases": [
+      "alta",
+      "alta experience",
       "farmers",
       "farmers insurance",
-      "alta",
       "farmers alta",
-      "apex"
-    ]
+      "apex",
+      "bristol west",
+      "bristolwest",
+      "bristol west insurance",
+      "coast national",
+      "farmers and bristol west"
+    ],
+    "manualOpen": true
   },
   {
     "id": "bristol-west",
@@ -61,7 +69,8 @@
     "aliases": [
       "bristol west",
       "coast national"
-    ]
+    ],
+    "optional": true
   },
   {
     "id": "hagerty",
@@ -74,7 +83,8 @@
     ],
     "aliases": [
       "hagerty"
-    ]
+    ],
+    "optional": true
   },
   {
     "id": "ethos",

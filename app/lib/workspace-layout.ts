@@ -152,7 +152,7 @@ export function findTab(target:unknown, tabs:SidebarTab[]):string|null {
 /** "Open Reports", "go to my Instagram", "show me the calendar tab": opened right away, without asking the AI. */
 export function openTabIntent(request:string, tabs:SidebarTab[]):string|null {
   const value = words(request).replace(/^(?:hey |ok )?cove /, '').replace(/ (?:please|for me|now|real quick)$/, '');
-  if(/^(?:(?:please|can you|could you) )*(?:post|publish|prepare|create|make|edit|upload) (?:a |my |this )?trial (?:reels?|rules?)$/.test(value))return 'vyra';
+  if(/^(?:(?:please|can you|could you) )*(?:post|publish|prepare|create|make|edit|upload|send) (?:a |my |this )?(?:trial (?:reels?|rules?)|tik ?tok(?: (?:video|draft|clip))?|(?:video|clip) (?:to|on) (?:my )?tik ?tok)$/.test(value))return 'vyra';
   const match = /^(?:please )?(?:open(?: up)?|go to|show(?: me)?|switch to|take me to|bring up|pull up|abre|ve a|muestrame)(?: up)? (.+)$/.exec(value);
   if (!match) return null;
   const tab = findTab(match[1], tabs);

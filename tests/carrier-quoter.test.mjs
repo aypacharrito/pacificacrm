@@ -55,7 +55,15 @@ test('the Quoter shows Life carriers under Life and the rest under Home & Auto; 
   const ids = line => carriersForLine(list, line).map(item => item.id);
   assert.deepEqual(ids('life'), ['ethos', 'custom-acme']);
   assert.ok(!ids('home-auto').includes('ethos'));
-  for (const id of ['mercury', 'national-general', 'farmers', 'bristol-west', 'hagerty', 'custom-acme']) assert.ok(ids('home-auto').includes(id), id);
+  for (const id of ['mercury', 'national-general', 'farmers', 'custom-acme']) assert.ok(ids('home-auto').includes(id), id);
   assert.equal(carriersForLine(list).length, list.length, 'no line: every carrier');
   assert.equal(carriersForLine(carrierPortals, 'life').length + carriersForLine(carrierPortals, 'home-auto').length, carrierPortals.length);
+});
+
+test('three default auto portals, with one Alta tab for either company and no duplicate agent routes',()=>{
+  assert.deepEqual(carriersForLine(workspaceCarriers(),'home-auto').map(c=>c.name),['Mercury','National General','Alta']);
+  for(const name of ['Alta','Farmers','Bristol West','BristolWest','Farmers and Bristol West'])assert.equal(quoterIntent('open '+name),'farmers');
+  for(const name of ['Hagerty','First Connect'])assert.equal(quoterIntent('open '+name),null);
+  assert.equal(quoterIntent('open National General'),'national-general');
+  assert.equal(carrierDestination(carrierPortals.find(c=>c.id==='national-general'),'https://portal.firstconnectinsurance.com/signin'),false);
 });
