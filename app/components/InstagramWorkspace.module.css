@@ -112,3 +112,7 @@
 .batchRow small{display:block;margin:3px 0 0!important}
 .batchReview .take{padding:14px;border-radius:var(--a-radius,12px);background:var(--a-fill)}
 .batchReview nav{display:flex;flex-wrap:wrap;gap:4px}
+
+.page header.back{justify-content:flex-start}
+.page .back h1{font-size:20px!important;font-weight:650;margin:0;letter-spacing:-.025em;color:var(--a-label)}
+.page .back>button:last-child:not(:first-child){margin-left:auto}

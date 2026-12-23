@@ -113,6 +113,19 @@ window.fetch=async(input,init)=>{
    {id:'review-next',leadId:0,title:'Follow-up call',kind:'appointment',dueAt:time(2,9),durationMinutes:30,status:'open',amount:0,reminderState:'off',staffReminderMinutes:15}
   ]});
  }
+ // Vyra fixtures: ?instagram=none shows it before Instagram is connected.
+ if(url.pathname==='/api/instagram/reels'){
+  const linked=options.get('instagram')!=='none',reel=(id:string,state:string,caption:string,views?:number)=>({id,account:'1',state,caption,hash:id.repeat(64),size:9e6,created:Date.now()-864e5,metrics:views===undefined?undefined:{views,likes:Math.round(views/40)}});
+  return Response.json({ready:true,storage:true,account:linked?{id:'1',username:'sample.agency',expires:Date.now()+4e9}:null,quota:{used:1,total:50},items:linked?[
+   reel('a','ready','Renewal coming up? Compare the details.\nCheck the limits side by side.\nCall us to review your options.'),
+   reel('b','published','Two auto quotes, two different prices?\nCheck the deductibles.\nCall us to compare.',4210),
+   reel('c','published','Buying a car? Read both quotes first.\nHave the VIN ready.\nCall us for a quote.',1180)]:[]});
+ }
+ if(url.pathname==='/api/vyra/inbound')return Response.json({name:'Sample Insurance',license:'0000000',phone:'+18005550101',url:'https://example.test/contact',line:{route:'assigned',answered:11,missed:2}});
+ if(url.pathname==='/api/ai/studio'&&init?.method==='POST'&&JSON.parse(String(init.body)).action==='ask'){
+  await new Promise(done=>setTimeout(done,900));
+  return Response.json({answer:'Did your renewal jump this year?\nSame car, same driver, higher price?\nBefore you pay that renewal…\nRates change even when you don’t file a claim.\nCall us and we’ll compare it with you.'});
+ }
  if(url.pathname==='/api/calendar/external')return Response.json({events:[],errors:[]});
  if(url.pathname.includes('note-reminders')){
   const action=init?.body?JSON.parse(String(init.body)):{};

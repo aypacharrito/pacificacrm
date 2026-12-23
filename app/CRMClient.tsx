@@ -15,7 +15,7 @@ import {DialerLayout,DialerLayoutMenu,DialerPanel,DialerQueueLabel} from "./comp
 import ReleaseUpdateNotice from "./components/ReleaseUpdateNotice";
 import WorkspaceChromeMetrics from "./components/WorkspaceChromeMetrics";
 import MobileNavigation from "./components/MobileNavigation";
-import {dealerTabs,findTab,openableSite,openTabIntent,inboundAdIntent,planLayoutChange,followSwitches,sidebarRequest,sidebarTabs,type SidebarApp} from "./lib/workspace-layout";
+import {dealerTabs,findTab,openableSite,openTabIntent,inboundAdIntent,videoRequest,planLayoutChange,followSwitches,sidebarRequest,sidebarTabs,type SidebarApp} from "./lib/workspace-layout";
 import SettingsHeading from "./components/SettingsHeading";
 import SettingsUpdateCheck from "./components/SettingsUpdateCheck";
 import GmailTriagePanel from "./components/GmailTriagePanel";
@@ -585,6 +585,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [vyraBrief,setVyraBrief]=useState("");
   const [inboundRequest,setInboundRequest]=useState(0);
   const [vyraSite,requestVyraSite]=useState<{name:string}>();
+  const [vyraTopic,setVyraTopic]=useState<{text:string;id:number}>();
   const [vyraVisited,visitVyra]=useState(false);
   if(view==="vyra"&&!vyraVisited)visitVyra(true);
   function openTab(target:string,request=""):boolean{
@@ -602,6 +603,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
       requestVyraSite(undefined);
       setVyraBrief(inboundAdIntent(request)?"Inbound calls":/\bmarketing studio\b/i.test(request)?"Marketing Studio":/\btik ?tok\b/i.test(request)?"TikTok":/\bfacebook\b/i.test(request)?"Facebook":/\bgoogle ads\b/i.test(request)?"Google Ads":"");
       if(inboundAdIntent(request))setInboundRequest(n=>n+1);
+      const topic=inboundAdIntent(request)?null:videoRequest(request);
+      if(topic!==null)setVyraTopic(last=>({text:topic,id:(last?.id??0)+1}));
     }
     if(id){openView(id as View);return true}
     const site=openableSite(target);
@@ -1718,7 +1721,7 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
 
 
       {view==="fathom"&&archonOwner&&<div className="page-view"><Fathom/></div>}
-      {(view==="vyra"||vyraVisited)&&enabledTools.vyra&&<div className="page-view" style={{display:view==="vyra"?undefined:"none"}}><Vyra key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} requestedSite={vyraSite} workspaceId={workspaceId} active={view==="vyra"&&!assistantOpen} insurance={workspaceProfile.industry==="insurance"} owner={archonOwner} privateStudio={privateStudio} brief={vyraBrief==="Inbound calls"?vyraBrief+" "+inboundRequest:vyraBrief}/></div>}
+      {(view==="vyra"||vyraVisited)&&enabledTools.vyra&&<div className="page-view" style={{display:view==="vyra"?undefined:"none"}}><Vyra key={JSON.stringify([workspaceId,memberId])} scope={JSON.stringify([workspaceId,memberId])} requestedSite={vyraSite} workspaceId={workspaceId} active={view==="vyra"&&!assistantOpen} insurance={workspaceProfile.industry==="insurance"} owner={archonOwner} privateStudio={privateStudio} topic={vyraTopic} brief={vyraBrief==="Inbound calls"?vyraBrief+" "+inboundRequest:vyraBrief}/></div>}
       {(view==="trading"&&enabledTools.trading||view==="arbitrage"&&enabledTools.arbitrage)&&<div className="page-view"><MemberStudio key={view} area={view} brief="" privateStudio={archonOwner?privateStudio:undefined}/></div>}
       {!isOwner&&view==="settings"&&<div className="page-view settings-page"><section className="settings-section"><h1>Settings</h1><PluginDirectory key={JSON.stringify([workspaceId,memberId,connectedCallback])} callback={connectedCallback}/></section></div>}
       {isOwner&&view==="settings"&&<div className="page-view settings-page">

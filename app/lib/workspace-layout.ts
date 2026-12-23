@@ -158,9 +158,17 @@ export function inboundAdIntent(request:string) {
   return /^(?:(?:please|can you|could you|let s|i want to|we need to) )*(?:open|start|launch|run|prepare|draft|create|set up|get|show)(?: (?:my|the|an|a|our))? (?:inbound (?:call )?(?:calls?|ads?|campaigns?|advertising)|(?:facebook |google |instagram )?call ads?)(?: (?:for|on|with|using|at|up|going|now|please|in|and|to|focus|make|build|set|target|from|show)\b.*)?$/.test(normalized);
 }
 
+/** “Make a video about renewals”: the subject for Vyra to work on, '' when none was given, null for anything else. */
+export function videoRequest(request:string):string|null {
+  const value = request.trim().replace(/\s+/g, ' ').replace(/[.!?\s]+$/, '');
+  const match = /^(?:(?:hey|ok),? )?(?:cove[,!]? )?(?:(?:please|can you|could you|i want(?: you)? to|i need(?: you)? to|let[’']?s) )*(?:make|create|write|draft|generate|prepare|do|design)(?: me)?(?: (?:a|an|some|my|the|another|new|short|quick|few|three|3|trial|marketing|instagram|insta|ig|tik ?tok|facebook))* (?:videos?|reels?|trial batch(?:es)?|batch(?:es)? of (?:videos|reels|trials)|campaign briefs?)(?: (?:for|on|to) (?:my )?(?:instagram|insta|ig|tik ?tok|facebook))?(?:(?:,| -|:)? (?:about|on|for|that|where|saying|explaining|showing|with|to) (.+))?$/i.exec(value)
+    || /^(?:cove,? )?(?:por favor )?(?:haz(?:me)?|crea(?:me)?) (?:un|unos|otro) (?:videos?|reels?)(?: (?:sobre|de|para) (.+))?$/i.exec(value);
+  return match ? (match[1] || '').trim() : null;
+}
+
 /** Open a named tab directly, without asking the AI. */
 export function openTabIntent(request:string, tabs:SidebarTab[]):string|null {
-  if(inboundAdIntent(request)&&tabs.some(tab=>tab.id==='vyra'))return 'vyra';
+  if((inboundAdIntent(request)||videoRequest(request)!==null)&&tabs.some(tab=>tab.id==='vyra'))return 'vyra';
   const value = words(request).replace(/^(?:hey |ok )?cove /, '').replace(/ (?:please|for me|now|real quick)$/, '');
   if(/^(?:(?:please|can you|could you) )*(?:post|publish|prepare|create|make|edit|upload|send) (?:a |my |this )?(?:trial (?:reels?|rules?)|tik ?tok(?: (?:video|draft|clip))?|(?:video|clip) (?:to|on) (?:my )?tik ?tok)$/.test(value))return 'vyra';
   if(/^(?:please )?(?:open|connect|show|check) (?:my )?google ads(?: access)?$/.test(value)&&tabs.some(tab=>tab.id==='vyra'))return 'vyra';
