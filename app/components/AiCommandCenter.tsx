@@ -43,6 +43,9 @@ import CoveMeeting from "./CoveMeeting";
 import CoveCode from "./CoveCode";
 import CoveEmailDraft,{sendWords,type CoveEmailDraftValue} from "./CoveEmailDraft";
 import CoveFiles from "./CoveFiles";
+import CoveResearch,{linksBridge,useResearch,VideoActions} from "./CoveResearch";
+import {describeNote,learnRequest,RESEARCH_LIMITS} from "../lib/cove-links";
+import {describeOutcome} from "../lib/cove-link-flow";
 import CoveStars,{StarProposal,UsedStars,useStars} from "./CoveStars";
 import {dueSlot,matchSkills,toolEnabled,type Star} from "../lib/stars";
 import {browserExtension,runBrowserLoop,wantsBrowser,type Approval,type BrowserExtension} from "../lib/browser-extension";
@@ -64,7 +67,7 @@ type AiAction={leadId:number;leadName:string;title:string;reason:string;patch:Co
 const patchLabels:Record<keyof ContactPatch,string>={name:"Name",phone:"Phone",email:"Email",city:"City",state:"State",product:"Product",stage:"Stage",outcome:"Outcome",followUp:"Follow-up",notesToAppend:"Add note",renewalDate:"Renewal date"};
 const patchLines=(patch:ContactPatch)=>(Object.keys(patchLabels) as Array<keyof ContactPatch>).filter(key=>patch[key]).map(key=>`${patchLabels[key]}: ${patch[key]}`);
 export type AiCreateLead=ContactIntakeDetails&{name:string;phone:string;email:string;city:string;state:string;product:string;line:"life"|"home-auto";source:string;notes:string;otherFields:Array<{label:string;value:string}>};
-type AiResult={newStar?:Star|null;stars?:Array<{id:string;name:string;kind:string}>;code?:string;followUps?:Array<{title:string;due:string;kind:"task"|"email"|"meeting"|"call"|"text";leadId:number|null}>;net?:boolean;schedule?:CoveSchedule|null;fileSearch?:CoveFileSearch|null;coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;carrierQuote?:{carrier:string;fields:WorksheetFields}|null;openTab?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[];emailDraft?:CoveEmailDraftValue|null};
+type AiResult={files?:string[];newStar?:Star|null;stars?:Array<{id:string;name:string;kind:string}>;code?:string;followUps?:Array<{title:string;due:string;kind:"task"|"email"|"meeting"|"call"|"text";leadId:number|null}>;net?:boolean;schedule?:CoveSchedule|null;fileSearch?:CoveFileSearch|null;coveChanges?:CoveChange[];covePlan?:CovePlan[];coveErrors?:string[];carrierLogin?:string|null;carrierQuote?:{carrier:string;fields:WorksheetFields}|null;openTab?:string|null;controlCommands?:ControlCommand[];controlRevision?:number;controlChanges?:string[];controlError?:string;summary:string;priorities:Array<{leadId:number;leadName:string;score:number;reason:string;nextStep:string}>;actions:AiAction[];draft:string;subject?:string;channel?:"sms"|"email";recipientIds?:number[];createLead?:AiCreateLead|null;mode?:"ai"|"smart-fallback";notice?:string;sources?:ConnectedSource[];emailDraft?:CoveEmailDraftValue|null};
 type AiImage={id:string;name:string;dataUrl:string};
 const isPdf=(file:AiImage)=>file.dataUrl.startsWith("data:application/pdf;");
 async function attachmentForAi(file:File){
@@ -188,6 +191,10 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
   const saveFollowup=useRef(followups.save);saveFollowup.current=followups.save;
   // Stars: Skills, Tools, Automations and Rules (see CoveStars). Owners and managers can change them.
   const stars=useStars({workspaceId,canEdit:Boolean(onSettings)});
+  // Learn from links: videos and pages David sends become research Cove uses later (see CoveResearch).
+  const linksOn=toolEnabled(stars.stars,"links");
+  const research=useResearch({visible,enabled:stars.loaded&&linksOn,language:writingLanguage,onLearned:task=>void saveFollowup.current(task)});
+  const [learning,setLearning]=useState(false);
   const [meeting,setMeeting]=useState<{key:string;proposal:CoveSchedule}|null>(null);
   const [fileSearch,setFileSearch]=useState<CoveFileSearch|null>(null);
   const composerRef=useRef<HTMLTextAreaElement>(null);
@@ -329,6 +336,8 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       setSignInFor(credential.carrierId||carriers[0]?.id||"");
       return;
     }
+    const toLearn=linksOn&&!images.length&&!pageContexts.length?learnRequest(typed):null;
+    if(toLearn){await learnFromLinks(question,toLearn);return}
     if(!images.length&&!pageContexts.length&&(/^(?:please |can you )?(?:write|generate|create|build|show me|draft)\s+(?:me\s+)?(?:some\s+|the\s+|a\s+|an\s+)?(?:code|python|javascript|typescript|html|css|sql|powershell|bash)\b/i.test(typed)||result?.code)){
       setLoading(true);setPending(question);setError("");setNotice("");
       try{
@@ -410,6 +419,25 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
 
     }catch(err){const message=err instanceof Error?err.message:"Cove could not complete that request";setError(message);if(!quote&&eligible.length&&!result?.draft){setSubmittedPrompt(question);setSubmittedImages(requestImages);setResult(browserAnalysis(eligible.slice(0,100),"Cove used local suggestions because the AI service did not answer."))}}
     finally{setLoading(false)}
+  }
+
+  async function learnFromLinks(typedRequest:string,{links:all,question}:{links:string[];question:string}){
+    const links=all.slice(0,RESEARCH_LIMITS.links),bridge=linksBridge();
+    setSubmittedPrompt(typedRequest);setSubmittedImages([]);setPrompt("");setError("");setNotice("");setRequestId(crypto.randomUUID());
+    setPending(typedRequest);setLoading(true);setLearning(Boolean(bridge));setResult({summary:"Opening the link…",priorities:[],actions:[],draft:""});
+    let step=0;
+    const say=(text:string)=>setResult(current=>current?{...current,summary:(links.length>1?`Link ${step+1} of ${links.length}. `:"")+text}:current);
+    const off=bridge?.onProgress(state=>{if(state.url===links[step])say(state.text)});
+    try{
+      const outcomes=await research.learn(links,question,index=>{step=index;say("Opening the link…")});
+      const parts=outcomes.map(outcome=>outcome.note?describeNote(outcome.note,outcome.answer)+(outcome.problem?`\n\n${outcome.problem}`:""):describeOutcome(outcome));
+      if(all.length>links.length)parts.push(`Cove takes ${links.length} links at a time. Send the rest in another message.`);
+      const summary=parts.join("\n\n———\n\n");
+      setResult({summary,priorities:[],actions:[],draft:"",files:outcomes.flatMap(outcome=>outcome.files),newStar:outcomes.find(outcome=>outcome.star)?.star||null,
+        sources:outcomes.flatMap(outcome=>outcome.note?[{label:outcome.note.title,detail:outcome.saved?"Saved in Research":"Not saved: Pacifica’s secure storage isn’t set up",href:outcome.url.replace(/^http:/,"https:")}]:[])});
+      setHistory(items=>[...items,{role:"user" as const,content:typedRequest},{role:"assistant" as const,content:summary.slice(0,4000)}].slice(-6));
+    }catch{setResult({summary:"Cove couldn’t learn from that link.",priorities:[],actions:[],draft:""})}
+    finally{off?.();setLoading(false);setLearning(false)}
   }
 
   async function askBrowser(question:string,extension:BrowserExtension){
@@ -619,7 +647,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     const timer=window.setInterval(()=>void tick(),60_000);
     return()=>window.clearInterval(timer);
   },[stars.loaded,assistantTitle]);
-  const working=[...(loading&&pending?[pending]:[]),...(automationRunning?[`${automationRunning} (automation)`]:[])];
+  const working=[...(loading&&pending?[pending]:[]),...(research.background?[research.background]:[]),...(automationRunning?[`${automationRunning} (automation)`]:[])];
   const tools=<section className="cove-list cove-tools" aria-labelledby="cove-list-title"><header className="cove-list-head"><div><h1 id="cove-list-title">Shortcuts</h1>{developerTools&&<p>{service}</p>}</div></header>
     <div className="ai-header-tools">{developerTools&&<button type="button" disabled={loading||sending} onClick={()=>{setPrompt("Write code to ");composerRef.current?.focus()}}>Write code</button>}{onScanFolder&&<button type="button" disabled={loading||sending} onClick={()=>onScanFolder()}>Scan folder</button>}{profile.mode==="insurance"&&onAutopilot&&<button type="button" disabled={callBusy} onClick={onAutopilot}>Start AI calling</button>}<button id="ai-pages-toggle" type="button" aria-expanded={pagesOpen} onClick={()=>setPagesOpen(value=>!value)}>Pages & connections</button>{onQuoter&&<button type="button" onClick={()=>onQuoter("quoter")}>Open quoter</button>}{onQuoteRequests&&<button type="button" onClick={onQuoteRequests}>Quote requests</button>}<button type="button" onClick={()=>setShowRules(show=>!show)}>Saved outreach rules</button></div>
     <label className="ai-notes-control"><input type="checkbox" checked={includeNotes} onChange={event=>setIncludeNotes(event.target.checked)}/><span><b>{t("Use CRM context")}</b><small>Let {assistantTitle} read contact notes when it answers.</small></span></label>
@@ -633,7 +661,7 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
     <div className="cove-stage">
     <div className="ai-content-layout">
     <main className={result?"ai-chat answered":"ai-chat"}>
-{!result?(coveView==="net"?<CoveNet visible={visible} handlers={netHandlers}/>:coveView==="stars"?<CoveStars state={stars} name={assistantTitle} extensionVersion={extensionVersion}/>:coveView==="tools"?tools:<CoveFollowupList view={coveView} state={followups} handlers={netHandlers} language={languageLocale(writingLanguage)} working={working} onOpenSource={href=>onSource?.(href)} onAsk={askAbout}/>):<section className="ai-conversation" aria-live="polite"><button type="button" className="cove-back" onClick={()=>reset()} disabled={loading||sending}><Icon name="back" size={16} inline/> {coveView==="followups"?"Follow-ups":"Back"}</button><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b>{result.mode==="smart-fallback"&&<em className="fallback">{developerTools?"Local suggestions":"Suggested draft"}</em>}</header><p>{result.summary}</p><UsedStars stars={result.stars}/>{result.code&&<CoveCode key={requestId} code={result.code}/>}{result.notice&&<small>{serviceNotice(result.notice,developerTools,"Cove couldn’t complete the request. Review these suggestions before using them.")}</small>}{links(result.sources)}
+{!result?(coveView==="net"?<CoveNet visible={visible} handlers={netHandlers}/>:coveView==="stars"?<CoveStars state={stars} name={assistantTitle} extensionVersion={extensionVersion}/>:coveView==="research"?<CoveResearch state={research} name={assistantTitle} enabled={linksOn}/>:coveView==="tools"?tools:<CoveFollowupList view={coveView} state={followups} handlers={netHandlers} language={languageLocale(writingLanguage)} working={working} onOpenSource={href=>onSource?.(href)} onAsk={askAbout}/>):<section className="ai-conversation" aria-live="polite"><button type="button" className="cove-back" onClick={()=>reset()} disabled={loading||sending}><Icon name="back" size={16} inline/> {coveView==="followups"?"Follow-ups":"Back"}</button><div className="ai-user-message"><span>You</span><p>{displayPrompt}</p>{submittedImages.length>0&&<div className="ai-message-images">{submittedImages.map(image=>isPdf(image)?<span key={image.id} className="ai-pdf-file">PDF · {image.name}</span>:<img key={image.id} src={image.dataUrl} alt={image.name}/>)}</div>}</div><div className="ai-assistant-message"><ProfileAvatar enabled={clerkEnabled}/><div><header><b>{replyName}</b>{result.mode==="smart-fallback"&&<em className="fallback">{developerTools?"Local suggestions":"Suggested draft"}</em>}</header><p>{result.summary}</p><UsedStars stars={result.stars}/>{result.code&&<CoveCode key={requestId} code={result.code}/>}{result.notice&&<small>{serviceNotice(result.notice,developerTools,"Cove couldn’t complete the request. Review these suggestions before using them.")}</small>}{links(result.sources)}
         <div className="ai-speech-controls"><button type="button" disabled={muted||dictating||callBusy} onClick={()=>speaking?stopPlayback():play([result.summary,...(result.sources||[]).map(item=>item.label+". "+item.detail)].join(". "))}>{speaking?"Stop playback":"Read aloud"}</button>
         <button type="button" aria-pressed={muted} onClick={toggleSound}>{muted?"Unmute replies":"Mute replies"}</button></div>{spokenError&&<small role="alert">{spokenError}</small>}</div></div></section>}
 
@@ -645,6 +673,8 @@ export default function AiCommandCenter({carriers=builtInCarriers,carrierScope="
       {meeting&&<CoveMeeting key={meeting.key} proposal={meeting.proposal} contacts={leads.filter(lead=>!lead.deletedAt).map(lead=>({id:lead.id,name:lead.name}))} onClose={()=>setMeeting(null)}
         onInvite={(leadId,text)=>{setMeeting(null);setRequestId(crypto.randomUUID());setSubmittedPrompt("Meeting invite");setResult({summary:"Here’s the invite. Edit it and check the recipient, then send.",priorities:[],actions:[],draft:text,channel:"sms"});setDraftChannel("sms");setAudienceMode("custom");setRequestLeadIds([leadId]);setSelectedRecipients([leadId])}}/>}
       {fileSearch&&!loading&&<CoveFiles search={fileSearch}/>}
+      {learning&&loading&&<div className="ai-bedrock-actions"><button type="button" className="secondary" onClick={()=>void linksBridge()?.stop()}>Stop</button></div>}
+      {!loading&&Boolean(result?.files?.length)&&<div className="cove-inspector-actions research-files"><VideoActions key={"files-"+requestId} files={result!.files!}/></div>}
       {appStop&&<div className="ai-bedrock-actions"><button type="button" className="secondary" onClick={appStop}>Stop</button></div>}
       {browserAsk&&<BrowserApproval approval={browserAsk.approval} onAnswer={browserAsk.answer}/>}
       {browserMissing&&!loading&&<BrowserExtensionCard version={extensionVersion}/>}

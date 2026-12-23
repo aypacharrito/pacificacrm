@@ -10,7 +10,7 @@
 export const starKinds = ['skill', 'tool', 'automation', 'rule'] as const;
 export type StarKind = typeof starKinds[number];
 
-export const starTools = ['browser', 'drafts', 'contacts', 'calendar', 'followups', 'settings', 'pc', 'apps', 'carriers'] as const;
+export const starTools = ['browser', 'drafts', 'contacts', 'calendar', 'followups', 'settings', 'pc', 'apps', 'carriers', 'links'] as const;
 export type StarTool = typeof starTools[number];
 
 export type StarSchedule = {
@@ -58,6 +58,7 @@ export const toolStars: Record<StarTool, {name: string; summary: string}> = {
   settings: {name: 'Pacifica settings', summary: 'Cove proposes settings and outreach-rule changes for you to confirm.'},
   pc: {name: 'This PC', summary: 'On the Windows app, Cove searches files and uses Bedrock’s tools on your computer, asking first.'},
   apps: {name: 'Your apps', summary: 'On the Windows app, Cove works in one of your other programs at a time. It asks before using an app and before saving or sending. Ctrl+Alt+Backspace stops it.'},
+  links: {name: 'Learn from links', summary: 'Send any video or page link. Cove saves the video on your PC, writes down the words, keeps what’s useful in Research and uses it later.'},
   carriers: {name: 'Carrier sign-in', summary: 'Cove opens the secure carrier sign-in form. Passwords never go through chat.'},
 };
 
@@ -125,6 +126,9 @@ export const starLibrary: LibraryStar[] = [
   {libraryId: 'renewals-week', kind: 'automation', name: 'Renewals this month', schedule: {days: [1], time: '09:00'}, trigger: '',
     summary: 'Mondays at 9: clients renewing in the next 30 days.',
     instructions: 'List clients whose policies renew in the next 30 days, soonest first, with the date and the next step for each.'},
+  {libraryId: 'research-to-work', kind: 'automation', name: 'Put my research to work', schedule: {days: [1], time: '09:00'}, trigger: '',
+    summary: 'Mondays at 9: turns what Cove learned from your links into three things to do this week.',
+    instructions: 'Look at my saved research from the links I sent. Pick the ideas that fit my business best and give me three specific things to do this week, each with which video or page it came from. Leave out hype and anything risky for an insurance agency.'},
   {libraryId: 'review-first', kind: 'rule', name: 'Show me before it goes', trigger: '',
     summary: 'Every text and email is shown in full before it’s sent.',
     instructions: 'Always show the full message and who it goes to before anything is sent, then ask whether to send as written or edit first.'},
@@ -249,6 +253,7 @@ export function enforceTools<T extends object>(result: T, off: StarTool[]): T {
     if (tool === 'settings') { out.coveChanges = []; out.covePlan = []; out.controlCommands = []; }
     if (tool === 'pc') out.fileSearch = null;
     if (tool === 'carriers') out.carrierLogin = null;
+    if (tool === 'links') out.researchUsed = [];
   }
   return result;
 }
