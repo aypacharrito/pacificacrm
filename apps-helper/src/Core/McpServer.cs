@@ -3,6 +3,13 @@ using System.Text.Json.Nodes;
 
 namespace PacificaApps;
 
+/// <summary>What the server needs from a set of tools.</summary>
+public interface IToolHost
+{
+    JsonArray ListDefinitions();
+    JsonObject Call(string name, JsonNode? rawArgs, string approval = "");
+}
+
 /// <summary>
 /// A Model Context Protocol server over stdio: newline-delimited JSON-RPC 2.0, one message per line (MCP stdio
 /// transport). Handles initialize, ping, tools/list and tools/call. Protocol errors (bad JSON, unknown method, unknown
@@ -23,10 +30,11 @@ public sealed class McpServer
         "Saving, sending, submitting, paying, deleting and printing are David's steps; password, SSN, card, bank and code " +
         "fields are his too. Windows of apps run as administrator can't be controlled.";
 
-    private readonly Tools tools;
-    private readonly string version;
+    private readonly IToolHost tools;
+    private readonly string version, title, instructions;
 
-    public McpServer(Tools tools, string version) { this.tools = tools; this.version = version; }
+    public McpServer(IToolHost tools, string version, string title = "Pacifica: Your apps", string instructions = Instructions)
+    { this.tools = tools; this.version = version; this.title = title; this.instructions = instructions; }
 
     public void Run(TextReader input, TextWriter output, CancellationToken cancel = default)
     {
@@ -81,8 +89,8 @@ public sealed class McpServer
         {
             ["protocolVersion"] = SupportedVersions.Contains(asked) ? asked : SupportedVersions[0],
             ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
-            ["serverInfo"] = new JsonObject { ["name"] = ServerName, ["title"] = "Pacifica: Your apps", ["version"] = version },
-            ["instructions"] = Instructions,
+            ["serverInfo"] = new JsonObject { ["name"] = ServerName, ["title"] = title, ["version"] = version },
+            ["instructions"] = instructions,
         };
     }
 

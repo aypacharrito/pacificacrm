@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'r
 import {carrierPortals as builtInCarriers, carriersForLine, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import CarrierLogo from './CarrierLogo';
 import {attachVehicle,linkedDriver,sourceVehicles,stageRequestedVehicle} from '../lib/quote-source';
+import {assumedKeys,assumedLine,confirmedFields,editField,withStartingValues} from '../lib/quote-defaults';
 import QuotePractice from './QuotePractice';
 import LifeHealthReview from './LifeHealthReview';
 import LifeComparison from './LifeComparison';
@@ -51,7 +52,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
   const blank=(contact?:WorksheetContact):AutoWorksheet=>{
     const fields=newWorksheet(contact);
     if(isLife){fields.vehicle='';fields.vin='';fields.zip='';fields.life={...lifeDefaults,state:contact?.state?.match(/^[A-Za-z]{2}$/)?.[0]?.toUpperCase()||'',birthDate:contact?.dateOfBirth?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0]||''};}
-    return {id:crypto.randomUUID(),revision:0,updatedAt:'',fields};
+    return {id:crypto.randomUUID(),revision:0,updatedAt:'',fields:isLife?fields:withStartingValues(fields)};
   };
   const shownCarriers=useMemo(()=>carriersForLine(carrierPortals,line),[carrierPortals,line]);
   const [draft,setDraft]=useState(()=>blank());
@@ -77,9 +78,9 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
     setSourceSearch(source?.name||'');
     if(requestedSource.vehicle){
       const next=source&&!busy&&!pending&&!quoting&&!requestedContact&&!requestedQuote
-        ?stageRequestedVehicle(source,requestedSource.vehicle,draft):null;
+        ?stageRequestedVehicle(source,requestedSource.vehicle,{...draft,fields:confirmedFields(fields)}):null;
       if(next){
-        setDraft({...draft,fields:next});
+        setDraft({...draft,fields:withStartingValues(next)});
         setDirty(true);
         setQuote(null);
         setQuoteError('');
@@ -104,7 +105,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
     return ()=>{controller.abort();};
   },[reload,readEndpoint]);
   function edit<K extends keyof WorksheetFields>(key:K,value:WorksheetFields[K]){
-    setDraft(previous=>({...previous,fields:{...previous.fields,[key]:value}}));setDirty(true);setNotice('');setError('');setQuote(null);setQuoteError('');
+    setDraft(previous=>({...previous,fields:editField(previous.fields,key,value)}));setDirty(true);setNotice('');setError('');setQuote(null);setQuoteError('');
   }
   // A full VIN fills year, make, model and body type from NHTSA's free decoder (server route /api/vin).
   async function decodeVin(vin:string){
@@ -203,7 +204,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
   const hasQuote=[...covers,...additionalCovers].some(([key])=>Boolean(fields[key]));
   const sourceMatches=sourceId!==null?contacts.filter(c=>c.id===sourceId):sourceSearch.trim().length>=2?contacts.filter(c=>contactMatches({name:c.name,phone:'',email:''},sourceSearch.trim())).slice(0,8):[];
   function copyFromClient(next:WorksheetFields,message:string){
-    vinRequest.current?.abort();setVinStatus('');setDraft(previous=>({...previous,fields:next}));
+    vinRequest.current?.abort();setVinStatus('');setDraft(previous=>({...previous,fields:withStartingValues(next)}));
     setDirty(true);setError('');setQuote(null);setQuoteError('');setNotice(message);
   }
   const matches=search.trim()?contacts.filter(c=>contactMatches({name:c.name,phone:c.phone||'',email:c.email||''},search)).slice(0,8):[];
@@ -310,6 +311,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
         <label>Liability symbol<input inputMode="numeric" maxLength={2} value={fields.liabilitySymbol} onChange={e=>edit('liabilitySymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 11"/><small>From the carrier’s VIN lookup (1–16)</small></label>
         <label>Physical damage symbol<input inputMode="numeric" maxLength={2} value={fields.physicalDamageSymbol} onChange={e=>edit('physicalDamageSymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 10"/><small>From the carrier’s VIN lookup (1–31)</small></label>
       </div></fieldset></>}
+      {!isLife&&assumedKeys(fields).length>0&&<div className={styles.unsaved} role="group" aria-label="Starting values"><b>Starting values: {assumedLine(fields)}. Check them with the client before a carrier quote.</b><button type="button" disabled={busy} onClick={()=>edit('assumed','')}>Confirmed with client</button></div>}
       <div className={styles.saveRow}>{!isLife&&<button className={styles.saveQuote} disabled={busy||quoting} type="button" onClick={()=>void getQuote()}>{quoting?'Rating…':'Get quote'}</button>}<button className={styles.saveQuote} disabled={busy||(!dirty&&!!draft.revision)} type="submit">Save quote draft</button>
         <span role="status">{notice||(dirty?'Unsaved changes':draft.updatedAt?'Saved '+clock(draft.updatedAt):'')}</span></div>
       {error&&<p role="alert" className={styles.quoteError}>{error}</p>}
