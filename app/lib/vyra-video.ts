@@ -31,18 +31,19 @@ function wrap(ctx:CanvasRenderingContext2D,text:string){
 }
 
 // All artwork and sound are produced locally. No microphone, remote font or stock media.
-export function paintScene(canvas:HTMLCanvasElement,lines:string[],brand:string,elapsed:number){
+export function paintScene(canvas:HTMLCanvasElement,lines:string[],brand:string,elapsed:number,tone=0){
  const c=canvas.getContext('2d');
  if(!c)return;
  const t=Math.min(seconds-.001,Math.max(0,elapsed));
  const scene=Math.floor(t/4),phase=t%4;
  const ease=1-Math.pow(1-Math.min(1,phase/.55),3);
  const colors=['#8ef5df','#fed998','#99c5ff'];
- const accent=colors[scene];
+ // Each video in a set starts on its own color, so they are easy to tell apart.
+ const hue=(scene+tone)%3,accent=colors[hue];
  c.save();
  c.scale(canvas.width/720,canvas.height/1280);
  const bg=c.createLinearGradient(90,0,600,1170);
- bg.addColorStop(0,'#0b1828');bg.addColorStop(1,['#0b4250','#432f40','#183e71'][scene]);
+ bg.addColorStop(0,'#0b1828');bg.addColorStop(1,['#0b4250','#432f40','#183e71'][hue]);
  c.fillStyle=bg;c.fillRect(0,0,720,1280);
  for(let i=0;i<22;i++){
   c.beginPath();
@@ -76,7 +77,7 @@ export function paintScene(canvas:HTMLCanvasElement,lines:string[],brand:string,
  c.restore();
 }
 
-export async function makeVideo(canvas:HTMLCanvasElement,lines:string[],brand:string,signal:AbortSignal,progress:(percent:number)=>void){
+export async function makeVideo(canvas:HTMLCanvasElement,lines:string[],brand:string,signal:AbortSignal,progress:(percent:number)=>void,tone=0){
  const mime=typeof MediaRecorder!=='undefined'&&['avc1.42E01F','avc1.42E028','avc1'].map(codec=>'video/mp4;codecs='+codec+',mp4a.40.2').find(x=>MediaRecorder.isTypeSupported(x));
  if(!mime||!canvas.captureStream||typeof AudioContext==='undefined')throw Error('Use desktop Chrome or Edge with H.264 and AAC recording enabled.');
  if(lines.length!==3||lines.some(s=>!s.trim()||s.length>messageLimit)||brand.length>52)throw Error('Check all three scenes and the footer.');
@@ -105,7 +106,7 @@ export async function makeVideo(canvas:HTMLCanvasElement,lines:string[],brand:st
    const start=performance.now();
    const draw=()=>{
     const time=(performance.now()-start)/1000;
-    paintScene(canvas,lines,brand,time);
+    paintScene(canvas,lines,brand,time,tone);
     progress(Math.min(100,Math.floor(time*100/seconds)));
     if(time>=seconds){done=true;writer.stop()}else frame=requestAnimationFrame(draw);
    };

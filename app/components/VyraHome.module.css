@@ -1,0 +1,62 @@
+/* Vyra's one page. It sits inside .page, whose control styles are !important, so the exceptions here are too. */
+.home{display:grid;gap:var(--g-gap,16px);max-width:1240px;margin:0 auto}
+.home :is(h2,h3){margin:0!important}
+.home section,.home .ask{background:var(--a-group);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow)!important;border-radius:var(--g-radius,22px);padding:var(--g-pad,20px)}
+.home button{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin:0!important;color:var(--a-label)!important}
+.home button.go{background:var(--a-blue)!important;color:var(--a-on-blue)!important}
+.home .ask{display:grid;gap:14px;padding:26px var(--g-pad,20px)}
+.home .ask h2{font-size:clamp(20px,2.4cqi,28px)!important;text-align:center}
+.bar{display:flex;gap:8px;width:min(100%,720px);margin:0 auto}
+.home .bar input{flex:1;min-height:50px;font-size:16px!important}
+.home .bar button{min-height:50px;padding-inline:20px!important;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.home .chips button{border-radius:99px!important;font-size:13px!important;min-height:34px;padding:6px 15px!important;font-weight:500!important}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:var(--g-gap,16px);align-items:start}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:700px;margin:0 auto;transition:opacity .2s}
+.phones[data-count="1"]{grid-template-columns:minmax(0,250px);justify-content:center}
+.phones[aria-busy=true]{opacity:.4;animation:wait 1.4s ease-in-out infinite alternate}
+@keyframes wait{to{opacity:.75}}
+.home .phone{position:relative;aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#0b1828;padding:0;box-shadow:0 0 0 2px transparent!important;transition:opacity .2s,box-shadow .2s}
+.home .phone[data-on=true]{box-shadow:0 0 0 2px var(--a-blue)!important}
+.home .phone[data-on=false]{opacity:.45}
+.home .phone :is(canvas,video){display:block;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}
+.words{position:absolute;inset:auto 0 0;padding:70px 16px 24px;display:grid;gap:8px;color:#fff;font-size:11px;background:linear-gradient(transparent,#06121ee6)}
+.words b{font-size:18px;line-height:1.2}
+.home .pick{position:absolute;top:10px;right:10px;width:30px;height:30px;min-height:30px;padding:0!important;border-radius:50%!important;background:#0007!important;box-shadow:inset 0 0 0 2px #fffc!important;color:#fff!important}
+.home .pick[aria-pressed=true]{background:var(--a-blue)!important;box-shadow:none!important;color:var(--a-on-blue)!important}
+.progress{position:absolute;bottom:0;left:0;height:5px;background:var(--a-blue)}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-top:18px}
+.home .actions p{flex-basis:100%;text-align:center;margin:2px 0 0}
+.home fieldset.words3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.home .words3 label{margin:0}
+.home .warn{text-align:center;margin:12px 0 0}
+.side{display:grid;gap:var(--g-gap,16px)}
+.calls{display:grid;gap:10px;justify-items:start}
+.badge{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:color-mix(in srgb,#30d158 22%,transparent);color:#30d158}
+.number{font-size:23px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tally{display:flex;align-items:end;flex-wrap:wrap;gap:4px 20px}
+.tally span{display:grid;color:var(--a-label-2);font-size:12px}
+.tally b{font-size:24px;line-height:1.1;color:var(--a-label);font-weight:650}
+.tally [data-missed=true] b{color:#ff9f0a}
+.home .tally small{margin:0;flex-basis:100%}
+.home .calls button{width:100%}
+.home button.account{width:100%;justify-content:flex-start;background:transparent!important;padding:9px 4px!important;font-weight:500!important}
+.home button.account:hover{background:var(--a-fill)!important}
+.account span{flex:1;text-align:left}
+.home .account small{margin:0;font-size:12px}
+.account i{width:9px;height:9px;border-radius:50%;background:var(--a-fill-hover);margin-right:4px}
+.account i[data-on=true]{background:#30d158}
+.home .posted header>div{display:flex;gap:8px}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:120px;gap:14px;overflow-x:auto;padding:14px 0 8px}
+.home .strip article{padding:0;display:grid;gap:3px}
+.strip article>div{position:relative}
+.strip canvas{display:block;width:100%;height:auto;border-radius:14px;margin-bottom:5px}
+.strip em{position:absolute;top:8px;left:8px;font:600 11px var(--font-pacifica);background:#30d158;color:#04210c;border-radius:20px;padding:3px 8px}
+.strip strong{font-size:13px}
+.strip [data-state=published]{color:#30d158}
+.strip [data-state=ready]{color:var(--a-blue)}
+.strip :is([data-state=failed],[data-state="check Instagram"]){color:#ff9f0a}
+.home .strip small{margin:0;font-size:12px}
+@container(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+@container(max-width:560px){.bar{flex-direction:column}.phones{gap:8px}.home .phone{border-radius:14px}.home section,.home .ask{padding:15px}.words b{font-size:13px}.words{padding:40px 9px 14px}}
+@media(prefers-reduced-motion:reduce){.phones[aria-busy=true]{animation:none}}
