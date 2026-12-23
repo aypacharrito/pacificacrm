@@ -29,6 +29,7 @@ test('captions and speech become one clean transcript with times', () => {
 
 test('download problems are said plainly', () => {
   assert.match(friendlyError('ERROR: [instagram] login required, use --cookies'), /signed-in account/);
+  assert.match(friendlyError('ERROR: [vimeo] 1: The web client only works when logged-in. Use --cookies'), /Vimeo only lets/);
   assert.match(friendlyError('ERROR: Unsupported URL: https://a.com'), /no video/);
   assert.match(friendlyError('HTTP Error 429: Too Many Requests'), /limiting/);
   assert.match(friendlyError('This video is DRM protected'), /copy-protected/);
@@ -80,6 +81,14 @@ test('a video is saved in Cove Videos and transcribed on the PC', async () => {
   assert.deepEqual(capture.saveNote('My reel [1].mp4', '# Notes'), {ok: true});
   assert.equal(capture.readNote('My reel [1].mp4'), '# Notes');
   assert.ok(fs.existsSync(path.join(videosDir, 'My reel [1].md')));
+});
+
+test('an Instagram reel is named after its caption, and a refused site is not tried twice', async () => {
+  const reel = setup({info: {title: 'Video by sam', id: '1', uploader: 'Sam', description: 'Three ways to open a call\n#sales'}});
+  assert.equal((await reel.capture.video('https://www.instagram.com/reel/1/')).title, 'Three ways to open a call #sales');
+  assert.match(reel.calls.find(call => call.args.includes('-o')).args.join(' '), /%\(description\)/);
+  const vimeo = setup({lookErr: 'ERROR: [vimeo] 1: The web client only works when logged-in.'});
+  await vimeo.capture.video('https://vimeo.com/1'); assert.deepEqual(vimeo.forced, [false]);
 });
 
 test('a silent video and a broken one are told apart', async () => {

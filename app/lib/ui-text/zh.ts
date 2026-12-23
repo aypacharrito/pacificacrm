@@ -3538,5 +3538,6 @@ const zh:Record<string,string>={
   "Put my research to work":"让研究发挥作用",
   "Mondays at 9: turns what Cove learned from your links into three things to do this week.":"每周一 9 点：把 Cove 从链接中学到的内容变成本周要做的三件事。",
   "Cove learns from it when Pacifica is open on your PC.":"在电脑上打开 Pacifica 后，Cove 会学习它。",
+  "Connect Bedrock once and Cove saves these notes there too.":"连接一次 Bedrock，Cove 就会把这些笔记也保存到那里。",
 };
 export default zh;

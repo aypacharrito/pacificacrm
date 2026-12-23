@@ -62,7 +62,8 @@ export function friendlyError(output) {
   const text = String(output || ""), low = text.toLowerCase();
   if (/no video (in|could be found|formats)|there is no video|unsupported url/.test(low)) return "There’s no video at that link.";
   if (/sign in to confirm|not a bot/.test(low)) return "The site asked for proof that a person is watching, so the video couldn’t be downloaded right now. Try again later.";
-  if (/log ?in|sign ?in|cookies|private|account|subscriber|members-only|empty media response/.test(low)) return "That video needs a signed-in account. Cove only downloads public videos.";
+  if (/\[vimeo\].*(logged-in|403)/.test(low)) return "Vimeo only lets signed-in accounts download its videos, so Cove can’t save that one.";
+  if (/log(ged)?[ -]?in|sign(ed)?[ -]?in|cookies|private|account|subscriber|members-only|empty media response/.test(low)) return "That video needs a signed-in account. Cove only downloads public videos.";
   if (/drm/.test(low)) return "That video is copy-protected (DRM), so it can’t be downloaded.";
   if (/geo|not available (in|from) your (country|location)/.test(low)) return "That video isn’t available in your country.";
   if (/larger than max|max-filesize/.test(low)) return "That video is over 2 GB, so Cove skipped it.";
@@ -272,7 +273,7 @@ export function createLinkCapture({videosDir, toolsDir, nodePath = process.execP
       };
       let found = await look(false);
       // Sites change often: a failure that isn't about access gets one try with the newest downloader.
-      if (!found.info && !/no video|unsupported url|private|drm|log ?in/i.test(found.error || "")) found = await look(true);
+      if (!found.info && !/no video|unsupported url|private|drm|log(ged)?[ -]?in/i.test(found.error || "")) found = await look(true);
       if (!found.info) throw new LinkError(friendlyError(found.error));
       const {program, info} = found, items = (info._type === "playlist" ? (info.entries || []).filter(Boolean) : [info]).slice(0, MAX_ITEMS);
       if (!items.length) throw new LinkError("There’s no video at that link.");
@@ -280,9 +281,12 @@ export function createLinkCapture({videosDir, toolsDir, nodePath = process.execP
       const ffmpeg = await kit.converter({signal, say});
       fs.mkdirSync(videosDir, {recursive: true});
       const files = [];
+      // Instagram calls every reel "Video by <name>": the start of its caption makes a better name.
+      const plain = item => /^video by /i.test(item.title || "") && tidy(item.description);
+      const name = items.every(plain) ? "%(uploader,channel|Video)s - %(description).70B [%(id)s].%(ext)s" : "%(title).80B [%(id)s].%(ext)s";
       let shown = -10;
       say("Downloading the video…");
-      const got = await runProgram(spawn, program, [...common, "-P", videosDir, "-o", "%(title).80B [%(id)s].%(ext)s", "--windows-filenames", "--no-mtime", "--ffmpeg-location", ffmpeg,
+      const got = await runProgram(spawn, program, [...common, "-P", videosDir, "-o", name, "--windows-filenames", "--no-mtime", "--ffmpeg-location", ffmpeg,
         "-S", "res:1080,vcodec:h264,ext:mp4:m4a", "--merge-output-format", "mp4", "--max-filesize", "2G", "--no-simulate", "--newline", "--progress",
         "--progress-template", "download:COVE-PROGRESS %(progress._percent_str)s", "--print", "after_move:COVE-FILE %(filepath)s", "--", url],
       {env: programEnv, signal, timeout: 45 * 60_000, onLine: line => {
@@ -305,7 +309,7 @@ export function createLinkCapture({videosDir, toolsDir, nodePath = process.execP
         if (text) parts.push(saved.length > 1 ? `Video ${index + 1}\n${text}` : text);
       }
       const first = items[0], full = parts.join("\n\n");
-      return {ok: true, url, title: tidy(info.title || first.title).slice(0, 200), by: tidy(first.uploader || first.channel || info.uploader).slice(0, 120),
+      return {ok: true, url, title: tidy(plain(first) || info.title || first.title).slice(0, plain(first) ? 90 : 200), by: tidy(first.uploader || first.channel || info.uploader).slice(0, 120),
         site: String(first.extractor_key || info.extractor_key || "").slice(0, 40), seconds: Math.round(items.reduce((sum, item) => sum + (Number(item.duration) || 0), 0)),
         caption: String(first.description || info.description || "").replace(/\u0000/g, "").trim().slice(0, 6000),
         text: full.slice(0, MAX_TEXT), cut: full.length > MAX_TEXT, language: language.slice(0, 12), source, problem, files: saved,

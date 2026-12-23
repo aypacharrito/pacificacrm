@@ -3418,5 +3418,6 @@ const es:Record<string,string>={
   "Put my research to work":"Aprovechar mi investigación",
   "Mondays at 9: turns what Cove learned from your links into three things to do this week.":"Lunes a las 9: convierte lo que Cove aprendió de tus enlaces en tres cosas para hacer esta semana.",
   "Cove learns from it when Pacifica is open on your PC.":"Cove aprende de él cuando Pacifica está abierto en tu PC.",
+  "Connect Bedrock once and Cove saves these notes there too.":"Conecta Bedrock una vez y Cove también guardará allí estas notas.",
 };
 export default es;

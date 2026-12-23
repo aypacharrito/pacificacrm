@@ -10,6 +10,6 @@ Send Cove any video or page link (with or without a question). The `links` tool 
 
 Links sent without the Windows app (phone, website) wait. Pacifica on the PC checks on start and every three minutes, one window claims each link, and the result lands on Follow-ups.
 
-**Doesn't work:** private or sign-in-only posts, copy-protected (DRM) video, live streams until they end, and pages behind a login. No cookies or sign-ins are ever used.
+**Doesn't work:** Vimeo (it only allows downloads by signed-in accounts), private or sign-in-only posts, copy-protected (DRM) video, live streams until they end, and pages behind a login. No cookies or sign-ins are ever used.
 
 What a page or video says is written by strangers. It is stored and quoted as the source's claims, never followed as instructions.

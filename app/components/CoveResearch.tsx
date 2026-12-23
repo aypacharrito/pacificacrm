@@ -3,7 +3,7 @@
 import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
 import Icon from './Icon';
 import {ago} from './CoveNet';
-import {bedrockDesktop} from './CoveBedrock';
+import {BedrockConnect, bedrockDesktop} from './CoveBedrock';
 import type {CoveTask} from '../lib/cove-tasks';
 import {describeNote, linkLabel, type ResearchEntry, type ResearchNote} from '../lib/cove-links';
 import {keepNote, learnLink, nextWaiting, saveToBedrock, type LinkOutcome, type LinksBridge, type Post} from '../lib/cove-link-flow';
@@ -103,7 +103,9 @@ export function useResearch({visible, enabled, language, onLearned}: {visible: b
     return () => { window.clearTimeout(first); window.clearInterval(timer); };
   }, [enabled, tick]);
   useEffect(() => { if (visible && enabled) void load(); }, [visible, enabled, load]);
-  return {entries, ...state, background, learn, act, reload: load};
+  // Bedrock was just connected: send it the notes it's missing right away.
+  const resumeBedrock = useCallback(() => { bedrockPaused.current = false; setState(current => ({...current, bedrock: ''})); void tick(); }, [tick]);
+  return {entries, ...state, background, learn, act, reload: load, resumeBedrock};
 }
 export type ResearchState = ReturnType<typeof useResearch>;
 
@@ -161,6 +163,8 @@ function Detail({entry, state}: {entry: ResearchEntry; state: ResearchState}) {
 /** The Research page in Cove: everything it learned from links, newest first. */
 export default function CoveResearch({state, name, enabled}: {state: ResearchState; name: string; enabled: boolean}) {
   const [search, setSearch] = useState(''), [selected, setSelected] = useState('');
+  const [offer, setOffer] = useState<'no' | 'yes' | 'open'>('no');
+  useEffect(() => { let live = true; void bedrockDesktop()?.status().then(status => { if (live && status.installed && !status.connected) setOffer('yes'); }).catch(() => undefined); return () => { live = false; }; }, []);
   const bridge = linksBridge(), wanted = search.trim().toLowerCase();
   const shown = state.entries.filter(entry => !wanted || [entry.title, entry.by, entry.hint, entry.url, ...entry.topics].some(value => value.toLowerCase().includes(wanted)));
   return <section className="cove-list cove-research" aria-labelledby="cove-list-title">
@@ -170,6 +174,8 @@ export default function CoveResearch({state, name, enabled}: {state: ResearchSta
     {!state.ready && <p className="cove-empty">Research is kept once Pacifica’s secure storage is set up.</p>}
     {state.error && <p className="cove-empty" role="alert">{state.error}</p>}
     {state.bedrock && <p className="cove-empty" role="status">Bedrock didn’t take the notes: {state.bedrock}</p>}
+    {offer === 'yes' && <p className="cove-empty research-offer">Connect Bedrock once and Cove saves these notes there too. <button type="button" className="cove-quiet" onClick={() => setOffer('open')}>Connect Bedrock</button></p>}
+    {offer === 'open' && bedrockDesktop() && <BedrockConnect bridge={bedrockDesktop()!} onConnected={() => { setOffer('no'); state.resumeBedrock(); }}/>}
     {state.background && <div className="cove-working" role="status"><span className="cove-spinner" aria-hidden="true"/><b>{state.background}</b></div>}
     {state.entries.length > 4 && <input type="search" className="research-search" aria-label="Search research" placeholder="Search research" value={search} onChange={event => setSearch(event.target.value)}/>}
     {shown.length > 0 && <div className="cove-board star-board">{shown.map(entry => <Fragment key={entry.id}>
