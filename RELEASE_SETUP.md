@@ -6,7 +6,7 @@
 - Email: no email provider variables. Pacifica sends from the workspace owner's Google account connected in **Settings → Integrations → Connected accounts** (with "Allow explicit mailbox actions"). See `docs/connected-accounts.md` for the `PACIFICA_CONNECTED_*` settings.
 - `OPENAI_API_KEY`: AI drafting, CRM analysis, transcription, and call summaries.
 
-Existing Clerk, Upstash Redis, Telnyx (`TELNYX_API_KEY`), Stripe, and lead webhook variables remain required. The Cloudflare Worker's five-minute scheduled trigger (`worker/index.ts`) keeps connected accounts in sync while all browsers are closed; saved follow-up automation joins it when `PACIFICA_SCHEDULE_FOLLOW_UPS` is `true`. CRON_SECRET is required. The existing browser check remains a supplementary trigger; the server lease and per-action claims prevent duplicate delivery. After changing environment variables, redeploy Production.
+Existing Clerk, Telnyx (`TELNYX_API_KEY`), Stripe, and lead webhook variables remain required. Pacifica's database is part of the Worker (`docs/database.md`). The Cloudflare Worker's five-minute scheduled trigger (`worker/index.ts`) keeps connected accounts in sync while all browsers are closed; saved follow-up automation joins it when `PACIFICA_SCHEDULE_FOLLOW_UPS` is `true`. CRON_SECRET is required. The existing browser check remains a supplementary trigger; the server lease and per-action claims prevent duplicate delivery. After changing environment variables, redeploy Production.
 
 ## Provider callbacks
 

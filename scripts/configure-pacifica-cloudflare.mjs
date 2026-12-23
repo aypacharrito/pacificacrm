@@ -30,6 +30,9 @@ const config = JSON.parse(await readFile(input, "utf8"));
 if (config.assets?.binding !== "ASSETS" || config.assets.directory !== "../client") {
   throw new Error("The generated Worker configuration must bind the compiled client assets.");
 }
+if (!config.durable_objects?.bindings?.some(item => item.name === "PACIFICA_DB") || !config.migrations?.length) {
+  throw new Error("The generated Worker configuration must bind Pacifica's database.");
+}
 
 config.name = deployment.name;
 config.workers_dev = deployment.workers_dev;
@@ -43,6 +46,7 @@ config.vars = {
   ONYX_URL: deployment.origin,
   ONYX_BRANCH: branch,
   ONYX_COMMIT_SHA: commit,
+  PACIFICA_DATABASE: "cloudflare",
 };
 if (environment === "production") {
   config.vars.NEXT_PUBLIC_APP_URL = deployment.origin;
