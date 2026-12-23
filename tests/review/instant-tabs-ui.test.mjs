@@ -111,14 +111,14 @@ test('Today shows the last saved follow-ups before the network answers, then sav
   }finally{await h.close()}
 });
 
-test('Today, Clients and Reports stay mounted behind Activity and scrollbars are thin',()=>{
+test('Today, Clients and Reports stay mounted behind Activity and scroll bars are one short pill',()=>{
   const client=readFileSync('app/CRMClient.tsx','utf8');
   assert.match(client,/<Activity mode=\{view==="today"\?"visible":"hidden"\}><TodayWorkspace/);
   assert.match(client,/\(backgroundTabs\|\|view==="clients"\)&&<Activity mode=\{view==="clients"/);
   assert.match(client,/\(backgroundTabs\|\|view==="activity"\)&&<Activity mode=\{view==="activity"/);
   const css=readFileSync('app/detail-polish.css','utf8');
-  assert.match(css,/::-webkit-scrollbar \{ width:4px; height:4px;/);
-  assert.doesNotMatch(css,/::-webkit-scrollbar \{ width:6px/,'no 6 px lanes left');
+  assert.match(css,/--pill-y:url\([^)]*width='6' height='32'/,'the pill has a fixed short length');
+  assert.match(css,/scrollbar-thumb:vertical \{ background-image:var\(--pill-y\); background-position:50% var\(--scroll-y\)/);
   assert.match(css,/content-visibility:auto/);
   const layout=readFileSync('app/layout.tsx','utf8');
   assert.ok(layout.indexOf('detail-polish.css')>layout.indexOf('liquid-glass.css'),'detail layer loads after liquid glass');

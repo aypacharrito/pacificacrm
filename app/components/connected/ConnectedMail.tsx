@@ -62,7 +62,11 @@ function rowDate(at: number) {
 
 // Shown like Gmail: the sender's HTML in a frame with no scripts, forms or same-origin access.
 // Its own policy blocks everything but inline styles and https/data images; links open outside the app.
-const emailFrame = "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src https: data:\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\"><style>html,body{margin:0;background:#fff;color:#202124;font:14px/1.5 Arial,Helvetica,sans-serif;word-wrap:break-word}body{padding:18px}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>";
+// The same short scroll bar as the rest of Pacifica. No scripts run in here, so a scroll-driven animation moves it.
+const emailScroll = "@property --y{syntax:'<percentage>';inherits:false;initial-value:0%}@keyframes y{to{--y:100%}}html{animation:y linear;animation-timeline:scroll(root)}" +
+  "::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-thumb{--y:inherit;min-height:36px;border:2px solid transparent;" +
+  "background:linear-gradient(#8a8a8a,#8a8a8a) 50% var(--y)/6px 32px no-repeat padding-box}::-webkit-scrollbar-thumb:horizontal{background-size:32px 6px;background-position:50%}";
+const emailFrame = "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src https: data:\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\"><style>html,body{margin:0;background:#fff;color:#202124;font:14px/1.5 Arial,Helvetica,sans-serif;word-wrap:break-word}body{padding:18px}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}" + emailScroll + "</style></head><body>";
 function emailDocument(html: string) {
   return emailFrame + html + '</body></html>';
 }
