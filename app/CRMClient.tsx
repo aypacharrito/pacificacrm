@@ -29,6 +29,7 @@ import CoveMark from "./components/connected/CoveMark";
 import type {CarrierRequest} from "./components/CarrierWorkspace";
 import CallTimer from "./components/CallTimer";
 import {DraftInput,DraftTextarea} from "./components/DraftField";
+import {openOnPress} from "./lib/open-on-press";
 import {callDurationSeconds,formatCallDuration} from "./lib/call-duration";
 import {hasContactPermission} from "./lib/contact-permission";
 import {policyMoney} from "./lib/policy-money";
@@ -44,7 +45,7 @@ import type {ContactCallDetection} from "./lib/call-detection";
 import {mergeIncomingContacts,contactMatches} from "./lib/contact-sync";
 import {createWorkspaceSaveQueue} from "./lib/workspace-save-queue";
 
-import { Activity, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Activity, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
 import {PreviewSession,type PreviewType} from "./components/WorkspaceGallery";
 import { useDialogFocus } from "./hooks/use-dialog-focus";
@@ -226,10 +227,6 @@ function normalizeSavedLeads(value:unknown):Lead[]{
 
 export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,workspaceGallery=false,developerAccess=false,archonOwner=false,privateStudio,featureAccess=defaultPlatformFeatures,release="",workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{release?:string;clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;privateStudio?:string;isPlatformOwner?:boolean;workspaceGallery?:boolean;developerAccess?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
   const [view,setView]=useState<View>("today");
-  // A sidebar click highlights the tab at once and builds the page as a transition, so the screen keeps
-  // drawing while a heavy page is prepared.
-  const [navigating,startNavigation]=useTransition();
-  const [navIntent,setNavIntent]=useState<string|null>(null);
   const canPreview=workspaceGallery&&isPlatformOwner&&userRole==="owner"&&memberId===workspaceId;
   const [preview,setPreview]=useState<PreviewType>();
   const returnToGallery=useRef<PreviewType|undefined>(undefined);
@@ -1439,7 +1436,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const contactPageKey=JSON.stringify([activeLine,stageFilter,sourceFilter,ownerFilter,leadSort,deferredSearch]);
   const contactPageIndex=Math.min(contactPage.key===contactPageKey?contactPage.page:0,Math.max(0,Math.ceil(filteredLeads.length/100)-1));
   const contactOffset=contactPageIndex*100;
-  const contactRows=useMemo(()=>filteredLeads.slice(contactOffset,contactOffset+100).map(l=>{const priority=leadPriority(l,priorityNow);const nextAction=l.followUp||l.automationNextAt;return <button className="table-row" data-contact-row={l.id} key={l.id} onClick={()=>setSelectedLead(l.id)}><span><i>{l.name.split(" ").map(x=>x[0]).slice(0,2).join("")}</i><span><span className="contact-name-line"><b data-contact-label="">{l.name}</b><em className={`priority-pill ${priority.level.toLowerCase()}`}>{priority.level.charAt(0)+priority.level.slice(1).toLowerCase()}</em></span><small>{l.phone||"No phone"} · {l.email||"No email"}</small><small className="priority-summary">{priority.reason}</small></span></span><span className="lead-source"><b>{l.source}</b><small>{l.assignedTo||"Unassigned"}{l.leadCost?` · $${l.leadCost.toFixed(2)}`:""}</small></span><span><em className={`stage ${l.stage.toLowerCase().replace(" ","-")}`}>{l.stage}</em></span><span>{l.outcome}<small>{l.attempts||0} attempt{l.attempts===1?"":"s"}</small></span><span>{nextAction?new Date(nextAction).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"—"}{l.doNotCall&&<strong className="dnc">DNC</strong>}</span></button>}),[filteredLeads,priorityNow,contactOffset]);
+  const contactRows=useMemo(()=>filteredLeads.slice(contactOffset,contactOffset+100).map(l=>{const priority=leadPriority(l,priorityNow);const nextAction=l.followUp||l.automationNextAt;return <button className="table-row" data-contact-row={l.id} key={l.id} {...openOnPress(()=>setSelectedLead(l.id))}><span><i>{l.name.split(" ").map(x=>x[0]).slice(0,2).join("")}</i><span><span className="contact-name-line"><b data-contact-label="">{l.name}</b><em className={`priority-pill ${priority.level.toLowerCase()}`}>{priority.level.charAt(0)+priority.level.slice(1).toLowerCase()}</em></span><small>{l.phone||"No phone"} · {l.email||"No email"}</small><small className="priority-summary">{priority.reason}</small></span></span><span className="lead-source"><b>{l.source}</b><small>{l.assignedTo||"Unassigned"}{l.leadCost?` · $${l.leadCost.toFixed(2)}`:""}</small></span><span><em className={`stage ${l.stage.toLowerCase().replace(" ","-")}`}>{l.stage}</em></span><span>{l.outcome}<small>{l.attempts||0} attempt{l.attempts===1?"":"s"}</small></span><span>{nextAction?new Date(nextAction).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"—"}{l.doNotCall&&<strong className="dnc">DNC</strong>}</span></button>}),[filteredLeads,priorityNow,contactOffset]);
   const dueFollowUps=useMemo(()=>scheduledFollowUps(lineLeads,priorityNow),[lineLeads,priorityNow]);
   const dueLeadCount=dueFollowUps.length;
   function updateLead(id:number, patch:Partial<Lead>){if(patch.notes!==undefined&&!patch.notesUpdatedAt)patch={...patch,notesUpdatedAt:new Date().toISOString()};if(!patch.workflowUpdatedAt&&["stage","status","outcome","automationEnabled","sourceDisposition"].some(key=>key in patch))patch={...patch,workflowUpdatedAt:new Date().toISOString()};if(patch.followUp!==undefined)patch={...patch,followUpUtc:patch.followUp&&Number.isFinite(Date.parse(patch.followUp))?new Date(patch.followUp).toISOString():""};setLeads(list=>list.map(l=>l.id===id?{...l,...patch}:l))}
@@ -1599,9 +1596,9 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     {workspaceHydrated&&isOwner&&!workspaceProfile.onboardingCompleted&&<BusinessOnboarding profile={workspaceProfile} onComplete={next=>{setWorkspaceProfile(next);if(next.industry==="tax"||next.industry==="legal")openView("clients")}}/>}
     {fileDragActive&&<div className="file-drop-overlay" role="status" aria-live="polite"><div><Icon name="upload"/><span>DROP TO IMPORT</span><b>License, policy, or lead file</b><small>Images create a reviewable lead · CSV, TSV, and TXT merge into Contacts</small></div></div>}
     {view==="dialer"&&<PersonalDialerWallpaper key={JSON.stringify([workspaceId,memberId])} workspace={workspaceId} member={memberId} appearance={resolvedAppearance} lightUrl={workspaceProfile.dialerLightBackdropUrl} darkUrl={workspaceProfile.dialerDarkBackdropUrl} open={wallpaperOpen} onClose={()=>setWallpaperOpen(false)}/>}
-    <WorkspaceSidebar nav={nav} active={navigating&&navIntent?navIntent:view==="app"&&appTab?appTab.id:view} count={leads.length}
+    <WorkspaceSidebar nav={nav} active={view==="app"&&appTab?appTab.id:view} count={leads.length}
       messageUnreadCount={messageUnreadCount} visibleAssistantName={visibleAssistantName} sidebarCollapsed={sidebarCollapsed}
-      toggleSidebar={toggleSidebar} openTab={id=>{setNavIntent(id);startNavigation(()=>{if(id==="cove")openView("cove");else openTab(id)})}} preloadView={preloadView}
+      toggleSidebar={toggleSidebar} openTab={id=>{if(id==="cove")openView("cove");else openTab(id)}} preloadView={preloadView}
       extra={archonLink && <a className="archon-nav-link" href={archonLink.href} aria-label={archonLink.label} title={archonLink.label}>{archonLink.icon}<span>{archonLink.label}</span></a>}>
       {!sidebarCollapsed&&<LanguageSelect/>}
       <div className="sidebar-install"><PwaInstallButton/></div>
