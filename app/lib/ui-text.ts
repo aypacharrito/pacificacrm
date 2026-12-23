@@ -1,6 +1,6 @@
 "use client";
 import {Fragment,createContext,createElement,useContext,type ReactNode} from "react";
-import {languageTag,translate,type Language} from "./languages";
+import {languageLocale,translate,type Language} from "./languages";
 
 /**
  * What the build step in build/ui-text.mjs calls for every piece of interface text. English returns at once.
@@ -45,7 +45,7 @@ function make(language:Language):UiText{
     j:(key:string,...values:ReactNode[])=>nodes(word(key),values),
     d:<T,>(value:T)=>(typeof value==="string"?word(value):value) as T,
     n:<T,>(value:T)=>(typeof value==="string"?notice(value):value) as T,
-    locale:languageTag(language),
+    locale:languageLocale(language),
   });
 }
 const made:Partial<Record<Language,UiText>>={};
@@ -53,7 +53,7 @@ export const english=make("en");
 export function textFor(language:Language){return made[language]??=make(language)}
 
 /** Languages kept in their own file, fetched only when someone chooses them. */
-const loaders:Partial<Record<Language,()=>Promise<{default:Record<string,string>}>>>={zh:()=>import("./ui-text/zh")};
+const loaders:Partial<Record<Language,()=>Promise<{default:Record<string,string>}>>>={es:()=>import("./ui-text/es"),zh:()=>import("./ui-text/zh")};
 const loading:Partial<Record<Language,Promise<void>>>={};
 export function packReady(language:Language){return !loaders[language]||!!packs[language]}
 export function loadPack(language:Language){

@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {createElement} from "react";
 import {translateSource} from "../build/ui-text.mjs";
 import {english,loadPack,textFor} from "../app/lib/ui-text.ts";
+import es from "../app/lib/ui-text/es.ts";
 import zh from "../app/lib/ui-text/zh.ts";
 
 const build = code => translateSource(code, "/app/components/X.tsx").code;
@@ -40,8 +41,18 @@ test("Chinese covers words, filled-in notices and dates, and leaves unknown text
   assert.equal(new Date(2026, 11, 3).toLocaleDateString(t.locale, {month: "short", day: "numeric"}), "12月3日");
 });
 
-test("every Chinese phrase only uses values its English has", () => {
-  for (const [key, text] of Object.entries(zh)) {
+test("Spanish adds to the shared phrases and keeps US dates and amounts", async () => {
+  await loadPack("es");
+  const t = textFor("es");
+  assert.equal(t("Contacts"), "Contactos");
+  assert.equal(t("Call {0}", "Ana"), "Llamar a Ana");
+  assert.equal(t.n("Text submitted for Ana Ruiz; awaiting delivery"), "Texto enviado para Ana Ruiz; esperando la entrega");
+  assert.equal(t.d("Ana Ruiz"), "Ana Ruiz");
+  assert.equal((1234.5).toLocaleString(t.locale, {style: "currency", currency: "USD"}), "$1,234.50");
+});
+
+test("every phrase only uses values its English has", () => {
+  for (const [key, text] of [...Object.entries(es), ...Object.entries(zh)]) {
     const known = new Set(key.match(/\{\d+\}/g));
     for (const value of text.match(/\{\d+\}/g) ?? []) assert.ok(known.has(value), key);
     assert.ok(text.trim(), key);
