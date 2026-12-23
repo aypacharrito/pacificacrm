@@ -55,7 +55,7 @@ export default function CalendarMonth({days, month, entries, language, onCreate,
   useEffect(() => {
     if (!more) return;
     const key = (event: KeyboardEvent) => {if (event.key === "Escape") {event.stopPropagation(); setMore(null);}};
-    const down = (event: PointerEvent) => {const target = event.target instanceof Node ? event.target : null; if (target && popover.current && !popover.current.contains(target) && !(target instanceof Element && target.closest('[aria-label="Event details"]'))) setMore(null);};
+    const down = (event: PointerEvent) => {const target = event.target instanceof Node ? event.target : null; if (target && popover.current && !popover.current.contains(target) && !(target instanceof Element && target.closest('[data-part="event-details"]'))) setMore(null);};
     window.addEventListener("keydown", key, true); window.addEventListener("pointerdown", down);
     popover.current?.focus({preventScroll: true});
     return () => {window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", down);};

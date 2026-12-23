@@ -5,9 +5,9 @@ import { COMPONENTS, translateSource } from "../build/ui-text.mjs";
 
 const root = new URL("../", import.meta.url);
 /** The owner's private and experimental tools stay in English. */
-const PRIVATE = /\/(?:PrivateWorkspace|Archon\w*|Paper\w*|TenPaper\w*|Trading\w*|Arbitrage\w*|Investment\w*|Tax\w*|Property\w*|Opportunit\w*|Assignment\w*|QuoteStudy|DailyResearch|Facebook\w*|TikTok\w*|WholesaleDesk)\.tsx$/;
+const PRIVATE = /\/(?:PrivateWorkspace|Archon\w*|Paper\w*|TenPaper\w*|Trading\w*|Arbitrage\w*|Investment\w*|Tax\w*|Property\w*|Opportunit\w*|Assignment\w*|QuoteStudy|DailyResearch|Facebook\w*|TikTok\w*|WholesaleDesk|Finance\w*|Fathom|ExperimentStudio|TrialBatch|RecordingEditor|IntegonSymbol\w*)\.tsx$/;
 // Wording that shared code hands to the components.
-const LIBRARIES = ["message-priority", "message-reactions", "quote-readiness", "workspace-layout", "cove-settings", "commercial-qualification", "local-document-parser", "miner-leads", "voice-pilot-browser", "note-reminders", "contacts", "communications", "calendar-navigation", "cove-tasks", "plans", "client-cases", "client-balances", "client-portfolio"];
+const LIBRARIES = ["lead-priority", "dialer-layout", "auto-worksheet", "quote-defaults", "rating-choices", "today-notes", "service-notice", "color-palettes", "message-priority", "message-reactions", "quote-readiness", "workspace-layout", "cove-settings", "commercial-qualification", "local-document-parser", "miner-leads", "voice-pilot-browser", "note-reminders", "contacts", "communications", "calendar-navigation", "cove-tasks", "plans", "client-cases", "client-balances", "client-portfolio"];
 
 export function phrases() {
   const found = new Map();

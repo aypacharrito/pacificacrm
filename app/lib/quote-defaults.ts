@@ -52,9 +52,10 @@ export function confirmedFields(fields:WorksheetFields):WorksheetFields {
 }
 
 /** "Single, licensed at 17 (5 years), 3 miles each way to work, 9,001 miles a year" */
-export function assumedLine(fields:WorksheetFields):string {
-  const words:Record<AssumedKey,string> = {maritalStatus:fields.maritalStatus.toLowerCase(),
-    yearsLicensed:`licensed at ${LICENSED_AT} (${fields.yearsLicensed} years)`, commuteMiles:`${fields.commuteMiles} miles each way to work`,
-    annualMiles:`${Number(fields.annualMiles).toLocaleString('en-US')} miles a year`};
+/** `say` puts the words in the chosen language: ("{0} miles a year", "9,001"). */
+export function assumedLine(fields:WorksheetFields, say=(text:string,...values:string[])=>text.replace(/\{(\d)\}/g,(_,i)=>values[Number(i)])):string {
+  const words:Record<AssumedKey,string> = {maritalStatus:say(fields.maritalStatus.toLowerCase()),
+    yearsLicensed:say('licensed at {0} ({1} years)',String(LICENSED_AT),fields.yearsLicensed), commuteMiles:say('{0} miles each way to work',fields.commuteMiles),
+    annualMiles:say('{0} miles a year',Number(fields.annualMiles).toLocaleString('en-US'))};
   return assumedKeys(fields).map(key => words[key]).join(', ');
 }

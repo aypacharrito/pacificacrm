@@ -8,10 +8,13 @@ const TEXT_ATTRIBUTES = new Set(["placeholder", "title", "aria-label", "aria-des
 /** Extra text props on our own components, only when written as plain text. */
 const COMPONENT_PROPS = new Set([...TEXT_ATTRIBUTES, "label", "hint", "description", "heading", "subtitle", "caption", "detail", "note", "empty", "emptyLabel", "actionLabel", "confirmLabel", "cancelLabel", "eyebrow", "intro", "help"]);
 /** Values that hold our own wording (menus, states, notices) even though the code passes them around. */
-const OWN_WORDS = new Set(["label", "status", "notice", "error", "hint", "stage", "outcome", "reason", "detail", "description", "heading", "blurb", "subtitle", "tagline", "caption", "help", "empty", "title", "warning", "tabLabel", "statusText", "statusLabel", "stateLabel", "actionLabel", "assistantStatus", "saveState", "syncStatus"]);
-const NOTICES = /(status|notice|error|warning|reason|detail|describe\w*|text|hint)$/i;
-const OWN_CALLS = /(label|describe\w*|reason|hint|statusText|stateText)$/i;
-const NOTICE_SETTERS = /^(?:set|show|push|report|announce|on)\w*(?:Status|Notice|Error|Toast|Feedback|Warning|Announcement|Result|Note)$|^(?:notify|toast|announce|Error|TypeError)$/;
+const OWN_WORDS = { has: name => /(?:label|status|notice|error|hint|stage|outcome|reason|detail|description|heading|blurb|subtitle|tagline|caption|help|empty|title|warning|summary|state|priority|level|seats|result|message|role|lastContact|product|source|provider|callerId|badge|meta|cta)$/i.test(name) };
+const NOTICES = /(status|notice|error|warning|result|message|reason|detail|describe\w*|text|hint|summary|meta)$/i;
+const OWN_CALLS = /(?:label|describe\w*|reason|hint|text|meta|modeName|summary|status|title|notice)$/i;
+/** x.charAt(0)+x.slice(1).toLowerCase(), used to soften our own capital-letter labels. */
+const CAPITALISED = /^(\w+(?:\.\w+)*)\.charAt\(0\)\s*\+\s*\1\.slice\(1\)\.toLowerCase\(\)$/;
+const LOCAL_DATES = /^toLocale(?:Date|Time)?String$/;
+const NOTICE_SETTERS = /^(?:set|show|push|report|announce|on)\w*(?:Status|Notice|Error|Toast|Feedback|Warning|Announcement|Result|Note|Message)$|^(?:notify|toast|announce|Error|TypeError)$/;
 const NO_TEXT = new Set(["code", "pre", "kbd", "style", "script", "textarea", "samp"]);
 const STRING_ONLY = new Set(["option", "title", "optgroup"]);
 
@@ -123,10 +126,17 @@ export function translateSource(code, file, runtime = "ui-text") {
       if (at < node.end) out.overwrite(at, node.end, `))+${quote(after)})`); else out.appendLeft(at, `))+${quote(after)})`);
       return;
     }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && LOCAL_DATES.test(node.expression.name.text)) {
+      // Dates and numbers on screen follow the chosen language; saved ones are left as they are.
+      const first = node.arguments[0], t = translator(node);
+      if (!first) out.appendLeft(node.end - 1, `${t}.locale`);
+      else if (["[]", "undefined", '"en-US"', "'en-US'"].includes(first.getText(source))) out.overwrite(start(first), first.end, `${t}.locale`);
+      return;
+    }
     if (!dynamic) return;
     const name = ts.isIdentifier(node) ? node.text : ts.isPropertyAccessExpression(node) ? node.name.text : "";
     const called = ts.isCallExpression(node) ? (ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : node.expression.getText(source)) : "";
-    if ((name && OWN_WORDS.has(name)) || (called && called !== "t" && OWN_CALLS.test(called))) {
+    if (ts.isElementAccessExpression(node) || (dynamic === "option" && name) || /\b(?:plan|colorPalettes\[\w+\])\.name(?:\.toUpperCase\(\))?$/.test(node.getText(source)) || CAPITALISED.test(node.getText(source)) || (name && OWN_WORDS.has(name)) || (called && called !== "t" && OWN_CALLS.test(called))) {
       const notice = NOTICES.test(name || called);
       out.appendRight(start(node), `${translator(node)}.${notice ? "n" : "d"}(`);
       out.appendLeft(node.end, ")");
@@ -160,7 +170,7 @@ export function translateSource(code, file, runtime = "ui-text") {
     const flush = () => {
       const items = run; run = [];
       const first = items.findIndex(k => k.expression || k.text), kept = items.slice(Math.max(first, 0));
-      if (!kept.some(k => k.text && hasWords(k.text))) { kept.forEach(k => { if (k.expression) value(k.expression, true); }); return; }
+      if (!kept.some(k => k.text && hasWords(k.text))) { kept.forEach(k => { if (k.expression) value(k.expression, tag === "option" ? "option" : true); }); return; }
       let key = "", count = 0;
       for (const k of kept) key += k.expression ? `{${count++}}` : k.text;
       const text = squash(key), [before, , after] = spaced(key);
@@ -208,6 +218,18 @@ export function translateSource(code, file, runtime = "ui-text") {
     // Menus and lists keep their wording in data; it is translated where it's shown.
     if (ts.isPropertyAssignment(node) && OWN_WORDS.has(node.name.getText(source))) collect(node.initializer, "word");
     if (ts.isArrayLiteralExpression(node)) for (const item of node.elements) if (ts.isStringLiteralLike(item) && /^[A-Z][a-z]/.test(item.text)) collect(item, "word");
+    if (ts.isPropertyAssignment(node) && ts.isStringLiteralLike(node.initializer) && /^[A-Z][a-z]/.test(node.initializer.text)) collect(node.initializer, "word");
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && OWN_WORDS.has(node.name.text)) collect(node.initializer, "word");
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left) && OWN_WORDS.has(node.left.text)) collect(node.right, "word");
+    if ((ts.isReturnStatement(node) || ts.isArrowFunction(node)) && (node.expression ?? node.body)) {
+      let at = node; while (at && !(ts.isFunctionLike(at))) at = at.parent;
+      const name = at?.name?.text ?? (at && ts.isVariableDeclaration(at.parent) && ts.isIdentifier(at.parent.name) ? at.parent.name.text : "");
+      if (OWN_CALLS.test(name)) collect(node.expression ?? node.body, "word");
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression.getText(source);
+      if (/^(?:useState|choice|field|input|select|text|number|check|row|toggle|option|item|serviceNotice)$/.test(callee)) for (const part of node.arguments) if (ts.isStringLiteralLike(part) && /^[A-Z][a-z]/.test(part.text)) collect(part, "word");
+    }
     ts.forEachChild(node, visit);
   }
   /** Notices stay English in the code's state and are translated where they are shown. */

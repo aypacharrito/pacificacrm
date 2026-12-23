@@ -1,13 +1,13 @@
 "use client";
 import {Fragment,createContext,createElement,useContext,type ReactNode} from "react";
-import {translate,type Language} from "./languages";
+import {languageTag,translate,type Language} from "./languages";
 
 /**
  * What the build step in build/ui-text.mjs calls for every piece of interface text. English returns at once.
  * t("Call {0}",name) is text, t.j is the same with React values, t.d is one of our own words held in a variable,
  * and t.n also recognises notices that were filled in earlier ("Saved 3 contacts").
  */
-export interface UiText{(key:string,...values:unknown[]):string;j:(key:string,...values:ReactNode[])=>ReactNode;d:<T>(value:T)=>T;n:<T>(value:T)=>T};
+export interface UiText{(key:string,...values:unknown[]):string;j:(key:string,...values:ReactNode[])=>ReactNode;d:<T>(value:T)=>T;n:<T>(value:T)=>T;/** For dates and numbers on screen; English keeps the device's own. */locale?:string}
 const parts=new Map<string,string[]>();
 function split(text:string){let found=parts.get(text);if(!found){found=text.split(/\{(\d+)\}/);parts.set(text,found)}return found}
 // Matches what a template literal prints, so an unset value reads the same in every language.
@@ -45,6 +45,7 @@ function make(language:Language):UiText{
     j:(key:string,...values:ReactNode[])=>nodes(word(key),values),
     d:<T,>(value:T)=>(typeof value==="string"?word(value):value) as T,
     n:<T,>(value:T)=>(typeof value==="string"?notice(value):value) as T,
+    locale:languageTag(language),
   });
 }
 const made:Partial<Record<Language,UiText>>={};
@@ -68,4 +69,5 @@ export function setSharedText(text:UiText){current=text}
 /** For helpers outside a component; they read the language when the component using them renders. */
 export const uiText:UiText=Object.assign((key:string,...values:unknown[])=>current(key,...values),{
   j:(key:string,...values:ReactNode[])=>current.j(key,...values),d:<T,>(value:T)=>current.d(value),n:<T,>(value:T)=>current.n(value)});
+Object.defineProperty(uiText,"locale",{get:()=>current.locale});
 export function useUiText(){return useContext(UiTextContext)}

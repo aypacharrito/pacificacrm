@@ -1,5 +1,6 @@
 'use client';
 
+import {uiText} from '../../lib/ui-text';
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import type {PluginApp, PluginAccount} from '../../lib/connected/plugin-bridge';
 import ConnectedAccounts from './ConnectedAccounts';
@@ -167,7 +168,7 @@ export default function PluginDirectory({callback = '', children, accountSetting
     <nav className={styles.tabs} aria-label="Plugin views">{tabs.map(name =>
       <button type="button" key={name} aria-pressed={activeTab === name && !selected} onClick={() => {
         setSelected(undefined); setActionError(''); setTab(name);
-      }}>{name}</button>)}</nav>
+      }}>{uiText.d(name)}</button>)}</nav>
     {(accountError || bridgeError) && <div role="alert" className={styles.note}>{accountError || bridgeError} <button onClick={retry}>Retry</button></div>}
     {actionError && <p role="alert">{actionError}</p>}
     {selected && <div className={styles.detail}>
