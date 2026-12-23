@@ -3,12 +3,13 @@ import {DraftInput} from "./DraftField";
 
 import {contactMatches} from '../lib/contact-sync';
 import Icon from './Icon';
+import {uiText} from '../lib/ui-text';
 import {hasContactPermission} from "../lib/contact-permission";
 import {useMemo,useState} from "react";
 import {clientDates,clientPolicyMetrics,isActiveClient,nextClientEvents,type ClientRecord} from "../lib/client-portfolio";
 import type {WorkspaceProfile} from "../lib/workspace-profile";
 
-function prettyDate(value:string){if(!value)return "—";const [year,month,day]=value.split("-").map(Number);return new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(year,month-1,day)))}
+function prettyDate(value:string){if(!value)return "—";const [year,month,day]=value.split("-").map(Number);return new Intl.DateTimeFormat(uiText.locale??"en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(year,month-1,day)))}
 function initials(name:string){return name.split(/\s+/).map(part=>part[0]).slice(0,2).join("")}
 
 export default function ClientPortfolio({leads,profile,onOpen,onPatch,onProfileChange,onImportDocument}:{leads:ClientRecord[];profile:WorkspaceProfile;onOpen:(id:number)=>void;onPatch:(id:number,patch:Partial<ClientRecord>)=>void;onProfileChange:(profile:WorkspaceProfile)=>void;onImportDocument:()=>void}){

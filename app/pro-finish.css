@@ -147,7 +147,7 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace :is(.table-
 /* Icons stand on their own. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tools button>span:has(>svg:only-child),
 html[data-theme] body .app-shell[data-pacifica-workspace] .cove-empty>span,
-html[data-theme] body .app-shell[data-pacifica-workspace] .workspace [aria-label="New quote"]:not(#_),
+html[data-theme] body .app-shell[data-pacifica-workspace] .workspace [data-part="new-quote"]:not(#_),
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .reply-interest-prompt button[aria-label]:not(#_),
 html[data-theme] body .app-shell[data-pacifica-workspace] .ai-attach-button:not(#_):not(#_) { background:transparent!important; box-shadow:none!important; }
 /* Cove's tabs match the segmented controls used on every other page. */
@@ -190,7 +190,7 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .cove-side:not(#_):not
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace form>fieldset:not(#_),
 html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_) :is(header,footer,.record-actions,.record-section,.quick-follow-up,.timeline,.delete-contact) { border-block:0!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .dialer-layout-popover:not(#_) { border:0!important; }
-html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_) [aria-label="Close contact"],
+html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_) [data-part="close-contact"],
 html[data-theme] body .app-shell[data-pacifica-workspace] .daybook.daybook .day-tool-details:not(#_)>summary>span:first-child { background:transparent!important; box-shadow:none!important; }
 /* The contact window is one sheet: its sticky title uses the sheet colour, not a lighter band. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .contact-drawer:not(#_)>header { background:var(--g-sheet)!important; }

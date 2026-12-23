@@ -48,7 +48,7 @@ export async function POST(request:Request){
     const channel=body.channel==="email"?"email":"sms";
     const emailFallback=localEmailDraft(name,product,city,profile.agentName,profile.businessName,profile.callbackNumber);
     const fallback=channel==="email"?emailFallback.draft:localDraft(name,product,city,profile.agentName,profile.businessName,profile.callbackNumber,String(lead.id||name));
-    const subject=channel==="email"?(language==="en"?emailFallback.subject:({es:`Seguimiento: ${product}`,fr:`Suivi : ${product}`,pt:`Acompanhamento: ${product}`}[language])):"";
+    const subject=channel==="email"?(language==="en"?emailFallback.subject:({es:`Seguimiento: ${product}`,fr:`Suivi : ${product}`,pt:`Acompanhamento: ${product}`,zh:`跟进：${product}`}[language])):"";
     if(!aiConfigured()&&language!=="en")return Response.json({error:"Connect AI to draft in the selected language. You can still write your message."},{status:503});
     if(!aiConfigured())return Response.json({draft:fallback,subject,mode:"smart-fallback",notice:"OpenAI is not configured, so Pacifica wrote a safe personalized draft locally."});
     const client=aiClient();let providerNotice="";let providerCode="";

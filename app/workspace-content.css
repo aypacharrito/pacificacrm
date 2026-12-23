@@ -217,7 +217,7 @@ html[data-theme] .lead-capture-page form {border:0;box-shadow:none}
   }
   html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer :is(.message-attachment-panel,.composer-actions) {display:contents!important}
   html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer .message-attachment-toolbar {display:none!important}
-  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer textarea[aria-label="Message body"] {
+  html[data-theme] .app-shell[data-pacifica-workspace] .message-thread>.thread-composer textarea[data-part="message-body"] {
     grid-area:10 / 2!important; width:100%!important; min-width:0; height:44px!important; min-height:44px!important; max-height:110px;
     padding:11px 12px!important; margin:0!important; line-height:22px; font-size:16px; resize:none;
   }

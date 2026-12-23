@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'r
 import {carrierPortals as builtInCarriers, carriersForLine, type CarrierPortal, type QuoteLine} from '../lib/carrier-portals';
 import CarrierLogo from './CarrierLogo';
 import {attachVehicle,linkedDriver,sourceVehicles,stageRequestedVehicle} from '../lib/quote-source';
+import {uiText} from '../lib/ui-text';
 import {assumedKeys,assumedLine,confirmedFields,editField,withStartingValues} from '../lib/quote-defaults';
 import QuotePractice from './QuotePractice';
 import LifeHealthReview from './LifeHealthReview';
@@ -217,7 +218,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
       {!isLife&&<button type="button" aria-pressed={practice} style={{color:'var(--desk-accent)',padding:'10px'}} onClick={()=>setPractice(open=>!open)}>{practice?'Close practice':'Practice'}</button>}
     </section>
     <aside className={styles.savedList} aria-label="Saved quotes">
-      <header><h2>Quotes</h2><button type="button" disabled={busy} onClick={()=>choose({kind:'new'})} aria-label="New quote" title="New quote"><Icon name="plus"/></button></header>
+      <header><h2>Quotes</h2><button type="button" disabled={busy} onClick={()=>choose({kind:'new'})} data-part="new-quote" aria-label="New quote" title="New quote"><Icon name="plus"/></button></header>
       <nav>
         {!draft.revision&&<button type="button" aria-pressed="true" disabled={busy}><b>{fields.name||'New quote'}</b><small>{dirty?'Not saved yet':'Draft'}</small></button>}
         {rows.map(row=><button type="button" key={row.id} aria-pressed={draft.revision?draft.id===row.id:false} disabled={busy}
@@ -311,7 +312,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
         <label>Liability symbol<input inputMode="numeric" maxLength={2} value={fields.liabilitySymbol} onChange={e=>edit('liabilitySymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 11"/><small>From the carrier’s VIN lookup (1–16)</small></label>
         <label>Physical damage symbol<input inputMode="numeric" maxLength={2} value={fields.physicalDamageSymbol} onChange={e=>edit('physicalDamageSymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 10"/><small>From the carrier’s VIN lookup (1–31)</small></label>
       </div></fieldset></>}
-      {!isLife&&assumedKeys(fields).length>0&&<div className={styles.unsaved} role="group" aria-label="Starting values"><b>Starting values: {assumedLine(fields)}. Check them with the client before a carrier quote.</b><button type="button" disabled={busy} onClick={()=>edit('assumed','')}>Confirmed with client</button></div>}
+      {!isLife&&assumedKeys(fields).length>0&&<div className={styles.unsaved} role="group" aria-label="Starting values"><b>Starting values: {assumedLine(fields,uiText)}. Check them with the client before a carrier quote.</b><button type="button" disabled={busy} onClick={()=>edit('assumed','')}>Confirmed with client</button></div>}
       <div className={styles.saveRow}>{!isLife&&<button className={styles.saveQuote} disabled={busy||quoting} type="button" onClick={()=>void getQuote()}>{quoting?'Rating…':'Get quote'}</button>}<button className={styles.saveQuote} disabled={busy||(!dirty&&!!draft.revision)} type="submit">Save quote draft</button>
         <span role="status">{notice||(dirty?'Unsaved changes':draft.updatedAt?'Saved '+clock(draft.updatedAt):'')}</span></div>
       {error&&<p role="alert" className={styles.quoteError}>{error}</p>}

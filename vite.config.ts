@@ -6,6 +6,7 @@ const hostingPath = new URL("./.openai/hosting.json", import.meta.url);
 const hostingConfig: { d1?: string; r2?: string } = fs.existsSync(hostingPath)
   ? JSON.parse(fs.readFileSync(hostingPath, "utf8"))
   : {};
+import { uiText } from "./build/ui-text.mjs";
 import { sites } from "./build/sites-vite-plugin";
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
@@ -59,6 +60,7 @@ export default defineConfig(async () => {
         : {}),
     },
     plugins: [
+      uiText(),
       vinext(),
       sites(),
       cloudflare({
