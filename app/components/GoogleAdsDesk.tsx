@@ -44,7 +44,7 @@ export default function GoogleAdsDesk({open}: {open: (name: string) => void}) {
   return <div className={css.grid}>
     <section>
       <header><h2>Google Ads</h2><button onClick={() => open('Google Ads')}>Open Google Ads</button></header>
-      <p>Checking access lists the accounts Google shares with this workspace member. It cannot start a campaign or change billing.</p>
+      <p>See which ad accounts Google shares with you. Checking never starts an ad or changes billing.</p>
       <button className={css.primary} disabled={busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check Google Ads access'}</button>
       <div role="status">
         {notice && <p>{notice}</p>}
@@ -57,23 +57,17 @@ export default function GoogleAdsDesk({open}: {open: (name: string) => void}) {
       </div>
       {status?.ready && <>
         {!status.saved && <p>No Google Ads login saved.</p>}
-        <p>Google’s permission allows ad management. By default Vyra only lists accounts and saves encrypted access. Gmail and Calendar are separate.</p>
-        {status.campaigns && <p>Campaign review is available in Inbound calls. Each launch requires separate approval.</p>}
+        <p>Google’s permission allows ad management. Vyra only lists your accounts unless you allow more below. Gmail and Calendar are separate.</p>
+        {status.campaigns && <p>Your call ad is ready to set up under Get calls. You approve each launch.</p>}
         {desktop ? <button onClick={() => void continueInBrowser()}>Continue in browser</button> :
           <form method="post" action={endpoint + '?authorize=1'} target="_blank" rel="noopener">
             <label>Google Ads email<input required type="email" maxLength={254} name="email" defaultValue={status.businessLogin || status.email} autoComplete="off"/></label>
-            {status.businessLogin && <label><input type="checkbox" name="campaigns" value="reviewed"/>Allow campaign checks and individually approved paid Search launches for {status.businessLogin}. Signing in alone never starts an ad.</label>}
+            {status.businessLogin && <label><input type="checkbox" name="campaigns" value="reviewed"/>Let Vyra check and launch call ads for {status.businessLogin}. You approve each one. Signing in never starts an ad.</label>}
             <p>Use the same email on Google’s consent screen. Return here and check access after sign-in.</p>
             <button type="submit">{status.saved ? 'Reconnect Google Ads' : 'Connect Google Ads'}</button>
           </form>}
         {status.saved && <button onClick={() => {if (window.confirm('Remove saved Google Ads access for this member?')) void check(true);}}>Disconnect Google Ads</button>}
       </>}
-    </section>
-    <section>
-      <h2>Before the first call</h2>
-      <p>Check the account number, billing and advertiser verification in Google Ads. Seeing an account here only confirms access.</p>
-      <p>For a Search campaign, use a responsive search ad with a call asset. Confirm the number reaches the right team during staffed hours.</p>
-      <p>Track answered calls, qualified callers and quotes separately so you can compare channels.</p>
     </section>
   </div>;
 }

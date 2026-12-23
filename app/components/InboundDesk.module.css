@@ -1,0 +1,24 @@
+/* Get calls: the steps, and the ad the way Google shows it. */
+.steps{display:flex;gap:6px;list-style:none;margin:0 0 24px!important;padding:0!important}
+.steps li{flex:1;display:grid;gap:7px;font-size:12.5px;color:var(--a-label-2);border-top:3px solid var(--a-fill-hover);padding-top:10px}
+.steps i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font:600 12px var(--font-pacifica);background:var(--a-fill)}
+.steps [data-state=now]{color:var(--a-label);font-weight:600;border-color:var(--a-blue)}
+.steps [data-state=now] i{background:var(--a-blue);color:var(--a-on-blue)}
+.steps [data-state=done]{border-color:#30d158}
+.steps [data-state=done] i{background:#30d158;color:#04210c}
+.number{display:block;font-size:32px;letter-spacing:-.035em;margin-top:14px;font-variant-numeric:tabular-nums}
+.next{display:flex;gap:4px;margin-top:20px}
+.search{margin:14px 0 10px}
+.query{display:flex;align-items:center;gap:9px;padding:10px 15px;border-radius:99px;background:var(--a-fill);font-size:13px;margin-bottom:12px}
+.ad{display:grid;gap:5px;padding:16px;border-radius:16px;background:#fff;color:#202124}
+.ad small{margin:0!important;color:#202124!important;font-weight:650}
+.ad span{font-size:12.5px;color:#4d5156}
+.search .ad strong{font-size:17px!important;line-height:1.3;font-weight:500!important;color:#1a0dab!important}
+.ad p{margin:0!important;color:#4d5156!important}
+.call{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:11px;border-top:1px solid #e3e5e8;color:#1a0dab;font-weight:600}
+.search details{margin-top:12px;font-size:13px}
+.search summary{cursor:pointer;color:var(--a-label-2)}
+.facts{display:grid;margin:16px 0}
+.facts div{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-bottom:1px solid var(--a-fill)}
+.facts dt{color:var(--a-label-2)}
+.facts dd{margin:0;text-align:right;font-weight:600}

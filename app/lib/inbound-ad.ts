@@ -7,7 +7,6 @@ export const markets = ['Los Angeles', 'California'];
 export const headlines = ['Compare Auto Insurance Quotes', 'Talk Through Two Quotes', 'Call For An Auto Quote Review', 'Compare Limits And Deductibles'];
 export const terms = ['compare auto insurance quotes', 'compare car insurance quotes', 'auto insurance quote help'];
 export const exclude = ['claims', 'file a claim', 'make a payment', 'customer service', 'jobs', 'roadside assistance'];
-export const script = 'Two quotes for the same car?\nCompare the coverage limits and deductibles side by side.\nCall for help reading both quotes.';
 export function descriptions(plan: CallPlan) {
   return [plan.agency + ' · CA Lic. ' + plan.license + '. Call for auto quote help.',
     'Compare the limits and deductibles on two auto quotes with an agent.'];

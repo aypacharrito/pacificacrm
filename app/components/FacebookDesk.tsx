@@ -61,29 +61,16 @@ export default function FacebookDesk({insurance,clip,caption,onVideo,open,active
  }
  return <>
   <section className={css.account}>
-   <div><strong>Facebook &amp; Instagram ads</strong><p>Sign in to Meta to choose a Page, upload a video or review a budget.</p></div>
-   <div><button onClick={()=>open('Facebook')}>Open Facebook</button>
-    <button onClick={()=>open('Meta Business Suite')}>Business Suite</button>
-    <button onClick={()=>open('Ads Manager')}>Ads Manager</button></div>
+   <div><strong>Facebook and Instagram ads</strong><p>Write the ad here, then set the budget and launch it in Ads Manager.</p></div>
+   <div><button className={css.primary} onClick={()=>open('Ads Manager')}>Ads Manager</button>
+    <button onClick={()=>open('Facebook')}>Open Facebook</button>
+    <button onClick={()=>open('Meta Business Suite')}>Business Suite</button></div>
   </section>
-  <FacebookAccess/>
-  <details className={css.launch}>
-   <summary>Before you spend on a call ad</summary>
-   <p>Vyra prepares drafts. Confirm the following in Meta before placing an ad.</p>
-   <ol>
-    <li>In Business Suite, confirm the Page and who can manage its ads.</li>
-    <li>In Ads Manager, check the ad account, billing, account restrictions and destination.</li>
-    {insurance&&<li>For a US auto quote ad, review the Financial products and services category in Meta. Keep the eligible adult audience broad. Compare quote shopping, renewal and first-policy messages in separate tests.</li>}
-    <li>Call the advertised number from another phone. Check who answers and what happens after hours.</li>
-    <li>Watch the exported video with sound. Verify the business name, rights{insurance?', license line and any carrier permissions':''}.</li>
-    <li>Check the placement preview, call button, staffed schedule and total spend limit before approving.</li>
-   </ol>
-  </details>
-  <div className={css.grid}><section><h2>Draft a call ad</h2>
-   {insurance&&<><p>Start with a question from a driver. Change one thing per test.</p>
+  <div className={css.grid}><section><h2>Write a call ad</h2>
+   {insurance&&<><p>Pick a starting point, then make it yours.</p>
     {ideas.map(([title,...lines])=><button key={title} disabled={busy} onClick={()=>fill(title,lines.join('\n'))}>{title}</button>)}</>}
    <fieldset disabled={busy}>
-    <label>Campaign and variation<input placeholder="Call ad A" maxLength={120} value={name} onChange={e=>rename(e.target.value)}/></label>
+    <label>Name<input placeholder="Call ad A" maxLength={120} value={name} onChange={e=>rename(e.target.value)}/></label>
     <label>Ad text<textarea rows={5} maxLength={2200} value={copy} onChange={e=>write(e.target.value)}/></label>
     {caption&&<button onClick={()=>write(caption)}>Use Reel caption</button>}
     <button onClick={()=>onVideo(copy,true)}>Upload MP4s</button>
@@ -101,20 +88,33 @@ export default function FacebookDesk({insurance,clip,caption,onVideo,open,active
    </fieldset>
    <p role="status">{message}</p>
   </section>
-  <div className={css.rail}><section><h2>Call results</h2>
-   <p>Optional totals for this variation. Count unanswered calls in Calls. Count only people who requested a quote as qualified.</p>
-   <fieldset className={css.fields} disabled={busy}>{(Object.keys(metrics) as (keyof typeof metrics)[]).map(k=>
-    <label key={k}>{metrics[k]}<input type="number" min="0" step={k==='spend'?'0.01':1} value={results[k]} onChange={e=>update({...results,[k]:e.target.value})}/></label>)}</fieldset>
-   {invalid?<p>Fill in all totals, including zeros. Each step can only count people from the preceding step.</p>:<strong>{cost(results)}</strong>}
-   {hasResults&&<button disabled={busy} onClick={()=>update(initial)}>Clear totals</button>}
-  </section>
-  <section className={css.saved}><h2>Saved ads</h2>
+  <div className={css.rail}><section><h2>Saved ads</h2>
    {!history.length&&<p>{loading?'Loading…':'Save a draft to track results here.'}</p>}
    {history.map(({id,at,data})=><article key={id}><strong>{data.goal}</strong>
     <small>{new Date(at).toLocaleString()} {cost(data)}</small>
     {data.calls!==''&&<p>{data.calls} calls · {data.qualified} qualified · {data.quoted} quotes · {data.issued} issued</p>}
     <button disabled={busy} onClick={()=>fill(data.goal,data.draft,{calls:data.calls,spend:data.spend,qualified:data.qualified,quoted:data.quoted,issued:data.issued})}>Load variation</button>
    </article>)}
-  </section></div></div>
+  </section>
+  <details className={css.launch}><summary>Add call results</summary>
+   <p>Optional totals for this variation. Count unanswered calls in Calls. Count only people who requested a quote as qualified.</p>
+   <fieldset className={css.fields} disabled={busy}>{(Object.keys(metrics) as (keyof typeof metrics)[]).map(k=>
+    <label key={k}>{metrics[k]}<input type="number" min="0" step={k==='spend'?'0.01':1} value={results[k]} onChange={e=>update({...results,[k]:e.target.value})}/></label>)}</fieldset>
+   {invalid?<p>Fill in all totals, including zeros. Each step can only count people from the preceding step.</p>:<strong>{cost(results)}</strong>}
+   {hasResults&&<button disabled={busy} onClick={()=>update(initial)}>Clear totals</button>}
+  </details>
+  <details className={css.launch}>
+   <summary>Checklist before you spend</summary>
+   <p>Vyra prepares drafts. Confirm the following in Meta before placing an ad.</p>
+   <ol>
+    <li>In Business Suite, confirm the Page and who can manage its ads.</li>
+    <li>In Ads Manager, check the ad account, billing, account restrictions and destination.</li>
+    {insurance&&<li>For a US auto quote ad, review the Financial products and services category in Meta. Keep the eligible adult audience broad. Compare quote shopping, renewal and first-policy messages in separate tests.</li>}
+    <li>Call the advertised number from another phone. Check who answers and what happens after hours.</li>
+    <li>Watch the exported video with sound. Verify the business name, rights{insurance?', license line and any carrier permissions':''}.</li>
+    <li>Check the placement preview, call button, staffed schedule and total spend limit before approving.</li>
+   </ol>
+  </details>
+  <FacebookAccess/></div></div>
  </>
 }
