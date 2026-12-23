@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     },
     bounds:(id,value)=>ipcRenderer.invoke('pacifica:carrier-bounds',id,value),
     action:(id,name)=>ipcRenderer.invoke('pacifica:carrier-action',id,name),
+    // Reads the agent's own policies at these carriers, in a hidden page with the saved sign-in.
+    watched:['national-general'],
+    watch:(id,scope,portal,request)=>ipcRenderer.invoke('pacifica:carrier-watch',id,scope,portal,request),
     openBedrock:()=>ipcRenderer.invoke('pacifica:carrier-bedrock'),
     quote:(id,name,value)=>ipcRenderer.invoke('pacifica:carrier-quote-action',id,name,value),
     onState:callback=>{

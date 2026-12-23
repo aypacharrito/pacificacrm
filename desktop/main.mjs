@@ -176,6 +176,7 @@ for(const [channel,handler] of Object.entries({
  'pacifica:carrier-bounds':(_event,id,value)=>carrierTabs.bounds(id,value),
  'pacifica:carrier-action':(_event,id,name)=>carrierTabs.action(id,name),
  'pacifica:carrier-quote-action':(_event,id,name,value)=>carrierTabs.quote(id,name,value),
+ 'pacifica:carrier-watch':(_event,id,scope,portal,request)=>carrierTabs.watch(id,scope,portal,request),
  'pacifica:carrier-bedrock':async ()=>{
    if(process.platform!=='win32'||!process.env.LOCALAPPDATA||!carrierTabs.state().id)throw Error('Open a carrier tab on Windows first.');
    const launcher=path.join(process.env.LOCALAPPDATA,'Programs','Bedrock','Bedrock.exe');
