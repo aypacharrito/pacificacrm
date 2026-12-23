@@ -111,3 +111,22 @@ test('encrypted client balances require the owner and active contact, isolate cl
  people[0].deletedAt='2026-12-10';assert.equal((await call()).status,409);
  delete process.env.WORKSPACE_ENCRYPTION_KEY;assert.equal((await call()).status,503);
 });
+test('an open window refills an empty database with its contacts, opt-outs and settings, even after another device opened first',async t=>{
+ const {openDatabase}=await import('../database-helper.mjs');const {cleanWorkspaceProfile}=await import('../../app/lib/workspace-profile.ts');
+ setup(t,{UPSTASH_REDIS_REST_URL:'https://redis.example.test',UPSTASH_REDIS_REST_TOKEN:'fake'});
+ const database=openDatabase();t.mock.method(globalThis,'fetch',async(_url,init)=>Response.json({result:database.run(JSON.parse(init.body))}));
+ const save=async body=>assert.equal((await PUT(new Request(request(),{method:'PUT',body:JSON.stringify(body)}))).status,200);
+ const load=async()=>(await GET(request())).json();
+ assert.equal((await load()).found,false);
+ const empty=cleanWorkspaceProfile({});await save({leads:[],callLogs:[],profile:empty,profileBase:empty});
+ // The window that was open all along: its settings are unchanged since its last load, so base and profile are equal.
+ const mine=cleanWorkspaceProfile({...empty,agencyName:'Sample Agency',onboardingCompleted:true,callRecordingEnabled:!empty.callRecordingEnabled});
+ const leads=[{id:1,name:'Ana Ejemplo',phone:'8185550100',email:'ana@example.test',smsOptOut:true,doNotCall:true,policyNumber:'P-1'},{id:2,name:'Luis Ejemplo',phone:'8185550101',email:'',notes:'Call Monday'}];
+ await save({leads,callLogs:[{id:'c1'}],profile:mine,profileBase:mine});
+ let now=await load();
+ assert.equal(now.leads.length,2);assert.equal(now.leads.find(l=>l.id===1).smsOptOut,true);assert.equal(now.leads.find(l=>l.id===1).doNotCall,true);assert.equal(now.leads.find(l=>l.id===1).policyNumber,'P-1');
+ assert.equal(now.profile.onboardingCompleted,true);assert.equal(now.profile.callRecordingEnabled,mine.callRecordingEnabled);assert.equal(now.callLogs.length,1);
+ // The empty device saving again must not take anything away.
+ await save({leads:[],callLogs:[],profile:empty,profileBase:empty});
+ now=await load();assert.equal(now.leads.length,2);assert.equal(now.profile.onboardingCompleted,true);assert.equal(now.profile.callRecordingEnabled,mine.callRecordingEnabled);
+});

@@ -1,3 +1,4 @@
+import {workspaceRedis} from "../../../lib/workspace-redis";
 import {extraFields} from "../../../lib/provider-quote-fields";
 import { getPacificaAccess, isPacificaOwnerApi, workspaceBelongsToPlatformOwner } from "../../../lib/clerk-access";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -92,16 +93,6 @@ function authorize(request:Request) {
   return {ok:true,status:200,error:""};
 }
 
-async function redisCommand(command:Array<string|number>) {
-  const url=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL;
-  const token=process.env.KV_REST_API_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url||!token) return null;
-  const response=await fetch(url,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify(command)});
-  const data=await response.json() as {result?:unknown;error?:string};
-  if (!response.ok||data.error) throw new Error(data.error||"Lead store request failed");
-  return data.result;
-}
-
 function safeWorkspace(value:string){return value.trim().replace(/[^a-zA-Z0-9_-]/g,"").slice(0,160)}
 
 async function ensureInboundTable() {
@@ -114,16 +105,16 @@ async function ensureInboundTable() {
 
 async function saveLead(workspaceId:string,lead:NormalizedLead) {
   const prefix=`pacifica:v2:inbound:${workspaceId}`;
-  const added=await redisCommand(["SADD",`${prefix}:phones`,lead.phoneDigits]);
+  const added=await workspaceRedis(["SADD",`${prefix}:phones`,lead.phoneDigits]);
   if (added!==null) {
     let savedLead=lead;
     if(Number(added)===0&&!lead.receivedProvided){
-      const recent=await redisCommand(["LRANGE",`${prefix}:leads`,0,499]);
+      const recent=await workspaceRedis(["LRANGE",`${prefix}:leads`,0,499]);
       const prior=Array.isArray(recent)?recent.map(value=>JSON.parse(String(value)) as NormalizedLead).find(item=>item.phoneDigits===lead.phoneDigits):undefined;
       if(prior)savedLead={...lead,createdAt:prior.createdAt,received:prior.received}
     }
-    await redisCommand(["LPUSH",`${prefix}:leads`,JSON.stringify(savedLead)]);
-    await redisCommand(["LTRIM",`${prefix}:leads`,0,1999]);
+    await workspaceRedis(["LPUSH",`${prefix}:leads`,JSON.stringify(savedLead)]);
+    await workspaceRedis(["LTRIM",`${prefix}:leads`,0,1999]);
     return Number(added)>0?"created" as const:"updated" as const;
   }
   const db=await ensureInboundTable();
@@ -266,7 +257,7 @@ async function syncLeadDirectlyToWorkspace(workspaceId:string,lead:NormalizedLea
 }
 
 async function listLeads(workspaceId:string) {
-  const current=await redisCommand(["LRANGE",`pacifica:v2:inbound:${workspaceId}:leads`,0,499]);
+  const current=await workspaceRedis(["LRANGE",`pacifica:v2:inbound:${workspaceId}:leads`,0,499]);
   if (Array.isArray(current)) {
     const combined=current.map(value=>JSON.parse(String(value)) as NormalizedLead);
     const seen=new Set<string>();
