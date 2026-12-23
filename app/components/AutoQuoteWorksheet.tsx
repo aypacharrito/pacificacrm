@@ -5,6 +5,7 @@ import CarrierLogo from './CarrierLogo';
 import {attachVehicle,linkedDriver,sourceVehicles,stageRequestedVehicle} from '../lib/quote-source';
 import {uiText} from '../lib/ui-text';
 import {assumedKeys,assumedLine,confirmedFields,editField,withStartingValues} from '../lib/quote-defaults';
+import {automaticFields,withPriorInsurance,withoutVehicleDetails} from '../lib/quote-automatic';
 import {applyLicense,LICENSE_FIELDS,licenseScan,type LicenseField,type LicenseScan} from '../lib/license-scan';
 import QuotePractice from './QuotePractice';
 import LifeHealthReview from './LifeHealthReview';
@@ -21,9 +22,9 @@ const covers=[
   ['propertyDamage','Property damage','Per accident'],
   ['comprehensive','Comprehensive','Deductible'],
   ['collision','Collision','Deductible'],
+  ['uninsuredInjury','Uninsured / underinsured bodily injury','Per person / per accident'],
 ] as const;
 const additionalCovers=[
-  ['uninsuredInjury','Uninsured / underinsured bodily injury','Per person / per accident'],
   ['medicalPayments','Medical payments','Per person'],
   ['towing','Towing and labor','Per occurrence'],
 ] as const;
@@ -49,7 +50,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
   const [sourceSearch,setSourceSearch]=useState('');
   const [sourceId,setSourceId]=useState<number|null>(null);
   const [handledSource,setHandledSource]=useState<number|null>(null);
-  const [practice,setPractice]=useState(false);
+  const [practice,setPractice]=useState(false),[more,setMore]=useState(false);
   const readEndpoint=endpoint+'?line='+(isLife?'life':'home-auto');
   const blank=(contact?:WorksheetContact):AutoWorksheet=>{
     const fields=newWorksheet(contact);
@@ -108,10 +109,13 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
     return ()=>{controller.abort();};
   },[reload,readEndpoint]);
   function edit<K extends keyof WorksheetFields>(key:K,value:WorksheetFields[K]){
-    setDraft(previous=>({...previous,fields:editField(previous.fields,key,value)}));setDirty(true);setNotice('');setError('');setQuote(null);setQuoteError('');
+    setDraft(previous=>{
+      const next=editField(previous.fields,key,value);
+      return {...previous,fields:key==='priorBodilyInjury'?withPriorInsurance(next):key==='vin'||key==='vehicle'?withoutVehicleDetails(next):next};
+    });setDirty(true);setNotice('');setError('');setQuote(null);setQuoteError('');
   }
   // A full VIN fills year, make, model and body type from NHTSA's free decoder (server route /api/vin).
-  async function decodeVin(vin:string){
+  async function decodeVin(vin:string):Promise<Partial<WorksheetFields>|undefined>{
     vinRequest.current?.abort();
     if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)){setVinStatus(vin.length===17?'VINs use letters and numbers, never I, O or Q.':'');return;}
     const controller=new AbortController();vinRequest.current=controller;setVinStatus('Looking up this VIN…');
@@ -122,17 +126,22 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
       if(!response.ok||!result.vehicle){setVinStatus(result.error||'This VIN could not be decoded. Enter the vehicle below.');return;}
       const {bodyTypeFrom}=await import('../lib/auto-rater');
       const body=bodyTypeFrom(result.details?.bodyClass||''),year=result.details?.modelYear||'';
-      const vehicle=[result.vehicle,result.details?.trim].filter(Boolean).join(' ');
-      setDraft(previous=>previous.fields.vin!==vin?previous:({...previous,fields:{...previous.fields,vehicle,modelYear:/^\d{4}$/.test(year)?year:previous.fields.modelYear,bodyType:body||previous.fields.bodyType}}));
+      const found={vehicle:[result.vehicle,result.details?.trim].filter(Boolean).join(' '),...(/^\d{4}$/.test(year)&&{modelYear:year}),...(body&&{bodyType:body})};
+      setDraft(previous=>previous.fields.vin!==vin?previous:({...previous,fields:{...previous.fields,...found}}));
       setDirty(true);setQuote(null);
       setVinStatus([result.details?.bodyClass,result.warning?'NHTSA: '+result.warning:''].filter(Boolean).join(' · ')||'Vehicle filled from the VIN.');
+      return found;
     }catch(e){if(!controller.signal.aborted)setVinStatus(e instanceof Error&&e.name==='AbortError'?'':'VIN lookup failed. Enter the vehicle below.');}
   }
   async function getQuote(){
     setQuoting(true);setQuoteError('');
     try{
       const {rateWorksheet}=await import('../lib/auto-rater');
-      setQuote(rateWorksheet(worksheetFields({...fields,name:fields.name||'Test quote'})));
+      // A vehicle copied from Clients or a contact has a VIN but no body type yet.
+      const found=fields.vin&&(!fields.modelYear||!fields.bodyType)?await decodeVin(fields.vin):undefined;
+      const rated=automaticFields({...fields,...found,name:fields.name||'Test quote'});
+      if(!rated.modelYear||!rated.bodyType)setMore(true);
+      setQuote(rateWorksheet(worksheetFields(rated)));
     }catch(e){setQuote(null);setQuoteError(e instanceof Error?e.message:'This quote could not be rated.');}
     finally{setQuoting(false);}
   }
@@ -257,7 +266,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
         <div className={styles.fieldPairs}>
           <label>Full name<input required autoComplete="off" maxLength={180} value={fields.name} onChange={e=>edit('name',e.target.value)} placeholder="Customer name"/></label>
           <label>Phone number<input type="tel" autoComplete="off" maxLength={32} value={fields.phone} onChange={e=>edit('phone',e.target.value)} placeholder="(555) 010-0123"/></label>
-          <label>Email<input type="email" maxLength={180} value={fields.email} onChange={e=>edit('email',e.target.value)} placeholder="name@example.com"/></label>
+          {isLife&&<label>Email<input type="email" maxLength={180} value={fields.email} onChange={e=>edit('email',e.target.value)} placeholder="name@example.com"/></label>}
           {!isLife&&<label>Street address<input autoComplete="off" maxLength={180} value={fields.street} onChange={e=>edit('street',e.target.value)} placeholder="123 Main St, Apt 4"/></label>}
           {!isLife&&<label>City<input autoComplete="off" maxLength={80} value={fields.city} onChange={e=>edit('city',e.target.value)} placeholder="City"/></label>}
           {!isLife&&<div className={styles.stateZip}>
@@ -279,9 +288,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
         {life.product==='Term life'&&<>{lifeSelect('termLength','Requested term (years)',['10','15','20','25','30'])}{lifeSelect('returnOfPremium','Return of premium',['Yes','No'])}</>}
       </div></fieldset><LifeHealthReview key={'health-'+draft.id} disabled={busy}/><LifeComparison key={draft.id} life={life} offers={fields.lifeOffers||[]} onOffers={rows=>edit('lifeOffers',rows)} busy={busy}/></>:<><fieldset disabled={busy}><legend>Coverage</legend><div className={styles.fieldPairs}>
         {covers.map(coverageField)}
-      </div><h3 className={styles.subhead}>Additional coverages</h3>
-        <div className={styles.fieldPairs}>{additionalCovers.map(coverageField)}</div>
-      </fieldset>
+      </div></fieldset>
       <fieldset disabled={busy}><legend>From Clients</legend>
         <label>Find the record holding the vehicle or driver<input type="search" autoComplete="off" placeholder="Policyholder name" value={sourceSearch} onChange={e=>{setSourceId(null);setSourceSearch(e.target.value);}}/></label>
         <small>Keep the applicant above. Select their vehicle or a matching driver separately. Verify ownership, garaging, use and mileage.</small>
@@ -300,34 +307,42 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
         })}
       </fieldset>
       <fieldset disabled={busy}><legend>Driver</legend><div className={styles.fieldPairs}>
+        <label>Date of birth<input type="date" value={fields.dateOfBirth} onChange={e=>edit('dateOfBirth',e.target.value)}/></label>
+        <label>Driver’s license number<input autoComplete="off" maxLength={20} autoCapitalize="characters" value={fields.licenseNumber} onChange={e=>edit('licenseNumber',e.target.value.toUpperCase().replace(/\s/g,''))} placeholder="e.g. A1234567"/><small>Cove types it only into the carrier’s own quote.</small></label>
         {choice('maritalStatus','Marital status')}
         <label>Years licensed<input inputMode="numeric" maxLength={2} value={fields.yearsLicensed} onChange={e=>edit('yearsLicensed',e.target.value.replace(/\D/g,''))} placeholder="e.g. 8"/></label>
         {choice('points','Violation points',<small>Points from tickets and at-fault accidents in the last 3 years. 0 points and 3+ years licensed is a California good driver.</small>)}
-        <label>Date of birth<input type="date" value={fields.dateOfBirth} onChange={e=>edit('dateOfBirth',e.target.value)}/></label>
-        {choice('gender','Gender')}
-        <label>Driver’s license number<input autoComplete="off" maxLength={20} autoCapitalize="characters" value={fields.licenseNumber} onChange={e=>edit('licenseNumber',e.target.value.toUpperCase().replace(/\s/g,''))} placeholder="e.g. A1234567"/><small>Cove types it only into the carrier’s own quote.</small></label>
-        <label>License state<input autoComplete="off" maxLength={2} value={fields.licenseState} onChange={e=>edit('licenseState',e.target.value.toUpperCase())} placeholder="CA"/></label>
       </div></fieldset>
       <fieldset disabled={busy}><legend>Current insurance</legend><div className={styles.fieldPairs}>
-        <label>Current carrier<input autoComplete="off" maxLength={80} value={fields.priorCarrier} onChange={e=>edit('priorCarrier',e.target.value)} placeholder="None, or the carrier’s name"/></label>
         {choice('priorBodilyInjury','Current bodily injury limits')}
+        {fields.priorBodilyInjury&&fields.priorBodilyInjury!=='No prior insurance'&&<>
+        <label>Current carrier<input autoComplete="off" maxLength={80} value={fields.priorCarrier} onChange={e=>edit('priorCarrier',e.target.value)} placeholder="Carrier’s name"/></label>
         <label>Current policy expires<input type="date" value={fields.priorExpiration} onChange={e=>edit('priorExpiration',e.target.value)}/></label>
         <label>Years continuously insured<input inputMode="numeric" maxLength={2} value={fields.yearsInsured} onChange={e=>edit('yearsInsured',e.target.value.replace(/\D/g,''))} placeholder="e.g. 3"/></label>
+        </>}
       </div></fieldset>
-      <fieldset disabled={busy}><legend>Vehicle &amp; term</legend><div className={styles.fieldPairs}>
+      <fieldset disabled={busy}><legend>Vehicle</legend><div className={styles.fieldPairs}>
         <label>VIN<input maxLength={17} autoCapitalize="characters" value={fields.vin} onChange={e=>{const vin=e.target.value.toUpperCase().replace(/\s/g,'');edit('vin',vin);void decodeVin(vin);}} placeholder="17 characters"/>{vinStatus&&<small role="status">{vinStatus}</small>}</label>
         <label>Vehicle<input maxLength={180} value={fields.vehicle} onChange={e=>edit('vehicle',e.target.value)} placeholder="Year, make and model"/></label>
-        <label>Model year<input inputMode="numeric" maxLength={4} value={fields.modelYear} onChange={e=>edit('modelYear',e.target.value.replace(/\D/g,''))} placeholder="e.g. 2021"/></label>
-        {choice('bodyType','Body type')}
         <label>Annual miles<input inputMode="numeric" maxLength={6} value={fields.annualMiles} onChange={e=>edit('annualMiles',e.target.value.replace(/\D/g,''))}/></label>
-        <label>One-way commute miles<input inputMode="numeric" maxLength={4} value={fields.commuteMiles??''} onChange={e=>edit('commuteMiles',e.target.value.replace(/\D/g,''))}/></label>
         {choice('vehicleUse','Vehicle use')}
         {choice('ownership','Ownership')}
-        <label>Effective date<input type="date" value={fields.effectiveDate} onChange={e=>edit('effectiveDate',e.target.value)}/></label>
-        {choice('term','Policy term')}
-        <label>Liability symbol<input inputMode="numeric" maxLength={2} value={fields.liabilitySymbol} onChange={e=>edit('liabilitySymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 11"/><small>From the carrier’s VIN lookup (1–16)</small></label>
-        <label>Physical damage symbol<input inputMode="numeric" maxLength={2} value={fields.physicalDamageSymbol} onChange={e=>edit('physicalDamageSymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 10"/><small>From the carrier’s VIN lookup (1–31)</small></label>
-      </div></fieldset></>}
+      </div></fieldset>
+      <details className={styles.moreDetails} open={more} onToggle={e=>setMore(e.currentTarget.open)}><summary>More details</summary>
+        <small>Pacifica fills most of these from the VIN and license. Change one only when it’s wrong or the carrier asks.</small>
+        <fieldset disabled={busy} aria-label="More details"><div className={styles.fieldPairs}>
+          <label>Email<input type="email" maxLength={180} value={fields.email} onChange={e=>edit('email',e.target.value)} placeholder="name@example.com"/></label>
+          {choice('gender','Gender')}
+          <label>License state<input autoComplete="off" maxLength={2} value={fields.licenseState} onChange={e=>edit('licenseState',e.target.value.toUpperCase())} placeholder="CA"/></label>
+          <label>One-way commute miles<input inputMode="numeric" maxLength={4} value={fields.commuteMiles??''} onChange={e=>edit('commuteMiles',e.target.value.replace(/\D/g,''))}/></label>
+          <label>Model year<input inputMode="numeric" maxLength={4} value={fields.modelYear} onChange={e=>edit('modelYear',e.target.value.replace(/\D/g,''))} placeholder="e.g. 2021"/></label>
+          {choice('bodyType','Body type')}
+          <label>Effective date<input type="date" value={fields.effectiveDate} onChange={e=>edit('effectiveDate',e.target.value)}/><small>Blank starts today.</small></label>
+          {choice('term','Policy term')}
+          {additionalCovers.map(coverageField)}
+          <label>Liability symbol<input inputMode="numeric" maxLength={2} value={fields.liabilitySymbol} onChange={e=>edit('liabilitySymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 11"/><small>From the carrier’s VIN lookup (1–16)</small></label>
+          <label>Physical damage symbol<input inputMode="numeric" maxLength={2} value={fields.physicalDamageSymbol} onChange={e=>edit('physicalDamageSymbol',e.target.value.replace(/\D/g,''))} placeholder="Estimate: 10"/><small>From the carrier’s VIN lookup (1–31)</small></label>
+        </div></fieldset></details></>}
       {!isLife&&assumedKeys(fields).length>0&&<div className={styles.unsaved} role="group" aria-label="Starting values"><b>Starting values: {assumedLine(fields,uiText)}. Check them with the client before a carrier quote.</b><button type="button" disabled={busy} onClick={()=>edit('assumed','')}>Confirmed with client</button></div>}
       <div className={styles.saveRow}>{!isLife&&<button className={styles.saveQuote} disabled={busy||quoting} type="button" onClick={()=>void getQuote()}>{quoting?'Rating…':'Get quote'}</button>}<button className={styles.saveQuote} disabled={busy||(!dirty&&!!draft.revision)} type="submit">Save quote draft</button>
         <span role="status">{notice||(dirty?'Unsaved changes':draft.updatedAt?'Saved '+clock(draft.updatedAt):'')}</span></div>

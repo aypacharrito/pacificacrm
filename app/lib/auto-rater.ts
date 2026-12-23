@@ -34,7 +34,11 @@ export function rateWorksheet(fields:WorksheetFields):RateResult {
       medicalPayments:fields.medicalPayments, comprehensive:fields.comprehensive, collision:fields.collision, towing:fields.towing,
     },
   };
-  return rateCoastNational(input);
+  const result = rateCoastNational(input);
+  // A blank answer still gets a price, so say what the price took for granted.
+  if (!fields.points) result.notes.unshift('Violation points are blank, so this price assumes no tickets or at-fault accidents.');
+  if (!fields.vehicleUse) result.notes.unshift('Vehicle use is blank, so this price assumes pleasure / commute.');
+  return result;
 }
 
 /** NHTSA body class → the rate book's vehicle type. */
