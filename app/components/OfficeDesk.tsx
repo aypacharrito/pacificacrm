@@ -2,7 +2,7 @@
 import Icon from "./Icon";
 import {serviceNotice,useDeveloperTools} from './DeveloperTools';
 import {useLanguage} from "./LanguageProvider";
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {memo,useCallback,useEffect,useMemo,useRef,useState,type ComponentProps} from 'react';
 import type {CaseEntry} from '../lib/client-cases';
 import {type OfficeItem} from '../lib/office-schedule';
 import type {WorkspaceProfile} from '../lib/workspace-profile';
@@ -32,7 +32,7 @@ const localTime=(value:string)=>{const d=new Date(value);return `${dateKey(d)}T$
 const label=(kind:Entry['kind'])=>kind==='payment'?'Payment':kind==='task'?'Today task':'Appointment';
 const blank=(date=new Date())=>({allDayDate:'',id:'',leadId:'0',kind:'appointment',title:'',dueAt:dateKey(date)+'T09:00',amount:'',durationMinutes:30,staffReminderMinutes:15,reminder:false,reminderAt:''});
 
-export default function OfficeDesk({sampleItems,caseDates,onOpenCase,leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday,cacheScope='',visible:visibleTab=true}:{sampleItems?:OfficeItem[];caseDates?:CaseEntry[];onOpenCase?:(leadId:number,id:string)=>void;cacheScope?:string;visible?:boolean;workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
+function OfficeDesk({sampleItems,caseDates,onOpenCase,leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday,cacheScope='',visible:visibleTab=true}:{sampleItems?:OfficeItem[];caseDates?:CaseEntry[];onOpenCase?:(leadId:number,id:string)=>void;cacheScope?:string;visible?:boolean;workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
   const developerTools = useDeveloperTools();
  const {t,language}=useLanguage();
  const weekdays=Array.from({length:7},(_,i)=>new Date(2026,0,4+i).toLocaleDateString(language,{weekday:"short"}));
@@ -175,3 +175,12 @@ export default function OfficeDesk({sampleItems,caseDates,onOpenCase,leads,profi
   {!editor&&!settings&&message&&<p role="status" className={styles.status}>{message}</p>}
  </section>;
 }
+
+/** While the calendar is hidden nobody can press its buttons, so new callbacks alone don't redraw it.
+ *  Opening it changes `visible`, which draws it with everything current. */
+function sameWhileHidden(before:ComponentProps<typeof OfficeDesk>,after:ComponentProps<typeof OfficeDesk>){
+  if(before.visible!==false||after.visible!==false)return false;
+  const names=new Set([...Object.keys(before),...Object.keys(after)]) as Set<keyof typeof after>;
+  return [...names].every(name=>before[name]===after[name]||typeof before[name]==='function'&&typeof after[name]==='function');
+}
+export default memo(OfficeDesk,sameWhileHidden);
