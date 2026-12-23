@@ -7,6 +7,7 @@ import { appearanceBootstrap } from "./lib/workspace-appearance";
 import AutocorrectDefaults from "./components/AutocorrectDefaults";
 import AppleMenus from "./components/AppleMenus";
 import GlassLight from "./components/GlassLight";
+import ScrollPill from "./components/ScrollPill";
 import "./typography.css";
 import "./globals.css";
 import "./professional-polish.css";
@@ -83,7 +84,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{__html: appearanceBootstrap}}/>
       </head>
-      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/><GlassLight/>{clerkEnabled?<ClerkProvider dynamic signInUrl="/login" signUpUrl="/sign-up" appearance={pacificaClerkAppearance}>{children}</ClerkProvider>:children}</LanguageProvider></body>
+      <body><LanguageProvider><AutocorrectDefaults/><AppleMenus/><GlassLight/><ScrollPill/>{clerkEnabled?<ClerkProvider dynamic signInUrl="/login" signUpUrl="/sign-up" appearance={pacificaClerkAppearance}>{children}</ClerkProvider>:children}</LanguageProvider></body>
     </html>
   );
 }

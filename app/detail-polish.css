@@ -1,15 +1,25 @@
 /* ---------- Detail pass (Dec 2026): quieter scrollbars, aligned tables, tidy cards, cheaper long lists ---------- */
 /* Loaded last among the workspace layers, so these win over older rules with the same selector. */
 
-/* Scrollbars: a hairline. A 4 px lane with a 2 px rounded thumb that only shows while the pointer is over the area and
-   fills the lane while you hover or drag it. No track, no arrows, no corner square. */
+/* Scrollbars: one short pill (David, 2026-12-22: "really short, like Claude", a bit thicker is fine). Browsers size the thumb
+   by the length of the page, so the thumb itself stays invisible and a fixed 6 x 32 px pill is painted inside it.
+   ScrollPill.tsx keeps --scroll-x / --scroll-y at the scrolled share, so the pill travels the whole lane. The pill only shows
+   while the pointer is over the area. No track, no arrows, no corner square. */
+@property --scroll-y { syntax:"<percentage>"; inherits:false; initial-value:0%; }
+@property --scroll-x { syntax:"<percentage>"; inherits:false; initial-value:0%; }
 @supports selector(::-webkit-scrollbar) {
-  html[data-theme] ::-webkit-scrollbar { width:4px; height:4px; background:transparent; }
-  html[data-theme] ::-webkit-scrollbar-thumb { min-height:28px; min-width:28px; border-radius:4px; border:1px solid transparent; background-clip:padding-box; background-color:rgb(128 128 128 / .3); }
-  html[data-theme] ::-webkit-scrollbar-thumb:hover,html[data-theme] ::-webkit-scrollbar-thumb:active { border-width:0; background-color:rgb(128 128 128 / .55); }
-  html[data-theme] body :not(:hover)::-webkit-scrollbar-thumb { background-color:transparent; }
-  /* The sidebar scrolls rarely: an even thinner lane there. */
-  html[data-theme] .app-shell>.sidebar ::-webkit-scrollbar,html[data-theme] .app-shell>.sidebar::-webkit-scrollbar { width:3px; height:3px; }
+  html[data-theme] {
+    --pill-y:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='32'%3E%3Crect width='6' height='32' rx='3' fill='%23808080' fill-opacity='.6'/%3E%3C/svg%3E");
+    --pill-x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='6'%3E%3Crect width='32' height='6' rx='3' fill='%23808080' fill-opacity='.6'/%3E%3C/svg%3E");
+  }
+  html[data-theme] ::-webkit-scrollbar { width:10px; height:10px; background:transparent; }
+  html[data-theme] ::-webkit-scrollbar-thumb,html[data-theme] ::-webkit-scrollbar-thumb:hover {
+    --scroll-x:inherit; --scroll-y:inherit; min-height:36px; min-width:36px; border:2px solid transparent; border-radius:0;
+    background-color:transparent; background-clip:padding-box; background-origin:padding-box; background-repeat:no-repeat;
+  }
+  html[data-theme] ::-webkit-scrollbar-thumb:vertical { background-image:var(--pill-y); background-position:50% var(--scroll-y); }
+  html[data-theme] ::-webkit-scrollbar-thumb:horizontal { background-image:var(--pill-x); background-position:var(--scroll-x) 50%; }
+  html[data-theme] body :not(:hover)::-webkit-scrollbar-thumb { background-image:none; }
 }
 @supports not selector(::-webkit-scrollbar) {
   html[data-theme] * { scrollbar-width:thin; scrollbar-color:rgb(128 128 128 / .38) transparent; }
@@ -129,9 +139,9 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view>.
 html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout>.message-contacts { overflow-x:hidden!important; overflow-y:auto!important; overscroll-behavior:contain; }
 /* Wide tables scroll sideways inside their card on narrow windows instead of being cut off. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .table-card:is(.client-table,.crm-table) { overflow-x:auto!important; overflow-y:hidden; }
-/* Scroll areas that used to hide their bar entirely (Dialer widgets, the Dialer page) get the same hairline bar. */
+/* Scroll areas that used to hide their bar entirely (Dialer widgets, the Dialer page) get the same short bar. */
 @supports selector(::-webkit-scrollbar) {
-  html[data-theme] :is(.dialer-widget-content,.workspace>.conversation-workspace)::-webkit-scrollbar { display:block!important; width:4px!important; height:4px!important; }
+  html[data-theme] :is(.dialer-widget-content,.workspace>.conversation-workspace)::-webkit-scrollbar { display:block!important; width:10px!important; height:10px!important; }
 }
 
 /* Startup ("Opening your workspace"): one seamless surface. The dialog-sheet rule above used to paint the card grey on

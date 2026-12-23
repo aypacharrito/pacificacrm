@@ -16,3 +16,20 @@ html[data-theme] .recording-control.recording{animation:none}
 @media (prefers-reduced-motion:reduce){
   .manual-call-orbit.connected::after,.recording-control.recording::after{animation:none}
 }
+
+/*
+  Glass without the wait. A blurred layer is redrawn on every keystroke and click, which cost more than all the code behind
+  them. Cards, the sidebar, the top bar and the composer only have the smooth workspace glow behind them, so they show it
+  directly (the Windows app already did for cards). Menus, sheets and anything over a wallpaper keep their blur.
+*/
+html[data-theme] body .app-shell[data-pacifica-workspace] { --g-blur:none; }
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.topbar .top-actions,.daybook .day-ask,.messages-center .message-thread:is([data-wallpaper="color"],:not([data-wallpaper])) .thread-composer) { -webkit-backdrop-filter:none; backdrop-filter:none; }
+html[data-theme] body .app-shell[data-pacifica-workspace]:not(:has(>.dialer-cosmos.is-custom))>.sidebar.sidebar { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+/* The workspace scrolls inside its pages, so the document needs no lane of its own (it showed as a dark strip on the right). */
+html[data-theme] { scrollbar-gutter:auto; }
+
+/* Rows answer the press itself, before the record has opened. */
+html[data-theme] body .app-shell[data-pacifica-workspace] :is(.table-row,.message-contacts>button[data-conversation-id]:not(.active)):active { background-color:var(--a-group-hover)!important; transition:none; }
+/* Conversation rows: the date sits beside the name, not alone on a third line. */
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts>button[data-conversation-id] { grid-template-columns:40px minmax(0,1fr) auto!important; }
+html[data-theme] body .app-shell[data-pacifica-workspace] .message-contacts>button[data-conversation-id]>time { grid-area:1/3; align-self:start; }

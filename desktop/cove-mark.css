@@ -20,11 +20,14 @@
   }
   [data-cove-face="true"] [data-cove-eyes] {transition-delay:120ms}
   [data-cove-face="false"]:not([data-small]) [data-cove-wave] {
-    animation:coveSwell 5s ease-in-out infinite;
+    animation:coveSwell 5s ease-in-out 2;
   }
   [data-cove-face="true"]:not([data-small]) [data-cove-eyes] {
-    animation:coveBlink 5.8s ease-in-out 1s infinite;
+    animation:coveBlink 5.8s ease-in-out 1s 3;
   }
+  /* At rest after a moment: an endless idle motion makes the whole window redraw 60 times a second. Hover wakes it. */
+  :is(button,a):hover>[data-cove-face="false"]:not([data-small]) [data-cove-wave] {animation-iteration-count:infinite}
+  :is(button,a):hover>[data-cove-face="true"]:not([data-small]) [data-cove-eyes] {animation-iteration-count:infinite}
   [data-cove-activity="listening"] [data-cove-wave] {
     transform:scaleY(calc(1 + var(--cove-level,0) * .095)) rotate(calc(-3deg - var(--cove-level,0) * 4deg));
     transition-duration:400ms,100ms,130ms;

@@ -44,7 +44,7 @@ import type {ContactCallDetection} from "./lib/call-detection";
 import {mergeIncomingContacts,contactMatches} from "./lib/contact-sync";
 import {createWorkspaceSaveQueue} from "./lib/workspace-save-queue";
 
-import { Activity, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Activity, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
 import {PreviewSession,type PreviewType} from "./components/WorkspaceGallery";
 import { useDialogFocus } from "./hooks/use-dialog-focus";
@@ -226,10 +226,6 @@ function normalizeSavedLeads(value:unknown):Lead[]{
 
 export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=false,workspaceGallery=false,developerAccess=false,archonOwner=false,privateStudio,featureAccess=defaultPlatformFeatures,release="",workspaceId="local",currentUserName="Pacifica user",currentUserEmail="",memberId="local",userRole="owner"}:{release?:string;clerkEnabled?:boolean;isOwner?:boolean;archonOwner?:boolean;privateStudio?:string;isPlatformOwner?:boolean;workspaceGallery?:boolean;developerAccess?:boolean;featureAccess?:PlatformFeatures;workspaceId?:string;currentUserName?:string;currentUserEmail?:string;memberId?:string;userRole?:string}){
   const [view,setView]=useState<View>("today");
-  // A sidebar click highlights the tab at once and builds the page as a transition, so the screen keeps
-  // drawing while a heavy page is prepared.
-  const [navigating,startNavigation]=useTransition();
-  const [navIntent,setNavIntent]=useState<string|null>(null);
   const canPreview=workspaceGallery&&isPlatformOwner&&userRole==="owner"&&memberId===workspaceId;
   const [preview,setPreview]=useState<PreviewType>();
   const returnToGallery=useRef<PreviewType|undefined>(undefined);
@@ -1596,9 +1592,9 @@ if(!isDocumentFile(file)){setToast("Use a photo or PDF document");return}if(file
     {workspaceHydrated&&isOwner&&!workspaceProfile.onboardingCompleted&&<BusinessOnboarding profile={workspaceProfile} onComplete={next=>{setWorkspaceProfile(next);if(next.industry==="tax"||next.industry==="legal")openView("clients")}}/>}
     {fileDragActive&&<div className="file-drop-overlay" role="status" aria-live="polite"><div><Icon name="upload"/><span>DROP TO IMPORT</span><b>License, policy, or lead file</b><small>Images create a reviewable lead · CSV, TSV, and TXT merge into Contacts</small></div></div>}
     {view==="dialer"&&<PersonalDialerWallpaper key={JSON.stringify([workspaceId,memberId])} workspace={workspaceId} member={memberId} appearance={resolvedAppearance} lightUrl={workspaceProfile.dialerLightBackdropUrl} darkUrl={workspaceProfile.dialerDarkBackdropUrl} open={wallpaperOpen} onClose={()=>setWallpaperOpen(false)}/>}
-    <WorkspaceSidebar nav={nav} active={navigating&&navIntent?navIntent:view==="app"&&appTab?appTab.id:view} count={leads.length}
+    <WorkspaceSidebar nav={nav} active={view==="app"&&appTab?appTab.id:view} count={leads.length}
       messageUnreadCount={messageUnreadCount} visibleAssistantName={visibleAssistantName} sidebarCollapsed={sidebarCollapsed}
-      toggleSidebar={toggleSidebar} openTab={id=>{setNavIntent(id);startNavigation(()=>{if(id==="cove")openView("cove");else openTab(id)})}} preloadView={preloadView}
+      toggleSidebar={toggleSidebar} openTab={id=>{if(id==="cove")openView("cove");else openTab(id)}} preloadView={preloadView}
       extra={archonLink && <a className="archon-nav-link" href={archonLink.href} aria-label={archonLink.label} title={archonLink.label}>{archonLink.icon}<span>{archonLink.label}</span></a>}>
       {!sidebarCollapsed&&<LanguageSelect/>}
       <div className="sidebar-install"><PwaInstallButton/></div>
