@@ -203,3 +203,4 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .settings-page.setting
 @media(min-width:761px){ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .smart-table.crm-table :is(.table-head,.table-row) { min-width:1000px!important; } }
 /* Windows high contrast removes fills, so edges come back there. */
 @media (forced-colors:active) { html[data-theme] body .app-shell[data-pacifica-workspace] :is(input[type=checkbox],input[type=range]):not(#_):not(#_) { border:1px solid CanvasText!important; } }
+html[data-theme] body .app-shell[data-pacifica-workspace] .cove-research input.research-search { padding:9px 14px!important; }
