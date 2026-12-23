@@ -46,6 +46,15 @@
 .customerActions li button {display:flex;gap:10px;align-items:baseline;min-height:38px;width:100%;text-align:start}
 .scanReview,.unsaved {background:var(--desk-card);padding:13px;border-radius:10px;margin:6px 0}
 .scanReview button,.unsaved button {color:var(--desk-accent);min-height:40px;padding:6px 12px}
+.licenseReview {display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr);gap:18px;background:var(--desk-card);padding:16px;border-radius:16px;margin:6px 0;align-items:start}
+.licenseReview img {width:100%;max-height:340px;object-fit:contain;border-radius:12px}
+.licenseReview p {margin:4px 0 12px;font-size:.85rem;color:var(--desk-muted)}
+.licenseReview button {color:var(--desk-accent);min-height:40px;padding:6px 12px}
+.licenseFields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-bottom:10px}
+.licenseReview .licenseFields :is(input,select) {background:color-mix(in srgb,var(--desk-text) 7%,transparent)!important}
+.licenseReview label[data-check] :is(input,select) {outline:2px solid #e0a030!important}
+.licenseReview label[data-check]>span::after {content:' •';color:#e0a030}
+@media(max-width:640px){.licenseReview,.licenseFields {grid-template-columns:minmax(0,1fr)}}
 .saveRow {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .quoteDesk .saveQuote {color:var(--desk-bg)!important;background:var(--desk-accent)!important}
 .quoteSummary {border-inline-start:1px solid var(--desk-line);padding-inline-start:clamp(16px,2vw,30px);min-width:0}

@@ -5,6 +5,7 @@ import CarrierLogo from './CarrierLogo';
 import {attachVehicle,linkedDriver,sourceVehicles,stageRequestedVehicle} from '../lib/quote-source';
 import {uiText} from '../lib/ui-text';
 import {assumedKeys,assumedLine,confirmedFields,editField,withStartingValues} from '../lib/quote-defaults';
+import {applyLicense,LICENSE_FIELDS,licenseScan,type LicenseField,type LicenseScan} from '../lib/license-scan';
 import QuotePractice from './QuotePractice';
 import LifeHealthReview from './LifeHealthReview';
 import LifeComparison from './LifeComparison';
@@ -31,7 +32,7 @@ type Destination={kind:'new'}|{kind:'contact';contact:WorksheetContact}|{kind:'s
 type Props={contacts:WorksheetContact[];requestedSource?:{id:number;serial:number;vehicle?:string};requestedContact?:{id:number;serial:number};
   /** A quote Cove saved from a conversation (2026-12-18): shown here while Cove runs it in the carrier's tab. */
   requestedQuote?:{worksheet:AutoWorksheet;serial:number};onCarrier:(id:string)=>void;carriers?:CarrierPortal[];onDraft?:(fields:WorksheetFields)=>void;line?:QuoteLine};
-type ScanFields={name:string;zip:string};
+type ScanReview=LicenseScan&{photo:string};
 type VinDecode={vehicle?:string;details?:{modelYear?:string;bodyClass?:string;trim?:string};warning?:string;error?:string};
 const dollars=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const clock=(value:string)=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -62,7 +63,8 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
   const [error,setError]=useState(''),[listError,setListError]=useState(''),[notice,setNotice]=useState('');
   const [pending,setPending]=useState<Destination|null>(null);
   const [search,setSearch]=useState('');
-  const [scan,setScan]=useState<ScanFields|null>(null);
+  const [scan,setScan]=useState<ScanReview|null>(null);
+  const photo=useRef('');
   const running=useRef(false);
   const [handledContact,setHandledContact]=useState<number|null>(null);
   const [handledQuote,setHandledQuote]=useState<number|null>(null);
@@ -135,7 +137,7 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
     finally{setQuoting(false);}
   }
   function show(next:AutoWorksheet,changed=false){
-    setDraft({...next,fields:{...newWorksheet(),...next.fields}});setDirty(changed);setPending(null);setSearch('');setSourceSearch('');setSourceId(null);setScan(null);setNotice('');setError('');setQuote(null);setQuoteError('');setVinStatus('');
+    setDraft({...next,fields:{...newWorksheet(),...next.fields}});setDirty(changed);setPending(null);setSearch('');setSourceSearch('');setSourceId(null);closeScan();setNotice('');setError('');setQuote(null);setQuoteError('');setVinStatus('');
   }
   async function switchTo(to:Destination){
     if(running.current)return;
@@ -174,17 +176,21 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
     }catch(e){setError(e instanceof Error?e.message:'Your quote could not save.');}
     finally{running.current=false;setBusy(false);}
   }
+  // The license photo is only ever held in memory, for the review next to its values.
+  function closeScan(){if(photo.current)URL.revokeObjectURL(photo.current);photo.current='';setScan(null);}
+  useEffect(()=>()=>{if(photo.current)URL.revokeObjectURL(photo.current);},[]);
+  function editScan(key:LicenseField,value:string){setScan(current=>current&&{...current,values:{...current.values,[key]:value},check:current.check.filter(item=>item!==key)});}
   async function scanLicense(file?:File){
     if(!file||running.current)return;
-    setScan(null);setError('');setNotice('Reading license on this device…');running.current=true;setBusy(true);
+    closeScan();setError('');setNotice('Reading license on this device…');running.current=true;setBusy(true);
     try{
       if(file.size>20*1024*1024)throw Error('Choose an image under 20 MB or enter the details below.');
-      const [{scanDocumentLocally},{documentLeadName}]=await Promise.all([import('../lib/local-document-scanner'),import('../lib/document-lead')]);
+      const {scanDocumentLocally}=await import('../lib/local-document-scanner');
       const result=await scanDocumentLocally(file);
       if(!result)throw Error('The license could not be read. Enter the details below.');
-      const name=documentLeadName(result.extraction),zip=result.extraction.zip;
-      if(!name&&!zip)throw Error('The name and ZIP could not be read. Enter them below.');
-      setScan({name,zip});setNotice('');
+      const read=licenseScan(result.extraction,result.unsure);
+      if(!Object.values(read.values).some(Boolean))throw Error('The license could not be read. Enter the details below.');
+      photo.current=URL.createObjectURL(file);setScan({...read,photo:photo.current});setNotice('');
     }catch(e){setNotice('');setError(e instanceof Error?e.message:'Scan unavailable. Enter the details below.');}
     finally{running.current=false;setBusy(false);}
   }
@@ -237,7 +243,17 @@ export default function AutoQuoteWorksheet({contacts,requestedSource,requestedCo
         <div className={styles.customerActions}><label className={styles.contactFind}><span>Find a CRM contact</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a CRM contact"/></label>
           {!isLife&&<label className={styles.scanButton}>Scan license<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';void scanLicense(file);}}/></label>}
           {search.trim()&&<ul className={styles.contactResults}>{matches.map(c=><li key={c.id}><button type="button" onClick={()=>{choose({kind:'contact',contact:c});setSearch('');}}><b>{c.name}</b><small>{c.phone||c.email}</small></button></li>)}{!matches.length&&<li>No matching contacts.</li>}</ul>}</div>
-        {scan&&<div className={styles.scanReview}><b>Review scan</b><p>{[scan.name,scan.zip].filter(Boolean).join(' · ')}</p><button type="button" onClick={()=>{setDraft(d=>({...d,fields:{...d.fields,name:scan.name||d.fields.name,zip:scan.zip||d.fields.zip}}));setDirty(true);setScan(null);}}>Use scanned details</button><button type="button" onClick={()=>setScan(null)}>Cancel</button></div>}
+        {scan&&<section className={styles.licenseReview} aria-label="Review scan">
+          {/* eslint-disable-next-line @next/next/no-img-element -- the owner's own photo, shown from memory and never uploaded */}
+          <img src={scan.photo} alt="Scanned license"/>
+          <div><b>Review scan</b><p>{scan.check.length?'Check the marked boxes against the card.':'Check these against the card.'}</p>
+            <div className={styles.licenseFields}>{LICENSE_FIELDS.map(([key,label])=><label key={key} data-check={scan.check.includes(key)||undefined}><span>{label}</span>
+              {key==='gender'?<select aria-label={'Scanned '+label} value={scan.values.gender} onChange={e=>editScan(key,e.target.value)}><option value="">Choose</option>{ratingChoices.gender.map(option=><option key={option}>{option}</option>)}</select>
+                :<input aria-label={'Scanned '+label} type={key==='dateOfBirth'?'date':'text'} autoComplete="off" maxLength={key==='state'||key==='licenseState'?2:180} value={scan.values[key]} onChange={e=>editScan(key,key==='state'||key==='licenseState'||key==='licenseNumber'?e.target.value.toUpperCase():e.target.value)}/>}
+            </label>)}</div>
+            <button type="button" onClick={()=>{setDraft(d=>({...d,fields:applyLicense(d.fields,scan.values)}));setDirty(true);setQuote(null);setQuoteError('');closeScan();setNotice('License details added.');}}>Use scanned details</button>
+            <button type="button" onClick={closeScan}>Cancel</button></div>
+        </section>}
         <div className={styles.fieldPairs}>
           <label>Full name<input required autoComplete="off" maxLength={180} value={fields.name} onChange={e=>edit('name',e.target.value)} placeholder="Customer name"/></label>
           <label>Phone number<input type="tel" autoComplete="off" maxLength={32} value={fields.phone} onChange={e=>edit('phone',e.target.value)} placeholder="(555) 010-0123"/></label>
