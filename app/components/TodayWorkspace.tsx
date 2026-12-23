@@ -1,5 +1,6 @@
 "use client";
 
+import {languageLocale} from "../lib/languages";
 import {useEffect, useMemo, useState} from "react";
 import AttachmentReview from "./AttachmentReview";
 import GmailTriagePanel from "./GmailTriagePanel";
@@ -44,7 +45,7 @@ function overview(leads:TodayLead[], now:number) {
 }
 
 export default function TodayWorkspace({sampleTasks,leads,onOpen,onCall,onImport,onAdd,isOwner,assistantName,onAssistant,onAssistantIntent,selectedLeadId,inspectorHost,cacheScope}:Props) {
-  const {language,t} = useLanguage();
+  const {language: chosen,t} = useLanguage(), language = languageLocale(chosen);
   const dateFormat = useMemo(()=>new Intl.DateTimeFormat(language,{weekday:"long",month:"long",day:"numeric"}),[language]);
   const [now,setNow] = useState(Date.now);
   useEffect(()=>{

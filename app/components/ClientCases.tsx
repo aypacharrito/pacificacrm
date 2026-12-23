@@ -1,4 +1,5 @@
 'use client';
+import {languageLocale} from '../lib/languages';
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {caseTypes,caseCalendar,casesFor,stages,checkResults,fileKinds,fileLimit,hearingLabel,type CaseBook,type ClientCase,type CaseFile,type CaseAction} from '../lib/client-cases';
 import {isActiveClient,type ClientRecord} from '../lib/client-portfolio';
@@ -124,7 +125,7 @@ function Original({file,blob,close}:{file:CaseFile;blob:Blob;close:()=>void}){
  </div>
 }
 export function ClientCaseRecord({enabled=true,lead,state,owner,initialCase,calendar,children,billingWorkspace,profile,sampleBalance}:{sampleBalance?:Statement;billingWorkspace?:string;profile?:WorkspaceProfile;enabled?:boolean;lead:Person;state:CaseState;owner:string;initialCase?:string;calendar:(id:string,due:string)=>void;children:ReactNode}){
- const {language}=useLanguage(),es=language==='es';
+ const {language:picked}=useLanguage(),language=languageLocale(picked),es=picked==='es';
  const liveBilling=useStatement(sampleBalance?undefined:billingWorkspace,lead);
  const billing=sampleBalance?{...liveBilling,state:sampleBalance}:liveBilling;
  const showBalance=!!(sampleBalance||billingWorkspace);

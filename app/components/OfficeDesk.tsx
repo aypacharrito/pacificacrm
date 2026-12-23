@@ -1,4 +1,5 @@
 'use client';
+import {languageLocale} from '../lib/languages';
 import Icon from "./Icon";
 import {serviceNotice,useDeveloperTools} from './DeveloperTools';
 import {useLanguage} from "./LanguageProvider";
@@ -34,7 +35,7 @@ const blank=(date=new Date())=>({allDayDate:'',id:'',leadId:'0',kind:'appointmen
 
 function OfficeDesk({sampleItems,caseDates,onOpenCase,leads,profile,onProfile,isOwner,onOpen,workspaceId='local',linked,initialDay,initialItem,canConnect=false,onConnectedSettings,onOpenToday,cacheScope='',visible:visibleTab=true}:{sampleItems?:OfficeItem[];caseDates?:CaseEntry[];onOpenCase?:(leadId:number,id:string)=>void;cacheScope?:string;visible?:boolean;workspaceId?:string;leads:Contact[];profile:WorkspaceProfile;onProfile:(profile:WorkspaceProfile)=>void;isOwner:boolean;onOpen:(id:number)=>void;linked?:string;initialDay?:string;initialItem?:string;canConnect?:boolean;onConnectedSettings?:()=>void;onOpenToday?:()=>void}){
   const developerTools = useDeveloperTools();
- const {t,language}=useLanguage();
+ const {t,language:chosen}=useLanguage(),language=languageLocale(chosen);
  const weekdays=Array.from({length:7},(_,i)=>new Date(2026,0,4+i).toLocaleDateString(language,{weekday:"short"}));
  // Last calendar this person saw on this device: shown at once, replaced when the live copy arrives.
  const [initialCache]=useState(()=>sampleItems?{items:sampleItems} as CalendarCache:readViewCache<CalendarCache>('calendar',cacheScope));

@@ -48,6 +48,8 @@ html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .crm-view .
 html[data-theme] body .app-shell[data-pacifica-workspace] .messages-layout>.message-contacts>header { padding-inline:0!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .inbox-filters.inbox-filters { gap:0!important; flex-wrap:nowrap!important; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .workspace .inbox-filters.inbox-filters>button { flex:1 0 auto!important; min-width:0!important; padding:0 8px!important; white-space:nowrap; font-size:12px!important; }
+/* Spanish words run longer; tighter sides keep all five filters in view. */
+html[data-theme]:lang(es) body .app-shell[data-pacifica-workspace] .workspace .inbox-filters.inbox-filters>button { padding:0 5px!important; }
 /* Conversation actions are quiet text; blue is kept for what you act on most. */
 html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread>header .thread-contact-actions { gap:2px; flex-wrap:nowrap; }
 html[data-theme] body .app-shell[data-pacifica-workspace] .message-thread>header .thread-contact-actions button {
