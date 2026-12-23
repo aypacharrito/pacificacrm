@@ -23,15 +23,20 @@ function settlePanel(id: WidgetId, rect: PanelRect, rects: Record<WidgetId, Pane
   return settled === rects[id] ? rect : settled;
 }
 
+/** The arrangement and sizes from the last time the Dialer was open, so opening it again draws once instead of
+ *  drawing, measuring and drawing again. Everything is still measured and re-read, and corrected if it changed. */
+let lastOpen: {key: string; layout: DialerLayoutState; heights: Partial<Record<WidgetId, number>>; width: number; height: number} | null = null;
+
 export function DialerLayout({workspaceId, theme, keypadOpen, onKeypadChange, protectedIds, detailsAvailable, children}: {
   workspaceId: string; theme: string; keypadOpen: boolean; onKeypadChange: (value: boolean) => void;
   protectedIds: WidgetId[]; detailsAvailable: boolean; children: ReactNode;
 }) {
-  const [layout, setLayout] = useState(emptyDialerLayout), [editing, setEditing] = useState(false);
-  const [height,setHeight]=useState(700);
-  const [width, setWidth] = useState(1000), [heights, setHeights] = useState<Partial<Record<WidgetId, number>>>({});
-  const [loadedKey, setLoadedKey] = useState("");
   const host = useRef<HTMLDivElement>(null), key = `pacifica:dialer-layout:v3:${workspaceId}`;
+  const [previous] = useState(() => lastOpen?.key === key ? lastOpen : null);
+  const [layout, setLayout] = useState(() => previous?.layout ?? emptyDialerLayout()), [editing, setEditing] = useState(false);
+  const [height,setHeight]=useState(previous?.height ?? 700);
+  const [width, setWidth] = useState(previous?.width ?? 1000), [heights, setHeights] = useState<Partial<Record<WidgetId, number>>>(previous?.heights ?? {});
+  const [loadedKey, setLoadedKey] = useState(previous ? key : "");
   const initialTheme = useRef(theme);
   const keypadChange = useRef(onKeypadChange);
   useEffect(() => {keypadChange.current = onKeypadChange;}, [onKeypadChange]);
@@ -45,11 +50,12 @@ export function DialerLayout({workspaceId, theme, keypadOpen, onKeypadChange, pr
         const raw = localStorage.getItem(key) ?? localStorage.getItem(`pacifica:dialer-layout:v2:${workspaceId}`) ?? localStorage.getItem(legacy + initialTheme.current) ?? localStorage.getItem(legacy + (initialTheme.current === "dark" ? "light" : "dark"));
         saved = cleanDialerLayout(JSON.parse(raw || "null"));
       } catch {}
-      setLayout(saved); setLoadedKey(key);
+      setLayout(old => JSON.stringify(old) === JSON.stringify(saved) ? old : saved); setLoadedKey(key);
       if (!saved.hidden.includes("keypad")) keypadChange.current(true);
     });
     return () => { canceled = true; };
   }, [key, workspaceId]);
+  useEffect(() => {if (loadedKey === key) lastOpen = {key, layout, heights, width, height};}, [key, loadedKey, layout, heights, width, height]);
   useEffect(() => {
     if (loadedKey !== key) return;
     const timer = setTimeout(() => { try { localStorage.setItem(key, JSON.stringify({...layout, hidden: keypadOpen ? layout.hidden.filter(id => id !== "keypad") : [...new Set([...layout.hidden, "keypad"])]})); } catch {} }, 180);
