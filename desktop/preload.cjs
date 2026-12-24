@@ -59,6 +59,18 @@ contextBridge.exposeInMainWorld("pacificaDesktop",{
     tools:()=>ipcRenderer.invoke("pacifica:bedrock-tools"),
     call:(name,args)=>ipcRenderer.invoke("pacifica:bedrock-call",String(name||""),args&&typeof args==="object"?args:{}),
   },
+  // Learn from links: videos go to Videos\\Cove Videos on this PC; the page gets the words and file names, never a path.
+  links:{
+    video:url=>ipcRenderer.invoke("pacifica:link-video",String(url||"")),
+    page:url=>ipcRenderer.invoke("pacifica:link-page",String(url||"")),
+    saveNote:(name,text)=>ipcRenderer.invoke("pacifica:link-note",String(name||""),String(text||"")),
+    readNote:name=>ipcRenderer.invoke("pacifica:link-read-note",String(name||"")),
+    open:name=>ipcRenderer.invoke("pacifica:link-open",String(name||""),false),
+    reveal:name=>ipcRenderer.invoke("pacifica:link-open",String(name||""),true),
+    openFolder:()=>ipcRenderer.invoke("pacifica:link-folder"),
+    stop:()=>ipcRenderer.invoke("pacifica:link-stop"),
+    onProgress:callback=>{if(typeof callback!=="function")return ()=>{};const handler=(_event,state)=>callback({url:String(state?.url||""),text:String(state?.text||"")});ipcRenderer.on("pacifica:link-progress",handler);return ()=>ipcRenderer.removeListener("pacifica:link-progress",handler)},
+  },
   // One other Windows app at a time. The main process asks David for approvals; the page can't answer for him.
   apps:{
     status:()=>ipcRenderer.invoke("pacifica:apps-status"),

@@ -12,6 +12,7 @@ import {localWritingDevice, proofreadOnDevice, summarizeOnDevice} from "./local-
 import {offerBedrock} from "./bedrock-setup.mjs";
 import {createLocalFiles} from "./local-files.mjs";
 import {createBedrockTools} from "./bedrock-tools.mjs";
+import {createLinkCapture, publicLink} from "./link-capture.mjs";
 import {createAppControl, createAllowedApps, approvalDialog, locateAppsHelper} from "./app-control.mjs";
 import {createCove} from "./cove.mjs";
 import {createBrowserSignIn, protocol as appProtocol, protocolUrlFrom} from "./browser-sign-in.mjs";
@@ -75,6 +76,38 @@ const connectedPages=createConnectedBrowser({getWindow:()=>mainWindow,WebContent
 // Bedrock's skill tools, reached over MCP on this PC with the owner's Bedrock grant (encrypted with DPAPI).
 const bedrockTools=createBedrockTools({file:path.join(app.getPath("userData"),"bedrock-grant.bin"),crypto:{available:()=>safeStorage.isEncryptionAvailable(),encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
 app.on("will-quit",()=>bedrockTools.stop("Pacifica closed."));
+// Learn from links (the "Links" Star): videos into Videos\\Cove Videos with a transcript, pages read in a hidden,
+// signed-out window that can't download, open other windows or use the camera, microphone or notifications.
+async function renderLink(url,signal){
+  const partition="link-"+Date.now(),part=session.fromPartition(partition,{cache:false});
+  part.setPermissionRequestHandler((_contents,_permission,answer)=>answer(false));
+  part.setPermissionCheckHandler(()=>false);
+  part.on("will-download",event=>event.preventDefault());
+  // Nothing on the page may reach this computer or the home network.
+  const checked=new Map();
+  part.webRequest.onBeforeRequest((details,answer)=>{
+    let target;try{target=new URL(details.url)}catch{return answer({cancel:true})}
+    if(["data:","blob:"].includes(target.protocol))return answer({});
+    if(!["http:","https:","ws:","wss:"].includes(target.protocol))return answer({cancel:true});
+    if(!checked.has(target.host))checked.set(target.host,publicLink("https://"+target.host+"/").then(()=>true,()=>false));
+    void checked.get(target.host).then(ok=>answer({cancel:!ok}));
+  });
+  const view=new BrowserWindow({show:false,width:1280,height:1600,webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,disableDialogs:true}});
+  view.webContents.setAudioMuted(true);
+  view.webContents.setWindowOpenHandler(()=>({action:"deny"}));
+  const close=()=>{if(!view.isDestroyed())view.destroy()};
+  signal.addEventListener("abort",close,{once:true});
+  try{
+    await Promise.race([view.loadURL(url).catch(error=>{if(error?.code!=="ERR_ABORTED")throw error}),new Promise(resolve=>setTimeout(resolve,20_000))]);
+    await new Promise(resolve=>setTimeout(resolve,2500));
+    return await Promise.race([view.webContents.executeJavaScript(`(()=>{const main=document.querySelector("article,main,[role=main]");const own=(main?.innerText||"").trim(),all=(document.body?.innerText||"").trim();return {title:document.title,text:(own.length>400?own:all).slice(0,200000)}})()`),
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error("The page did not answer.")),10_000))]);
+  }finally{signal.removeEventListener("abort",close);close();void part.clearStorageData().catch(()=>{})}
+}
+const linkCapture=createLinkCapture({videosDir:path.join(app.getPath("videos"),"Cove Videos"),toolsDir:path.join(app.getPath("userData"),"link-tools"),
+  openPath:file=>shell.openPath(file),showItemInFolder:file=>shell.showItemInFolder(file),render:renderLink,
+  onProgress:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("pacifica:link-progress",state)}});
+app.on("will-quit",()=>linkCapture.stop());
 // Cove in one other Windows app at a time (the "Your apps" Star). Approvals are asked here, never by the page.
 const APPS_STOP_KEY="Control+Alt+Backspace";
 const appControl=createAppControl({
@@ -189,6 +222,13 @@ for(const [channel,handler] of Object.entries({
  'pacifica:bedrock-disconnect':()=>bedrockTools.disconnect(),
  'pacifica:bedrock-tools':()=>bedrockTools.list(),
  'pacifica:bedrock-call':(_event,name,args)=>bedrockTools.call(name,args),
+ 'pacifica:link-video':(_event,url)=>linkCapture.video(url),
+ 'pacifica:link-page':(_event,url)=>linkCapture.page(url),
+ 'pacifica:link-note':(_event,name,text)=>linkCapture.saveNote(name,text),
+ 'pacifica:link-read-note':(_event,name)=>linkCapture.readNote(name),
+ 'pacifica:link-open':(_event,name,reveal)=>linkCapture.open(name,reveal===true),
+ 'pacifica:link-folder':()=>linkCapture.openFolder(),
+ 'pacifica:link-stop':()=>linkCapture.stop(),
  'pacifica:apps-status':()=>appControl.status(),
  'pacifica:apps-tools':()=>appControl.tools(),
  'pacifica:apps-call':(_event,name,args)=>appControl.call(name,args),

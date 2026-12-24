@@ -35,6 +35,7 @@
       "bedrock-setup.mjs",
       "local-files.mjs",
       "bedrock-tools.mjs",
+      "link-capture.mjs",
       "app-control.mjs",
       "cove.mjs",
       "cove.html",

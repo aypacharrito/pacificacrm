@@ -135,7 +135,7 @@ export default function CoveStars({state, name, extensionVersion = null}: {state
     {creating && <StarEditor key={'new-' + creating.kind} draft={creating} state={state} isNew onDone={() => setCreating(null)}/>}
     {shown.length > 0 && <div className="cove-board star-board">{shown.map(star => <Fragment key={star.id}>
       <article className={`cove-card star-card kind-star-${star.kind}`} data-selected={star.id === selected} data-off={!star.enabled || undefined}>
-        <span className="cove-card-head"><span className="star-card-top"><span className="cove-badge" aria-hidden="true"><Icon name={star.tool === 'browser' ? 'window' : starKindIcon[star.kind]}/></span><Switch star={star} state={state} label={star.name}/></span>
+        <span className="cove-card-head"><span className="star-card-top"><span className="cove-badge" aria-hidden="true"><Icon name={star.tool === 'browser' ? 'window' : star.tool === 'links' ? 'film' : starKindIcon[star.kind]}/></span><Switch star={star} state={state} label={star.name}/></span>
           <button type="button" className="star-open" aria-expanded={star.id === selected} onClick={() => { setCreating(null); state.clearError(); setSelected(current => current === star.id ? '' : star.id); }}><strong>{star.name}</strong></button>
           {star.summary && <p className="star-summary">{star.summary}</p>}</span>
         <small className="cove-card-meta" data-on={star.enabled || undefined}>{starKindLabel[star.kind]} · {starMeta(star)}</small>
