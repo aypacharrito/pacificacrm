@@ -34,7 +34,8 @@ import {openOnPress} from "./lib/open-on-press";
 import {callDurationSeconds,formatCallDuration} from "./lib/call-duration";
 import {hasContactPermission} from "./lib/contact-permission";
 import {policyMoney} from "./lib/policy-money";
-import dynamic from "next/dynamic";
+import {screen,ScreenProblem} from "./components/Screen";
+import {takeScreen} from "./lib/reopen-screen";
 import {desktopNotifications,type DesktopMessage} from "./lib/desktop-notifications";
 import WorkspaceTour from "./components/WorkspaceTour";
 import {ClientCaseRecord,LegalClients,useClientCases} from "./components/ClientCases";
@@ -111,11 +112,11 @@ import ViewSkeleton from "./components/ViewSkeleton";
 // Keep the catalog available even when a long-running desktop session outlives a release.
 import PluginDirectory from "./components/connected/PluginDirectory";
 
-const PhoneSettings=dynamic(()=>import("./components/PhoneSettings"),{loading:()=> <ViewSkeleton label="Loading phone settings" variant="panel"/>});
-const FinanceDesk=dynamic(()=>import("./components/FinanceDesk"),{loading:()=> <ViewSkeleton label="Loading finance" variant="list"/>});
-const MinerStudio=dynamic(()=>import("./components/MinerStudio"),{loading:()=> <ViewSkeleton label="Loading Miner" variant="list"/>});
-const ConnectedMail=dynamic(()=>import("./components/connected/ConnectedMail"),{loading:()=> <ViewSkeleton label="Loading mail" variant="list"/>});
-const MessagesCenter=dynamic(()=>import("./components/MessagesCenter"),{loading:()=> <ViewSkeleton label="Loading messages" variant="list"/>});
+const PhoneSettings=screen(()=>import("./components/PhoneSettings"),<ViewSkeleton label="Loading phone settings" variant="panel"/>);
+const FinanceDesk=screen(()=>import("./components/FinanceDesk"),<ViewSkeleton label="Loading finance" variant="list"/>);
+const MinerStudio=screen(()=>import("./components/MinerStudio"),<ViewSkeleton label="Loading Miner" variant="list"/>);
+const ConnectedMail=screen(()=>import("./components/connected/ConnectedMail"),<ViewSkeleton label="Loading mail" variant="list"/>);
+const MessagesCenter=screen(()=>import("./components/MessagesCenter"),<ViewSkeleton label="Loading messages" variant="list"/>);
 type DesktopCove={ready:(value?:boolean)=>void;activity:(state:string)=>void;reply:(value:CoveRemoteReply)=>void;onAsk:(callback:(ask:CoveRemoteAsk)=>void)=>()=>void;onOpen:(callback:()=>void)=>()=>void;onBubble?:(callback:(shown:boolean)=>void)=>()=>void};
 function desktopCove():DesktopCove|null{
   if(typeof window==="undefined")return null;
@@ -135,47 +136,47 @@ function prepareAssistant() {
 
 function AiCommandCenter(props:React.ComponentProps<CommandCenter>) {
   const [Panel,setPanel] = useState<CommandCenter|undefined>(()=>loadedAssistant);
-  const [failed,setFailed] = useState(false);
+  const [failed,setFailed] = useState<Error>();
   const [attempt,setAttempt] = useState(0);
   useEffect(()=>{
     if (Panel) return;
     let active = true;
     prepareAssistant().then(component=>{if(active)setPanel(()=>component)})
-      .catch(()=>{if(active)setFailed(true)});
+      .catch(error=>{if(active)setFailed(error instanceof Error?error:Error("Cove could not load."))});
     return ()=>{active=false};
   },[Panel,attempt]);
   if (Panel) return <Panel {...props}/>;
-  if (failed) return <div role="alert">Cove could not load. <button onClick={()=>{setFailed(false);setAttempt(value=>value+1)}}>Try again</button></div>;
+  if (failed) return <ScreenProblem error={failed} onRetry={()=>{setFailed(undefined);setAttempt(value=>value+1)}}/>;
   return <ViewSkeleton label="Opening Cove" variant="panel" rows={3}/>;
 }
-const PhoneNumberCenter=dynamic(()=>import("./components/PhoneNumberCenter"),{loading:()=> <ViewSkeleton label="Loading phone numbers" variant="list"/>});
-const InboundReport=dynamic(()=>import("./components/InboundReport"),{loading:()=> <ViewSkeleton label="Loading inbound" variant="list"/>});
-const CallLogReport=dynamic(()=>import("./components/CallLogReport"),{loading:()=> <ViewSkeleton label="Loading reports" variant="list"/>});
+const PhoneNumberCenter=screen(()=>import("./components/PhoneNumberCenter"),<ViewSkeleton label="Loading phone numbers" variant="list"/>);
+const InboundReport=screen(()=>import("./components/InboundReport"),<ViewSkeleton label="Loading inbound" variant="list"/>);
+const CallLogReport=screen(()=>import("./components/CallLogReport"),<ViewSkeleton label="Loading reports" variant="list"/>);
 
-const OfficeDesk=dynamic(()=>import("./components/OfficeDesk"),{loading:()=> <ViewSkeleton label="Loading calendar" variant="grid"/>});
+const OfficeDesk=screen(()=>import("./components/OfficeDesk"),<ViewSkeleton label="Loading calendar" variant="grid"/>);
 
-const AccountAccessPanel=dynamic(()=>import("./components/AccountAccessPanel"),{loading:()=> <ViewSkeleton label="Loading" variant="panel"/>});
+const AccountAccessPanel=screen(()=>import("./components/AccountAccessPanel"),<ViewSkeleton label="Loading" variant="panel"/>);
 
-const CarrierWorkspace=dynamic(()=>import("./components/CarrierWorkspace"),{loading:()=> <ViewSkeleton label="Loading Quoter" variant="panel"/>});
-const IndustryTools=dynamic(()=>import("./components/IndustryTools"),{loading:()=> <ViewSkeleton label="Loading" variant="panel"/>});
+const CarrierWorkspace=screen(()=>import("./components/CarrierWorkspace"),<ViewSkeleton label="Loading Quoter" variant="panel"/>);
+const IndustryTools=screen(()=>import("./components/IndustryTools"),<ViewSkeleton label="Loading" variant="panel"/>);
 
-const OpportunityDesk=dynamic(()=>import("./components/OpportunityDesk"),{loading:()=> <ViewSkeleton label="Loading" variant="list"/>});
+const OpportunityDesk=screen(()=>import("./components/OpportunityDesk"),<ViewSkeleton label="Loading" variant="list"/>);
 
-const ClientPortfolio=dynamic(()=>import("./components/ClientPortfolio"),{loading:()=> <ViewSkeleton label="Loading clients" variant="list"/>});
+const ClientPortfolio=screen(()=>import("./components/ClientPortfolio"),<ViewSkeleton label="Loading clients" variant="list"/>);
 
-const AppTab=dynamic(()=>import("./components/AppTab"),{loading:()=> <ViewSkeleton label="Loading" variant="list"/>});
-const MinerPanel=dynamic(()=>import("./components/MinerPanel"),{loading:()=> <ViewSkeleton label="Loading" variant="list"/>});
+const AppTab=screen(()=>import("./components/AppTab"),<ViewSkeleton label="Loading" variant="list"/>);
+const MinerPanel=screen(()=>import("./components/MinerPanel"),<ViewSkeleton label="Loading" variant="list"/>);
 function preloadView(view:string){
-  const load=view==="ai"?prepareAssistant:view==="messages"?()=>import("./components/MessagesCenter"):view==="office"?()=>import("./components/OfficeDesk"):view==="miner"?()=>import("./components/MinerPanel"):view==="clients"?()=>import("./components/ClientPortfolio"):view==="quoter"?()=>import("./components/CarrierWorkspace"):view==="connected-mail"?()=>import("./components/connected/ConnectedMail"):view==="quotes"?()=>import("./components/IndustryTools"):view==="activity"?()=>import("./components/CallLogReport"):view==="settings"?()=>import("./components/PhoneSettings"):null;
+  const load=view==="ai"?prepareAssistant:view==="messages"?()=>import("./components/MessagesCenter"):view==="office"?()=>import("./components/OfficeDesk"):view==="miner"?()=>import("./components/MinerPanel"):view==="clients"?()=>import("./components/ClientPortfolio"):view==="quoter"?()=>import("./components/CarrierWorkspace"):view==="connected-mail"?()=>import("./components/connected/ConnectedMail"):view==="quotes"?()=>import("./components/IndustryTools"):view==="activity"?()=>import("./components/CallLogReport"):view==="settings"?()=>import("./components/PhoneSettings"):view==="vyra"?()=>import("./components/InstagramWorkspace"):null;
   if(load)void load().catch(()=>{});
 }
 // Every page's code is fetched once the workspace is idle after opening, one page at a time, so the first
 // click on a tab shows it at once instead of waiting a second for its code to download.
 const WARM_VIEWS=["quoter","messages","clients","settings","activity","connected-mail","office","quotes","miner","ai"];
-function warmViews(){
+function warmViews(views:string[]){
   let cancelled=false,timer=0;
   const idle=(next:()=>void)=>{const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};if(w.requestIdleCallback)w.requestIdleCallback(next,{timeout:2000});else timer=window.setTimeout(next,200)};
-  const queue=[...WARM_VIEWS];
+  const queue=[...views];
   const step=()=>{if(cancelled)return;const view=queue.shift();if(!view)return;preloadView(view);idle(step)};
   timer=window.setTimeout(()=>idle(step),1200);
   return ()=>{cancelled=true;clearTimeout(timer)};
@@ -185,9 +186,9 @@ function warmViews(){
 type LeadLine = "life" | "home-auto";
 type DialerScope="crm"|"miner-personal-auto"|"miner-home"|"miner-commercial";
 type Lead = ContactCallDetection & { carrierPolicy?:CarrierPolicy; attribution?:Partial<import("./lib/inbound").InboundAttribution>;inboundAt?:string;backupReplyDisabled?:boolean; notesUpdatedAt?:string; replyReviews?:import("./lib/reply-interest").ReplyReviews;workflowUpdatedAt?:string; quoteRequests?:QuoteRequestEvidence[];quoteDetailsUpdatedAt?:string; deletedAt?:string;deletionUpdatedAt?:string;id:number; name:string; phone:string; city:string; status:string; email:string; stage:string; outcome:string; notes:string; followUp:string; followUpUtc?:string; doNotCall:boolean; lastContact:string; line:LeadLine; queueOverride?:boolean; source:string; leadCost:number; product:string; sourceDisposition:string; importedAt:string; vendorId?:string; sourceSyncStatus?:string; providerUpdatedAt?:string; address?:string; state?:string; zip?:string; territory?:string; brand?:string; profileName?:string; received?:string; returnStatus?:string; employeeCount?:string; searchPro?:string; extraFields?:Record<string,string>; csvFileName?:string; csvUpdatedAt?:string; importedFields?:Record<string,string>; smsConsent?:boolean; smsOptOut?:boolean; lastSmsAt?:string; emailConsent?:boolean; emailOptOut?:boolean; lastEmailAt?:string; communications?:StoredCommunication[]; attempts?:number; lastAttemptAt?:string; lastConnectedAt?:string; priorityOverride?:"auto"|"high"|"low"; assignedTo?:string; estimatedValue?:number; closedRevenue?:number; closedAt?:string; automationEnabled?:boolean; automationSequenceId?:string; automationStep?:number; automationNextAt?:string; automationStatus?:string; automationDeliveryFailures?:number; automationLastError?:string; automationDeadLetterAt?:string; automationUpdatedAt?:string; lastInboundAt?:string; clientStatus?:"active"|"inactive"; dateOfBirth?:string; policyNumber?:string; policyEffectiveDate?:string; policyExpirationDate?:string; renewalDate?:string; policyPremium?:number; policyTermMonths?:number; clientReminderKeys?:string[]; licenseNumber?:string; licenseState?:string; licenseExpiration?:string; vin?:string; vehicle?:string };
-const MemberStudio=dynamic(()=>import("./components/MemberStudio"),{ssr:false});
-const Vyra=dynamic(()=>import("./components/InstagramWorkspace"),{ssr:false});
-const Fathom=dynamic(()=>import("./components/Fathom"),{ssr:false});
+const MemberStudio=screen(()=>import("./components/MemberStudio"),<ViewSkeleton label="Loading" variant="panel"/>);
+const Vyra=screen(()=>import("./components/InstagramWorkspace"),<ViewSkeleton label="Loading" variant="panel"/>);
+const Fathom=screen(()=>import("./components/Fathom"),<ViewSkeleton label="Loading" variant="panel"/>);
 type View = "finance" | "inventory" | "deals" | "credit" | "loans" | "finance-documents" | "funding" | "vyra" | "arbitrage" | "trading" | "fathom" | "cove" | "office" | "today" | "dialer" | "leads" | "miner" | "messages" | "connected-mail" | "quoter" | "quotes" | "clients" | "activity" | "settings" | "app";
 type SettingsSection = "accounts" | "billing" | "workspace" | "appearance" | "team" | "phone" | "plugins" | "system";
 type NewLeadDraft={name:string;phone:string;email:string;city:string;address:string;state:string;zip:string;product:string;source:string;leadCost:string;dateOfBirth:string;licenseNumber:string;licenseState:string;licenseExpiration:string;policyNumber:string;policyEffectiveDate:string;policyExpirationDate:string;policyPremium:string;policyTermMonths:string;vin:string;vehicle:string;documentType:string;documentFields:Record<string,string>};
@@ -240,7 +241,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   },[preview]);
   const [messagesVisited,setMessagesVisited]=useState(false);
   useEffect(()=>{if(view==="messages")setMessagesVisited(true)},[view]);
-  useEffect(()=>warmViews(),[]);
+  useEffect(()=>warmViews(WARM_VIEWS),[]);
   const assistantOpen=view==="cove";
   const [coveVisited,setCoveVisited]=useState(false);
   useEffect(()=>{if(assistantOpen)setCoveVisited(true)},[assistantOpen]);
@@ -279,6 +280,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
   const [connectedCallback,setConnectedCallback]=useState("");
 
   const [enabledTools,setEnabledTools]=useState(featureAccess);
+  // Vyra is optional. Fetching it early also means a release that lands later can’t remove its code before the first click.
+  useEffect(()=>enabledTools.vyra?warmViews(["vyra"]):undefined,[enabledTools.vyra]);
   useEffect(()=>{if(!platformToolOn(view,enabledTools,isPlatformOwner))setView("leads")},[view,enabledTools,isPlatformOwner]);
   const [quoteRequestLeadId,setQuoteRequestLeadId]=useState<number|null>(null);
   const canDevelop=developerAccess&&clerkEnabled&&isPlatformOwner&&isOwner&&userRole==="owner"&&memberId===workspaceId;
@@ -502,7 +505,7 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
         }
         if(canceled)return;
         setLeads(localLeads);setCallLogs(localLogs);setWorkspaceProfile(localProfile);profileBaseRef.current=localProfile;
-        const query=new URLSearchParams(window.location.search);
+        const query=new URLSearchParams(window.location.search),reopen=takeScreen();
         if(query.has("inboundAds")){
           setVyraBrief("Inbound calls");setView("vyra");
         }else if(query.has("googleAds")){
@@ -523,6 +526,8 @@ export default function Page({clerkEnabled=false,isOwner=false,isPlatformOwner=f
           const day=query.get("day")||"";
           setLinkedEvent({source:query.get("connectedEvent")||undefined,day:/^\d{4}-\d{2}-\d{2}$/.test(day)?day:undefined,item:query.get("appointment")||undefined});
           setView("office");
+        }else if(reopen){
+          if(reopen==="quoter")setQuoterMounted(true);setView(reopen as View);
         }else if(localProfile.industry==="automotive"&&!localProfile.sidebarLayout.items.length){
           setView("leads");
         }else if(localProfile.industry==="legal"||localProfile.industry==="tax"){

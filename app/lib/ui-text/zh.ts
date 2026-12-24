@@ -3565,5 +3565,9 @@ const zh:Record<string,string>={
   "{0} done today":"今天已完成 {0} 项",
   "Finish one to get going":"先完成一项吧",
   "Show one kind":"只显示一类",
+  "This screen needs a quick reload":"此页面需要重新加载",
+  "This screen ran into a problem":"此页面出现问题",
+  "Pacifica was probably updated while it was open. If you’re on a call, finish it first.":"Pacifica 可能在打开期间已更新。如果您正在通话，请先结束通话。",
+  "The rest of Pacifica is still working.":"Pacifica 的其他部分仍可正常使用。",
 };
 export default zh;
