@@ -87,3 +87,40 @@ test('follow-ups Cove proposes are cleaned: known contacts only, real dates only
   assert.deepEqual(followUpContext([{title: 'Renew E&O', due: '2026-12-20', kind: 'task', answer: 'secret'}, {title: ''}]), [{title: 'Renew E&O', due: '2026-12-20', kind: 'task'}]);
   assert.match(assistantInstructions, /never invent one/);
 });
+
+test('follow-ups rank by what matters: urgent, due, then who has waited longest', async () => {
+  const {byImportance, daysWaiting, laneOf, waitOf} = await import('../app/lib/followup-rank.ts');
+  const at = now.getTime(), day = 86_400_000;
+  const net = (id, title, days, extra = {}) => ({id: 'email:' + id, source: 'email', kind: 'reply', level: 'action', title, summary: '', evidence: '', from: 'Sam', at: at - days * day, status: 'open', createdAt: 0, updatedAt: 0, ...extra});
+  const rows = followupsFrom({tasks: [], meetings: [], net: {closed: [], items: [
+    net('a', 'Answer today', 0), net('b', 'Answer the oldest', 16), net('c', 'Look at this', 16, {kind: 'fyi'}), net('d', 'A client in trouble', 0, {level: 'urgent'}), net('e', 'Send the form', 3, {kind: 'document'}),
+  ]}}, at).sort(byImportance(at));
+  assert.deepEqual(rows.map(row => row.title), ['A client in trouble', 'Answer the oldest', 'Look at this', 'Send the form', 'Answer today']);
+  assert.deepEqual(rows.map(row => waitOf(row, at)), ['urgent', 'long', 'long', 'week', 'new']);
+  assert.deepEqual(rows.map(row => laneOf(row)), ['replies', 'replies', 'other', 'paperwork', 'replies']);
+  assert.equal(daysWaiting(rows[1], at), 16);
+});
+
+test('the same ask from the same sender is one follow-up; anything different stays separate', () => {
+  const at = now.getTime();
+  const net = (id, title, from, extra = {}) => ({id: 'email:' + id, source: 'email', kind: 'fyi', level: 'action', title, summary: '', evidence: '', from, at, status: 'open', createdAt: 0, updatedAt: 0, ...extra});
+  const rows = followupsFrom({tasks: [], meetings: [], net: {closed: [], items: [
+    net('old', 'Review indexing issues', 'Google Search Console', {at: at - 3_600_000}), net('new', 'Review  Indexing issues', 'Google Search Console'),
+    net('ana', 'Send the ID card', 'Ana'), net('leo', 'Send the ID card', 'Leo'),
+  ]}}, at);
+  assert.equal(rows.length, 3);
+  const merged = rows.find(row => /indexing/i.test(row.title));
+  assert.equal(merged.item.id, 'email:new');
+  assert.deepEqual(merged.also.map(item => item.id), ['email:old']);
+});
+
+test('a sender gets a logo by address or an exact company name, and initials otherwise', async () => {
+  const {initialsOf, senderBrand, toneOf} = await import('../app/lib/sender-brands.ts');
+  assert.equal(senderBrand('dan@mail.thehartford.com')?.id, 'hartford');
+  assert.equal(senderBrand('x@notthehartford.com'), null);
+  assert.equal(senderBrand('', 'Lawrence', 'Reply to Lawrence at ERGO NEXT to confirm')?.id, 'ergo-next');
+  assert.equal(senderBrand('', '', 'Find the root cause for employers'), null);
+  assert.equal(initialsOf('Lawrence Smith'), 'LS');
+  assert.equal(initialsOf('adi@example.com'), 'A');
+  assert.equal(toneOf('Ana'), toneOf('ana'));
+});

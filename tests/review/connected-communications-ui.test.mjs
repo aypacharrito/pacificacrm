@@ -668,3 +668,43 @@ test('an open Cove meeting gains its Join action in place and reports resolved s
     assert.ok(button('Reopen'));
   }finally{await ui.close();}
 });
+
+test('Follow-ups open on one thing to start with; finishing it saves every combined email and can be undone',async()=>{
+  const ui=await setup();
+  try{
+    const {useCoveFollowups,CoveFollowupList}=await import('../../app/components/CoveFollowups.tsx');
+    const now=Date.now(),posts=[];
+    const item=(id,title,days,extra={})=>({id:'email:'+id,source:'email',kind:'reply',level:'action',title,summary:'',evidence:'',from:'Sam',at:now-days*86400000,mailSource:id,status:'open',createdAt:now,updatedAt:now,...extra});
+    let items=[item('one','Newest',0),item('two','Oldest',12),item('three','Oldest',13),item('four','Middle',3)],closed=[];
+    globalThis.fetch=async(input,options={})=>{
+      const url=new URL(String(input),ui.window.location.href);
+      if(url.pathname==='/api/ai/tasks')return Response.json({ready:true,tasks:[]});
+      if(url.pathname!=='/api/ai/net')throw Error('Unexpected request');
+      if(options.method==='POST'){
+        const {id,status}=JSON.parse(options.body);posts.push([id,status]);
+        const all=[...items,...closed].map(row=>row.id===id?{...row,status}:row);
+        items=all.filter(row=>row.status==='open');closed=all.filter(row=>row.status!=='open');
+      }
+      return Response.json({enabled:true,items,closed});
+    };
+    function Board(){
+      const state=useCoveFollowups({visible:true,workspaceId:'work',calendar:false});
+      return React.createElement(CoveFollowupList,{view:'followups',state,handlers:{},language:'en-US',working:[],onOpenSource:()=>{},onAsk:()=>{}});
+    }
+    await ui.render(React.createElement(Board));await act(idle);
+    const hero=()=>document.querySelector('.cove-hero h2').textContent;
+    const cards=()=>[...document.querySelectorAll('.cove-card strong')].map(node=>node.textContent);
+    assert.equal(hero(),'Oldest');
+    assert.deepEqual(cards(),['Middle','Newest']);
+    assert.match(document.querySelector('.cove-hero').textContent,/Waiting 13 days/);
+    await act(async()=>button('Not now').click());
+    assert.equal(hero(),'Middle');
+    await act(async()=>{button('Mark “Oldest” done').click();await idle();});
+    assert.deepEqual(posts,[['email:two','done'],['email:three','done']]);
+    assert.ok(!document.querySelector('.cove-list').textContent.includes('Start hereOldest'));
+    assert.equal(document.querySelector('.cove-ring b')?.textContent??'2','2');
+    await act(async()=>{button('Undo').click();await idle();});
+    assert.deepEqual(posts.slice(2),[['email:two','open'],['email:three','open']]);
+    assert.ok(cards().includes('Oldest'));
+  }finally{await ui.close();}
+});

@@ -1,12 +1,14 @@
 'use client';
 
-import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
+import {Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import Icon from './Icon';
 import {watchCalendar} from './connected/client';
 import {ago, netMailHref, type NetHandlers} from './CoveNet';
 import type {PublicNet} from '../lib/cove-net/public';
 import type {NetItem} from '../lib/cove-net/types';
 import {describeDue, dueGroup, dueTime, localDay, newTaskId, trimTasks, type CoveTask} from '../lib/cove-tasks';
+import {byImportance, daysWaiting, dueState, groupRepeats, laneOf, waitOf, type Lane, type Wait} from '../lib/followup-rank';
+import {initialsOf, senderBrand, toneOf} from '../lib/sender-brands';
 
 /* Cove's home, like Dot: no chat history and no suggestion buttons. Its own sidebar, and a Today-style list of
  * follow-ups for everything David handed Cove (tasks and requests), plus what came in (email, texts, calls,
@@ -26,6 +28,8 @@ export type Followup = {
   urgent: boolean;
   task?: CoveTask;
   item?: NetItem;
+  /** Other emails from the same sender asking for the same thing. */
+  also?: NetItem[];
   meeting?: Meeting;
 };
 
@@ -81,11 +85,14 @@ export function useCoveFollowups({visible, workspaceId, calendar}: {visible: boo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readLocal, localKey, keepLocal]);
 
+  // Follow-ups just finished or reopened here, until the server has them: an older answer must not bring them back.
+  const netPending = useRef(new Map<string, NetItem['status']>());
+  const netQueue = useRef<Promise<void>>(Promise.resolve());
   const loadNet = useCallback(async () => {
     try {
       const response = await fetch('/api/ai/net', {cache: 'no-store', credentials: 'same-origin'});
       const data = await json<PublicNet>(response);
-      if (response.ok && Array.isArray(data.items)) setNet(data);
+      if (response.ok && Array.isArray(data.items)) setNet(settle(data, netPending.current));
     } catch { /* the net is optional */ }
   }, []);
 
@@ -166,17 +173,38 @@ export function useCoveFollowups({visible, workspaceId, calendar}: {visible: boo
     apply(tasksRef.current.map(task => task.id === id ? {...task, due, status: 'open' as const, updatedAt: Date.now()} : task));
     void post({action: 'due', id, due});
   }
-  async function netStatus(id: string, status: 'open' | 'done' | 'dismissed') {
-    setNet(current => current ? {...current, items: current.items.filter(item => item.id !== id)} : current);
-    try {
-      const response = await fetch('/api/ai/net', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'status', id, status})});
-      const data = await json<PublicNet>(response);
-      if (response.ok && Array.isArray(data.items)) setNet(data); else { setError(data.error || 'Cove could not save that.'); void loadNet(); }
-    } catch { setError('Cove could not save that.'); void loadNet(); }
+  function netStatus(ids: string | string[], status: NetItem['status']) {
+    const list = typeof ids === 'string' ? [ids] : ids;
+    for (const id of list) netPending.current.set(id, status);
+    setNet(current => current && settle(current, netPending.current));
+    netQueue.current = netQueue.current.then(async () => {
+      for (const id of list) {
+        let data: PublicNet | null = null, failed = 'Cove could not save that.';
+        try {
+          const response = await fetch('/api/ai/net', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'status', id, status})});
+          const answer = await json<PublicNet>(response);
+          if (response.ok && Array.isArray(answer.items)) data = answer; else failed = answer.error || failed;
+        } catch { /* reported below */ }
+        if (netPending.current.get(id) === status) netPending.current.delete(id);
+        if (data) setNet(settle(data, netPending.current)); else { setError(failed); void loadNet(); }
+      }
+    });
+    return netQueue.current;
   }
   return {tasks, net, meetings, error, clearError: () => setError(''), add, save, setStatus, setDue, netStatus, reload: () => { void loadTasks(); void loadNet(); void loadMeetings(); }};
 }
 export type CoveFollowupsState = ReturnType<typeof useCoveFollowups>;
+
+/** The server's list with the choices made here that it hasn't saved yet. */
+function settle(net: PublicNet, pending: Map<string, NetItem['status']>): PublicNet {
+  if (!pending.size) return net;
+  const now = Date.now(), moved = (item: NetItem): NetItem => {
+    const status = pending.get(item.id);
+    return status && status !== item.status ? {...item, status, updatedAt: now} : item;
+  };
+  const rows = [...net.items, ...net.closed].map(moved);
+  return {...net, items: rows.filter(item => item.status === 'open'), closed: rows.filter(item => item.status !== 'open')};
+}
 
 const netKind = (item: NetItem): Followup['kind'] => item.source === 'sms' ? 'text' : item.source === 'email' ? (item.kind === 'meeting' ? 'meeting' : 'email') : item.source;
 
@@ -187,11 +215,11 @@ export function followupsFrom(state: Pick<CoveFollowupsState, 'tasks' | 'net' | 
     key: 'task:' + task.id, origin: 'task', kind: task.kind === 'email' ? 'email' : task.kind === 'meeting' ? 'meeting' : task.kind === 'call' ? 'call' : task.kind === 'text' ? 'text' : task.kind,
     title: task.title, detail: task.kind === 'request' ? task.answer.split('\n')[0].slice(0, 220) : task.detail, when: task.due ? dueTime(task.due) : null, allDay: !task.due.includes('T'), urgent: false, task,
   });
-  for (const item of state.net?.items || []) {
+  for (const {item, also} of groupRepeats(state.net?.items || [])) {
     const due = item.dueAt ? Date.parse(item.dueAt.length === 10 ? item.dueAt + 'T23:59:00' : item.dueAt) : NaN;
     // Things that came in and need an answer belong to today; ones with a deadline go on that day.
     rows.push({key: 'net:' + item.id, origin: 'net', kind: netKind(item), title: item.title, detail: [item.summary, item.from].filter(Boolean).join(' · '),
-      when: Number.isFinite(due) ? due : item.level === 'fyi' ? null : Math.max(item.at, new Date(now).setHours(0, 0, 0, 0)), allDay: !Number.isFinite(due), urgent: item.level === 'urgent', item});
+      when: Number.isFinite(due) ? due : item.level === 'fyi' ? null : Math.max(item.at, new Date(now).setHours(0, 0, 0, 0)), allDay: !Number.isFinite(due), urgent: item.level === 'urgent', item, also});
   }
   for (const meeting of state.meetings) {
     const start = Date.parse(meeting.start), end = Date.parse(meeting.end || meeting.start);
@@ -224,6 +252,8 @@ type ListProps = {
   onOpenSource: (href: string) => void; onAsk: (task: CoveTask) => void;
 };
 
+const idsOf = (row: Followup) => row.item ? [row.item.id, ...(row.also || []).map(other => other.id)] : [];
+
 type Tab = 'today' | 'later' | 'done' | 'dismissed';
 const tabFor = (row: Followup, now: number): Tab => {
   if (row.task?.status === 'done' || row.item?.status === 'done') return 'done';
@@ -238,8 +268,8 @@ function closedFrom(state: Pick<CoveFollowupsState, 'tasks' | 'net'>): Followup[
   const rows: Followup[] = state.tasks.filter(task => task.status !== 'open').map(task => ({
     key: 'task:' + task.id, origin: 'task' as const, kind: task.kind, title: task.title,
     detail: task.kind === 'request' ? task.answer.split('\n')[0].slice(0, 220) : task.detail, when: task.updatedAt, allDay: false, urgent: false, task}));
-  for (const item of state.net?.closed || []) rows.push({key: 'net:' + item.id, origin: 'net', kind: netKind(item), title: item.title,
-    detail: [item.summary, item.from].filter(Boolean).join(' · '), when: item.updatedAt, allDay: false, urgent: false, item});
+  for (const {item, also} of groupRepeats(state.net?.closed || [])) rows.push({key: 'net:' + item.id, origin: 'net', kind: netKind(item), title: item.title,
+    detail: [item.summary, item.from].filter(Boolean).join(' · '), when: item.updatedAt, allDay: false, urgent: false, item, also});
   return rows.sort((a, b) => (b.when ?? 0) - (a.when ?? 0));
 }
 
@@ -262,11 +292,12 @@ const timeOf = (row: Followup, language: string) => row.item?.resolution ? resol
   : row.task && row.task.status !== 'open' ? ago(row.task.updatedAt) : row.task?.due ? describeDue(row.task.due, language) : row.item ? ago(row.item.at) : 'No date';
 
 /** The selected card's details and every next step, like the inspector on Today. */
-function Inspector({row, state, handlers, language, onOpenSource, onAsk}: {row: Followup} & Omit<ListProps, 'view' | 'working'>) {
+function Inspector({row, state, handlers, language, onOpenSource, onAsk, onDone}: {row: Followup; onDone?: (row: Followup) => void} & Omit<ListProps, 'view' | 'working'>) {
   const {task, item, meeting} = row;
   const closed = (task && task.status !== 'open') || (item && item.status !== 'open');
   const tomorrow = () => { const next = new Date(); next.setDate(next.getDate() + 1); if (task) state.setDue(task.id, localDay(next) + (task.due.includes('T') ? task.due.slice(10) : '')); };
   const openEvent = () => meeting && onOpenSource('/dashboard?connectedEvent=' + encodeURIComponent(meeting.source));
+  const finish = (status: NetItem['status']) => { if (task) state.setStatus(task.id, status); else if (item) void state.netStatus(idsOf(row), status); };
   const box = useRef<HTMLElement | null>(null);
   useEffect(() => { box.current?.scrollIntoView?.({block: 'nearest', behavior: 'smooth'}); }, []);
   return <article ref={box} className="cove-inspector" aria-label={row.title}>
@@ -281,8 +312,9 @@ function Inspector({row, state, handlers, language, onOpenSource, onAsk}: {row: 
     {meeting && <p>{[meeting.location, meeting.calendarName, meeting.account].filter(Boolean).join(' · ')}</p>}
     {Boolean(task?.sources.length) && <ul className="ai-source-list">{task!.sources.map(source => <li key={source.href}>
       <a href={source.href} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey) { event.preventDefault(); onOpenSource(source.href); } }}>{source.label}</a>{source.detail && <small>{source.detail}</small>}</li>)}</ul>}
+    {Boolean(row.also?.length) && <ul className="cove-also">{row.also!.map(other => <li key={other.id}><time>{ago(other.at)}</time>{netMailHref(other) && <button type="button" onClick={() => handlers.onOpenSource(netMailHref(other))}>Open the other email</button>}</li>)}</ul>}
     <div className="cove-inspector-actions">
-      {closed ? <button type="button" onClick={() => task ? state.setStatus(task.id, 'open') : void state.netStatus(item!.id, 'open')}>Reopen</button> : <>
+      {closed ? <button type="button" onClick={() => finish('open')}>Reopen</button> : <>
         {meeting?.meeting && /^https:\/\//.test(meeting.meeting) && <a className="is-primary" href={meeting.meeting} target="_blank" rel="noreferrer">Join</a>}
         {meeting && <button type="button" onClick={openEvent}>Open in Calendar</button>}
         {item && netMailHref(item) && <button type="button" onClick={() => handlers.onOpenSource(netMailHref(item))}>Open email</button>}
@@ -293,9 +325,9 @@ function Inspector({row, state, handlers, language, onOpenSource, onAsk}: {row: 
         {item && item.leadId === undefined && item.contact && (item.contact.phone || item.contact.email) && <button type="button" onClick={() => handlers.onAddContact(item)}>Add contact</button>}
         {task && task.kind !== 'request' && <button type="button" className="is-primary" onClick={() => onAsk(task)}>Ask Cove to do it</button>}
         {task?.leadId !== undefined && <button type="button" onClick={() => handlers.onOpenLead(task.leadId!)}>Open contact</button>}
-        {(task || item) && <button type="button" onClick={() => task ? state.setStatus(task.id, 'done') : void state.netStatus(item!.id, 'done')}>Done</button>}
+        {(task || item) && <button type="button" onClick={() => onDone ? onDone(row) : finish('done')}>Done</button>}
         {task && <button type="button" onClick={tomorrow}>Tomorrow</button>}
-        {(task || item) && <button type="button" className="cove-quiet" onClick={() => task ? state.setStatus(task.id, 'dismissed') : void state.netStatus(item!.id, 'dismissed')}>Remove</button>}
+        {(task || item) && <button type="button" className="cove-quiet" onClick={() => finish('dismissed')}>Remove</button>}
       </>}
     </div>
   </article>;
@@ -305,14 +337,112 @@ function Working({working}: {working: string[]}) {
   return <>{working.map((text, index) => <div key={index} className="cove-working" role="status"><span className="cove-spinner" aria-hidden="true"/><b>{text}</b></div>)}</>;
 }
 
-/** The same Follow-ups board as Today (Today · Later · Done · Removed), for everything that isn't a client follow-up. */
+const laneLabel: Record<Lane, string> = {replies: 'Replies', calls: 'Calls & leads', deadlines: 'Deadlines', carriers: 'Carriers', paperwork: 'Paperwork', meetings: 'Meetings', tasks: 'Tasks', other: 'To check'};
+const laneIcon: Record<Lane, string> = {replies: 'mail', calls: 'dial', deadlines: 'bell', carriers: 'shield', paperwork: 'file', meetings: 'calendar', tasks: 'check', other: 'search'};
+const laneOrder: Lane[] = ['meetings', 'calls', 'replies', 'deadlines', 'paperwork', 'carriers', 'tasks', 'other'];
+const waitHeading: Record<Wait, string> = {urgent: 'Needs you now', long: 'Waiting over a week', week: 'Waiting a few days', new: 'Just in', open: 'On your list'};
+const waitOrder: Wait[] = ['urgent', 'long', 'week', 'new', 'open'];
+
+const personOf = (row: Followup) => row.item?.contact?.name || row.item?.from || '';
+const brandOf = (row: Followup) => row.item?.source === 'email' || row.origin === 'task' ? senderBrand(row.item?.contact?.email || '', row.item?.from || '', row.title) : null;
+
+/** Who it is about, at a glance: the company's own logo, the person's initials, or the kind of follow-up. */
+function Face({row, size = 'card'}: {row: Followup; size?: 'card' | 'hero' | 'mini'}) {
+  const [logo, setLogo] = useState({id: '', ok: false});
+  const brand = brandOf(row), name = brand?.name || personOf(row), letters = initialsOf(name), known = brand && logo.id === brand.id;
+  // Initials show at once; the logo takes their place when it arrives, and never leaves a hole if it doesn't.
+  return <span className={'cove-face is-' + size} data-tone={toneOf(name || row.kind)} aria-hidden="true">{letters && row.kind !== 'meeting' ? letters : <Icon name={kindIcon[row.kind]}/>}
+    {/* eslint-disable-next-line @next/next/no-img-element -- served by our own cached route; next/image adds nothing here */}
+    {brand && !(known && !logo.ok) && <img src={'/api/carriers/logo?icon=1&id=' + encodeURIComponent(brand.id)} alt="" decoding="async" data-ready={(known && logo.ok) || undefined}
+      onLoad={() => setLogo({id: brand.id, ok: true})} onError={() => setLogo({id: brand.id, ok: false})}/>}
+  </span>;
+}
+
+const daysLabel = (days: number) => days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days`;
+/** Five small bars that fill and warm up the longer something waits. */
+function WaitMeter({days}: {days: number}) {
+  const level = days >= 14 ? 5 : days >= 7 ? 4 : days >= 4 ? 3 : days >= 2 ? 2 : 1;
+  return <span className="cove-wait" data-level={level} aria-hidden="true">{[1, 2, 3, 4, 5].map(step => <i key={step} data-on={step <= level || undefined}/>)}</span>;
+}
+
+/** The one step that moves it forward. Everything opens a review first; nothing sends from here. */
+function NextStep({row, handlers, onAsk, onDetails}: {row: Followup; handlers: NetHandlers; onAsk: (task: CoveTask) => void; onDetails: () => void}) {
+  const {item, task, meeting} = row;
+  if (meeting?.meeting && /^https:\/\//.test(meeting.meeting)) return <a className="is-primary" href={meeting.meeting} target="_blank" rel="noreferrer">Join</a>;
+  if (item && item.leadId !== undefined && (item.source === 'call' || item.source === 'lead')) return <button type="button" className="is-primary" onClick={() => handlers.onCall(item.leadId!)}>Call</button>;
+  if (item?.replyDraft) return <button type="button" className="is-primary" onClick={() => handlers.onReply(item)}>Review reply</button>;
+  if (item && (item.kind === 'reply' || item.kind === 'quote-follow-up' || item.kind === 'renewal')) return <button type="button" className="is-primary" onClick={() => handlers.onReply(item)}>Draft reply</button>;
+  if (item && netMailHref(item)) return <button type="button" className="is-primary" onClick={() => handlers.onOpenSource(netMailHref(item))}>Open email</button>;
+  if (task && task.kind !== 'request') return <button type="button" className="is-primary" onClick={() => onAsk(task)}>Ask Cove to do it</button>;
+  return <button type="button" className="is-primary" onClick={onDetails}>See details</button>;
+}
+
+/** What is left today against what is already finished. */
+function DayRing({left, done}: {left: number; done: number}) {
+  const share = left + done ? done / (left + done) : 1;
+  return <div className="cove-ring" role="img" aria-label={`${left} to go, ${done} done today`}>
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle className="is-track" cx="60" cy="60" r="51" pathLength="100"/><circle className="is-done" cx="60" cy="60" r="51" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - share * 100} data-empty={done === 0 || undefined}/></svg>
+    <span aria-hidden="true"><b>{left}</b><small>to go</small></span>
+  </div>;
+}
+
+/** Cards glide to their new place when one is finished, instead of jumping. */
+function useGlide(order: string) {
+  const root = useRef<HTMLElement | null>(null), places = useRef({width: 0, at: new Map<string, [number, number]>()});
+  useLayoutEffect(() => {
+    const board = root.current;
+    if (!board) return;
+    const width = board.offsetWidth, before = places.current, at = new Map<string, [number, number]>();
+    const cards = [...board.querySelectorAll<HTMLElement>('[data-key]')];
+    for (const card of cards) at.set(card.dataset.key!, [card.offsetLeft, card.offsetTop]);
+    places.current = {width, at};
+    if (before.width !== width || !before.at.size || window.matchMedia?.('(prefers-reduced-motion:reduce)').matches) return;
+    for (const card of cards) {
+      const old = before.at.get(card.dataset.key!), next = at.get(card.dataset.key!)!;
+      if (!card.animate) return;
+      if (!old) card.animate([{opacity: 0}, {opacity: 1}], {duration: 180, easing: 'ease-out'});
+      else if (old[0] !== next[0] || old[1] !== next[1]) card.animate([{transform: `translate(${old[0] - next[0]}px,${old[1] - next[1]}px)`}, {transform: 'none'}], {duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }, [order]);
+  return root;
+}
+
+/** Cove's Follow-ups: where to start, how the day is going, and everything else as cards by how long it has waited. */
 export function CoveFollowupList({view, state, handlers, language, working, onOpenSource, onAsk}: ListProps) {
   const [tab, setTab] = useState<Tab>('today');
   const [selected, setSelected] = useState('');
+  const [lane, setLane] = useState<Lane | ''>('');
+  const [passed, setPassed] = useState<string[]>([]);
+  const [undo, setUndo] = useState<Followup | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { if (!undo) return; const timer = window.setTimeout(() => setUndo(null), 7000); return () => window.clearTimeout(timer); }, [undo]);
+  // A section or tab opened from the top bar starts clean.
+  const [lastView, setLastView] = useState(view);
+  if (lastView !== view) { setLastView(view); setLane(''); setSelected(''); }
+
+  const activity = view === 'activity';
+  const kinds = view === 'tasks' || view === 'email' || view === 'meetings' || view === 'calls' ? viewKinds[view] : null;
+  const all = activity ? [] : [...followupsFrom(state, now), ...closedFrom(state)].filter(row => !kinds || kinds.includes(row.kind));
+  const byTab = (id: Tab) => all.filter(row => tabFor(row, now) === id);
+  const today = byTab('today'), ranked = [...today].sort(byImportance(now));
+  const doneToday = byTab('done').filter(row => row.when !== null && localDay(new Date(row.when)) === localDay(new Date(now))).length;
+
+  // One thing to start with, once there is enough to choose from.
+  const focus = tab === 'today' && view !== 'meetings' && ranked.length > 2;
+  const hero = focus ? ranked.find(row => !passed.includes(row.key)) || ranked[0] : undefined;
+  const lanes = focus && !kinds ? laneOrder.flatMap(id => { const rows = ranked.filter(row => laneOf(row) === id); return rows.length ? [{id, rows}] : []; }) : [];
+  const activeLane = lanes.some(entry => entry.id === lane) ? lane : '';
+  const rest = tab !== 'today' ? byTab(tab) : (view === 'meetings' ? today : ranked).filter(row => activeLane ? laneOf(row) === activeLane : row !== hero);
+  const shown = rest.slice(0, 60);
+  const sections: Array<{id: string; heading: string; rows: Followup[]}> = tab !== 'today' || view === 'meetings' || shown.length < 4 ? [{id: 'all', heading: '', rows: shown}] : [
+    {id: 'meetings', heading: 'Meetings', rows: shown.filter(row => row.kind === 'meeting' && row.origin === 'calendar')},
+    ...waitOrder.map(id => ({id, heading: waitHeading[id], rows: shown.filter(row => row.origin !== 'calendar' && waitOf(row, now) === id)})),
+  ].filter(section => section.rows.length);
+  const board = useGlide([tab, activeLane, hero?.key, ...sections.flatMap(section => [section.id, ...section.rows.map(row => row.key)]), selected].join('|'));
+
   const date = new Date(now).toLocaleDateString(language, {weekday: 'long', month: 'long', day: 'numeric'});
-  if (view === 'activity') {
+  if (activity) {
     const scheduled = state.tasks.filter(task => task.status === 'open' && task.due && dueTime(task.due) > now).sort((a, b) => dueTime(a.due) - dueTime(b.due));
     return <section className="cove-list" aria-labelledby="cove-list-title">
       <header className="cove-list-head"><div><p className="cove-eyebrow">{date}</p><h1 id="cove-list-title">Activity</h1><p className="cove-summary">{working.length ? working.length + ' in progress' : 'What’s running now and what’s coming up.'}</p></div></header>
@@ -323,12 +453,7 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
         : <p className="cove-empty">No reminders ahead. Say “remind me to… Friday at 10”.</p>}
     </section>;
   }
-  const kinds = view === 'tasks' || view === 'email' || view === 'meetings' || view === 'calls' ? viewKinds[view] : null;
-  const all = [...followupsFrom(state, now), ...closedFrom(state)].filter(row => !kinds || kinds.includes(row.kind));
-  const byTab = (id: Tab) => all.filter(row => tabFor(row, now) === id);
-  const shown = byTab(tab).slice(0, 60);
   const title = view === 'tasks' ? 'Tasks' : view === 'email' ? 'Email' : view === 'meetings' ? 'Meetings' : view === 'calls' ? 'Texts & calls' : 'Follow-ups';
-  const active = shown.find(row => row.key === selected);
   const recent = tab === 'today' && (view === 'meetings' || view === 'followups') ?
     byTab('done').filter(row => row.item?.resolution && now - row.item.updatedAt < 86_400_000) : [];
   const empty = tab === 'done' ? 'Finished follow-ups show here for 30 days.' : tab === 'dismissed' ? 'Removed follow-ups stay here for reference.'
@@ -336,22 +461,43 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
     : view === 'meetings' ? 'No more meetings today.' : view === 'calls' ? 'No texts, calls or leads waiting on you.'
     : 'You’re all caught up.';
   const tabs: Array<[Tab, string]> = [['today', 'Today'], ['later', 'Later'], ['done', 'Done'], ['dismissed', 'Removed']];
-  const today = byTab('today'), meetingsToday = today.filter(row => row.kind === 'meeting').length;
-  const summary = !today.length ? 'You’re all caught up.' : today.length + (today.length === 1 ? ' thing needs' : ' things need') + ' you today'
-    + (meetingsToday && view !== 'meetings' ? ' · ' + meetingsToday + (meetingsToday === 1 ? ' meeting' : ' meetings') : '');
-  const brief = view === 'followups' && tab === 'today' ? state.net?.brief?.text.trim() || '' : '';
-  const [briefFirst, ...briefRest] = brief.split('\n');
-  const close = (row: Followup) => row.task ? state.setStatus(row.task.id, 'done') : row.item ? void state.netStatus(row.item.id, 'done') : undefined;
-  return <section className="cove-list" aria-labelledby="cove-list-title">
+  const meetingsToday = today.filter(row => row.kind === 'meeting').length;
+  const summary = !today.length ? 'You’re all caught up.' : today.length === 1 ? 'One thing needs you today' : `${today.length} things need you today`;
+  const meetingNote = !meetingsToday || view === 'meetings' ? '' : meetingsToday === 1 ? '1 meeting' : `${meetingsToday} meetings`;
+
+  const toggle = (row: Followup) => setSelected(current => current === row.key ? '' : row.key);
+  const mark = (row: Followup, status: 'open' | 'done') => row.task ? state.setStatus(row.task.id, status) : row.item ? void state.netStatus(idsOf(row), status) : undefined;
+  const finish = (row: Followup) => { if (selected === row.key) setSelected(''); mark(row, 'done'); setUndo(row); };
+  const inspector = (row: Followup) => <Inspector row={row} state={state} handlers={handlers} language={language} onOpenSource={onOpenSource} onAsk={onAsk} onDone={finish}/>;
+  const dueLabel = (row: Followup) => { const own = dueState(row, now); return own === 'late' ? 'Overdue' : own === 'today' ? 'Due today' : row.urgent ? 'Urgent' : ''; };
+  const whyLabel = (row: Followup) => { const days = daysWaiting(row, now); return dueLabel(row) || (row.meeting ? timeOf(row, language) : days >= 2 ? `Waiting ${days} days` : days === 1 ? 'Since yesterday' : 'New today'); };
+
+  const meta = (row: Followup): ReactNode => row.meeting || tab !== 'today' || !row.item
+    ? <>{kindLabel[row.kind]} · {timeOf(row, language)}
+      {row.meeting?.meeting && (row.meeting.linkChangedAt && now - row.meeting.linkChangedAt < 86_400_000 ? ' · Join link updated' : ' · Join link available')}
+      {row.meeting?.response === 'needsAction' && ' · RSVP pending'}</>
+    : <><span className="cove-who">{brandOf(row)?.name || personOf(row) || kindLabel[row.kind]}</span>{Boolean(row.also?.length) && <span>{row.also!.length + 1} emails</span>}</>;
+  const card = (row: Followup) => {
+    const open = tab === 'today' || tab === 'later', checkable = open && Boolean(row.task || row.item), days = daysWaiting(row, now);
+    return <Fragment key={row.key}><div className="cove-tile" data-key={row.key} data-selected={row.key === selected || undefined} data-wait={open ? waitOf(row, now) : undefined}>
+      <button type="button" className={`cove-card kind-${row.kind}`} data-selected={row.key === selected} data-urgent={row.urgent || undefined} aria-expanded={row.key === selected} onClick={() => toggle(row)}>
+        <Face row={row}/>
+        <span className="cove-card-text"><strong>{row.title}</strong><small className="cove-card-meta">{meta(row)}</small>
+          {tab === 'today' && row.item && <span className="cove-age"><WaitMeter days={days}/><span>{dueLabel(row) || daysLabel(days)}</span></span>}</span>
+      </button>
+      {checkable && <button type="button" className="cove-check" aria-label={'Mark “' + row.title + '” done'} title="Done" onClick={() => finish(row)}><Icon name="check"/></button>}
+    </div>
+    {row.key === selected && inspector(row)}</Fragment>;
+  };
+
+  return <section ref={board} className="cove-list cove-followups" aria-labelledby="cove-list-title">
     <header className="cove-list-head">
-      <div><p className="cove-eyebrow">{date}</p><h1 id="cove-list-title">{title}</h1><p className="cove-summary">{summary}</p></div>
+      <div><p className="cove-eyebrow">{date}</p><h1 id="cove-list-title">{title}</h1><p className="cove-summary">{summary}{meetingNote && <> · {meetingNote}</>}</p></div>
       <div className="cove-tabs" role="group" aria-label="Follow-up filter">{tabs.map(([id, label]) => {
         const count = id === 'today' ? today.length : 0;
-        return <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); setSelected(''); }}>{label}{count > 0 && <span>{count}</span>}</button>;
+        return <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); setSelected(''); setLane(''); }}>{label}{count > 0 && <span>{count}</span>}</button>;
       })}</div>
     </header>
-    {brief && <details className="cove-brief"><summary><span className="cove-brief-mark" aria-hidden="true"><Icon name="spark"/></span><b>{briefFirst}</b>{briefRest.length > 0 && <em>Brief</em>}</summary>
-      {briefRest.length > 0 && <p>{briefRest.join('\n')}</p>}</details>}
     {state.error && <p className="cove-empty" role="alert">{state.error} <button type="button" className="cove-quiet" onClick={state.clearError}>OK</button></p>}
     {recent.length > 0 && <p role="status" className="cove-note">
       {recent.length === 1 ? 'Moved to Done · ' + recent[0].title + ' · ' + resolutionText(recent[0].item!, language)
@@ -359,24 +505,35 @@ export function CoveFollowupList({view, state, handlers, language, working, onOp
       <button type="button" className="cove-quiet" onClick={() => { setTab('done'); setSelected(recent[0].key); }}>View</button>
     </p>}
     {tab === 'today' && <Working working={working}/>}
-    {shown.length > 0 && <div className="cove-rows">{shown.map(row => {
-      const open = tab === 'today' || tab === 'later', checkable = open && Boolean(row.task || row.item);
-      return <Fragment key={row.key}><div className="cove-row" data-selected={row.key === selected || undefined}>
-        {checkable ? <button type="button" className="cove-check" aria-label={'Mark “' + row.title + '” done'} title="Done" onClick={() => { if (selected === row.key) setSelected(''); close(row); }}><Icon name="check"/></button>
-          : <span className="cove-check is-static" aria-hidden="true"/>}
-        <button type="button" className={`cove-card kind-${row.kind}`}
-          data-selected={row.key === selected} data-urgent={row.urgent || undefined} aria-expanded={row.key === selected} onClick={() => setSelected(current => current === row.key ? '' : row.key)}>
-          <span className="cove-badge" aria-hidden="true"><Icon name={kindIcon[row.kind]}/></span>
-          <span className="cove-card-text"><strong>{row.title}</strong>
-            <small className="cove-card-meta" data-due={(tab === 'today' && row.when !== null && dueGroup(row.when, now, row.allDay) === 'Overdue') || row.urgent || undefined}>{kindLabel[row.kind]} · {timeOf(row, language)}
-              {row.meeting?.meeting && (row.meeting.linkChangedAt && now - row.meeting.linkChangedAt < 86_400_000 ? ' · Join link updated' : ' · Join link available')}
-              {row.meeting?.response === 'needsAction' && ' · RSVP pending'}</small></span>
-          <span className="cove-chevron" aria-hidden="true"><Icon name="chevron"/></span>
-        </button>
-      </div>
-      {row.key === selected && active && <Inspector row={active} state={state} handlers={handlers} language={language} onOpenSource={onOpenSource} onAsk={onAsk}/>}</Fragment>;
-    })}</div>}
-    {!shown.length && !(tab === 'today' && working.length) && <div className="cove-empty cove-empty-big"><span aria-hidden="true"><Icon name="spark"/></span><b>{tab === 'today' && view === 'followups' ? 'Nothing needs you' : 'Nothing here'}</b><p>{empty}</p></div>}
+    {hero && <div className="cove-top">
+      <article className="cove-hero" data-key={'hero:' + hero.key} data-wait={waitOf(hero, now)} aria-label="Start here">
+        <Face key={hero.key} row={hero} size="hero"/>
+        <div className="cove-hero-text">
+          <p className="cove-hero-why"><b>Start here</b><span>{whyLabel(hero)}</span></p>
+          <h2>{hero.title}</h2>
+          {hero.detail && <p>{hero.item?.summary || hero.detail}</p>}
+          <div className="cove-inspector-actions">
+            <NextStep row={hero} handlers={handlers} onAsk={onAsk} onDetails={() => toggle(hero)}/>
+            {(hero.task || hero.item) && <button type="button" onClick={() => finish(hero)}>Done</button>}
+            <button type="button" aria-expanded={selected === hero.key} onClick={() => toggle(hero)}>Details</button>
+            <button type="button" className="cove-quiet" onClick={() => { setSelected(''); setPassed(current => ranked.every(row => row === hero || current.includes(row.key)) ? [hero.key] : [...current, hero.key]); }}>Not now</button>
+          </div>
+        </div>
+      </article>
+      <aside className="cove-day"><DayRing left={today.length} done={doneToday}/><p>{doneToday ? `${doneToday} done today` : 'Finish one to get going'}</p></aside>
+      {selected === hero.key && !activeLane && inspector(hero)}
+    </div>}
+    {lanes.length > 1 && <div className="cove-lanes" role="group" aria-label="Show one kind">{lanes.map(({id, rows}) =>
+      <button key={id} type="button" aria-pressed={activeLane === id} onClick={() => { setSelected(''); setLane(current => current === id ? '' : id); }}>
+        <Icon name={laneIcon[id]}/><b>{rows.length}</b><span>{laneLabel[id]}</span>
+        <em aria-hidden="true">{rows.slice(0, 3).map(row => <Face key={row.key} row={row} size="mini"/>)}</em>
+      </button>)}</div>}
+    {sections.map(section => section.rows.length > 0 && <div key={section.id} className="cove-section">
+      {section.heading && <h2>{section.heading}<span>{section.rows.length}</span></h2>}
+      <div className="cove-tiles">{section.rows.map(card)}</div>
+    </div>)}
+    {!shown.length && !hero && !(tab === 'today' && working.length) && <div className="cove-empty cove-empty-big"><span aria-hidden="true"><Icon name="spark"/></span><b>{tab === 'today' && view === 'followups' ? 'Nothing needs you' : 'Nothing here'}</b><p>{empty}</p></div>}
+    {undo && <p className="cove-undo" role="status"><Icon name="check"/><span>{undo.title}</span><button type="button" onClick={() => { mark(undo, 'open'); setUndo(null); }}>Undo</button></p>}
   </section>;
 }
 

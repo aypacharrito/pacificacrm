@@ -4,7 +4,7 @@ import type {WorkspaceProfile} from "./workspace-profile";
 export type ClientRecord={
   deletedAt?:string;
   id:number;name:string;phone:string;email?:string;product?:string;source?:string;city?:string;stage?:string;outcome?:string;closedRevenue?:number;smsConsent?:boolean;smsOptOut?:boolean;
-  clientStatus?:"active"|"inactive";dateOfBirth?:string;policyNumber?:string;policyEffectiveDate?:string;policyExpirationDate?:string;renewalDate?:string;policyPremium?:number;policyTermMonths?:number;clientReminderKeys?:string[];
+  clientStatus?:"active"|"inactive";dateOfBirth?:string;policyNumber?:string;policyEffectiveDate?:string;policyExpirationDate?:string;renewalDate?:string;policyPremium?:number;policyTermMonths?:number;clientReminderKeys?:string[];carrierPolicy?:import("./carrier-sync").CarrierPolicy;
   importedFields?:Record<string,string>;extraFields?:Record<string,string>;
 };
 

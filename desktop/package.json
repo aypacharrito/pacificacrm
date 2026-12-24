@@ -30,6 +30,7 @@
       "quote-planning.mjs",
       "quote-map.mjs",
       "carrier-flows.mjs",
+      "carrier-watch.mjs",
       "carrier-flows.json",
       "bedrock-setup.mjs",
       "local-files.mjs",

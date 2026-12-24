@@ -7,9 +7,18 @@ There is no chat history and there are no suggestion buttons. Everything David h
   as pills, with Stars, "What Cove watches" (Cove's net setup and sources) and Shortcuts (Scan folder, Start AI calling,
   Pages & connections, quoter, quote requests, outreach rules, Use CRM context) as icons on the right. It scrolls
   sideways in a narrow window or on a phone.
-- **Look:** one centered column (880 px, 960 px as a page): date, title, a one-line count ("13 things need you today ·
-  1 meeting"), Cove's brief folded into one line that opens, then the follow-ups as one list with a tick circle to
-  finish a row in one click. The message box is a slim pill at the bottom.
+- **Look** (redesigned 2026-12-23, "more visual"): up to 1320 px wide as a page. From the top:
+  - *Start here*: the one follow-up that matters most, with its sender's face, why it leads ("Waiting 16 days",
+    "Due today"), what it says and the next step. "Not now" moves to the next one. Shown once there are three or more.
+  - *The day ring*: what is left against what was finished today.
+  - *Kinds* (Calls & leads, Replies, Deadlines, Paperwork, Carriers, Tasks, To check): count and faces; click to show one.
+  - *Cards* grouped by how long they have waited (Needs you now, over a week, a few days, just in), with a warm five-bar
+    meter. The tick finishes one at once, the other cards glide into place, and Undo stays for 7 seconds.
+  - Order and groups come from `app/lib/followup-rank.ts` (pure): urgent, due, kind of step, then days waiting.
+  - The same ask from the same sender is one card ("2 emails"); finishing it finishes every email in it (`groupRepeats`).
+  - Faces: a company logo for senders in `app/lib/sender-brands.ts` (fetched only from the domains listed there through
+    `/api/carriers/logo?icon=1`), else initials in a steady colour. No lines or chips around anything.
+  - Cove's brief lives in "What Cove watches"; its count includes things that need nothing, so it is not on this page.
 - **Follow-ups list** (same tabs as Today: Today · Later · Done · Removed). Rows come from:
   - tasks David gives Cove ("remind me to…", "add a task…", "todo:", "follow up with Dan Tuesday", "recuérdame…"),
     parsed locally with the day and time (`app/lib/cove-tasks.ts` `taskIntent`, no AI call);
