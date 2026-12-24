@@ -6,6 +6,7 @@
 import {emptyWorksheet, worksheetFields, WorksheetError, type WorksheetFields} from './auto-worksheet';
 import type {CarrierPortal} from './carrier-portals';
 import {LICENSED_AT} from './quote-defaults';
+import {automaticFields} from './quote-automatic';
 
 export const CARRIER_QUOTE_RESULT = 'pacifica:carrier-quote-result';
 export type CarrierQuoteResult = {carrier:string; carrierName:string; client:string; ok:boolean;
@@ -38,7 +39,7 @@ export const REQUIRED_FOR_QUOTE:[keyof typeof emptyWorksheet, string][] = [
   ['zip','ZIP code'], ['licenseNumber','driver’s license number'], ['maritalStatus','marital status'],
   ['vehicle','vehicle (year, make and model) or VIN'], ['vehicleUse','vehicle use'], ['annualMiles','annual miles'],
   ['priorBodilyInjury','current insurance limits (or no prior insurance)'], ['bodilyInjury','bodily injury limits wanted'],
-  ['propertyDamage','property damage limit wanted'], ['effectiveDate','start date'],
+  ['propertyDamage','property damage limit wanted'],
 ];
 
 export function missingForQuote(fields:Partial<WorksheetFields>):string[] {
@@ -73,7 +74,7 @@ export const carrierQuoteInstructions = (carriers:Pick<CarrierPortal,'id'|'name'
   `make up a detail, set carrierQuote to null and direct them to local Practice. Never invent a fact or use another policyholder as the driver. While anything required is missing, ask for all missing items in ` +
   `one short numbered list and set carrierQuote to null. When everything required is known, set carrierQuote to {carrier:<id>, fields:{…}} with every ` +
   `field as a string ('' when unknown). Formats: dates YYYY-MM-DD; state and licenseState two letters; phone 10 digits; vehicle "YEAR MAKE MODEL"; ` +
-  `Keep practice values out of live quotes. Leave unknown facts blank. Never infer licensing age, mileage, marital status, prior limits or points. ` +
+  `Keep practice values out of live quotes. Leave unknown facts blank. A blank effectiveDate starts today and a blank term is 6 months, so don't ask for them. Never infer licensing age, mileage, marital status, prior limits or points. ` +
   `When marital status, annual miles, one-way commute or years licensed is missing, offer the office's usual starting values in your question (single, 9,001 miles a year, 3 miles each way, licensed at ${LICENSED_AT}) and use them only after the user confirms them for this client. Always ask about tickets, accidents and current insurance. ` +
   `commuteMiles is one-way distance to work, separate from annualMiles. commuteMiles, annualMiles, yearsLicensed, yearsInsured, modelYear whole numbers. bodilyInjury, uninsuredInjury and priorBodilyInjury exactly one of "$30,000 / $60,000", ` +
   `"$50,000 / $100,000", "$100,000 / $300,000", "$250,000 / $500,000", "$500,000 / $500,000" (priorBodilyInjury may also be "No prior insurance"); ` +
@@ -92,7 +93,7 @@ export function cleanCarrierQuote(raw:unknown, carriers:Pick<CarrierPortal,'id'>
   const carrier = typeof input.carrier === 'string' ? input.carrier.trim() : '';
   if (!carriers.some(item => item.id === carrier)) return {quote:null, error:'That carrier isn’t in your Quoter.'};
   let fields:WorksheetFields;
-  try { fields = worksheetFields(input.fields); }
+  try { fields = automaticFields(worksheetFields(input.fields)); }
   catch (error) { return {quote:null, error:error instanceof WorksheetError ? error.message : 'The quote details didn’t check out.'}; }
   const missing = missingForQuote(fields);
   if (missing.length) return {quote:null, error:'Still needed: ' + missing.join(', ') + '.'};

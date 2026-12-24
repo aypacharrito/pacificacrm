@@ -157,3 +157,5 @@
 .signIn>a{font-size:.85rem;padding:6px 8px;text-decoration:none}
 .workspace[data-portal=open] .viewport{flex:1 1 auto;height:auto;min-height:300px;margin:0;border-radius:12px;overflow:hidden}
 @media(max-width:900px){.workspace[data-portal=open] .tools{flex-wrap:wrap}.workspace[data-portal=open] .signIn{flex-wrap:wrap}}
+.moreDetails>summary {min-height:42px;align-content:center;cursor:pointer;color:var(--desk-accent);font-weight:590}
+.moreDetails>small {display:block;margin:0 0 12px;font-size:.77rem;color:var(--desk-muted)}
