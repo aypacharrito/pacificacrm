@@ -25,7 +25,7 @@ function safeName(value:string,type:string){
 export async function POST(request:Request){
   try{
     const workspace=await access();
-    if(!workspaceRedisConfig().url)return Response.json({error:"Message media storage is not configured. Add the existing Pacifica KV/Upstash storage variables before sending attachments."},{status:503});
+    if(!workspaceRedisConfig().url)return Response.json({error:"Message media storage is not configured."},{status:503});
     const form=await request.formData();
     const raw=form.get("file");
     const channel=form.get("channel")==="email"?"email":"sms";

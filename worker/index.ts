@@ -1,6 +1,7 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import {scheduledJobs} from "./schedule";
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
+export {PacificaDatabase} from "./database";
 import handler from "vinext/server/app-router-entry";
 import { withSecurityHeaders } from "../app/lib/request-guard";
 

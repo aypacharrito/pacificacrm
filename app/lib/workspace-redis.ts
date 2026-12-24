@@ -1,6 +1,11 @@
 import { WorkspaceLoadError } from "./workspace-load";
 
+/** Pacifica's own database on Cloudflare (app/lib/database). Set by the release; otherwise the Redis service is used. */
+export const usesCloudflareDatabase = () => process.env.PACIFICA_DATABASE?.trim() === "cloudflare";
+
 export function workspaceRedisConfig() {
+  // The database is reached through a private binding, so there is no address or key to keep.
+  if (usesCloudflareDatabase()) return { url: "cloudflare", token: "binding" };
   // Use the URL and token from the same connection.
   const kvUrl = process.env.KV_REST_API_URL?.trim() || "";
   const kvToken = process.env.KV_REST_API_TOKEN?.trim() || "";
@@ -20,9 +25,12 @@ export async function workspaceRedis(command: Array<string | number>) {
   let response: Response;
   let data: { result?: unknown; error?: string };
   try {
-    response = await fetch(url, {
+    const signal = AbortSignal.timeout(8000);
+    response = usesCloudflareDatabase()
+      ? await (await import("./database/binding")).databaseFetch("/command", command, signal)
+      : await fetch(url, {
       method: "POST",
-      signal: AbortSignal.timeout(8000),
+      signal,
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",

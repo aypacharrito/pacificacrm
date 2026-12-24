@@ -22,6 +22,9 @@ const localBindingConfig = {
   compatibility_flags: ["nodejs_compat"],
   // worker/index.ts serves /_vinext/image files through env.ASSETS
   assets: { binding: "ASSETS" },
+  // Pacifica's database (worker/database.ts). The migration creates it once; never remove or rename a listed class.
+  durable_objects: { bindings: [{ name: "PACIFICA_DB", class_name: "PacificaDatabase" }] },
+  migrations: [{ tag: "pacifica-database-v1", new_sqlite_classes: ["PacificaDatabase"] }],
   d1_databases: d1
     ? [
         {
