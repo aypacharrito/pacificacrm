@@ -146,7 +146,7 @@ Pacifica accepts real-time lead delivery from agencies, marketplaces, forms, and
 POST https://YOUR-DOMAIN.com/api/integrations/leads?workspace=CLERK_USER_ID&source=PROVIDER_NAME&key=YOUR_SECRET
 ```
 
-1. Create an **Upstash Redis** database and add its `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to the Worker's variables.
+1. Nothing to create for storage: each release sets up Pacifica's own database on Cloudflare. See `docs/database.md`.
 2. Create a long random value for `LEAD_WEBHOOK_SECRET` in the Worker's production variables and redeploy. The legacy `SMARTFINANCIAL_WEBHOOK_SECRET` remains accepted for existing connections.
 3. Open **Owner settings** → **Universal lead delivery** in Pacifica, paste that same secret, and click **Save & test connection**.
 4. Copy the account-specific posting URL from **Owner settings → Universal lead delivery**. Ask each lead provider to POST new leads to that URL and give it a distinct `source` name. Send JSON or form data; the receiver recognizes common variants for name, phone, email, product/type, disposition, cost, city, source, and notes.
