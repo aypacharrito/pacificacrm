@@ -9,6 +9,7 @@ import type {AutoWorksheet, WorksheetContact, WorksheetFields} from '../lib/auto
 import {worksheetFields} from '../lib/auto-worksheet';
 import {assumedKeys,assumedLine,confirmedFields} from '../lib/quote-defaults';
 import {localQuoteMappings} from '../lib/quote-field-lookup';
+import {automaticFields} from '../lib/quote-automatic';
 import {CARRIER_QUOTE_RESULT, limitsLine, missingForQuote, type CarrierQuoteResult} from '../lib/cove-carrier-quote';
 import styles from './CarrierWorkspace.module.css';
 
@@ -176,10 +177,10 @@ export default function CarrierWorkspace({scope,request,visible,contacts=[],carr
     if(!draft.current||!active)return;
     // The office's starting values aren't the client's answers until someone says so.
     if(assumedKeys(draft.current).length){setError('Check these with the client in the Quote tab, then choose Confirmed with client: '+assumedLine(draft.current)+'.');return;}
-    const missing=missingForQuote(draft.current);
+    const fields=automaticFields(draft.current),missing=missingForQuote(fields);
     if(missing.length){setError('Complete the worksheet first. Missing '+missing.join(', ')+'.');return;}
     setError('');
-    try {setRun({carrier:active,serial:Date.now(),fields:worksheetFields(draft.current),started:false,done:false});}
+    try {setRun({carrier:active,serial:Date.now(),fields:worksheetFields(fields),started:false,done:false});}
     catch(e){setError(e instanceof Error?e.message:'Check the worksheet before trying again.');}
   }
   const ready=Boolean(run&&!run.started&&!run.done&&active===run.carrier&&state&&!state.loading&&!state.error&&state.host);

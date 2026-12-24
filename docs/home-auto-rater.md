@@ -16,7 +16,20 @@ BRWS-134878085 (CA 26-486, CDI public-records copy PRA-2026-00949, physical page
 - `app/lib/rate-books/coast-national-ca.ts` holds base rates, limits, deductibles, discounts and fees typed from
   pp. 227 and 270-282, and follows the manual's Rate Order of Calculation (p. 226).
 
+## What the form asks
+
+Main form: what a carrier needs from the client plus what changes the rate-book price. **More details** holds what
+Pacifica works out (model year and body type from the VIN, license state, 6-month term, today's start date) and what
+is rarely needed. `app/lib/quote-automatic.ts` fills blanks; facts about the client are never filled.
+`tests/quote-automatic.test.mjs` checks that every rating box changes the price.
+
+National General's California Summit guide assigns 12,000 miles a year when the applicant gives no estimate, and can
+ask for proof under 6,000. It lists no 12,001-mile minimum (read 2026-12-23; the guide may be older than its site).
+
 ## What is assumed
+
+- A blank effective date means today and a blank term means 6 months. Blank violation points or vehicle use are
+  priced as no points and pleasure / commute, and the quote says so.
 
 - One driver, one vehicle, clean violation-aging rows, auto policy only, no anti-theft, mature-driver or
   non-owner discounts.
