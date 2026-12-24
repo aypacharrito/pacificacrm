@@ -1,4 +1,5 @@
 import {carrierPortals} from "../../../lib/carrier-portals";
+import {senderBrands} from "../../../lib/sender-brands";
 import {acceptableImage, fallbackIcons, iconCandidates, rankIcons} from "../../../lib/carrier-logo";
 
 export const runtime = "nodejs";
@@ -10,12 +11,14 @@ async function get(url: string, ms: number) {
   return fetch(url, {headers, redirect: "follow", signal: AbortSignal.timeout(ms)});
 }
 
-/** GET /api/carriers/logo?id=mercury → that carrier's own logo, fetched from its listed domains and cached for a week.
+/** GET /api/carriers/logo?id=mercury → the logo of that carrier or known sender, fetched from its listed domains and cached for a week.
  *  404 means "show the letter tile". Unknown ids never trigger a fetch. */
 export async function GET(request: Request) {
-  const id = new URL(request.url).searchParams.get("id") || "";
-  const carrier = carrierPortals.find(item => item.id === id);
+  const query = new URL(request.url).searchParams, id = query.get("id") || "";
+  const carrier = carrierPortals.find(item => item.id === id) || senderBrands.find(item => item.id === id);
   if (!carrier) return new Response(null, {status: 404});
+  // icon=1 → the full-bleed home-screen icon first, for round pictures; otherwise the crispest logo.
+  const homeIcon = query.get("icon") === "1";
   // Brand sites (e.g. mercuryinsurance.com) carry better logos than portal sign-in hosts, so try them first.
   const domains = [...carrier.domains].sort((a, b) => Number(/portal|login|agent|producer|connect/.test(a)) - Number(/portal|login|agent|producer|connect/.test(b)));
   for (const domain of domains) {
@@ -24,6 +27,7 @@ export async function GET(request: Request) {
       const page = await get(`https://www.${domain.replace(/^www\./, "")}/`, 5000).catch(() => get(`https://${domain}/`, 5000));
       if (page.ok && (page.headers.get("content-type") || "").includes("html")) candidates = [...rankIcons(iconCandidates(await page.text(), page.url)), ...candidates];
     } catch {}
+    if (homeIcon) candidates = [...candidates.filter(icon => icon.rel.includes("apple-touch-icon")), ...candidates.filter(icon => !icon.rel.includes("apple-touch-icon"))];
     for (const icon of candidates.slice(0, 6)) {
       try {
         const image = await get(icon.href, 5000);
