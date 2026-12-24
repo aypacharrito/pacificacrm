@@ -7,6 +7,7 @@ import {createMapper} from './quote-map.mjs';
 import {pageBounds} from './connected-browser.mjs';
 import {cleanLogin} from './carrier-sign-ins.mjs';
 import {createQuoteCoach,pageKey} from './quote-lessons.mjs';
+import {CarrierWatchError, WATCHED, checkNationalGeneral} from './carrier-watch.mjs';
 
 export function carrierDestination(carrier, value) {
   try {
@@ -155,6 +156,7 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
   }
   function reset() {
+    if (checking) { checking.stopped = true; if (!checking.wc.isDestroyed()) checking.wc.close(); }
     for (const id of [...tabs.keys()]) remove(id);
     member = '';
     publish();
@@ -657,6 +659,52 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     fs.writeFileSync(file, JSON.stringify({carrier:tab.carrier.name, flow:flowFor(tab), map}, null, 2), {mode:0o600});
     return 'Saved the ' + tab.carrier.name + ' map to ' + file + '.';
   }
+  // Read the agent's own policies and quotes at a carrier (carrier-watch.mjs). It works in its own hidden page with the
+  // carrier's saved session, so the visible tab and any quote in it stay as they are.
+  let checking = null;
+  async function watch(id, scope, portal, request) {
+    const carrier = resolveCarrier(id, portal);
+    if (!carrier || !carrier.usual || !WATCHED.includes(id) || typeof scope !== 'string' || !scope || scope.length > 400) throw Error('Pacifica can’t check this carrier yet.');
+    if (member && scope !== member) throw Error('Open your workspace first.');
+    if (checking) throw Error('A carrier check is already running.');
+    if (tabs.get(id)?.run || coach?.mode(id) === 'fill') throw Error('Cove is running a quote there. Check again when it’s done.');
+    const hash = signInKey(scope, carrier);
+    if (forgetting.has(hash)) throw Error('Finishing sign-out. Try again shortly.');
+    const view = new WebContentsView({webPreferences:{session:session.fromPartition('persist:pacifica-carrier-' + partitionKey(scope, carrier)), sandbox:true, contextIsolation:true,
+      nodeIntegration:false, webSecurity:true, webviewTag:false, disableDialogs:true, backgroundThrottling:false}});
+    const wc = view.webContents, flow = carrierFlow(carrier), job = {stopped:false, wc};
+    checking = job;
+    const stay = (event, url) => { if (!placeOf(flow, typeof url === 'string' ? url : (url?.url ?? event.url)).allowed) event.preventDefault(); };
+    const timer = setTimeout(() => { job.stopped = true; }, 8 * 60 * 1000);
+    timer.unref?.();
+    try {
+      view.setBounds({x:0, y:0, width:1280, height:1000});
+      wc.setAudioMuted?.(true);
+      wc.setWindowOpenHandler(() => ({action:'deny'}));
+      wc.on('will-navigate', stay);
+      wc.on('will-redirect', stay);
+      const result = await checkNationalGeneral({agent:String(request?.agent || '').slice(0, 80), known:(Array.isArray(request?.known) ? request.known : []).slice(0, 40).map(String),
+        months:Math.min(12, Math.max(1, Number(request?.months) || 6)), stopped:() => job.stopped || wc.isDestroyed(),
+        home:() => wc.loadURL(carrier.url).catch(() => {}),
+        run:async code => {
+          const main = wc.mainFrame;
+          for (const frame of [main, ...main.framesInSubtree.filter(item => item !== main)]) {
+            if (frame.detached || !placeOf(flow, frame.url).allowed) continue;
+            const value = await frame.executeJavaScript(code, true);
+            if (value) return value;
+          }
+          return null;
+        }});
+      return {ok:true, ...result};
+    } catch (error) {
+      // A plain answer the page can show. Never page contents.
+      return {ok:false, code:error instanceof CarrierWatchError ? error.code : 'failed', message:error instanceof CarrierWatchError ? error.message : 'The carrier check didn’t finish. Try again.'};
+    } finally {
+      clearTimeout(timer);
+      checking = null;
+      if (!wc.isDestroyed()) wc.close();
+    }
+  }
   function observe(event, payload) {
     const entry = [...tabs.entries()].find(([, item]) => item.view.webContents === event?.sender);
     if (!entry || !coach || !payload || typeof payload !== 'object') return;
@@ -672,5 +720,5 @@ export function createCarrierTabs({getWindow, WebContentsView, session, onState,
     else coach.observe(id, payload);
     if (tab.throttled !== undefined && coach.status(id,tab.carrier.id).premiums.length) releaseRun(tab);
   }
-  return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn, quote, observe};
+  return {select, warm, warmSaved, keepWarm, bounds, action, reset, state, login, savedSignIn, saveSignIn, removeSignIn, quote, observe, watch};
 }
