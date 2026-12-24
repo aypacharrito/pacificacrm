@@ -3481,5 +3481,9 @@ const es:Record<string,string>={
   "Finish one to get going":"Termina uno para empezar",
   "Show one kind":"Mostrar un solo tipo",
   "Undo":"Deshacer",
+  "This screen needs a quick reload":"Esta pantalla necesita recargarse",
+  "This screen ran into a problem":"Esta pantalla tuvo un problema",
+  "Pacifica was probably updated while it was open. If you’re on a call, finish it first.":"Es probable que Pacifica se haya actualizado mientras estaba abierta. Si estás en una llamada, termínala primero.",
+  "The rest of Pacifica is still working.":"El resto de Pacifica sigue funcionando.",
 };
 export default es;
